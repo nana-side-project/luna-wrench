@@ -1,0 +1,31 @@
+# LUNA WRENCH — notes for Claude
+
+A 3D lunar repair adventure. The robot BOLT-7 crash-landed on the Moon and repairs the rocket HOMEWARD-7, whose ship AI Mira regains her voice and memories with each repair. The owner is a Japanese-speaking, non-technical game designer: in-game text is Japanese, and reports to the owner are plain Japanese without jargon.
+
+## Stack and commands
+
+- TypeScript (strict) + three.js 0.187 + Vite. No game engine.
+- `npm run dev` — local dev server. `npm run build` — typecheck + production build to `dist/`.
+- `npm run build:single` — one self-contained HTML file in `dist-single/` (used for private playable previews).
+- `npm run typecheck`, `npm test` (vitest, pure logic in `tests/unit`), `npm run e2e` (Playwright scripts in `tests/e2e`).
+- Playwright: use the global install (`/opt/node22/lib/node_modules/playwright`) with Chromium from `/opt/pw-browsers` and the flags `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`. Software GL runs at about 1 frame per second, so drive tests through the `window.__lw` debug hooks (teleport, look, startP2…) and `reducedMotion: 'reduce'` instead of real input where possible.
+
+## Where things are
+
+- `reference/prototype-v13.html` — the single-file prototype the owner played and approved. It is the source of truth for feel, timings, layout and story beats of the opening and chapter 1. When porting or changing behaviour, compare against it.
+- `docs/ARCHITECTURE.md` — module map and conventions. `docs/design/` — the game design (story, chapters, the 20 puzzle patterns, cinematics plan).
+
+## Rules the owner has set (do not change without being asked)
+
+- Third-person camera by default; first person is optional (F / 視点). The camera eases round behind the direction of travel so the stick alone is enough.
+- Fast, comfortable movement and short holds ("ドパガキも楽しめる"), but Mira's text tempo and the opening's pacing stay slow and atmospheric. The tuned numbers live in `src/config/tuning.ts`; treat them as approved.
+- Smartphones in landscape are the main target; portrait shows a rotate notice and pauses. Every new UI element needs a touch layout that keeps clear of the joystick (bottom left) and buttons (bottom right).
+- No combat, no companions following Bolt, no AI-generated content in the game. One ending: Bolt gives his own core; in Yui's workshop Mira says 「おかえり」.
+- Puzzles must always give feedback for an attempt (digging anywhere answers 「何もなかった」) and a warmer/colder signal toward the answer.
+
+## Gotchas learned the hard way
+
+- CSS class names collide easily (`.cold` is the cold-open overlay, `.card` the end card): give new elements specific class names and check for existing ones.
+- `[hidden]` must win over author `display` rules (the base stylesheet forces it).
+- Holds and timed reveals use real elapsed time (`rdt`, capped at 0.25 s), not the 0.05 s physics step, so they last the same on slow devices.
+- Memory photos are captured at a fixed 4:3 frame (`grab43`) so phones in any orientation see the same composition.

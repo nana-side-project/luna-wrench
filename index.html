@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03040a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>LUNA WRENCH</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" aria-label="月面を歩くボルトの3Dシーン"></canvas>
+  <canvas id="ghost" aria-hidden="true"></canvas>
+  <div class="vig" aria-hidden="true"></div>
+
+  <div class="hud">
+    <div class="status box" aria-hidden="true">
+      <div class="id"><i></i>BOLT-7</div>
+      <div class="row"><span>地表温度</span><span class="num" id="temp">−40°C</span></div>
+      <div class="row"><span>ロケットまで</span><span class="num" id="toRk">0 m</span></div>
+    </div>
+    <div class="compass" id="compass" aria-hidden="true"><div class="mid"></div></div>
+    <div class="goal box">
+      <div class="lbl">MISSION</div>
+      <h3 id="goalT">ミラの記憶の場所へ</h3>
+      <p id="goalP">写真と同じ景色を探そう</p>
+      <button id="mute" type="button">音 ON</button>
+    </div>
+    <div class="photo box" id="photo" hidden role="button" tabindex="0" aria-label="ミラの記憶の写真。押すと大きく表示する">
+      <canvas id="photoC"></canvas>
+      <div class="pmeta"><b id="pTitle">ミラの記憶 #1</b><span>ノイズ <span class="num" id="pnoise">90%</span></span></div>
+    </div>
+    <div class="sig" id="sig" hidden aria-hidden="true">
+      <svg viewBox="0 0 200 108"><path class="arc" d="M20 100 A80 80 0 0 1 180 100"/><line class="tick" x1="100" y1="12" x2="100" y2="24"/><circle class="pip" id="sigPip" cx="100" cy="20" r="7"/></svg>
+      <div class="sig-l" id="sigL">信号</div>
+    </div>
+    <div class="clock box" id="clock" hidden aria-hidden="true"><span id="clockL">月面時刻</span> <span class="num" id="clockT">06:00</span></div>
+    <div class="photo box words" id="words" hidden aria-live="polite"><div class="wt">ミラの言葉</div><ul><li id="w1"><i></i>すごく寒い</li><li id="w2"><i></i>足元がきらきら</li><li id="w3"><i></i>地球が見えない</li></ul></div>
+    <div class="prompt box" id="prompt" hidden><span class="ring" id="ring" hidden></span><span id="promptT"></span></div>
+    <div class="keys" id="keys" hidden aria-hidden="true">
+      <span>移動<kbd>WASD</kbd></span>
+      <span>ジャンプ（1/6G）<kbd>SPACE</kbd></span>
+      <span>話す・掘る（長押し）<kbd>E</kbd></span>
+      <span id="kWait" hidden>時間を進める（長押し）<kbd>Q</kbd></span>
+      <span>視点の切り替え<kbd>F</kbd></span>
+      <span>見回す<kbd>ドラッグ</kbd><kbd>←→</kbd></span>
+    </div>
+    <div class="toast box" id="toast" hidden></div>
+  </div>
+
+  <div class="touch" id="touch" hidden>
+    <div id="joy"><i id="joyK"></i></div>
+    <div class="tbtns">
+      <button class="tb" id="tEye" type="button">視点</button>
+      <button class="tb" id="tJump" type="button">ジャンプ</button>
+      <button class="tb wide wait" id="tWait" type="button" hidden>長押しで　待つ</button>
+      <button class="tb act wide" id="tAct" type="button">話す・掘る</button>
+    </div>
+  </div>
+
+  <div id="lids" aria-hidden="true"><i class="t"></i><i class="b"></i></div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <div class="title" id="title" aria-hidden="true"><h1>LUNA<br>WRENCH<span>.</span></h1><p>ルナ・レンチ</p></div>
+  <div class="sub" id="sub" aria-live="polite"></div>
+  <div class="cue" id="cue" hidden></div>
+  <div class="hint box" id="hint" hidden></div>
+  <button id="skip" type="button" hidden>オープニングを飛ばす</button>
+  <div class="rotate" id="rotate" hidden aria-live="polite">
+    <div class="in"><div class="ph" aria-hidden="true"><i></i></div><h2>スマホを横にしてね</h2><p>このゲームは、横向きで遊びます</p></div>
+  </div>
+  <div class="cold" id="cold">
+    <div class="in">
+      <button class="btn" id="start" type="button">▶　はじめる</button>
+      <p>音が出ます。操作は遊びながら覚えられます。</p>
+    </div>
+  </div>
+
+  <div class="ov reward" id="reward" hidden>
+    <div class="rw">
+      <div class="tag">MIRA</div>
+      <div class="rw-lines" id="rwLines" aria-live="polite"></div>
+      <h3 id="rwTitle" hidden></h3>
+      <div class="up" id="rwUp" hidden></div>
+      <button class="btn" id="rwNext" type="button" hidden>続ける</button>
+    </div>
+  </div>
+
+  <div class="ov end" id="end" hidden>
+    <div class="card">
+      <div class="earthball" aria-hidden="true"></div>
+      <h2 style="font-size:28px">試作版はここまで</h2>
+      <p>4つの部品がそろって、エンジンに火が入った。ミラがまだ思い出していない記憶をたどる旅は、ここから続く。</p>
+      <dl class="stats"><dt>1問目（写真）</dt><dd id="stT1">0:00</dd><dt>2問目（信号音）</dt><dd id="stT2">0:00</dd><dt>3問目（影）</dt><dd id="stT3">0:00</dd><dt>4問目（言葉）</dt><dd id="stT4">0:00</dd><dt>ミラのヒント</dt><dd id="stHints">0回</dd></dl>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="againOp" type="button">オープニングから遊ぶ</button><button class="btn ghost" id="again" type="button">1問目から遊ぶ</button></div>
+    </div>
+  </div>
+  <p id="nogl" hidden>このブラウザでは3D表示を開けませんでした。WebGLが有効なブラウザで開いてください。</p>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
