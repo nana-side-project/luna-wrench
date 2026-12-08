@@ -1,0 +1,257 @@
+// The first three minutes: an alarm in the dark, the impact, Bolt opening his eyes, sitting up, the view leaving his
+// eyes, the walk to the rocket (and the first jump), two whacks that bring the power back, Mira's first word,
+// turning round to see Earth, the title, and the broken photo that starts puzzle 1.
+import { OPENING as O } from '../config/tuning';
+import { RM } from '../core/env';
+import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
+import { heightAt } from '../world/terrain';
+import { rad } from '../core/math';
+import { alarm, impact, noiseBurst, pad, powerOn, rumble, tone } from '../audio/sfx';
+import { col } from '../core/three-helpers';
+import { applyPower, flicker, rocket } from '../world/rocket';
+import { LAMP } from '../world/lamp';
+import { dust, emit } from '../fx/particles';
+import { B } from '../actors/bolt';
+import { cam } from '../camera/state';
+import { pullOut } from '../camera/rig';
+import { G, OP, S } from '../game/state';
+import { keys, touch } from '../input/controls';
+import { D } from '../ui/dom';
+import { showPhoto } from '../ui/cards';
+import { hideCue, hideHint, renderGoal, showCue, showHint } from '../ui/hud';
+import { say } from '../ui/text';
+import { OPSKIP, opCtl, opWait, step, until } from './timing';
+
+/** Bolt makes a wrench strike, facing the rocket. */
+function strike(): void {
+  B.face = Math.atan2(-B.pos.x, -B.pos.z);
+  B.strikeT = 0;
+  B.struck = false;
+}
+
+/** Set the scene for the opening: Bolt lying on his back far from the rocket, seen through his eyes, power off. */
+export function primeOpening(): void {
+  S.phase = 'cold';
+  D.stage.classList.add('op');
+  D.cold.hidden = false;
+  D.lids.classList.remove('open', 'peek');
+  B.pos.set(OPENING_START.x, 0, OPENING_START.z);
+  B.pos.y = heightAt(B.pos.x, B.pos.z);
+  B.face = Math.atan2(-B.pos.x, -B.pos.z);
+  B.lie = B.lieTarget = 1;
+  cam.fp = true;
+  cam.fpPitch = 1.15;
+  cam.yaw = rad(165);
+  cam.pitch = 0.22;
+  cam.dist = 7;
+  OP.lock = true;
+  applyPower(0);
+  D.photo.hidden = true;
+  D.keys.hidden = true;
+  D.touch.hidden = true;
+}
+
+export async function runOpening(): Promise<void> {
+  opCtl.skip = false;
+  S.phase = 'op';
+  D.skip.hidden = false;
+  try {
+    await step(opWait(O.start));
+    alarm();
+    await step(say('ケイコク……ケイコク……', 85, 350));
+    rumble(3.4);
+    await step(say('ショウトツ マデ……ザザッ……3、2……', 80, 250));
+    impact();
+    D.sub.textContent = '';
+    const fl = D.flash;
+    if (!RM) {
+      fl.style.transition = 'opacity .18s ease-out';
+      fl.style.opacity = '.6';
+      setTimeout(() => {
+        fl.style.transition = 'opacity 2s ease';
+        fl.style.opacity = '0';
+      }, 220);
+    }
+    await step(opWait(O.afterImpact));
+    OP.actLabel = '目を開ける';
+    OP.touchOK = false;
+    showCue(touch.mode ? '画面をタップして　目を開ける' : '<kbd>E</kbd>　目を開ける');
+    OP.press = false;
+    await step(until(() => OP.press));
+    hideCue();
+    D.canvas.classList.add('blur');
+    D.lids.classList.add('peek');
+    tone(330, 'sine', 0.03, 0.4);
+    await step(opWait(O.peek));
+    D.lids.classList.remove('peek');
+    await step(opWait(O.peekGap));
+    D.lids.classList.add('open');
+    await step(opWait(O.lidsOpen));
+    D.canvas.classList.remove('blur');
+    await step(opWait(O.afterEyes));
+    // sit up: still in Bolt's eyes, the gaze comes down from the stars to the horizon
+    B.lieTarget = 0;
+    noiseBurst(300, 0.08, 0.4);
+    tone(260, 'sine', 0.025, 0.5);
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * 6.28, v = 0.3 + Math.random() * 1.2;
+      emit(dust, B.pos.x + Math.cos(a) * 0.5, B.pos.y + 0.3, B.pos.z + Math.sin(a) * 0.5, Math.cos(a) * v, 0.4 + Math.random() * 1.2, Math.sin(a) * v, 2 + Math.random() * 1.5, 0.78, 0.74, 0.68);
+    }
+    OP.tween = { from: { fpPitch: cam.fpPitch }, to: { fpPitch: 0.03 }, t0: performance.now(), dur: RM ? 400 : O.sitUp };
+    await step(opWait(O.afterSitUp));
+    // the rocket's beacon, far off: Bolt tilts his head
+    B.tilt = 1.2;
+    tone(620, 'sine', 0.03, 0.12);
+    setTimeout(() => tone(760, 'sine', 0.03, 0.14), 140);
+    await step(opWait(O.tilt));
+    // leave his eyes: the view rises out of his head and pulls back until we see him
+    pullOut(O.pullOut);
+    await step(opWait(O.afterPull));
+    OP.lock = false;
+    OP.canMove = true;
+    OP.touchOK = true;
+    if (touch.mode) D.touch.hidden = false;
+    OP.actLabel = '…';
+    showHint(touch.mode ? '左のスティックで、ロケットまで歩こう' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>で、ロケットまで歩こう');
+    const p0 = B.pos.clone();
+    await step(until(() => Math.hypot(B.pos.x - p0.x, B.pos.z - p0.z) > O.walkHint));
+    hideHint();
+    OP.watchJump = true;
+    OP.jumped = false;
+    await step(until(() => Math.hypot(B.pos.x, B.pos.z) < O.rocketReach));
+    OP.watchJump = false;
+    hideHint();
+    // two whacks
+    OP.canMove = false;
+    keys.clear();
+    OP.actLabel = '叩く';
+    showHint(touch.mode ? '「叩く」で、パネルを叩く' : '<kbd>E</kbd>　パネルを叩く');
+    OP.press = false;
+    await step(until(() => OP.press));
+    hideHint();
+    strike();
+    await step(opWait(O.strikeHit));
+    flicker();
+    await step(opWait(O.betweenWhacks));
+    showHint(touch.mode ? 'もう一回「叩く」' : '<kbd>E</kbd>　もう一回、叩く');
+    OP.press = false;
+    await step(until(() => OP.press));
+    hideHint();
+    strike();
+    await step(opWait(O.strikeHit));
+    powerOn();
+    rocket.hatchMat.color.copy(col('#ffb35c'));
+    rocket.hatchGlow.visible = true;
+    await step(opWait(O.hatchOn));
+    rocket.pg.visible = true;
+    rocket.glassMat.color.copy(col('#ffb35c'));
+    await step(opWait(O.portOn));
+    LAMP.spot.intensity = LAMP.restIntensity;
+    LAMP.lens.color.copy(col('#fff2d8'));
+    LAMP.glow.visible = true;
+    noiseBurst(200, 0.1, 0.25);
+    await step(opWait(O.lampOn));
+    applyPower(1);
+    OP.actLabel = '…';
+    await step(opWait(O.afterPower));
+    // Mira's first word
+    await step(say('……ボ……ル……ト？', 150, 500));
+    B.tilt = 1.6;
+    B.blinkT = 0.7;
+    tone(700, 'sine', 0.03, 0.1);
+    await step(opWait(O.afterFirstWord));
+    await step(say('……ウシロ……ミテ……', 140, 600));
+    D.sub.textContent = '';
+    // turn around: see Earth through Bolt's eyes
+    OP.lock = true;
+    cam.fp = true;
+    cam.fpPitch = 0;
+    const earthFace = Math.atan2(ED2.x, ED2.z);
+    OP.tween = { from: { yaw: cam.yaw, fpPitch: 0 }, to: { yaw: rad(345), fpPitch: 0.15 }, t0: performance.now(), dur: RM ? 400 : O.earthTurn };
+    B.face = earthFace;
+    pad();
+    await step(opWait(O.afterTurn));
+    D.title.classList.add('show');
+    await step(opWait(O.title));
+    D.title.classList.remove('show');
+    await step(opWait(O.afterTitle));
+    // after the title: a soft dip to black, then Bolt seen from the Earth's side with the rocket behind him
+    D.canvas.classList.add('dip');
+    await step(opWait(O.dip));
+    cam.fp = false;
+    cam.yaw = rad(165);
+    cam.pitch = 0.12;
+    cam.dist = 6;
+    OP.snap = true;
+    OP.tween = { from: { pitch: 0.12, dist: 6 }, to: { pitch: 0.34, dist: 10.5 }, t0: performance.now(), dur: RM ? 400 : O.riseTween };
+    await step(opWait(O.dipHold));
+    D.canvas.classList.remove('dip');
+    await step(opWait(O.afterDip));
+    await step(say('……カエ……リタイ', 160, 900));
+    D.sub.textContent = '';
+    // Mira sends the one thing she can: a broken photo
+    flicker();
+    tone(1200, 'square', 0.03, 0.06);
+    setTimeout(() => tone(1500, 'square', 0.03, 0.06), 120);
+    await step(opWait(O.photoDelay));
+    D.stage.classList.remove('op');
+    showPhoto(true);
+    await step(opWait(O.afterPhoto));
+    await step(say('……ポンプ……ココ……ドコ？', 150, 700));
+    D.sub.textContent = '';
+    // Bolt looks toward the rabbit rock, and the camera follows his gaze
+    B.face = Math.atan2(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z);
+    let toYaw = -rad(azOf(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z));
+    while (toYaw - cam.yaw > Math.PI) toYaw -= Math.PI * 2;
+    while (toYaw - cam.yaw < -Math.PI) toYaw += Math.PI * 2;
+    OP.tween = { from: { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }, to: { yaw: toYaw, pitch: 0.16, dist: 8 }, t0: performance.now(), dur: RM ? 400 : O.lookTween };
+    await step(opWait(O.afterLook));
+    await step(opWait(O.end));
+    finishOpening(false);
+  } catch (e) {
+    if (e !== OPSKIP) throw e;
+  }
+}
+
+/** End the opening (at its natural end, or skipped: then Bolt starts beside the rocket facing the rabbit rock). */
+export function finishOpening(skipped: boolean): void {
+  if (S.opened) return;
+  opCtl.skip = true;
+  S.opened = true;
+  D.stage.classList.remove('op');
+  D.skip.hidden = true;
+  D.cold.hidden = true;
+  D.lids.classList.remove('peek');
+  D.lids.classList.add('open');
+  D.canvas.classList.remove('blur', 'dip');
+  D.title.classList.remove('show');
+  D.sub.textContent = '';
+  hideCue();
+  hideHint();
+  OP.tween = null;
+  OP.pull = null;
+  cam.fp = false;
+  OP.lock = false;
+  OP.canMove = false;
+  OP.watchJump = false;
+  G.speaking = 0;
+  if (skipped) {
+    B.pos.set(SKIP_START.x, 0, SKIP_START.z);
+    B.pos.y = heightAt(B.pos.x, B.pos.z);
+    B.face = Math.atan2(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z);
+    B.lie = B.lieTarget = 0;
+    cam.fp = false;
+    cam.fpPitch = 0.06;
+    cam.yaw = -rad(azOf(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z));
+    cam.pitch = 0.18;
+    cam.dist = 8;
+  }
+  applyPower(1);
+  showPhoto(skipped);
+  S.phase = 'play';
+  S.t0 = performance.now();
+  renderGoal();
+  D.keys.hidden = touch.mode;
+  if (touch.mode) D.touch.hidden = false;
+  D.canvas.focus();
+}

@@ -1,0 +1,28 @@
+// Raw input state shared by the input handlers, the controller, the camera and puzzle 3.
+// A leaf module (no game imports), so anything can read it without import cycles.
+
+/** Keys currently held, lower-case `KeyboardEvent.key` values (' ' for space). */
+export const keys = new Set<string>();
+
+/** Virtual joystick: x right, y forward, each -1..1. */
+export const joy = { x: 0, y: 0, id: null as number | null };
+
+export const IN = {
+  /** touch "jump" tapped this frame */
+  jumpQueued: false,
+  /** seconds left in which a jump press still counts (pressed just before landing) */
+  jumpBuf: 0,
+  /** performance.now() when the player last moved the camera by hand */
+  camManualT: 0,
+  /** E (or the touch action button) is held */
+  eHeld: false,
+  /** the touch action button is held */
+  actHeld: false,
+  /** the touch "wait" button is held (puzzle 3) */
+  waitHeld: false,
+  /** performance.now() when the portrait rotate notice paused the game (0 = not paused) */
+  rotPaused: 0,
+};
+
+/** Touch controls are in use (first touch, or a coarse pointer). */
+export const touch = { mode: false };

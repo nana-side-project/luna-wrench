@@ -1,0 +1,148 @@
+// Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
+// in the air (a jump) it arrives straight from the antenna at the bottom of the northern rille.
+import { HINTS, P2 } from '../config/tuning';
+import { RM } from '../core/env';
+import { lerp, rad, smooth } from '../core/math';
+import { V } from '../core/three-helpers';
+import { sigBeep, tone } from '../audio/sfx';
+import { camera } from '../render/renderer';
+import { RABBIT, T2, azOf } from '../world/layout';
+import { heightAt } from '../world/terrain';
+import { aimLamp } from '../world/lamp';
+import { B } from '../actors/bolt';
+import { cam } from '../camera/state';
+import { G, S, sig } from '../game/state';
+import type { Puzzle } from '../game/puzzle';
+import { touch } from '../input/controls';
+import { D } from '../ui/dom';
+import { hideHintLater, renderGoal, showHint } from '../ui/hud';
+import { miraLine } from '../ui/text';
+import { buildAntenna, homePart, partGlow } from './common';
+
+export const ant = buildAntenna();
+const antGl = partGlow(ant);
+function homeAnt(): void {
+  homePart(ant, T2.x, T2.z, 0.1, 0.4, 0, 0.3);
+}
+homeAnt();
+
+const tmpDir = V(0, 0, 0);
+function update(rdt: number, now: number): void {
+  if (S.found) return;
+  const H = HINTS.p2;
+  const dT = Math.hypot(B.pos.x - T2.x, B.pos.z - T2.z), air = B.pos.y - heightAt(B.pos.x, B.pos.z);
+  // in the air the signal arrives straight; on the ground it echoes off the rabbit rock
+  const fly = !B.ground && air > P2.flyAir, clear = fly || dT < P2.clearNear;
+  const src = clear ? T2 : RABBIT;
+  camera.getWorldDirection(tmpDir);
+  const face = azOf(tmpDir.x, tmpDir.z);
+  let rel = ((azOf(src.x - B.pos.x, src.z - B.pos.z) - face + 540) % 360) - 180;
+  if (!clear && !RM) rel += Math.sin(now / 110) * 6 + (Math.random() - 0.5) * 9;
+  sig.clear = clear;
+  sig.rel = rel;
+  if (S.phase !== 'play') return;
+  if (fly && dT >= P2.clearNear && !S.heard) {
+    S.heard = true;
+    renderGoal();
+    tone(1320, 'sine', 0.05, 0.3);
+    setTimeout(() => tone(1760, 'sine', 0.04, 0.4), 150);
+    showHint('跳んだ瞬間、信号がまっすぐ届いた！');
+    hideHintLater('跳んだ瞬間', H.jumpHintMs);
+  }
+  sig.beepT -= rdt;
+  if (sig.beepT <= 0) {
+    const prox = 1 - smooth(8, 100, dT);
+    sig.beepT = clear ? lerp(1.3, 0.3, prox) : 1.15;
+    sigBeep(Math.max(-1, Math.min(1, Math.sin(rad(rel)))), clear, prox);
+    sig.flash = 1;
+  }
+  sig.flash = Math.max(0, sig.flash - rdt * 3);
+  const el = (performance.now() - S.t0) / 1000;
+  if (!S.heard) {
+    if (S.hintLv < 1 && el > H.echo) {
+      S.hintLv = 1;
+      S.hints++;
+      void miraLine('……オト……ハネカエッテル……');
+    }
+    if (S.hintLv < 2 && el > H.high) {
+      S.hintLv = 2;
+      S.hints++;
+      void miraLine('……タカク……キイテ……');
+    }
+    if (S.hintLv < 3 && el > H.jumpHint) {
+      S.hintLv = 3;
+      S.hints++;
+      showHint(touch.mode ? '「ジャンプ」で跳んでいるあいだだけ、信号がまっすぐ届く' : '<kbd>SPACE</kbd>で跳んでいるあいだだけ、信号がまっすぐ届く');
+    }
+    if (!S.echoHint && Math.hypot(B.pos.x - RABBIT.x, B.pos.z - RABBIT.z) < H.echoRadius) {
+      S.echoHint = true;
+      void miraLine('……ココ……チガウ……ハネカエリ……');
+    }
+  } else {
+    if (S.hintLv < 4 && el > H.north) {
+      S.hintLv = 4;
+      S.hints++;
+      void miraLine('……キタ……ノ……ミゾ……');
+    }
+    if (S.hintLv < 5 && el > H.lamp) {
+      S.hintLv = 5;
+      S.hints++;
+      aimLamp(T2);
+      void miraLine('……ライト……ミテ……');
+    }
+  }
+}
+
+function start(): void {
+  Object.assign(S, { p: 2, found: false, carry: false, matched: true, hintLv: 0, heard: false, echoHint: false, talkN: 0, t0: performance.now() });
+  G.mlv = 1;
+  D.photo.hidden = true;
+  D.sig.hidden = false;
+  homeAnt();
+  aimLamp(null);
+  S.phase = 'play';
+  cam.fp = false;
+  cam.pitch = 0.18;
+  cam.dist = 8;
+  cam.yaw = -rad(330);
+  renderGoal();
+  D.canvas.focus();
+  const H = HINTS.p2;
+  setTimeout(() => void miraLine('……アンテナ……ヨンデル……', 130), H.introDelay);
+  setTimeout(() => {
+    showHint('ボルトのアンテナが、部品の信号を拾っている。信号の来る方へ行ってみよう');
+    hideHintLater('拾っている', H.introHintMs);
+  }, H.introHintDelay);
+}
+
+export const p2: Puzzle = {
+  id: 2,
+  part: () => ({ m: ant, gl: antGl, home: T2, name: '通信アンテナ', hit: 5.5, near: 14 }),
+  start,
+  update,
+  talk() {
+    void miraLine(S.found ? '……ハヤク……' : S.heard ? '……トンデ……キイテ……' : '……アンテナ……ヨンデル……');
+  },
+  goal: () => ({ t: '通信アンテナを探す', p: S.heard ? '跳んで、信号の来る方向を確かめよう' : '信号の来る方へ行って、掘ってみよう' }),
+  reward: {
+    lines: ['……思い出した。', '隕石が当たったとき、あなたを守るために、わたしは自分の記憶を切り離したの。', 'ずっと一人にして、ごめんね、ボルト。'],
+    speed: 62,
+    title: '墜落の理由が分かった',
+    up: 'ミラの言葉　3語 → 文',
+    next: '続ける',
+  },
+  onFound() {
+    D.sig.hidden = true;
+  },
+  foundLine: ['……ソレ……アンテナ……！', 150],
+  reset() {
+    homeAnt();
+    antGl.material.opacity = 0;
+    D.sig.hidden = true;
+  },
+  restore() {
+    D.photo.hidden = true;
+    D.sig.hidden = S.done || S.found;
+    G.mlv = 1;
+  },
+};

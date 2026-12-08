@@ -7,7 +7,7 @@ A 3D lunar repair adventure. The robot BOLT-7 crash-landed on the Moon and repai
 - TypeScript (strict) + three.js 0.187 + Vite. No game engine.
 - `npm run dev` — local dev server. `npm run build` — typecheck + production build to `dist/`.
 - `npm run build:single` — one self-contained HTML file in `dist-single/` (used for private playable previews).
-- `npm run typecheck`, `npm test` (vitest, pure logic in `tests/unit`), `npm run e2e` (Playwright scripts in `tests/e2e`).
+- `npm run typecheck`, `npm test` (vitest, pure logic in `tests/unit`), `npm run e2e` (Playwright scripts in `tests/e2e`: run-all, p3-wait-lock, mobile, then the real-speed opening; `e2e:core`, `e2e:p3-wait-lock`, `e2e:mobile`, `e2e:opening` run one; each needs a server at `LW_URL`, default http://localhost:4173/, and when agents run in parallel each should use its own port and `--outDir`).
 - Playwright: use the global install (`/opt/node22/lib/node_modules/playwright`) with Chromium from `/opt/pw-browsers` and the flags `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`. Software GL runs at about 1 frame per second, so drive tests through the `window.__lw` debug hooks (teleport, look, startP2…) and `reducedMotion: 'reduce'` instead of real input where possible.
 
 ## Where things are

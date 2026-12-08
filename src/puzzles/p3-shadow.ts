@@ -1,0 +1,296 @@
+// Puzzle 3: the rabbit's shadow. Mira saw the navigation core fall at the tip of the long ear's shadow, when it
+// pointed straight at Earth. Holding "wait" (Q) runs the lunar day until the shadow matches her memory.
+import * as THREE from 'three';
+import { HINTS, P3 as T } from '../config/tuning';
+import { smooth } from '../core/math';
+import { V, glowSprite } from '../core/three-helpers';
+import { noiseBurst, tone } from '../audio/sfx';
+import { getRenderer, scene, setShadowReach, sun } from '../render/renderer';
+import { amberize, grab43, photoCam } from '../render/memory-photo';
+import { RABBIT, SUN_DIR, azOf, type GP } from '../world/layout';
+import { heightAt } from '../world/terrain';
+import { EAR_TOP } from '../world/props';
+import { rocket } from '../world/rocket';
+import { LAMP, aimLamp } from '../world/lamp';
+import { setAtmoSun, setSun, sky, sunAt, sunEl, sunState } from '../world/sky';
+import { holes, prints, rims } from '../fx/ground-marks';
+import { B, boltRoot } from '../actors/bolt';
+import { cam } from '../camera/state';
+import { G, S } from '../game/state';
+import type { Puzzle, SaveData } from '../game/puzzle';
+import { IN, keys, touch } from '../input/controls';
+import { D } from '../ui/dom';
+import { photo, resetPhotoState, setPhoto, showPhoto } from '../ui/cards';
+import { hideHint, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
+import { miraLine, miraSay } from '../ui/text';
+import { buildCore, glint, homePart, lightBeam, matchChime, partGlow } from './common';
+
+// lunar time of day: TAU 0..1 is one cycle (sky.ts sunAt). Holding "wait" runs it forward.
+
+/** Where the tip of the left (taller) ear's shadow lands for a given sun direction. */
+export function shadowTip(dir: THREE.Vector3): GP {
+  const p = EAR_TOP.clone(), st = dir.clone().multiplyScalar(-0.4);
+  for (let i = 0; i < 900; i++) {
+    p.add(st);
+    if (p.y <= heightAt(p.x, p.z)) break;
+  }
+  return { x: p.x, z: p.z };
+}
+/** The moment Mira saw the core fall: early afternoon, the long ear's shadow pointing at Earth. */
+export const TAU3 = 0.54;
+export const P3: GP = shadowTip(sunAt(TAU3));
+/** Where the ship was when it saw it: off to the side and high, so the shadow runs across the frame. */
+export const MEM3 = { back: 6, side: 34, up: 22 };
+
+export const core = buildCore();
+const coreGl = partGlow(core);
+function homeCore(): void {
+  homePart(core, P3.x, P3.z, 0.1, 0.3, 0.8, 0.2);
+}
+homeCore();
+const coreGlint = glint('#cff4ff', 1.7, P3.x, P3.z, 0.35);
+const coreBeam = lightBeam(P3.x, P3.z);
+
+/** Memory #3: the core lying at the shadow's tip, seen from above as the ship fell (no rocket, no tracks). */
+export function captureShadowMemory(): void {
+  const r = getRenderer(), cw = r.domElement.width, ch = r.domElement.height;
+  if (!cw || !ch) return;
+  const keepTau = sunState.tau;
+  setSun(TAU3);
+  const sh = V(SUN_DIR.x, 0, SUN_DIR.z).normalize(), side = V(-sh.z, 0, sh.x);
+  const mid = V((RABBIT.x + P3.x) / 2, 0, (RABBIT.z + P3.z) / 2);
+  mid.y = heightAt(mid.x, mid.z);
+  const cp = mid.clone().addScaledVector(sh, MEM3.back).addScaledVector(side, MEM3.side);
+  cp.y = mid.y + MEM3.up;
+  photoCam.fov = 55;
+  photoCam.position.copy(cp);
+  photoCam.lookAt(mid);
+  photoCam.updateMatrixWorld();
+  photoCam.matrixWorldInverse.copy(photoCam.matrixWorld).invert();
+  sky.position.copy(cp);
+  const sc = sun.shadow.camera, keepF = [sc.left, sc.right, sc.top, sc.bottom];
+  Object.assign(sc, { left: -70, right: 70, top: 70, bottom: -70 });
+  sc.updateProjectionMatrix();
+  sun.position.copy(mid).addScaledVector(SUN_DIR, 140);
+  sun.target.position.copy(mid);
+  sun.target.updateMatrixWorld();
+  setAtmoSun(photoCam.matrixWorldInverse);
+  // the core lying where it fell, catching the sun
+  const cv = core.visible;
+  core.visible = true;
+  core.position.y = heightAt(P3.x, P3.z) + 0.25;
+  const gl = glowSprite('#fff6d8', 3.4, 1);
+  gl.position.set(P3.x, heightAt(P3.x, P3.z) + 0.6, P3.z);
+  scene.add(gl);
+  // before the crash: no rocket on the ground, no tracks of ours
+  const hide: THREE.Object3D[] = [boltRoot, rocket.outer, prints, holes, rims, LAMP.head, LAMP.spot], was = hide.map((o) => o.visible);
+  hide.forEach((o) => (o.visible = false));
+  const color = grab43(photoCam);
+  hide.forEach((o, i) => (o.visible = was[i]));
+  scene.remove(gl);
+  core.visible = cv;
+  core.position.y = heightAt(P3.x, P3.z) + 0.1;
+  Object.assign(sc, { left: keepF[0], right: keepF[1], top: keepF[2], bottom: keepF[3] });
+  sc.updateProjectionMatrix();
+  setSun(keepTau);
+  setPhoto(color, amberize(color, 909));
+}
+
+/** Waiting state: speed of time, the tick sound, the "settle on the moment" snap, the "let go now" cue. */
+export const p3State = { waitV: 0, waitTick: 0, snap: null as { from: number; d: number; t0: number } | null, passCue: false };
+const canWait = (): boolean => S.p === 3 && S.phase === 'play' && !S.matched && !S.found && !S.carry && !p3State.snap;
+/** Distance to the moment along the day; > 0 while it is still ahead. */
+export function tauToMoment(): number {
+  let d = TAU3 - sunState.tau;
+  d -= Math.round(d);
+  return d;
+}
+
+function start(): void {
+  Object.assign(S, { p: 3, found: false, carry: false, matched: false, hintLv: 0, talkN: 0, waited: false, wHint: false, waiting: false, t0: performance.now() });
+  G.mlv = 2;
+  D.sig.hidden = true;
+  homeCore();
+  aimLamp(null);
+  coreGl.material.opacity = 0;
+  coreGlint.material.opacity = 0;
+  coreBeam.material.opacity = 0;
+  setShadowReach(true);
+  captureShadowMemory();
+  resetPhotoState(0.35);
+  D.photo.classList.remove('done', 'big');
+  D.pTitle.textContent = 'ミラの記憶 #3';
+  D.photo.hidden = false;
+  showPhoto(true);
+  D.clock.hidden = false;
+  showWaitUI(true);
+  D.tWait.classList.add('pulse');
+  S.phase = 'play';
+  cam.fp = false;
+  cam.pitch = 0.2;
+  cam.dist = 8;
+  cam.yaw = -((azOf(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z) * Math.PI) / 180);
+  renderGoal();
+  D.canvas.focus();
+  setTimeout(
+    () => void miraSay(['最後の部品は、ナビコア。帰り道を覚えている部品よ。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'], 70),
+    HINTS.p3.introDelay,
+  );
+}
+
+function onShadowMatch(): void {
+  S.matched = true;
+  S.tMatch = (performance.now() - S.t0) / 1000;
+  hideHint();
+  showWaitUI(false);
+  D.photo.classList.add('done');
+  matchChime();
+  coreGlint.material.opacity = 1;
+  renderGoal();
+  toast('影が、ミラの記憶と重なった！', 'good', 2600);
+  setTimeout(() => void miraSay(['……この影。あのときと同じ。', 'ナビコアは、長いほうの耳の影の、いちばん先よ。'], 70), HINTS.p3.matchLineDelay);
+}
+
+function update(rdt: number, now: number): void {
+  const H = HINTS.p3;
+  if (S.matched || S.found) {
+    // Fix over the prototype: holding Q while the shadow matches (or the core is dug up) left S.waiting true for
+    // good, because only the code below this branch ever clears it, and that froze Bolt (moveBolt ignores input
+    // while waiting).
+    S.waiting = false;
+    if (!S.found) {
+      coreGlint.material.opacity = 0.3 + 0.7 * Math.pow(Math.max(0, Math.sin(now / 260)), 6);
+      coreBeam.material.opacity = Math.min(1, photo.reveal) * (0.32 + 0.1 * Math.sin(now / 300));
+    } else coreBeam.material.opacity = Math.max(0, coreBeam.material.opacity - rdt);
+    if (photo.reveal < 1) photo.reveal = Math.min(1, photo.reveal + rdt / 0.8);
+    G.waitK = Math.max(0, G.waitK - rdt * T.waitEase);
+    const el = (performance.now() - S.t0) / 1000;
+    if (!S.found && S.hintLv < 9 && el > S.tMatch + H.afterMatch) {
+      S.hintLv = 9;
+      S.hints++;
+      void miraLine('長いほうの耳の影の、いちばん先よ。', 70);
+    }
+    return;
+  }
+  const st = p3State;
+  const waiting = (keys.has('q') || IN.waitHeld) && canWait() && B.ground;
+  S.waiting = waiting;
+  G.waitK += ((waiting ? 1 : 0) - G.waitK) * Math.min(1, rdt * T.waitEase);
+  if (st.snap) {
+    // let go at the right moment: settle exactly on it
+    const k = Math.min(1, (now - st.snap.t0) / T.snapMs), e = k * k * (3 - 2 * k);
+    setSun(st.snap.from + st.snap.d * e);
+    if (k >= 1) {
+      st.snap = null;
+      setSun(TAU3);
+      onShadowMatch();
+    }
+  } else if (waiting) {
+    if (!S.waited) {
+      S.waited = true;
+      hideHint();
+      D.tWait.classList.remove('pulse');
+      noiseBurst(500, 0.05, 0.5);
+    }
+    st.waitV = Math.min(T.waitMax, st.waitV + rdt * T.waitAccel);
+    const d0 = tauToMoment(), ad = Math.abs(d0);
+    let v = st.waitV * (sunState.tau > 0.8 ? T.nightBoost : 1);
+    if (ad < T.slowZone) v *= 0.3 + (0.7 * ad) / T.slowZone; // time slows as the shadow nears the memory
+    setSun(sunState.tau + v * rdt);
+    const d1 = tauToMoment();
+    if (Math.abs(d1) < T.cueZone && !st.passCue) {
+      st.passCue = true;
+      tone(1180, 'sine', 0.05, 0.35);
+      setTimeout(() => tone(1570, 'sine', 0.04, 0.4), 120);
+      toast('記憶と同じ影だ！　手をはなして', 'good', 1600);
+    }
+    if (Math.abs(d1) > T.slowZone) st.passCue = false;
+    st.waitTick -= rdt;
+    if (st.waitTick <= 0) {
+      st.waitTick = 0.24;
+      tone(260 + Math.max(0, sunEl()) * 9, 'sine', 0.014, 0.07);
+    }
+  } else {
+    if (st.waitV > 0 && Math.abs(tauToMoment()) < T.cueZone) st.snap = { from: sunState.tau, d: tauToMoment(), t0: now };
+    st.waitV = 0;
+  }
+  const ad = Math.abs(tauToMoment());
+  let c = 0.35 + 0.62 * (1 - smooth(0, 0.11, ad));
+  if (photo.pulse > 0) {
+    photo.pulse -= rdt;
+    c = Math.max(c, 0.85);
+  }
+  photo.clarity += (c - photo.clarity) * Math.min(1, rdt * 4);
+  if (S.phase !== 'play') return;
+  const el = (performance.now() - S.t0) / 1000;
+  if (!S.waited && !S.wHint && el > H.waitHint) {
+    S.wHint = true;
+    showHint(touch.mode ? '太陽が動けば、影も動く。「待つ」を長押しして、時間を進めよう' : '太陽が動けば、影も動く。<kbd>Q</kbd> 長押しで、時間を進めよう');
+  }
+  if (S.hintLv < 1 && el > H.pulse) {
+    S.hintLv = 1;
+    S.hints++;
+    photo.pulse = H.pulseSecs;
+    void miraLine('記憶の写真が、いちばんはっきりするとき。それが、あのときよ。', 70);
+  }
+  if (S.hintLv < 2 && el > H.shadowTurns) {
+    S.hintLv = 2;
+    S.hints++;
+    void miraLine('影は、太陽の反対側にのびるの。太陽が回れば、影も回る。', 70);
+  }
+  if (S.hintLv < 3 && el > H.lamp) {
+    S.hintLv = 3;
+    S.hints++;
+    aimLamp(P3);
+    void miraLine('ライトを見て。そこよ。', 70);
+  }
+}
+
+export const p3: Puzzle = {
+  id: 3,
+  part: () => ({ m: core, gl: coreGl, home: P3, name: 'ナビコア', hit: 6, near: 14 }),
+  start,
+  update,
+  talk() {
+    void miraLine(S.found ? '早く、ボルト。' : S.matched ? '長いほうの耳の影の、いちばん先よ。' : 'あのとき、影は地球を指してた。太陽が動くのを待ってみて。', 70);
+  },
+  goal: () =>
+    S.matched ? { t: 'ナビコアを掘り出す', p: '影の先の、光っている場所を掘ろう' } : { t: 'ミラの記憶の影を探す', p: S.waited ? '影が地球を指したら、手をはなそう' : 'うさぎ岩の影が、記憶と同じになるのはいつ？' },
+  reward: {
+    lines: ['ナビコア……これで、帰り道がわかる。', 'ねえ、ボルト。地球に帰ったら、最初に何を見たい？', 'わたしはね……あなたと見る、朝日がいい。'],
+    speed: 62,
+    title: '帰り道が分かった',
+    up: 'ミラの言葉　文 → 会話　／　ナビゲーションが直った',
+    next: '続ける',
+  },
+  onFound() {
+    coreGlint.material.opacity = 0;
+    showWaitUI(false);
+  },
+  foundLine: ['それ！　ナビコア！', 70],
+  reset() {
+    p3State.snap = null;
+    p3State.waitV = 0;
+    G.waitK = 0;
+    IN.waitHeld = false;
+    homeCore();
+    coreGl.material.opacity = 0;
+    coreGlint.material.opacity = 0;
+    coreBeam.material.opacity = 0;
+    showWaitUI(false);
+    D.clock.hidden = true;
+  },
+  restore(data: SaveData) {
+    setSun(data.tau || 0);
+    setShadowReach(true);
+    G.mlv = 2;
+    D.clock.hidden = S.done;
+    showWaitUI(!S.done && !S.matched && !S.found && !S.carry);
+    captureShadowMemory();
+    D.pTitle.textContent = 'ミラの記憶 #3';
+    if (S.matched) {
+      photo.reveal = 1;
+      D.photo.classList.add('done');
+    }
+  },
+};
