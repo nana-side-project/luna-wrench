@@ -1,7 +1,7 @@
 // Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
 // in the air (a jump) it arrives straight from the antenna at the bottom of the northern rille.
 import { HINTS, P2 } from '../config/tuning';
-import { RM } from '../core/env';
+import { hintEl } from '../game/hints';
 import { lerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
 import { sigBeep, tone } from '../audio/sfx';
@@ -11,7 +11,7 @@ import { heightAt } from '../world/terrain';
 import { aimLamp } from '../world/lamp';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
-import { G, S, sig } from '../game/state';
+import { G, S, reduced, sig } from '../game/state';
 import type { Puzzle } from '../game/puzzle';
 import { touch } from '../input/controls';
 import { D } from '../ui/dom';
@@ -37,7 +37,7 @@ function update(rdt: number, now: number): void {
   camera.getWorldDirection(tmpDir);
   const face = azOf(tmpDir.x, tmpDir.z);
   let rel = ((azOf(src.x - B.pos.x, src.z - B.pos.z) - face + 540) % 360) - 180;
-  if (!clear && !RM) rel += Math.sin(now / 110) * 6 + (Math.random() - 0.5) * 9;
+  if (!clear && !reduced()) rel += Math.sin(now / 110) * 6 + (Math.random() - 0.5) * 9;
   sig.clear = clear;
   sig.rel = rel;
   if (S.phase !== 'play') return;
@@ -58,18 +58,19 @@ function update(rdt: number, now: number): void {
   }
   sig.flash = Math.max(0, sig.flash - rdt * 3);
   const el = (performance.now() - S.t0) / 1000;
+  const hel = hintEl(el); // 「ヒントの早さ」: ふつう = el unchanged
   if (!S.heard) {
-    if (S.hintLv < 1 && el > H.echo) {
+    if (S.hintLv < 1 && hel > H.echo) {
       S.hintLv = 1;
       S.hints++;
       void miraLine('……オト……ハネカエッテル……');
     }
-    if (S.hintLv < 2 && el > H.high) {
+    if (S.hintLv < 2 && hel > H.high) {
       S.hintLv = 2;
       S.hints++;
       void miraLine('……タカク……キイテ……');
     }
-    if (S.hintLv < 3 && el > H.jumpHint) {
+    if (S.hintLv < 3 && hel > H.jumpHint) {
       S.hintLv = 3;
       S.hints++;
       showHint(touch.mode ? '「ジャンプ」で跳んでいるあいだだけ、信号がまっすぐ届く' : '<kbd>SPACE</kbd>で跳んでいるあいだだけ、信号がまっすぐ届く');
@@ -79,12 +80,12 @@ function update(rdt: number, now: number): void {
       void miraLine('……ココ……チガウ……ハネカエリ……');
     }
   } else {
-    if (S.hintLv < 4 && el > H.north) {
+    if (S.hintLv < 4 && hel > H.north) {
       S.hintLv = 4;
       S.hints++;
       void miraLine('……キタ……ノ……ミゾ……');
     }
-    if (S.hintLv < 5 && el > H.lamp) {
+    if (S.hintLv < 5 && hel > H.lamp) {
       S.hintLv = 5;
       S.hints++;
       aimLamp(T2);
@@ -117,6 +118,8 @@ function start(): void {
 
 export const p2: Puzzle = {
   id: 2,
+  key: 'c1-signal',
+  title: '2問目（信号音）',
   part: () => ({ m: ant, gl: antGl, home: T2, name: '通信アンテナ', hit: 5.5, near: 14 }),
   start,
   update,

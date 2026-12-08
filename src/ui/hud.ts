@@ -1,12 +1,12 @@
-// The thin in-world HUD: status box, mission goal, toasts, hints, cues, the action prompt with its hold ring,
-// the compass strip and the clock pill.
-import { HOLD, TOAST } from '../config/tuning';
+// The thin in-world HUD: status box, mission goal (with chapter 2's 「？ ミラに聞く」 button), toasts, hints, cues, the
+// action prompt with its hold ring, the action/jump button labels, the compass strip and the clock pill.
+import { HOLD, HOLD_CH2, TOAST } from '../config/tuning';
 import { azOf } from '../world/layout';
 import { inShadow } from '../world/terrain';
 import { lunarClock, sunEl, sunState } from '../world/sky';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
-import { S, type HoldKind, type Interaction } from '../game/state';
+import { S, reduced, type HoldKind, type Interaction } from '../game/state';
 import { touch } from '../input/controls';
 import { D } from './dom';
 
@@ -65,9 +65,116 @@ export function renderGoal(): void {
   D.goalP.textContent = p;
 }
 
+/** One soft glow on an element (the goal panel when its owner changes, the ask button on a nudge). */
+export function glowOnce(el: HTMLElement): void {
+  el.classList.remove('ch2-glow', 'ch2-glow-still');
+  void el.offsetWidth;
+  const cls = reduced() ? 'ch2-glow-still' : 'ch2-glow';
+  el.classList.add(cls);
+  window.setTimeout(() => el.classList.remove(cls), 1400);
+}
+export const glowGoal = (): void => glowOnce(D.goal);
+
+/* ---------- 「？ ミラに聞く」 (chapter 2 on; hidden in chapter 1 and during cinematics) ---------- */
+/** shown: set each frame by the game (chapter >= 2, the ask ability, in play, no cinematic, not paused). */
+export function showAsk(shown: boolean): void {
+  if (D.ask.hidden === shown) D.ask.hidden = !shown;
+}
+export const glowAsk = (): void => glowOnce(D.ask);
+
+/* ---------- action labels (chapter2.md 1, promise 9) ---------- */
+
+/**
+ * Verbs of the action button from chapter 2 on. Holds read 「長押しで　拾う」, taps the bare verb (「向ける」), and
+ * nothing to do reads 「…」 (chapter 1's own labels 「長押しで取付」「長押しで掘る」「ミラの声」 are unchanged).
+ */
+export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk';
+const VERBS: Record<ActVerb, string> = {
+  pickup: '拾う',
+  stand: '立てる',
+  put: '置く',
+  trace: 'たどる',
+  receive: '受け取る',
+  dig: '掘る',
+  install: '取り付ける',
+  aim: '向ける',
+  nod: 'うなずく',
+  wave: '手をふる',
+  talk: 'ミラの声',
+};
+const HOLD_VERBS: Partial<Record<ActVerb, number>> = {
+  pickup: HOLD_CH2.pickup,
+  trace: HOLD_CH2.pickup,
+  receive: HOLD_CH2.pickup,
+  dig: HOLD_CH2.pickup,
+  stand: HOLD_CH2.place,
+  put: HOLD_CH2.place,
+  install: HOLD_CH2.place,
+};
+/** What the action button offers now (set by the chapter-2 interactions; null = chapter 1's own labels). */
+export interface ActionLabel {
+  verb: ActVerb | null; // null: nothing applies here (「…」)
+  /** the object, for the prompt (「長押しで　中継器を立てる」) */
+  what?: string;
+  /** 0..1 progress of a hold in progress (shows the ring) */
+  holdP?: number;
+}
+/**
+ * cur: set by the chapter's interactions (null = nothing of theirs applies); dflt: the framework's own offer, set by
+ * the game each frame (from chapter 2 on, 「ミラの声」 by the rocket, which asks Mira).
+ */
+export const action = { cur: null as ActionLabel | null, dflt: null as ActionLabel | null };
+/** The framework's 「ミラの声」 label (7.1: by the rocket the action button asks Mira, as in chapter 1). */
+export const TALK: ActionLabel = { verb: 'talk' };
+/** The label in effect: the chapter's when it offers a verb, else the framework's default, else the chapter's 「…」. */
+export const actionNow = (): ActionLabel | null => (action.cur && action.cur.verb ? action.cur : action.dflt ?? action.cur);
+/** Seconds a verb is held for (0 = a tap). */
+export const holdSecs = (v: ActVerb): number => HOLD_VERBS[v] ?? 0;
+/** The action button's text for a label: 「長押しで　拾う」, 「向ける」 or 「…」. */
+export function actText(l: ActionLabel | null): string {
+  if (!l || !l.verb) return '…';
+  return holdSecs(l.verb) > 0 ? `長押しで　${VERBS[l.verb]}` : VERBS[l.verb];
+}
+/** Set (or clear with null) what the action button and the prompt offer. */
+export function setAction(l: ActionLabel | null): void {
+  action.cur = l;
+}
+
+const jump = { base: '' };
+/** Relabel the jump button (「スラスター」 in the air, with `pips` charge dots); null goes back to 「ジャンプ」. */
+export function setJumpLabel(text: string | null, pips = 0): void {
+  if (!jump.base) jump.base = D.tJump.textContent || '';
+  const t = text ?? jump.base;
+  if (D.tJump.textContent !== t) D.tJump.textContent = t;
+  const p = pips > 0 ? '●'.repeat(pips) : '';
+  if ((D.tJump.dataset.pips || '') !== p) {
+    if (p) D.tJump.dataset.pips = p;
+    else delete D.tJump.dataset.pips;
+  }
+}
+
 /* ---------- action prompt + hold ring ---------- */
 export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | null, holdT: number, partName: string): void {
   const pr = D.prompt, ring = D.ring;
+  const ov = actionNow();
+  if (ov) {
+    // chapter 2 on: the interactions say what Bolt can do here (centre bottom: 「長押しで　受け取る」, M1-10)
+    if (!ov.verb || S.phase !== 'play') {
+      pr.hidden = true;
+      return;
+    }
+    const K = touch.mode ? '' : '<kbd>E</kbd> ';
+    const v = ov.verb === 'talk' ? 'ミラの声を聞く' : VERBS[ov.verb], obj = ov.what ? ov.what + 'を' : '';
+    const txt = holdSecs(ov.verb) > 0 ? `${K}長押しで　${obj}${v}` : `${K}${obj}${v}`;
+    if (D.promptT.dataset.t !== txt) {
+      D.promptT.innerHTML = txt;
+      D.promptT.dataset.t = txt;
+    }
+    pr.hidden = false;
+    ring.hidden = ov.holdP == null;
+    if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
+    return;
+  }
   if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind)) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;

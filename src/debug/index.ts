@@ -1,3 +1,5 @@
 // Debug entry imported once by main.ts. Each package adds one side-effect import line here for its hook module
 // (a module that calls addHooks()), so main.ts does not need to change when hooks are added.
 export {};
+import './ui-hooks'; // WP-B1: hintSpeed, devChapter, menu, ask, hints, saveDoc
+import './world-hooks'; // WP-A1: tpLocal, map, local, temp, light, los, bake

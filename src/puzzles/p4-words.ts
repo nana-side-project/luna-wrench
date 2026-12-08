@@ -12,6 +12,7 @@ import { emit, sparks } from '../fx/particles';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
+import { hintAfter, hintEl } from '../game/hints';
 import type { Puzzle, SaveData } from '../game/puzzle';
 import { D } from '../ui/dom';
 import { setWords } from '../ui/cards';
@@ -135,23 +136,23 @@ function update(rdt: number, now: number): void {
       showHint('ミラの言葉と、いまいる場所を見くらべよう。全部そろう場所はどこ？');
       hideHintLater('見くらべ', H.compareMs);
     }
-    if (S.hintLv < 2 && el > H.cold) {
+    if (S.hintLv < 2 && hintEl(el) > H.cold) {
       S.hintLv = 2;
       S.hints++;
       void miraLine('寒いのは、日の当たらない影の中。足元がきらきらしてるはずよ。', 60);
     }
-    if (S.hintLv < 3 && el > H.wall) {
+    if (S.hintLv < 3 && hintEl(el) > H.wall) {
       S.hintLv = 3;
       S.hints++;
       void miraLine('地球が見えない……地球の方に、大きな壁があったのかも。', 60);
     }
-    if (S.hintLv < 4 && el > H.lamp) {
+    if (S.hintLv < 4 && hintEl(el) > H.lamp) {
       S.hintLv = 4;
       S.hints++;
       aimLamp(P4);
       void miraLine('ライトを見て。そこよ。', 60);
     }
-  } else if (S.hintLv < 9 && el > S.tMatch + H.afterMatch) {
+  } else if (S.hintLv < 9 && hintAfter(el, S.tMatch, H.afterMatch)) {
     S.hintLv = 9;
     S.hints++;
     void miraLine('カチ、カチって鳴ってるところ。火花が見えるでしょ？', 60);
@@ -160,6 +161,8 @@ function update(rdt: number, now: number): void {
 
 export const p4: Puzzle = {
   id: 4,
+  key: 'c1-words',
+  title: '4問目（言葉）',
   part: () => ({ m: ign, gl: ignGl, home: P4, name: 'イグナイター', hit: 5.5, near: 12 }),
   start,
   update,

@@ -12,10 +12,20 @@ import { sky } from '../world/sky';
 import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
 import { ghost } from '../ui/cards';
-import { G, OP } from '../game/state';
+import { G, OP, SETTINGS } from '../game/state';
 import { cam } from './state';
 
 export { cam };
+
+/**
+ * 「画面を回す速さ」: scale this frame's automatic camera turn (auto-follow, arrow keys) by the setting. yaw0 is
+ * cam.yaw before the controller ran. At the default speed (1) nothing changes. Drag-look is scaled in input.ts.
+ */
+export function applyTurnSpeed(yaw0: number): void {
+  const k = SETTINGS.camSpeed;
+  if (k === 1) return;
+  cam.yaw = yaw0 + (cam.yaw - yaw0) * k;
+}
 
 const tmpV = V(0, 0, 0), tmpV2 = V(0, 0, 0);
 

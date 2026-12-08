@@ -276,3 +276,92 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 
 /* cold screen with a save: 「つづきから」 and 「はじめから」 side by side */
 .cold-choices{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+/* ---------- chapter 2 framework (WP-B1): pause menu, 「？ ミラに聞く」, widget slot, checklist, skip, cards ----------
+   New elements use ch2- class names. Feedback colours are only #7EF3FF (reaches / right / near) and #FFB35C. */
+/* the BOLT-7 status opens the pause menu (not during the opening, whose taps open Bolt's eyes) */
+.status{pointer-events:auto;cursor:pointer}
+#stage.op .status{pointer-events:none}
+.status:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.status .id .ch2-pause-ico{display:none}
+#stage.ch2-on .status .id .ch2-pause-ico{display:inline;font-family:var(--f-mono);letter-spacing:.05em;border:1px solid var(--line-2);padding:0 5px;line-height:1.4}
+/* 「？ ミラに聞く」 in the goal panel (44 px high on touch screens) */
+.ch2-ask{display:block;width:100%;margin-top:8px;min-height:34px;padding:4px 10px;pointer-events:auto;cursor:pointer;background:rgba(126,243,255,.08);border:1px solid rgba(126,243,255,.45);color:#7EF3FF;font-size:13px;letter-spacing:.06em}
+#stage.touchui .ch2-ask{min-height:44px}
+.ch2-ask:hover{background:rgba(126,243,255,.16)}
+/* glows once (the goal panel when its owner changes or on resume; the ask button with the idle nudge) */
+.ch2-glow{animation:ch2glow 1.4s ease-out 1}
+@keyframes ch2glow{0%{border-color:rgba(126,243,255,.2)}25%{border-color:#7EF3FF;background-color:rgba(126,243,255,.24)}100%{}}
+.ch2-glow-still{border-color:#7EF3FF!important}
+/* the widget slot: top centre under the compass (where chapter 1's signal arc sits), one widget, owner icon left */
+.ch2-widget{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;min-height:36px;max-width:min(260px,calc(100vw - 32px));padding:4px 12px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(9,12,19,.72) 16%,rgba(9,12,19,.72) 84%,transparent)}
+.ch2-widget-icon{flex:none;min-width:18px;font-size:13px;color:var(--muted);text-align:center}
+.ch2-widget-body{min-width:0}
+@media (max-width:640px){.ch2-widget{top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px)}}
+/* the checklist card (やることカード): chapter 1's 「ミラの言葉」 card's place and look */
+.ch2-check{cursor:default}
+.ch2-check .ch2-check-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;font-family:var(--f-body);color:var(--ink);font-size:13px}
+.ch2-check .ch2-check-row{display:grid;grid-template-columns:13px minmax(0,1fr);column-gap:9px;align-items:center;min-height:30px;padding:2px 0;opacity:1;pointer-events:auto;cursor:pointer}
+.ch2-check .ch2-check-row i{width:11px;height:11px;border:1.5px solid rgba(236,232,223,.55);border-radius:50%;box-sizing:border-box}
+.ch2-check .ch2-check-row b{font-weight:700;line-height:1.3}
+.ch2-check .ch2-check-row span{grid-column:2;font-size:11px;color:var(--muted);line-height:1.3}
+.ch2-check .ch2-check-row.done{color:var(--muted)}
+.ch2-check .ch2-check-row.done b,.ch2-check .ch2-check-row.done span{text-decoration:line-through}
+.ch2-check .ch2-check-row.done i{background:#7EF3FF;border-color:#7EF3FF;box-shadow:0 0 6px #7EF3FF}
+.ch2-check .ch2-check-row:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
+.ch2-check.ch2-folded .ch2-check-list{display:none}
+.ch2-check-fold{margin-top:4px;font-family:var(--f-mono);font-size:13px;letter-spacing:.08em;color:var(--ink)}
+@media (max-height:500px){.ch2-check .ch2-check-row span{display:none}.ch2-check .ch2-check-row{min-height:26px}}
+/* touch screens: rows are 44 px tap targets, or as tall as fits above the joystick (ui/checklist.ts sets the height) */
+#stage.touchui .ch2-check .ch2-check-row{min-height:var(--ch2-row-h,44px)}
+/* phones: one of the photo and the checklist shows; the other is this 44 px tab */
+.ch2-tab{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 96px);min-height:44px;min-width:76px;padding:0 14px;pointer-events:auto;cursor:pointer;
+  background:var(--panel);border:1px solid rgba(126,243,255,.35);color:var(--ink);font-size:13px;letter-spacing:.06em}
+/* the pause menu: centred, clear of the joystick and the buttons on touch screens */
+.ch2-menu{position:absolute;inset:0;z-index:25;display:grid;place-items:center;padding:12px 16px;background:rgba(2,3,8,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ch2-menu-panel{width:min(440px,calc(100vw - 32px));max-height:calc(100% - 8px);overflow-y:auto;display:grid;gap:10px;padding:14px 18px;background:var(--solid);border:1px solid var(--line-2)}
+#stage.touchui .ch2-menu-panel{width:min(440px,calc(100vw - 368px));min-width:260px;padding:10px 12px;gap:8px}
+.ch2-menu-head{display:flex;align-items:baseline;gap:10px}
+.ch2-menu-head b{font-size:16px}
+.ch2-menu-tag{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;color:var(--bolt)}
+.ch2-menu-rows{display:grid;gap:6px}
+.ch2-mrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;font-size:13px}
+.ch2-seg{display:inline-flex;border:1px solid var(--line-2)}
+.ch2-seg button,.ch2-mbtn{min-height:36px;padding:0 10px;background:transparent;border:0;color:var(--muted);font-size:12.5px;cursor:pointer}
+.ch2-seg button+button{border-left:1px solid var(--line-2)}
+.ch2-seg button.on{background:rgba(126,243,255,.14);color:var(--ink);box-shadow:inset 0 -2px 0 #7EF3FF}
+.ch2-mbtn{border:1px solid var(--line-2);color:var(--ink)}
+.ch2-menu-rec{display:grid;gap:10px}
+.ch2-menu-rec .stats{grid-template-columns:auto auto;font-size:13px}
+.ch2-menu-rec .stats dd{font-size:14px}
+.ch2-nosave{margin:0;font-size:11.5px;color:var(--muted)}
+.ch2-menu-close{justify-self:center;min-height:44px}
+/* hold 1 s to skip a cinematic (top right, under the goal panel) */
+.ch2-skip{position:absolute;z-index:18;right:max(16px,env(safe-area-inset-right,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 132px);display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);color:var(--ink);font-size:12px;cursor:pointer;touch-action:none}
+.ch2-skip-ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(#7EF3FF var(--p,0%),rgba(255,255,255,.15) 0)}
+/* new ability (cyan frame, 3 s), chapter title (the opening title's font, smaller, 4 s), banner (3 s) */
+.ch2-ability,.ch2-chtitle{position:absolute;inset:0;z-index:16;display:grid;place-content:center;justify-items:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .45s ease}
+.ch2-ability.show,.ch2-chtitle.show,.ch2-banner.show{opacity:1}
+.ch2-ability-in{display:grid;gap:6px;padding:16px 28px;background:rgba(9,12,19,.88);border:1.5px solid #7EF3FF;box-shadow:0 0 28px rgba(126,243,255,.3)}
+.ch2-ability b{font-size:22px;letter-spacing:.12em;color:var(--ink)}
+.ch2-ability span{font-size:14px;color:#cbc7be}
+.ch2-chtitle p{margin:0;font-weight:700;letter-spacing:.3em;color:var(--ink);font-size:clamp(13px,1.6vw,16px)}
+.ch2-chtitle h2{margin:6px 0 0;font-family:var(--f-display);font-weight:400;font-size:clamp(30px,5.4vw,64px);line-height:1;color:var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.4),0 0 30px rgba(90,184,255,.25)}
+.ch2-banner{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 64px);transform:translateX(-50%);z-index:16;padding:6px 16px;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;
+  font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;color:var(--ink);background:rgba(9,12,19,.7);pointer-events:none;opacity:0;transition:opacity .45s ease}
+.ch2-still{transition:none!important}
+/* resume greeting: dark to bright in 1 s */
+.ch2-fade{position:absolute;inset:0;z-index:18;background:#000;pointer-events:none}
+/* Yui's lines (flashbacks): warm white with a thin amber underline */
+.sub.ch2-yui{color:#FFE7C2;text-shadow:0 0 12px rgba(255,231,194,.35);text-decoration:underline;text-decoration-color:rgba(255,179,92,.65);text-decoration-thickness:1px;text-underline-offset:7px}
+/* the jump button in the air: 「スラスター」 with its charge pips */
+.tb[data-pips]::after{content:attr(data-pips);display:block;margin-top:1px;font-size:8px;line-height:1;letter-spacing:2px;color:#7EF3FF}
+/* cold screen with a save: 「つづきから」 big, 「はじめから」 small (with one confirmation) */
+.cold .ch2-small{padding:7px 14px;font-size:12px;font-weight:400;align-self:center}
+.ch2-confirm{display:grid;gap:12px;justify-items:center}
+.ch2-confirm p{color:var(--ink);font-size:14px}
+/* 動きを減らす (menu): the reduced paths at runtime, like the OS setting */
+#stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
+#stage.ch2-rm .hud,#stage.ch2-rm #lids i,#stage.ch2-rm #gl,#stage.ch2-rm .title,#stage.ch2-rm .photo{transition:none}

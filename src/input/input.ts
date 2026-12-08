@@ -1,14 +1,39 @@
 // Input: keyboard, pointer drag to look, wheel zoom, the touch joystick and buttons, touch mode, and the
-// portrait rotate notice (which pauses the game and the hint timers).
+// portrait rotate notice (which pauses the game and the hint timers). From chapter 2's framework: Esc or a tap on
+// the BOLT-7 status opens the pause menu, H asks Mira (chapter 2 on), Enter held skips a cinematic that allows it,
+// the drag-look speed follows 「画面を回す速さ」, and every input resets the idle-nudge timer.
 import { CAMERA, MOVE } from '../config/tuning';
 import { audio, audioInit, toggleMute } from '../audio/sfx';
 import { cam } from '../camera/state';
-import { OP, S } from '../game/state';
+import { OP, S, SETTINGS, setPaused } from '../game/state';
 import { actDown, actUp } from '../game/interact';
+import { ask, noteInput } from '../game/hints';
+import { inLaterChapter } from '../game/chapters';
+import { skipHold } from '../story/sequencer';
 import { D } from '../ui/dom';
+import { action, actionNow } from '../ui/hud';
+import { closeMenu, menuOpen, openMenu } from '../ui/menu';
 import { rwSkipOK, showRotate } from '../ui/overlays';
 import { rwState } from '../ui/text';
-import { IN, joy, keys, touch } from './controls';
+import { IN, actHooks, joy, keys, touch } from './controls';
+
+/**
+ * The action press: the chapter's interactions first (chapter 2 on), then the framework's 「ミラの声」 by the rocket
+ * (asks Mira, 7.1), then chapter 1's.
+ */
+function actPress(): void {
+  if (actHooks.down()) return;
+  const a = actionNow();
+  if (a && a === action.dflt && a.verb === 'talk') {
+    ask();
+    return;
+  }
+  actDown();
+}
+function actRelease(): void {
+  actHooks.up();
+  actUp();
+}
 
 const MOVE_KEYS = [' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 
@@ -52,16 +77,32 @@ export function checkRotate(): void {
   showRotate(on);
   if (on && !IN.rotPaused) {
     IN.rotPaused = performance.now();
-    keys.clear();
-    actUp();
-    IN.waitHeld = false;
-    joy.id = null;
-    joy.x = joy.y = 0;
-    D.joyK.style.transform = '';
+    setPaused('rotate', true);
+    releaseHeld();
   } else if (!on && IN.rotPaused) {
-    S.t0 += performance.now() - IN.rotPaused;
     IN.rotPaused = 0;
+    setPaused('rotate', false); // shifts S.t0 by the paused time, as before
   }
+}
+
+/** Let go of everything held (the rotate notice or the pause menu took over). */
+export function releaseHeld(): void {
+  keys.clear();
+  actRelease();
+  IN.waitHeld = false;
+  skipHold.key = skipHold.pointer = false;
+  joy.id = null;
+  joy.x = joy.y = 0;
+  D.joyK.style.transform = '';
+}
+
+/**
+ * The pause menu may open now: not on the cold screen, the end card or under the rotate notice, and not during
+ * chapter 1's test fire (its waits are plain timers that would run on behind the menu; chapter 2's cinematics hold).
+ */
+export function menuAllowed(): boolean {
+  if (S.phase === 'cine' && !inLaterChapter()) return false;
+  return S.phase !== 'cold' && S.phase !== 'end' && !IN.rotPaused && D.cold.hidden;
 }
 
 export function initInput(): void {
@@ -70,9 +111,37 @@ export function initInput(): void {
     toggleMute();
     renderMute();
   });
+  // the BOLT-7 status opens the pause menu (not during the opening: its taps open Bolt's eyes)
+  const statusOpen = (e: Event): void => {
+    if (S.phase === 'op' || !menuAllowed()) return;
+    e.preventDefault();
+    openMenu();
+  };
+  D.status.addEventListener('click', statusOpen);
+  D.status.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') statusOpen(e);
+  });
+  D.ask.addEventListener('click', () => {
+    noteInput();
+    ask();
+  });
 
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    noteInput();
+    if (menuOpen()) {
+      if (k === 'escape' && !e.repeat) {
+        e.preventDefault();
+        closeMenu();
+      }
+      return; // the menu's own buttons take Enter / Space / Tab
+    }
+    if (k === 'escape' && !e.repeat && S.phase !== 'play' && menuAllowed()) {
+      e.preventDefault();
+      openMenu();
+      return;
+    }
+    if (k === 'enter' && S.phase === 'cine') skipHold.key = true;
     if (S.phase === 'op') {
       if (MOVE_KEYS.includes(k)) e.preventDefault();
       if ((k === 'e' || k === 'enter' || k === ' ') && !e.repeat) OP.press = true;
@@ -97,17 +166,24 @@ export function initInput(): void {
     if (k === 'e') {
       if (!e.repeat) {
         IN.eHeld = true;
-        actDown();
+        actPress();
       }
       return;
     }
+    if (k === 'h' && !e.repeat && inLaterChapter()) {
+      ask();
+      return;
+    }
+    if (k === 'enter') skipHold.key = true;
     if (k === 'f' && !e.repeat) {
       cam.fp = !cam.fp;
       if (cam.fp) cam.fpPitch = 0.06;
       return;
     }
     if (k === 'escape') {
-      D.photo.classList.remove('big');
+      // a big photo shrinks first; otherwise Esc pauses
+      if (D.photo.classList.contains('big')) D.photo.classList.remove('big');
+      else if (!e.repeat && menuAllowed()) openMenu();
       return;
     }
     if (k === ' ' && !e.repeat) IN.jumpBuf = MOVE.jumpBuffer;
@@ -116,13 +192,16 @@ export function initInput(): void {
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
     keys.delete(k);
-    if (k === 'e') actUp();
+    if (k === 'e') actRelease();
+    if (k === 'enter') skipHold.key = false;
   });
   window.addEventListener('blur', () => {
     keys.clear();
-    actUp();
+    actRelease();
     IN.waitHeld = false;
+    skipHold.key = false;
   });
+  window.addEventListener('pointerdown', () => noteInput(), { capture: true, passive: true });
 
   // drag to look
   let drag: { id: number; x: number; y: number } | null = null;
@@ -142,10 +221,14 @@ export function initInput(): void {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX;
     drag.y = e.clientY;
-    if (dx || dy) IN.camManualT = performance.now();
-    cam.yaw -= dx * CAMERA.dragYaw;
-    if (cam.fp) cam.fpPitch = Math.max(CAMERA.fpPitchMin, Math.min(CAMERA.fpPitchMax, cam.fpPitch - dy * CAMERA.dragPitch));
-    else cam.pitch = Math.max(CAMERA.pitchMin, Math.min(CAMERA.pitchMax, cam.pitch + dy * CAMERA.dragPitch));
+    if (dx || dy) {
+      IN.camManualT = performance.now();
+      noteInput();
+    }
+    const sp = SETTINGS.camSpeed; // 「画面を回す速さ」 (1 = chapter 1's speed)
+    cam.yaw -= dx * CAMERA.dragYaw * sp;
+    if (cam.fp) cam.fpPitch = Math.max(CAMERA.fpPitchMin, Math.min(CAMERA.fpPitchMax, cam.fpPitch - dy * CAMERA.dragPitch * sp));
+    else cam.pitch = Math.max(CAMERA.pitchMin, Math.min(CAMERA.pitchMax, cam.pitch + dy * CAMERA.dragPitch * sp));
   });
   const endDrag = (e: PointerEvent): void => {
     if (drag && drag.id === e.pointerId) drag = null;
@@ -177,6 +260,7 @@ export function initInput(): void {
     }
     joy.x = dx;
     joy.y = -dy;
+    noteInput();
     joyK.style.transform = `translate(${dx * 36}px,${dy * 36}px)`;
   };
   joyEl.addEventListener('pointerdown', (e) => {
@@ -228,13 +312,13 @@ export function initInput(): void {
     }
     IN.actHeld = true;
     IN.eHeld = true;
-    actDown();
+    actPress();
   });
   (['pointerup', 'pointercancel', 'pointerleave'] as const).forEach((n) =>
     D.tAct.addEventListener(n, () => {
       if (IN.actHeld) {
         IN.actHeld = false;
-        actUp();
+        actRelease();
       }
     }),
   );

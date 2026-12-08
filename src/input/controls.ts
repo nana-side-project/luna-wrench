@@ -26,3 +26,12 @@ export const IN = {
 
 /** Touch controls are in use (first touch, or a coarse pointer). */
 export const touch = { mode: false };
+
+/**
+ * Chapter 2 on: the action button and E go to the chapter's interactions first (game/interact.ts keeps chapter 1's
+ * talk/dig/install). down() returns true when it took the press.
+ */
+export const actHooks = {
+  down: (): boolean => false,
+  up: (): void => {},
+};

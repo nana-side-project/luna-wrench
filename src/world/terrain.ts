@@ -1,9 +1,16 @@
 // The ground: height field, permanent-shadow amount, surface colour, and the terrain mesh.
 // heightAt / shadowAmt / albedo are pure (no DOM, no scene) so logic and tests can use them freely.
+// heightAt = the prototype's ground (baseH + chapter-1 craters, rilles, ruins, rabbit mound), unchanged, looked up
+// through a 32 m grid of the chapter-1 shapes near the point, then the authored area features (src/areas/*) from a
+// 32 m spatial hash (docs/ARCHITECTURE.md "World, terrain, comms and light data").
 import * as THREE from 'three';
 import { fbm2, lerp, mulberry32, noise2, smooth } from '../core/math';
 import { r128Diffuse } from '../core/r128-shading';
-import { BASES, CRATERS, RABBIT, RILLES, SHADOWZ, type Rille } from './layout';
+import { AREAS } from '../areas';
+import { BASES, CRATERS, RABBIT, RILLES, SHADOWZ, type Crater, type Rille, type ShadowZone } from './layout';
+import { compileFeature } from './macro';
+import { CELL, SpatialHash } from './terrain/hash';
+import type { Feature } from './terrain/features';
 
 function baseH(x: number, z: number): number {
   let h = (fbm2(x * 0.018 + 11, z * 0.018, 4) - 0.5) * 3.0 + (fbm2(x * 0.09 + 3, z * 0.09, 3) - 0.5) * 0.5;
@@ -28,8 +35,102 @@ export function rilleDist(r: Rille, x: number, z: number): number {
 
 const BASE_H = BASES.map((b) => baseH(b.x, b.z));
 
-/** Ground height at (x, z). */
+/* ---------- chapter-1 shapes per 32 m cell (same order, same arithmetic: bit-identical to heightCh1Ref) ---------- */
+interface Ch1Cell {
+  bases: number[];
+  craters: Crater[];
+  zones: ShadowZone[];
+  rilles: Rille[];
+  rabbit: boolean;
+}
+const C1_MIN = -256, C1_N = 16; // cells cover x, z in [-256, 256): every chapter-1 shape lies within 230 m
+const C1_EMPTY: Ch1Cell = { bases: [], craters: [], zones: [], rilles: [], rabbit: false };
+const C1: Ch1Cell[] = [];
+{
+  // a shape with bounding circle (x, z, r) touches cell (i, j) if the circle reaches the cell's square
+  const touches = (i: number, j: number, x: number, z: number, r: number): boolean => {
+    const x0 = C1_MIN + i * CELL, z0 = C1_MIN + j * CELL;
+    const dx = x < x0 ? x0 - x : x > x0 + CELL ? x - x0 - CELL : 0, dz = z < z0 ? z0 - z : z > z0 + CELL ? z - z0 - CELL : 0;
+    return dx * dx + dz * dz <= r * r + 1e-6;
+  };
+  for (let i = 0; i < C1_N; i++)
+    for (let j = 0; j < C1_N; j++) {
+      const c: Ch1Cell = { bases: [], craters: [], zones: [], rilles: [], rabbit: false };
+      BASES.forEach((b, k) => touches(i, j, b.x, b.z, 13) && c.bases.push(k));
+      for (const k of CRATERS) if (touches(i, j, k.x, k.z, 2 * k.r)) c.craters.push(k);
+      for (const s of SHADOWZ) if (!s.crater && touches(i, j, s.x, s.z, s.r)) c.zones.push(s);
+      for (const r of RILLES) if (touches(i, j, r.x, r.z, 31)) c.rilles.push(r);
+      c.rabbit = touches(i, j, RABBIT.x, RABBIT.z, 16);
+      C1[i * C1_N + j] = c;
+    }
+}
+function ch1Cell(x: number, z: number): Ch1Cell {
+  const i = Math.floor((x - C1_MIN) / CELL), j = Math.floor((z - C1_MIN) / CELL);
+  return i >= 0 && j >= 0 && i < C1_N && j < C1_N ? C1[i * C1_N + j] : C1_EMPTY;
+}
+
+/** The prototype's ground height at (x, z), evaluated only with the chapter-1 shapes near the point. */
+export function heightCh1(x: number, z: number): number {
+  const cell = ch1Cell(x, z);
+  let h = baseH(x, z);
+  for (const i of cell.bases) {
+    const b = BASES[i], d = Math.hypot(x - b.x, z - b.z);
+    if (d < 13) h = lerp(h, BASE_H[i], smooth(13, 6, d));
+  }
+  for (const c of cell.craters) {
+    const dx = x - c.x, dz = z - c.z, dd = dx * dx + dz * dz;
+    if (dd > 4 * c.r * c.r) continue;
+    const t = Math.sqrt(dd) / c.r, bowl = t < 1 ? t * t - 1 : 0, rim = Math.exp(-Math.pow((t - 1) / 0.3, 2));
+    h += c.dep * (bowl + rim * 0.35);
+  }
+  for (const s of cell.zones) {
+    const d = Math.hypot(x - s.x, z - s.z);
+    if (d < s.r) h -= 0.9 * (1 - smooth(0, s.r, d));
+  }
+  for (const r of cell.rilles) {
+    if (Math.hypot(x - r.x, z - r.z) > 31) continue;
+    const tAx = Math.abs((x - r.x) * r.ax.x + (z - r.z) * r.ax.z);
+    const d = rilleDist(r, x, z);
+    if (d < 4.5) {
+      const q = d / 3.4;
+      h -= 2.1 * Math.max(0, 1 - q * q) * smooth(26, 19, tAx);
+    }
+  }
+  if (cell.rabbit) {
+    const d = Math.hypot(x - RABBIT.x, z - RABBIT.z);
+    if (d < 16) h += 2.4 * Math.exp(-Math.pow(d / 8, 2));
+  }
+  return h;
+}
+
+/* ---------- authored area features (32 m spatial hash) ---------- */
+const FEATURES: Feature[] = [];
+const FHASH = new SpatialHash<Feature>();
+/** Add terrain features (applied after every feature already added). Call before any terrain mesh is built. */
+export function addFeatures(list: readonly Feature[]): void {
+  for (const f of list) {
+    FEATURES.push(f);
+    for (const b of f.bounds) FHASH.insert(f, b.x, b.z, b.r);
+  }
+}
+addFeatures(AREAS.flatMap((a) => a.features.map(compileFeature)));
+/** A registered feature by id (e.g. 'south.crater'), for queries such as rim heights. */
+export function getFeature<T extends Feature = Feature>(id: string): T | undefined {
+  return FEATURES.find((f) => f.id === id) as T | undefined;
+}
+/** Feature hash stats (for the debug map and the docs). */
+export const featureStats = (): { features: number; cells: number; entries: number } => ({ features: FEATURES.length, cells: FHASH.size, entries: FHASH.entries });
+
+/** Ground height at (x, z): the prototype's ground plus every area feature whose footprint covers the point's cell. */
 export function heightAt(x: number, z: number): number {
+  let h = heightCh1(x, z);
+  const fs = FHASH.query(x, z);
+  for (let i = 0; i < fs.length; i++) h = fs[i].apply(x, z, h);
+  return h;
+}
+
+/** The prototype's heightAt exactly as ported (loops over every chapter-1 shape). Reference for tests. */
+export function heightCh1Ref(x: number, z: number): number {
   let h = baseH(x, z);
   BASES.forEach((b, i) => {
     const d = Math.hypot(x - b.x, z - b.z);

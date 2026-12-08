@@ -1,8 +1,9 @@
 // Bootstrap and frame loop. Builds the world, wires the UI, shows the cold screen (with 「つづきから」 when there is
 // a save), and runs the prototype's frame() in the same order. window.__lw exposes the prototype's debug hooks.
+// Chapter 2's framework is wired here too: save v2, the pause menu, the hint director, Mira's voice queue, the
+// widget slot, the checklist and the cinematic sequencer (each runs only where it applies; chapter 1 is unchanged).
 import './styles/main.css';
-import { RM } from './core/env';
-import { RENDER } from './config/tuning';
+import { ASK_NEAR_ROCKET, RENDER } from './config/tuning';
 import { audioInit } from './audio/sfx';
 import { camera, fadeFlash, initRenderer, resize, scene } from './render/renderer';
 import { RABBIT, RIDGE_C, SHADOWZ, T2, VIEW, WALL_C, Z4, P4 } from './world/layout';
@@ -14,17 +15,27 @@ import { updateFrost } from './fx/frost';
 import { B, animateBolt } from './actors/bolt';
 import { moveBolt } from './actors/controller';
 import { cam } from './camera/state';
-import { updateCamera } from './camera/rig';
-import { G, OP, S, sig } from './game/state';
-import { initFlow, restoreGame, updatePuzzle } from './game/flow';
+import { applyTurnSpeed, updateCamera } from './camera/rig';
+import { G, OP, S, SETTINGS, isPaused, playNow, reduced, sig } from './game/state';
+import { PUZZLES, continueGame, hintTarget, initFlow, talkCount, updatePuzzle } from './game/flow';
 import { updateInteract } from './game/interact';
-import { clearSave, loadSave } from './game/save';
+import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, setSafePredicate, tickSave, type SaveLive } from './game/save';
+import { abilities, activePuzzles, chapterRecords, currentChapter, inLaterChapter, tickChapter } from './game/chapters';
+import { ask, canAsk, hintCfg, hintOut, inPlay, tickHints } from './game/hints';
+import { recordTrail } from './game/trail';
 import { IN, touch } from './input/controls';
-import { goLandscape, initInput, renderMute } from './input/input';
+import { goLandscape, initInput, menuAllowed, releaseHeld, renderMute } from './input/input';
 import { D } from './ui/dom';
 import { drawGhost, drawPhotoCard, drawSig, initCards, photo, refreshNoise } from './ui/cards';
-import { initCompass, renderGoal, showHint, updateCompass, updateHud } from './ui/hud';
+import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, updateCompass, updateHud } from './ui/hud';
 import { initOverlays } from './ui/overlays';
+import { mline, speakLine } from './ui/text';
+import { sayLine, tickVoice, voice, voiceOut } from './ui/mira-voice';
+import { initWidget, layoutWidget, tapOwner, updateWidget, widgetHooks } from './ui/widget';
+import { checklistHooks, initChecklist, setLeftOwner } from './ui/checklist';
+import { initMenu, menuHooks, type RecordRow } from './ui/menu';
+import { seqState, skipLayoutDirty, tickSequencer } from './story/sequencer';
+import { registerCommonLines } from './chapters/common/lines';
 import { finishOpening, primeOpening, runOpening } from './story/opening';
 import { PUMP_HOME, capturePhoto } from './puzzles/p1-photo';
 import { p2 } from './puzzles/p2-signal';
@@ -32,6 +43,70 @@ import { MEM3, P3, TAU3, captureShadowMemory, p3, p3State, shadowTip } from './p
 import { earthHidden, p4 } from './puzzles/p4-words';
 import { hooks } from './debug/hooks';
 import './debug';
+
+/* ---------- save v2 and the settings (read before anything shows) ---------- */
+probeStorage();
+const bootSave = readSave();
+if (bootSave) {
+  SETTINGS.hintSpeed = bootSave.settings.hintSpeed;
+  SETTINGS.camSpeed = bootSave.settings.camSpeed || 1;
+  SETTINGS.reducedMotion = !!bootSave.settings.reducedMotion;
+}
+D.stage.classList.toggle('ch2-rm', SETTINGS.reducedMotion);
+
+/** Chapter 2's framework: register the shared lines and wire the hint director, voice queue, widget, menu. */
+function initFramework(): void {
+  registerCommonLines();
+  setSafePredicate(makeSlopeSafe(heightAt));
+  initWidget();
+  initChecklist();
+  initMenu();
+  // 「ミラに聞く」 and automatic hints speak through Mira's voice queue, after whatever she is saying
+  hintOut.say = (text, kind) => {
+    void sayLine({ text, prio: kind === 'nudge' ? 'ambient' : 'hint' });
+  };
+  hintOut.speaking = () => mline.busy || voice.busy;
+  hintOut.bolt = () => ({ x: B.pos.x, z: B.pos.z, face: B.face });
+  hintOut.glowAsk = glowAsk;
+  hintOut.now = () => playNow() / 1000;
+  hintCfg.target = hintTarget;
+  hintCfg.fallback = () => currentChapter()?.hint?.() ?? null;
+  hintCfg.hasFallback = () => !!currentChapter()?.hint;
+  voiceOut.speak = speakLine;
+  voiceOut.now = () => playNow() / 1000;
+  voiceOut.externalBusy = () => mline.busy && !voice.busy;
+  voiceOut.externalEnd = () => mline.lastEnd / 1000;
+  // the goal panel follows the widget's owner and glows once; on phones the photo/checklist choice follows too
+  widgetHooks.onOwnerChange = (key) => {
+    renderGoal();
+    glowGoal();
+    setLeftOwner(key);
+  };
+  widgetHooks.onPlaced = skipLayoutDirty; // the skip button keeps under the goal panel and the slot
+  checklistHooks.onTap = (key) => {
+    tapOwner(key, playNow() / 1000);
+    ask(key);
+  };
+  // the left cards moved or changed size: the widget slot keeps clear of them (and of the status and goal panels)
+  checklistHooks.onLayout = layoutWidget;
+  menuHooks.canOpen = menuAllowed;
+  menuHooks.records = records;
+  menuHooks.talks = talkCount;
+  menuHooks.onChange = requestSave;
+  menuHooks.onOpen = releaseHeld;
+  menuHooks.onClose = () => D.canvas.focus();
+  menuHooks.renderMute = renderMute;
+}
+
+/** きろく: chapter 1's puzzles reached so far (times of the solved ones), then later chapters'. */
+function records(): RecordRow[] {
+  const out: RecordRow[] = [];
+  if (S.opened)
+    PUZZLES.forEach((p, i) => {
+      if (i + 1 <= S.p && p.title) out.push({ label: p.title, secs: S.times[i] || 0, done: S.done || i + 1 < S.p });
+    });
+  return out.concat(chapterRecords());
+}
 
 const renderer = initRenderer(D.canvas);
 if (!renderer) {
@@ -44,11 +119,13 @@ if (!renderer) {
   initOverlays();
   initFlow();
   initInput();
+  initFramework();
   new ResizeObserver(() => resize(D.stage)).observe(D.stage);
   resize(D.stage);
 
   /* ---------- loop ---------- */
-  let last = performance.now(), cardT = 0;
+  let last = performance.now(), cardT = 0, pausedT = 0, ch2On = false;
+  const live: SaveLive = { playing: false, grounded: true, x: 0, z: 0, face: 0 };
   const frame = (now: number): void => {
     if (IN.rotPaused) {
       last = now;
@@ -57,15 +134,62 @@ if (!renderer) {
     }
     const rdt = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rdt);
     last = now;
+    if (isPaused()) {
+      // the pause menu: no game logic; the picture is redrawn now and then (a resize clears the canvas)
+      pausedT += rdt;
+      if (pausedT >= 0.5) {
+        pausedT = 0;
+        renderer.render(scene, camera);
+      }
+      lw.frames++;
+      requestAnimationFrame(frame);
+      return;
+    }
+    pausedT = 0;
     G.T += dt;
     const T = G.T;
+    const yaw0 = cam.yaw;
     if (S.phase === 'play' || S.phase === 'op' || S.phase === 'cold' || S.phase === 'cine') moveBolt(S.phase === 'cold' ? 0 : dt);
+    applyTurnSpeed(yaw0);
     if (OP.watchJump && !OP.jumped && Math.hypot(B.pos.x - RIDGE_C.x, B.pos.z - RIDGE_C.z) < 9)
       showHint(touch.mode ? '「ジャンプ」で跳ぶ　重力は地球の1/6' : '<kbd>SPACE</kbd>で跳ぶ　重力は地球の1/6');
     animateBolt(dt, T, rdt);
     updateCamera(dt);
     updateInteract(rdt);
     updatePuzzle(rdt, now);
+    // chapter 2 on: the chapter, hints, the widget slot and the save clock
+    const later = inLaterChapter();
+    if (later !== ch2On) {
+      ch2On = later;
+      D.stage.classList.toggle('ch2-on', later);
+    }
+    const playing = S.phase === 'play' && !document.hidden;
+    if (S.opened && playing) recordTrail(B.pos.x, B.pos.z);
+    // in play: a cinematic's playable shot (q.play) counts, so R-5's ask button and short hint ladder run there
+    const play = inPlay(S.phase, document.hidden, seqState.id, seqState.playing);
+    let askable = false;
+    if (later) {
+      hintCfg.enabled = abilities.ask;
+      tickChapter(rdt, now, play);
+      tickHints(rdt, play);
+      updateWidget(rdt, activePuzzles(), B.pos.x, B.pos.z, playNow() / 1000, play);
+      askable = play && canAsk();
+      // 7.1: by the rocket the action button reads 「ミラの声」 and asks Mira (unless the chapter offers a verb there)
+      action.dflt = askable && Math.hypot(B.pos.x, B.pos.z) < ASK_NEAR_ROCKET ? TALK : null;
+      // safe spots and the periodic save: outside cinematics only (a cinematic closed mid-way replays from its start)
+      live.playing = playing && !seqState.id;
+      live.grounded = B.ground && !B.carryMesh;
+      live.x = B.pos.x;
+      live.z = B.pos.z;
+      live.face = B.face;
+      tickSave(rdt, live);
+    } else {
+      hintCfg.enabled = false;
+      action.dflt = null;
+    }
+    showAsk(askable);
+    tickVoice();
+    tickSequencer(rdt);
     updateIgnite(rdt);
     stepPool(dust, dt, false);
     stepPool(sparks, dt, true);
@@ -80,7 +204,7 @@ if (!renderer) {
     cardT -= rdt;
     if (cardT <= 0) {
       cardT = 0.07;
-      if (!RM) refreshNoise();
+      if (!reduced()) refreshNoise();
       drawPhotoCard();
       drawGhost();
     }
@@ -98,9 +222,9 @@ if (!renderer) {
     void runOpening();
   };
   D.skip.addEventListener('click', () => finishOpening(true));
-  const saved = loadSave();
+  const saved = bootSave && hasProgress(bootSave) ? bootSave : null;
   if (saved) {
-    // a saved game: 「つづきから」 restores it, 「はじめから」 forgets it and plays the opening
+    // a saved game: 「つづきから」 (big) restores it, 「はじめから」 (small) asks once, then forgets it and plays the opening
     const row = document.createElement('div');
     row.className = 'cold-choices';
     const cont = document.createElement('button');
@@ -109,7 +233,7 @@ if (!renderer) {
     cont.id = 'continue';
     cont.textContent = '▶　つづきから';
     const anew = document.createElement('button');
-    anew.className = 'btn ghost';
+    anew.className = 'btn ghost ch2-small';
     anew.type = 'button';
     anew.id = 'restart';
     anew.textContent = 'はじめから';
@@ -125,9 +249,20 @@ if (!renderer) {
       settle();
       goLandscape();
       audioInit();
-      restoreGame(saved);
+      void continueGame(saved);
     });
     anew.addEventListener('click', () => {
+      row.hidden = true;
+      D.confirmNew.hidden = false;
+      D.confirmNo.focus();
+    });
+    D.confirmNo.addEventListener('click', () => {
+      D.confirmNew.hidden = true;
+      row.hidden = false;
+      anew.focus();
+    });
+    D.confirmYes.addEventListener('click', () => {
+      D.confirmNew.hidden = true;
       settle();
       clearSave();
       start();

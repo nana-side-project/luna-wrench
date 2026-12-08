@@ -1,30 +1,73 @@
-// The chapter's flow: the puzzle registry and current part, the goal text, installing a part, the reward screen
-// and its continue button, the end card, restarting, and restoring a saved game.
+// The game's flow: chapter 1's puzzle registry and current part, the goal text, installing a part, the reward
+// screen and its continue button, the end card (or, when a chapter 2 is registered, the hand-off to it), restarting,
+// and continuing a saved game (save v2: chapter 1 from its own snapshot, later chapters through game/chapters.ts).
+import { CARDS_CH2, SAVE_V2 } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { rad } from '../core/math';
 import { heightAt } from '../world/terrain';
 import { RABBIT, SKIP_START, azOf } from '../world/layout';
 import { applyPower, resetIgnite } from '../world/rocket';
 import { aimLamp } from '../world/lamp';
-import { setSun } from '../world/sky';
+import { setSun, sunState } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
 import { resetHoles, resetPrints } from '../fx/ground-marks';
 import { B, boltHooks, carryAnchor } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { D } from '../ui/dom';
 import { ghost, showPhoto } from '../ui/cards';
-import { goalSource, renderGoal, type Goal } from '../ui/hud';
+import { glowGoal, goalSource, renderGoal, type Goal } from '../ui/hud';
 import { showEnd, showReward } from '../ui/overlays';
+import { fadeFromDark } from '../ui/ability';
+import { resetChecklist, setChecklist, type ChecklistRow } from '../ui/checklist';
+import { resetVoice, sayStory } from '../ui/mira-voice';
+import { resetWidget, widgetOwner } from '../ui/widget';
+import { audio } from '../audio/sfx';
 import { touch } from '../input/controls';
-import { opCtl } from '../story/timing';
+import { opCtl, pdelay } from '../story/timing';
 import { primeOpening } from '../story/opening';
+import { checkpoint, seen, seqState, started } from '../story/sequencer';
 import { p1 } from '../puzzles/p1-photo';
 import { p2 } from '../puzzles/p2-signal';
 import { p3 } from '../puzzles/p3-shadow';
 import { p4 } from '../puzzles/p4-words';
-import type { Part, Puzzle, SaveData } from './puzzle';
-import { clearSave, saveGame, stateOf } from './save';
-import { G, OP, S, resetState } from './state';
+import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
+import {
+  CH1_KEYS,
+  applySave,
+  clearSave,
+  dropArms,
+  flushSave,
+  normalizeV2,
+  registerSave,
+  registerSaveExt,
+  requestSave,
+  restoreSpot,
+  safe,
+  saveCur,
+  saveHooks,
+  type PuzzleSave,
+  type SaveV2,
+} from './save';
+import {
+  CH,
+  activePuzzles,
+  chapterText,
+  currentChapter,
+  enterChapter,
+  findPuzzle,
+  getChapter,
+  hasChapter,
+  inLaterChapter,
+  onChapterEvent,
+  puzzleState,
+  recapLine,
+  resetChapters,
+  restoreChapter,
+  savePuzzles,
+} from './chapters';
+import { hasHints, hintState, resetHints } from './hints';
+import { encodeTrail, loadTrail, resetTrail } from './trail';
+import { G, OP, PAUSE, S, SETTINGS, fresh, isPaused, reduced, resetState, type GameState } from './state';
 
 /** Every puzzle of the chapter, in order of play. New puzzles are added here. */
 export const PUZZLES: Puzzle[] = [p1, p2, p3, p4];
@@ -33,15 +76,182 @@ export const curPuzzle = (): Puzzle => PUZZLES[Math.max(0, Math.min(PUZZLES.leng
 export const curPart = (): Part => curPuzzle().part();
 
 function goal(): Goal {
+  if (inLaterChapter()) return laterGoal();
   const nm = curPart().name;
   if (S.carry) return { t: `${nm}をロケットへ運ぶ`, p: 'ロケットのそばで E を長押しすると取り付けられる' };
   if (S.found) return { t: `${nm}を見つけた`, p: '' };
   return curPuzzle().goal();
 }
 
-/** Save now (with the current puzzle's extras). */
+/**
+ * Chapter 2 on, the goal panel shows: a playable shot's goal, else the widget owner's goal, else the chapter's own
+ * goal (between puzzles), else the first active puzzle's.
+ */
+function laterGoal(): Goal {
+  if (seqState.goal) return seqState.goal;
+  const ow = widgetOwner();
+  const own = ow ? findPuzzle(ow) : undefined;
+  if (own && puzzleState(own.key) === 'active') return own.goal();
+  const cg = currentChapter()?.goal?.();
+  if (cg) return cg;
+  const a = activePuzzles();
+  return a.length ? a[0].goal() : { t: '', p: '' };
+}
+
+/** The puzzle 「？ ミラに聞く」 asks about: the widget owner, else the first active puzzle with a hint ladder. */
+export function hintTarget(): string | null {
+  const ow = widgetOwner();
+  if (ow && hasHints(ow)) return ow;
+  for (const p of activePuzzles()) if (hasHints(p.key)) return p.key;
+  return null;
+}
+
+/* ---------- save (v2) ---------- */
+
+/** Chapter 1's playing time so far (s), not counting a pause in progress (S.t0 moves on when a pause ends). */
+function ch1Elapsed(): number {
+  const now = performance.now();
+  return (now - S.t0 - (isPaused() ? now - PAUSE.since : 0)) / 1000;
+}
+
+/** Chapter 1's snapshot (exactly the v1 save format: GameState + B, el, tau, rw, extra). */
+function ch1Snapshot(): SaveData {
+  return {
+    ...(JSON.parse(JSON.stringify(S)) as GameState),
+    B: { x: B.pos.x, y: B.pos.y, z: B.pos.z },
+    el: ch1Elapsed(),
+    tau: sunState.tau,
+    rw: (S.phase === 'reward' || S.phase === 'cine') && !S.done,
+    extra: curPuzzle().save?.(),
+  };
+}
+/**
+ * autosave() takes the snapshot at that moment (as v1 did); the write follows within 0.5 s. final / puzzles: chapter
+ * 1's last snapshot and puzzle states, kept from the hand-off on (the save's ch1 and its c1-* puzzles stay "done").
+ */
+const ch1 = { pending: null as SaveData | null, final: null as SaveData | null, puzzles: null as Record<string, PuzzleSave> | null };
+
+/** Save soon (chapter 1: a snapshot of this moment, with the current puzzle's extras). */
 export function autosave(): void {
-  saveGame(curPuzzle().save?.());
+  if (!inLaterChapter() && S.opened) ch1.pending = ch1Snapshot();
+  requestSave();
+}
+
+/** Leaving the page: write at once, with a fresh snapshot. */
+function saveOnLeave(): void {
+  ch1.pending = null;
+  flushSave();
+}
+
+function ch1Puzzles(prev: Record<string, PuzzleSave>): Record<string, PuzzleSave> {
+  const out = { ...prev };
+  CH1_KEYS.forEach((k, i) => {
+    const n = i + 1, time = S.times[i] || 0;
+    const state = S.done || n < S.p ? 'solved' : n === S.p ? 'active' : 'locked';
+    out[k] = { ...(prev[k] || { flags: {}, hintStep: 0, hintClock: 0 }), state, time };
+  });
+  return out;
+}
+
+/** The parts of the save the game itself owns (other systems and content register theirs). */
+function registerSaves(): void {
+  registerSave('chapter', { save: () => CH.current });
+  registerSave('ch1', {
+    save: () => {
+      if (inLaterChapter()) return ch1.final ?? undefined;
+      if (!S.opened) return undefined;
+      const snap = ch1.pending ?? ch1Snapshot();
+      ch1.pending = null;
+      return snap;
+    },
+  });
+  registerSave('tau', {
+    save: () => sunState.tau,
+    load: (v) => setSun(v), // applySave() runs only when a later chapter resumes (chapter 1 has its snapshot)
+  });
+  registerSave('bolt', {
+    save: () => {
+      const cur = { x: B.pos.x, z: B.pos.z, face: B.face };
+      if (!inLaterChapter()) return cur;
+      // in a cinematic (a flashback may stand Bolt somewhere else): the newest safe spot from before it
+      const last = seqState.id ? safe.spots[safe.spots.length - 1] : undefined;
+      if (last) return { x: last.x, z: last.z, face: last.face };
+      // in the air, on ice or mid-carry: the nearest safe spot (7.3)
+      const ok = B.ground && !B.carryMesh && safe.isSafe(cur.x, cur.z);
+      return restoreSpot(cur, ok);
+    },
+  });
+  registerSave('trail', { save: () => encodeTrail() });
+  registerSave('puzzles', {
+    save: () => {
+      const prev = saveCur.save?.puzzles ?? {};
+      if (S.opened && !inLaterChapter()) return savePuzzles(ch1Puzzles(prev));
+      return savePuzzles(ch1.puzzles ? { ...prev, ...ch1.puzzles } : prev);
+    },
+  });
+  registerSave('stats', {
+    save: () => {
+      const times: Record<string, number> = { ...(saveCur.save?.stats.times ?? {}) };
+      CH1_KEYS.forEach((k, i) => {
+        if (S.times[i]) times[k] = S.times[i];
+      });
+      for (const k in CH.times) if (CH.times[k] > 0) times[k] = CH.times[k];
+      return { times, talks: talkCount(), lastPlayed: Date.now() };
+    },
+  });
+  registerSaveExt('talks', {
+    save: () => hintState.talks,
+    load: (v) => {
+      hintState.talks = typeof v === 'number' ? v : 0;
+    },
+  });
+  registerSaveExt('checklist', {
+    save: () => (checklistFor.keys ? { keys: [...checklistFor.keys], title: checklistFor.title ?? null } : null),
+    load: (v) => {
+      const c = v as { keys: string[]; title: string | null } | null;
+      checklistFor.keys = c && Array.isArray(c.keys) ? [...c.keys] : null;
+      checklistFor.title = c && c.title ? c.title : undefined;
+    },
+  });
+  saveHooks.canWrite = () => S.opened || inLaterChapter();
+  saveHooks.settings = () => ({
+    hintSpeed: SETTINGS.hintSpeed,
+    muted: audio.muted,
+    firstPerson: cam.fp,
+    reducedMotion: SETTINGS.reducedMotion,
+    camSpeed: SETTINGS.camSpeed,
+  });
+}
+
+/** 「ミラと話した回数」: chapter 1's count (its end card's number) plus every ask and automatic hint since. */
+export const talkCount = (): number => (S.hints || 0) + hintState.talks;
+
+/* ---------- the checklist (chapter 2 on) ---------- */
+
+/** Which puzzles the checklist card lists (null hides it). Rows follow the puzzles' states. */
+export const checklistFor = { keys: null as string[] | null, title: undefined as string | undefined };
+
+/** Show the checklist for these puzzles (their `checklist` labels), or hide it with null. */
+export function showChecklist(keys: string[] | null, title?: string): void {
+  checklistFor.keys = keys ? [...keys] : null;
+  checklistFor.title = title;
+  refreshChecklist();
+  requestSave();
+}
+
+const rowsBuf: ChecklistRow[] = [];
+export function refreshChecklist(): void {
+  if (!checklistFor.keys || !inLaterChapter()) {
+    setChecklist(null);
+    return;
+  }
+  rowsBuf.length = 0;
+  for (const k of checklistFor.keys) {
+    const p: ChapterPuzzle | undefined = findPuzzle(k);
+    if (!p || !p.checklist) continue;
+    rowsBuf.push({ key: k, label: p.checklist.label, sub: p.checklist.sub, done: puzzleState(k) === 'solved' });
+  }
+  setChecklist(rowsBuf, checklistFor.title);
 }
 
 /** Per-frame puzzle logic. */
@@ -71,15 +281,20 @@ export function reward(): Promise<void> {
   return showReward(curPuzzle().reward);
 }
 
-/** "続ける" on the reward screen: the next puzzle, or the end card. */
+/** "続ける" on the reward screen: the next puzzle, then chapter 2 if one is registered, else the end card. */
 function onContinue(): void {
-  D.reward.hidden = true;
   const next = PUZZLES[S.p];
   if (next && S.p < PUZZLES.length) {
+    D.reward.hidden = true;
     next.start();
     autosave();
     return;
   }
+  if (hasChapter(2)) {
+    if (!handing.on) void handOff();
+    return;
+  }
+  D.reward.hidden = true;
   S.done = true;
   S.phase = 'end';
   G.mlv = 3;
@@ -90,10 +305,75 @@ function onContinue(): void {
   autosave();
 }
 
+/** T-1: the reward screen fades out over 0.6 s (at once with reduced motion), in the test fire's camera. */
+async function fadeOutReward(): Promise<void> {
+  const el = D.reward;
+  if (el.hidden) return;
+  el.style.pointerEvents = 'none';
+  if (!reduced()) {
+    el.style.transition = `opacity ${CARDS_CH2.rewardFade}ms ease`;
+    el.style.opacity = '0';
+    await pdelay(CARDS_CH2.rewardFade, CARDS_CH2.rewardFade);
+  }
+  el.hidden = true;
+  el.style.transition = el.style.opacity = el.style.pointerEvents = '';
+}
+const handing = { on: false };
+
+/**
+ * Chapter 1 is over (the test fire's reward was dismissed) and a chapter 2 is registered: instead of the end card,
+ * chapter 2 begins (its T cinematic) while the reward screen fades out. Saved at once as 「第1章クリア」 (chapter 2,
+ * no checkpoint: resume at T-1), with chapter 1's puzzles all solved.
+ */
+export async function handOff(): Promise<void> {
+  handing.on = true;
+  const fade = fadeOutReward();
+  D.end.hidden = true;
+  S.done = true;
+  S.phase = 'cine';
+  G.mlv = 3;
+  G.holdKind = null;
+  D.sig.hidden = true;
+  D.clock.hidden = true;
+  D.words.hidden = true;
+  D.photo.hidden = true;
+  D.photo.classList.remove('big');
+  ch1.final = ch1Snapshot();
+  ch1.puzzles = {};
+  const all = ch1Puzzles(saveCur.save?.puzzles ?? {});
+  for (const k of CH1_KEYS) ch1.puzzles[k] = all[k];
+  try {
+    await enterChapter(2);
+    refreshChecklist();
+    renderGoal();
+    await fade;
+  } finally {
+    handing.on = false;
+  }
+}
+
+/** Forget every chapter-2-or-later system's state (a new game). */
+function resetLater(): void {
+  resetHints();
+  resetChapters();
+  resetTrail();
+  resetWidget();
+  resetChecklist();
+  resetVoice();
+  seen.clear();
+  started.clear();
+  checkpoint.id = '';
+  checklistFor.keys = null;
+  checklistFor.title = undefined;
+  ch1.pending = ch1.final = ch1.puzzles = null;
+  safe.spots.length = 0;
+}
+
 /** Start the chapter again, from the opening or straight from puzzle 1. */
 export function resetGame(withOpening: boolean): void {
   D.end.hidden = true;
   clearSave();
+  resetLater();
   resetState();
   G.mlv = 0;
   setSun(0);
@@ -139,6 +419,13 @@ export function resetGame(withOpening: boolean): void {
   if (touch.mode) D.touch.hidden = false;
   renderGoal();
   D.canvas.focus();
+}
+
+/** Only the GameState fields of a chapter-1 snapshot (drops B, el, tau, rw, extra). */
+function stateOf(data: SaveData): Partial<GameState> {
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(fresh())) if (k in data) out[k] = (data as Record<string, unknown>)[k];
+  return out as Partial<GameState>;
 }
 
 /**
@@ -196,14 +483,103 @@ export function restoreGame(data: SaveData): void {
   D.canvas.focus();
 }
 
+/* ---------- continuing a save ---------- */
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/**
+ * 「つづきから」. A chapter-1 save resumes exactly as before, from its snapshot, with no greeting (a finished
+ * chapter 1 goes on to chapter 2 when one is registered). A later chapter: the world is set up, every save section
+ * is restored, then the greeting (7.3: dark to bright in 1 s, 「……ボルト？　よかった、つながった。」, the chapter's
+ * aim after 3+ days away, the recap line; the goal panel glows once) and the chapter's resume().
+ */
+export async function continueGame(save: SaveV2): Promise<void> {
+  loadTrail(save.trail);
+  const later = save.chapter >= 2 ? getChapter(save.chapter) : undefined;
+  if (!later) {
+    if (!save.ch1) {
+      resetGame(true);
+      return;
+    }
+    restoreGame(save.ch1);
+    if (S.done && hasChapter(2)) void handOff(); // 第1章クリア saved before chapter 2 existed: on to T-1
+    return;
+  }
+  const s = dropArms(normalizeV2(JSON.parse(JSON.stringify(save))) as SaveV2);
+  // chapter 1 is behind: its state stays "done" (its interactions are off), its records stay
+  resetState();
+  S.opened = true;
+  S.done = true;
+  S.p = PUZZLES.length;
+  S.phase = 'cine';
+  if (s.ch1) {
+    S.hints = s.ch1.hints || 0;
+    if (Array.isArray(s.ch1.times)) S.times = [...s.ch1.times];
+  }
+  S.t0 = performance.now();
+  opCtl.skip = true;
+  OP.lock = false;
+  OP.cineCam = null;
+  G.mlv = 3;
+  B.lie = B.lieTarget = 0;
+  B.vel.set(0, 0, 0);
+  B.vy = 0;
+  B.ground = true;
+  B.carryMesh = null;
+  B.pos.set(s.bolt.x, heightAt(s.bolt.x, s.bolt.z), s.bolt.z);
+  B.face = s.bolt.face;
+  cam.fp = !!s.settings.firstPerson;
+  cam.fpPitch = 0.06;
+  cam.yaw = B.face + Math.PI;
+  cam.pitch = 0.22;
+  cam.dist = 8;
+  OP.snap = true;
+  D.cold.hidden = true;
+  D.end.hidden = true;
+  D.lids.classList.add('open');
+  D.stage.classList.remove('op');
+  applyPower(1);
+  D.photo.hidden = true;
+  D.photo.classList.remove('big');
+  D.sig.hidden = true;
+  D.clock.hidden = true;
+  D.words.hidden = true;
+  D.keys.hidden = touch.mode;
+  if (touch.mode) D.touch.hidden = false;
+  saveCur.save = s;
+  applySave(s);
+  const ch = restoreChapter(s);
+  refreshChecklist();
+  renderGoal();
+  camera.position.set(B.pos.x - Math.sin(B.face) * 8, B.pos.y + 3, B.pos.z - Math.cos(B.face) * 8);
+  D.canvas.focus();
+  const recap = recapLine(s);
+  if (recap != null) {
+    void fadeFromDark();
+    glowGoal();
+    const lines = [chapterText.resumeFirst];
+    if (ch?.aim && s.stats.lastPlayed > 0 && Date.now() - s.stats.lastPlayed >= SAVE_V2.longAwayDays * DAY_MS) lines.push(ch.aim);
+    if (recap) lines.push(recap);
+    void sayStory(lines.filter((l) => !!l));
+  }
+  if (S.phase === 'cine') S.phase = 'play';
+  await ch?.resume(s);
+  requestSave();
+}
+
 export function initFlow(): void {
   goalSource.get = goal;
   boltHooks.onCarryStart = renderGoal;
+  registerSaves();
+  onChapterEvent('changed', () => {
+    refreshChecklist();
+    renderGoal();
+  });
   D.rwNext.addEventListener('click', onContinue);
   D.again.addEventListener('click', () => resetGame(false));
   D.againOp.addEventListener('click', () => resetGame(true));
-  window.addEventListener('pagehide', autosave);
+  window.addEventListener('pagehide', saveOnLeave);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') autosave();
+    if (document.visibilityState === 'hidden') saveOnLeave();
   });
 }

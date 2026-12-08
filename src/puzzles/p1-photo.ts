@@ -1,6 +1,7 @@
 // Puzzle 1: Mira's memory photo. She sends a broken photo of the rabbit rock; Bolt finds where it was taken
 // (the photo clears as he gets warmer), and the fuel pump is buried there.
 import { HINTS, P1 } from '../config/tuning';
+import { hintEl } from '../game/hints';
 import { lerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
 import { noiseBurst, tone } from '../audio/sfx';
@@ -106,24 +107,25 @@ function update(rdt: number, now: number): void {
       }
     }
     const el = (performance.now() - S.t0) / 1000;
-    if (S.hintLv < 1 && el > H.pulse) {
+    const hel = hintEl(el); // 「ヒントの早さ」: ふつう = el unchanged
+    if (S.hintLv < 1 && hel > H.pulse) {
       S.hintLv = 1;
       S.hints++;
       photo.pulse = H.pulseSecs;
       tone(990, 'sine', 0.04, 0.2);
     }
-    if (S.hintLv < 2 && el > H.rabbitEars) {
+    if (S.hintLv < 2 && hel > H.rabbitEars) {
       S.hintLv = 2;
       S.hints++;
       void miraLine('……ウサギ……ミミ……');
     }
-    if (S.hintLv < 3 && el > H.lamp) {
+    if (S.hintLv < 3 && hel > H.lamp) {
       S.hintLv = 3;
       S.hints++;
       aimLamp(RABBIT);
       void miraLine('……ライト……ミテ……');
     }
-    if (S.hintLv < 4 && el > H.west) {
+    if (S.hintLv < 4 && hel > H.west) {
       S.hintLv = 4;
       S.hints++;
       void miraLine('……ニシ……ノ……ウサギ……');
@@ -154,6 +156,8 @@ function onMatch(fromDig: boolean): void {
 
 export const p1: Puzzle = {
   id: 1,
+  key: 'c1-photo',
+  title: '1問目（写真）',
   part: () => ({ m: pump, gl: pumpGl, home: PUMP_HOME, name: '燃料ポンプ', hit: 6.5, near: 16 }),
   start() {
     /* puzzle 1 starts with the opening (or a restart); see flow.resetGame and story/opening */

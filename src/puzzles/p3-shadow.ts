@@ -17,6 +17,7 @@ import { holes, prints, rims } from '../fx/ground-marks';
 import { B, boltRoot } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
+import { hintAfter, hintEl } from '../game/hints';
 import type { Puzzle, SaveData } from '../game/puzzle';
 import { IN, keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
@@ -165,7 +166,7 @@ function update(rdt: number, now: number): void {
     if (photo.reveal < 1) photo.reveal = Math.min(1, photo.reveal + rdt / 0.8);
     G.waitK = Math.max(0, G.waitK - rdt * T.waitEase);
     const el = (performance.now() - S.t0) / 1000;
-    if (!S.found && S.hintLv < 9 && el > S.tMatch + H.afterMatch) {
+    if (!S.found && S.hintLv < 9 && hintAfter(el, S.tMatch, H.afterMatch)) {
       S.hintLv = 9;
       S.hints++;
       void miraLine('長いほうの耳の影の、いちばん先よ。', 70);
@@ -227,18 +228,19 @@ function update(rdt: number, now: number): void {
     S.wHint = true;
     showHint(touch.mode ? '太陽が動けば、影も動く。「待つ」を長押しして、時間を進めよう' : '太陽が動けば、影も動く。<kbd>Q</kbd> 長押しで、時間を進めよう');
   }
-  if (S.hintLv < 1 && el > H.pulse) {
+  const hel = hintEl(el); // 「ヒントの早さ」: ふつう = el unchanged (the 「待つ」 instruction above stays on el)
+  if (S.hintLv < 1 && hel > H.pulse) {
     S.hintLv = 1;
     S.hints++;
     photo.pulse = H.pulseSecs;
     void miraLine('記憶の写真が、いちばんはっきりするとき。それが、あのときよ。', 70);
   }
-  if (S.hintLv < 2 && el > H.shadowTurns) {
+  if (S.hintLv < 2 && hel > H.shadowTurns) {
     S.hintLv = 2;
     S.hints++;
     void miraLine('影は、太陽の反対側にのびるの。太陽が回れば、影も回る。', 70);
   }
-  if (S.hintLv < 3 && el > H.lamp) {
+  if (S.hintLv < 3 && hel > H.lamp) {
     S.hintLv = 3;
     S.hints++;
     aimLamp(P3);
@@ -248,6 +250,8 @@ function update(rdt: number, now: number): void {
 
 export const p3: Puzzle = {
   id: 3,
+  key: 'c1-shadow',
+  title: '3問目（影）',
   part: () => ({ m: core, gl: coreGl, home: P3, name: 'ナビコア', hit: 6, near: 14 }),
   start,
   update,

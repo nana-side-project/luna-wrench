@@ -7,6 +7,9 @@ export const D = {
   canvas: $<HTMLCanvasElement>('#gl'),
   ghost: $<HTMLCanvasElement>('#ghost'),
   // HUD
+  status: $('#status'),
+  goal: $('#goal'),
+  ask: $<HTMLButtonElement>('#ask'),
   temp: $('#temp'),
   toRk: $('#toRk'),
   compass: $('#compass'),
@@ -52,6 +55,9 @@ export const D = {
   rotate: $('#rotate'),
   cold: $('#cold'),
   start: $<HTMLButtonElement>('#start'),
+  confirmNew: $('#confirmNew'),
+  confirmYes: $<HTMLButtonElement>('#confirmYes'),
+  confirmNo: $<HTMLButtonElement>('#confirmNo'),
   // overlays
   reward: $('#reward'),
   rwLines: $('#rwLines'),

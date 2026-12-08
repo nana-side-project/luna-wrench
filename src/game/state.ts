@@ -1,5 +1,6 @@
 // Shared mutable game state. Modules import these objects and mutate them in place; never reassign them.
 import type * as THREE from 'three';
+import { RM } from '../core/env';
 
 export type Phase = 'cold' | 'op' | 'play' | 'cine' | 'reward' | 'end';
 export type HoldKind = 'dig' | 'install';
@@ -112,3 +113,60 @@ export interface Interaction {
 
 /** Puzzle 2 signal reading; Bolt's antenna tip shows it. */
 export const sig = { clear: false, rel: 0, beepT: 0, flash: 0, label: '' };
+
+/* ---------- settings (pause menu; kept in the save's settings block) ---------- */
+
+export type HintSpeed = 'soon' | 'normal' | 'off';
+
+/** Player settings. 音 stays in `lw-muted` (audio/sfx.ts); the rest is saved in SaveV2.settings. */
+export const SETTINGS = {
+  /** ヒントの早さ: すぐ / ふつう / なし (chapter 1: ふつう = the approved HINTS table) */
+  hintSpeed: 'normal' as HintSpeed,
+  /** 画面を回す速さ: scales the look sensitivity and the auto-follow rate (1 = approved numbers) */
+  camSpeed: 1,
+  /** 動きを減らす: forces the reduced-motion paths, in addition to the OS setting */
+  reducedMotion: false,
+};
+
+/** Reduced motion is on (the OS setting, or 動きを減らす in the menu). Read it at use time, not at load. */
+export const reduced = (): boolean => RM || SETTINGS.reducedMotion;
+
+/* ---------- pause (menu, rotate notice) ---------- */
+
+/**
+ * Why the game is paused (any reason pauses). While paused the frame loop runs no game logic, playNow() stands
+ * still, typed text and scripted waits hold, and on resume S.t0 and running camera tweens move on by the pause.
+ */
+export const PAUSE = { reasons: new Set<string>(), since: 0, total: 0 };
+const resumeFns: ((ms: number) => void)[] = [];
+
+export const isPaused = (): boolean => PAUSE.reasons.size > 0;
+
+/** performance.now() without the time spent paused (ms). Scripted waits and the hint clock use it. */
+export function playNow(): number {
+  const now = performance.now();
+  return now - PAUSE.total - (PAUSE.reasons.size ? now - PAUSE.since : 0);
+}
+
+/** Called with the paused milliseconds whenever the game resumes (e.g. to shift a timestamp of your own). */
+export function onResume(fn: (ms: number) => void): void {
+  resumeFns.push(fn);
+}
+
+/** Start or end one reason for pausing. The game resumes when no reason is left. */
+export function setPaused(reason: string, on: boolean): void {
+  const was = PAUSE.reasons.size > 0;
+  if (on) PAUSE.reasons.add(reason);
+  else PAUSE.reasons.delete(reason);
+  const is = PAUSE.reasons.size > 0;
+  if (!was && is) PAUSE.since = performance.now();
+  else if (was && !is) {
+    const ms = performance.now() - PAUSE.since;
+    PAUSE.total += ms;
+    // the puzzle clocks (chapter 1 hint ladders) and running camera moves skip the paused time
+    S.t0 += ms;
+    if (OP.tween) OP.tween.t0 += ms;
+    if (OP.pull) OP.pull.t0 += ms;
+    for (const f of resumeFns) f(ms);
+  }
+}

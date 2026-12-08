@@ -238,4 +238,103 @@ export const TEST_FIRE = { standOff: 10, camAngle: 42, camDist: 17, before: 700,
 
 /* ---------- chapter 2: world, terrain, comms, light data (WP-A) ---------- */
 
+/** Chapter 2's time of day: the sun at azimuth 254, elevation 16 (16:57). It does not move during the chapter. */
+export const CH2 = { tau: 0.73 } as const;
+
+/** Comms shapes (3.4, 9 #1): the rocket disc, relay 1's wedge (aimed from where it stands at the north rim's middle), relay 2's disc. */
+export const COMMS = {
+  rocket: 128, // m, chapter 1's disc
+  relay1: { r: 145, halfDeg: 40, aimX: -25, aimN: -236 }, // wedge; from the hill top's middle the axis is 198.6 deg
+  relay2: 70, // m disc around where relay 2 stands
+  edge: 10, // m inside a boundary: crackle and the ground line
+} as const;
+
+/** The relay sight test (2-1): head 1.2 m above the ground under it, carried or standing; sampled every 2 m, 0.3 m clearance. */
+export const RELAY = { headH: 1.2, losStep: 2, losTol: 0.3, tryS: 1.5, foldS: 1.0, lampHz: 4, beaconUp: 12, pinUp: 2 } as const;
+
+/** Crater temperatures (2-5, 9 #14): -250 + 520 w + 0.12 d (d = m from the pit's centre), pit -2, clamped. */
+export const THERMAL_CH2 = {
+  base: -250,
+  wK: 520,
+  dK: 0.12,
+  pit: -2,
+  min: -248,
+  max: -205,
+  frostFrom: -232, // Bolt's frost starts
+  frostFull: -245,
+  crackFrom: -225, // the ice crackle starts: every 2.0 s, down to 0.4 s at the coldest
+  crackSlow: 2.0,
+  crackFast: 0.4,
+  shade: -150, // 日かげ in the valley (not a permanent shadow)
+} as const;
+
+/** Light-relay mirrors (2-6, Appendix A): beam heights, hit radii, reach. */
+export const MIRROR = { stepDeg: 45, turnS: 0.18, near: 2.5, beamH: 1.2, beamHA: 2.0, hitMirror: 0.9, hitEnd: 1.4, rockMin: 0.8, nearMiss: 3, maxLen: 60, clearance: 0.5 } as const;
+
 /* ---------- chapter 2: framework, movement, lighting (WP-B) ---------- */
+/* (WP-B1) hints, Mira's voice queue, holds, text tempo, trail, saving, widget owner, sequencer */
+
+/** Automatic hints and 「ミラに聞く」 (chapter2.md 7.1, 7.2): seconds of play time before each step. */
+export const HINT_TIMES = {
+  normal: [90, 180, 300], // the "normal" set at ふつう
+  soon: [45, 90, 150], // ... at すぐ
+  shortNormal: [60, 120, 200], // the short set (a chapter's first puzzle, body puzzles) at ふつう
+  shortSoon: [30, 60, 100], // ... at すぐ
+  soonFactor: 0.5, // chapter 1's HINTS table is ふつう; すぐ reaches each step in half the time
+  nudge: 40, // s without any input before Mira's idle nudge (not a hint: also at なし)
+  nudgeEvery: 180, // at most one nudge per 3 minutes
+  improve: 0.05, // progress() improved this much ...
+  improveWindow: 15, // ... within this many seconds: the hint clock waits
+  doubleTap: 1.5, // s: a second ask within this is ignored (no skipping two steps by accident)
+  pinSecs: 20, // step 3's pin shows this long
+} as const;
+
+/** 7.1: within this many metres of the rocket (chapter 1's 「ミラの声」 range) the action button asks Mira too. */
+export const ASK_NEAR_ROCKET = 6.5;
+
+/** New holds (Appendix A): pick up / dig / receive / retrace, and stand / put / install. */
+export const HOLD_CH2 = { pickup: 0.45, place: 0.8 } as const;
+
+/**
+ * Text tempo from chapter 2 on: Mira 60 ms per character, Yui 75 ms (her line colour is warm white). With reduced
+ * motion a line shows whole and stays its typing time + TEXT.linger; chapter 1 under the OS setting alone keeps the
+ * prototype's delay() cap (ch1ReducedCap ms).
+ */
+export const TEXT_CH2 = { mira: 60, yui: 75, ch1ReducedCap: 60 } as const;
+
+/** Mira's voice queue (3.6, 9 #7): seconds. */
+export const MIRA_VOICE = {
+  wrongGap: 8, // the same kind of wrong-attempt reply at least this far apart
+  quietGap: 12, // Mira's-eye and ambient lines wait this long after any line
+  staleGaze: 10, // a Mira's-eye line queued longer than this is dropped
+  staleAmbient: 30, // an ambient line (idle nudge) queued longer than this is dropped
+  crackleGlyphs: 0.35, // at crackle 1, this share of typing steps flashes a noise glyph (the text itself never changes)
+} as const;
+
+/** たどる (Appendix A): Bolt's own trail is recorded every 2 m; points within 3 m link; retracing runs 2.5x. */
+export const RETRACE = { record: 2, link: 3, speed: 2.5, maxPoints: 12000 } as const;
+
+/** Save v2 (7.3, 9 #25). */
+export const SAVE_V2 = {
+  debounceMs: 500, // writes are gathered for this long
+  periodic: 15, // s: position and trail while playing
+  safeEvery: 5, // s: remember a safe spot (on the ground, not in a cinematic, 2 m from a cliff edge)
+  cliffClear: 2, // m from a cliff edge
+  maxSlopeDeg: 40, // steeper than this is a cliff (the walking limit, 9 #11)
+  slopeProbe: 0.3, // m: central-difference step for the slope
+  safeSpots: 12, // recent safe spots kept for snapping back
+  longAwayDays: 3, // away this long: Mira adds the chapter's aim to her resume greeting
+  fadeMs: 1000, // resume: dark to bright
+} as const;
+
+/** The widget slot's owner rule (3.8). */
+export const WIDGET_OWNER = { tapHold: 60, hysteresis: 8, minSwitch: 5 } as const;
+
+/** Cinematic sequencer (9 #17): hold 1 s to skip; first viewing only after 3 s where allowed; reduced motion caps waits. */
+export const SEQ = { skipHold: 1, firstSkipAfter: 3, reducedWait: 60 } as const;
+
+/** Pause menu: 画面を回す速さ choices (1 = the approved look sensitivity and auto-follow rate). */
+export const CAM_SPEEDS = [0.6, 1, 1.5] as const;
+
+/** Ability card, chapter title and banner (R-4, R-11, T-1): ms on screen. rewardFade: T-1, the reward screen fades out. */
+export const CARDS_CH2 = { ability: 3000, chapterTitle: 4000, banner: 3000, rewardFade: 600 } as const;

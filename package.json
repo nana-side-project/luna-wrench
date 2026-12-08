@@ -10,6 +10,7 @@
     "build:single": "tsc --noEmit && vite build --config vite.single.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "bake": "node tools/bake.mjs",
     "test": "vitest run --passWithNoTests",
     "e2e": "node tests/e2e/run-all.mjs && node tests/e2e/p3-wait-lock.mjs && node tests/e2e/mobile.mjs && node tests/e2e/opening.mjs",
     "e2e:core": "node tests/e2e/run-all.mjs",

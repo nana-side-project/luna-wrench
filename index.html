@@ -19,16 +19,17 @@
   <div class="vig" aria-hidden="true"></div>
 
   <div class="hud">
-    <div class="status box" aria-hidden="true">
-      <div class="id"><i></i>BOLT-7</div>
+    <div class="status box" id="status" role="button" tabindex="0" aria-label="一時停止と設定">
+      <div class="id"><i></i>BOLT-7<span class="ch2-pause-ico" aria-hidden="true">II</span></div>
       <div class="row"><span>地表温度</span><span class="num" id="temp">−40°C</span></div>
       <div class="row"><span>ロケットまで</span><span class="num" id="toRk">0 m</span></div>
     </div>
     <div class="compass" id="compass" aria-hidden="true"><div class="mid"></div></div>
-    <div class="goal box">
+    <div class="goal box" id="goal">
       <div class="lbl">MISSION</div>
       <h3 id="goalT">ミラの記憶の場所へ</h3>
       <p id="goalP">写真と同じ景色を探そう</p>
+      <button id="ask" class="ch2-ask" type="button" hidden>？ ミラに聞く</button>
       <button id="mute" type="button">音 ON</button>
     </div>
     <div class="photo box" id="photo" hidden role="button" tabindex="0" aria-label="ミラの記憶の写真。押すと大きく表示する">
@@ -76,6 +77,10 @@
   <div class="cold" id="cold">
     <div class="in">
       <button class="btn" id="start" type="button">▶　はじめる</button>
+      <div class="ch2-confirm" id="confirmNew" hidden role="alertdialog" aria-labelledby="confirmQ">
+        <p id="confirmQ">いまの続きは消えます。はじめから遊びますか？</p>
+        <div class="cold-choices"><button class="btn" id="confirmYes" type="button">はじめから遊ぶ</button><button class="btn ghost" id="confirmNo" type="button">やめる</button></div>
+      </div>
       <p>音が出ます。操作は遊びながら覚えられます。</p>
     </div>
   </div>

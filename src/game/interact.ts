@@ -9,7 +9,7 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { IN } from '../input/controls';
 import { D } from '../ui/dom';
-import { renderGoal, toast, updatePrompt } from '../ui/hud';
+import { actionNow, actText, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { mline, miraLine } from '../ui/text';
 import { curPart, curPuzzle, finishInstall } from './flow';
 import { G, OP, S, type Interaction } from './state';
@@ -111,5 +111,8 @@ export function updateInteract(dt: number): void {
     D.tAct.textContent = OP.actLabel || '…';
     return;
   }
-  D.tAct.textContent = !G.inter ? '…' : G.inter.type === 'talk' ? 'ミラの声' : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
+  // chapter 2 on, the chapter's interactions name the button (「長押しで　拾う」, 「向ける」, 「…」)
+  const ov = actionNow();
+  const lab = ov ? actText(ov) : !G.inter ? '…' : G.inter.type === 'talk' ? 'ミラの声' : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
+  if (D.tAct.textContent !== lab) D.tAct.textContent = lab;
 }

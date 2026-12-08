@@ -1,7 +1,8 @@
 // Full-screen overlays: the reward message after a repair, the end card, the rotate notice.
+// The reward's waits count play time (they hold while the pause menu is open).
 import { REWARD_PACE } from '../config/tuning';
-import { delay } from '../core/env';
 import type { GameState } from '../game/state';
+import { pdelay as delay } from '../story/timing';
 import { D } from './dom';
 import { rwState, typeInto } from './text';
 
