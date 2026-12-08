@@ -76,3 +76,11 @@ New chapters add puzzles to the registry in `game/flow.ts`; systems never import
 - Puzzle 3: `S.waiting` is cleared once the shadow has matched or the core is found (and on puzzle 4's start). In the prototype, holding Q (or 「待つ」) through the match or the dig left it true for good, so Bolt could no longer move or jump (a soft lock); `tests/e2e/p3-wait-lock.mjs` covers it.
 - On touch screens, 「オープニングを飛ばす」 (`#skip`) sits at the bottom centre (`#stage.touchui #skip` in `styles/main.css`) instead of the bottom right. In the prototype it covered the 「叩く」 button on a landscape phone, so following the opening's prompt 「「叩く」で、パネルを叩く」 skipped the rest of the opening. Awaiting the owner's confirmation; `tests/e2e/mobile.mjs` checks that a tap on 「叩く」 whacks the panel.
 - The built CSS lists `-webkit-backdrop-filter` before `backdrop-filter` (the minifier keeps only the last of the pair, and Chromium ignores the prefixed one).
+
+## Chapter 2 systems
+
+The binding design is `docs/design/chapter2.md`. Systems added for chapter 2 are described here, one block per work package, each written by the package that owns it. Debug hooks for tests are registered with `addHooks()` from `src/debug/hooks.ts` (merged into `window.__lw` at boot) rather than added to `main.ts`.
+
+### World, terrain, comms and light data (WP-A)
+
+### Framework, movement and lighting (WP-B)

@@ -30,6 +30,7 @@ import { PUMP_HOME, capturePhoto } from './puzzles/p1-photo';
 import { p2 } from './puzzles/p2-signal';
 import { MEM3, P3, TAU3, captureShadowMemory, p3, p3State, shadowTip } from './puzzles/p3-shadow';
 import { earthHidden, p4 } from './puzzles/p4-words';
+import { hooks } from './debug/hooks';
 
 const renderer = initRenderer(D.canvas);
 if (!renderer) {
@@ -186,6 +187,7 @@ if (!renderer) {
     photo: () => photo,
     fov: RENDER.fov,
   };
+  Object.assign(lw, hooks); // hooks registered by other modules (src/debug/hooks.ts)
   (window as unknown as { __lw: typeof lw }).__lw = lw;
 
   requestAnimationFrame(frame);
