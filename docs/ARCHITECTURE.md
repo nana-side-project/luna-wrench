@@ -4,7 +4,7 @@ The game started as one 1,840-line HTML file (`reference/prototype-v13.html`). T
 
 ## Principles
 
-- **Same game, new structure.** The port keeps every tuned number, line of dialogue, timing and layout rule of the prototype. Differences in behaviour are bugs unless they are listed under "Deliberate changes" below.
+- **Same game, new structure, new look.** The port keeps every tuned number, line of dialogue, timing and layout rule of the prototype. Differences in behaviour are bugs unless they are listed under "Deliberate changes" below. The prototype is no longer the reference for how things look or sound: that is the approved pilot (`pilot.html`, `src/pilot/`), from which the game never imports.
 - **Systems vs content.** Systems (rendering, terrain, player, camera, input, audio, UI, saving) know nothing about specific puzzles. Content (chapters, puzzles, cinematics, dialogue) plugs into systems through small interfaces.
 - **One shared game context.** Mutable game state lives in a few exported objects (`state.ts`), never in reassigned module-level `let`s that other modules import. Resetting state mutates in place (`Object.assign`).
 - **Japanese text lives with the content that speaks it**, never in systems.
@@ -14,13 +14,13 @@ The game started as one 1,840-line HTML file (`reference/prototype-v13.html`). T
 | Folder | What it holds | From the prototype |
 | --- | --- | --- |
 | `config/tuning.ts` | Every approved feel number: run speed, carry factor, jump, gravity rise/fall, accelerations, holds, camera follow, FOV kick, text tempo, hint timings | constants spread through `moveBolt`, `updateCamera`, `HOLD`, `miraLine`, hint ladders |
-| `core/` | `math.ts` (rad, smooth, lerp, angLerp, mulberry32, hash/noise/fbm), `env.ts` (reduced motion, DPR, delay, `$`), `three-helpers.ts` (col, V, canvasTex, dotTex, glowSprite, cyl, jitterGeo, toon, outline), `r128-shading.ts` (r128Diffuse: r128 diffuse lighting for matte Standard materials) | top of the script |
-| `world/` | `layout.ts` (W, azOf, dirAzEl, ED2/EP2, all named places: RABBIT, VIEW, CRATERS, SHADOWZ, ROCKF, BASES, RILLES, T2, decorative craters), `terrain.ts` (heightAt, shadowAmt, inShadow, albedo, terrain mesh), `props.ts` (rocks, rabbit rock + EAR_TOP, ridge, base ruins, wall rock, COLLIDERS), `rocket.ts` (rocket, power, flicker, test-fire flame), `lamp.ts` (work lamp, aimLamp), `sky.ts` (stars, Earth, atmosphere, sun sprites, sun path: sunAt/setSun/sunEl/lunarClock) | world, terrain, rocks, rabbit, ridge, bases, rocket, lamp, sky, puzzle-3 sun path |
-| `render/` | `renderer.ts` (renderer, scene, camera, lights, resize, shadow reach), `memory-photo.ts` (photoCam, grab43, amberize, photo capture helpers) | renderer, lights, capture |
-| `actors/` | `bolt.ts` (robot model, `B` state, animateBolt, carry anchor, first-person hold), `controller.ts` (moveBolt: movement, jump buffer, collisions, auto camera follow) | Bolt, moveBolt, animateBolt |
+| `core/` | `math.ts` (rad, smooth, lerp, angLerp, mulberry32, hash/noise/fbm), `env.ts` (reduced motion, DPR, delay, `$`), `three-helpers.ts` (col, V, canvasTex, beamTex, glowSprite, legacyLightFactor), `models.ts` (getModel, getTexture, getNode: see "Models and textures") | top of the script |
+| `world/` | `layout.ts` (W, azOf, dirAzEl, ED2/EP2, all named places: RABBIT, VIEW, CRATERS, SHADOWZ, ROCKF, BASES, RILLES, T2, decorative craters), `terrain.ts` (heightAt, shadowAmt, inShadow, albedo: the rules), `terrain/mesh*.ts` (the drawn ground: nested grids round Bolt, soil and rock materials), `props.ts` (rocks, gravel, rabbit rock + EAR_TOP, ridge, base ruins, wall rock, COLLIDERS), `rocket.ts` (rocket near and far, power, `setRepaired`, test-fire flame), `lamp.ts` (work lamp, aimLamp), `banks.ts` (soil banked against landmarks), `clutter.ts` (small stones without colliders), `broad.ts` (large-scale normals of a landmark), `casters.ts` (limitCasters: caps a mesh's triangles in the shadow map and at a distance), `halo.ts` (glow of a lamp), `sky.ts` (dome with the sun, stars, Earth, sun path: sunAt/setSun/sunEl/lunarClock) | world, terrain, rocks, rabbit, ridge, bases, rocket, lamp, sky, puzzle-3 sun path |
+| `render/` | `renderer.ts` (renderer, scene, camera, lights, resize, shadow box), `post.ts` (renderFrame / renderPhoto: float buffer, bloom, grading, governor), `lighting.ts` (light by the sun's height, environment map), `haze.ts` (distance tint and horizon), `cold.ts` (permanent shadow on every lit material), `paint.ts` (holds back the sun's highlight on paint in front light), `quality.ts` (tiers), `shrink.ts` (smaller textures on touch devices), `memory-photo.ts` (photoCam, grab43, amberize, photo capture helpers) | renderer, lights, capture |
+| `actors/` | `bolt.ts` (robot model, `B` state, animateBolt, eyes, `boltHooks`), `bolt-anim.ts` (BoltAnim: gait, IK, poses; pure, tested), `controller.ts` (moveBolt: movement, jump buffer, collisions, auto camera follow) | Bolt, moveBolt, animateBolt |
 | `camera/` | `rig.ts` (`cam` state, updateCamera: third person, first person, opening pull-out, cutscene camera, tweens, shake, FOV kick) | updateCamera, pullOut |
-| `fx/` | `particles.ts` (dust, sparks, puffs, emit, stepPool), `ground-marks.ts` (footprints, dig holes), `frost.ts` | particles, footprints, holes, frost |
-| `audio/` | `sfx.ts` (AudioContext, tone, noiseBurst, blip, alarm, rumble, impact, powerOn, pad, chime, swoosh, roar, sigBeep, mute) | audio section and opening sounds |
+| `fx/` | `particles.ts` (dust, sparks, emit, stepPool), `flare.ts` (glow at the flash light, motes), `fire.ts` (the test fire's jet, flames and dust sheet), `ground-marks.ts` (footprints, dig holes), `frost.ts` | particles, footprints, holes, frost |
+| `audio/` | `sfx.ts` (AudioContext, tone, noiseBurst, blip, alarm, rumble, impact, powerOn, pad, chime, swoosh, roar, sigBeep, mute), `ambience.ts` (master chain, body hum, pad, servo, arc, radio filter), `follow.ts` (drives them from Bolt's state) | audio section and opening sounds |
 | `ui/` | `dom.ts` (element refs), `text.ts` (typeInto, sub line, miraLine, miraSay, say), `hud.ts` (status, goal, toast, hint, cue, prompt, compass, clock pill), `cards.ts` (photo card, ghost overlay, signal arc, words card), `overlays.ts` (reward, end, rotate notice) | text & HUD, compass, cards, overlays |
 | `input/` | `input.ts` (keys, pointer drag look, wheel, joystick, touch buttons, touch mode, rotate pause) | input section, rotate |
 | `game/` | `state.ts` (`S`, `OP`, Mira voice level, puzzle-shared flags), `interact.ts` (findInteract, holds, dig, carry, install, talk), `flow.ts` (puzzle registry, current part, rewards, reset, end screen), `save.ts` (autosave/restore) | state, interactions, reward/end, resetGame, hot-reload snapshot |
@@ -60,22 +60,36 @@ New chapters add puzzles to the registry in `game/flow.ts`; systems never import
 
 - Mutable state lives in exported objects: `S`, `OP`, `G`, `sig` (`game/state.ts`), `cam` (`camera/state.ts`), `B` (`actors/bolt.ts`), raw input `keys`, `joy`, `IN`, `touch` (`input/controls.ts`, a leaf module), `photo`/`ghost` (`ui/cards.ts`), `sunState.tau` (`world/sky.ts`), `mline`/`rwState` (`ui/text.ts`), `opCtl` (`story/timing.ts`).
 - Puzzles never import `game/flow.ts`, `game/interact.ts` or `input/input.ts`; they refresh the goal through `ui/hud.renderGoal()`, whose text comes from `goalSource.get`, set by `flow.initFlow()`. This keeps the module graph free of cycles.
-- `puzzles/common.ts` holds the part meshes, the light column, the ground glint and the match chime that several puzzles share.
+- `puzzles/common.ts` holds the part meshes, the light column (soft at its outline and near the camera), the ground glint and the match chime that several puzzles share.
 
 ## three.js r128 → r187 notes for the port
 
 - Color management is on by default: `new THREE.Color('#hex')` is already converted to linear, so `col()` must not call `convertSRGBToLinear()` again. Canvas textures that carry colour set `texture.colorSpace = THREE.SRGBColorSpace`. `renderer.outputColorSpace` defaults to sRGB.
-- Lights are physically based (legacy mode removed in r165). Directional, hemisphere and ambient intensities need about ×π to match r128. Point and spot lights need re-tuning by eye against the reference screenshots.
+- Lights are physically based (legacy mode removed in r165). `legacyLightFactor` converts the point and spot lights that still start from an r128 number.
 - `ShaderMaterial` output is not colour-converted automatically, same as before.
-- Shadow map type, tone mapping (ACES) and exposure (1.05) stay as they were unless the reference comparison says otherwise.
-- r187's `MeshStandardMaterial` takes the specular share out of the diffuse light (direct × (1 − F), ambient/hemisphere × (1 − single − multi scattering)); r128 did not, so the matte ground came out about 2% darker. `core/r128-shading.ts` `r128Diffuse()` patches that out of the shader for the matte dielectric materials only: terrain, scattered rocks, rabbit rock, ridge, wall rock, footprints and dig holes. Bolt, the rocket, the base ruins (partly metallic) and the Earth already match the reference and are left alone. Do not raise exposure or light intensities to compensate instead.
-- The terrain also restores r128's bump-map derivatives (`useR128Bump` in `world/terrain.ts`), so the small craters stay sharp near Bolt.
+- The scene's lights, exposure and grading are no longer matched to r128: they follow the approved pilot.
+
+## Rendering
+
+- `render/post.ts` draws every frame and every memory photo; nothing calls `renderer.render()` on the game scene directly. Lights, exposure and grading are numbers in `config/tuning.ts`; how they work is in `docs/art/README.md`, "Frame".
+- `main.ts` exports `ready`: `boot.ts` keeps the loading text until `warmUp()` (`render/post.ts`) has built every shader. Keep the number of visible lights constant afterwards (intensity 0, never hidden).
+- Quality tiers (`render/quality.ts`) are chosen by device, and a governor lowers the cost while frames are slow. `?tier=phone|tablet|pc|test` picks a tier by hand and switches the governor off.
+- Budget for a chapter-1 frame on a phone: 300k triangles including the shadow pass, 120 draw calls, one shadow-casting light, textures up to 2048. `__lw.gfx()` measures a frame, `__lw.meshes()` lists the largest meshes.
+- `LW_URL=... LW_SHOTS=<folder> npm run gallery` plays chapter 1 through the debug hooks and photographs every important view on a PC and on a phone (about 7 minutes for both; add `pc` or `phone` and shot names to take fewer), with the cost of each in `<mode>.json`. Run it after any change to the look.
+
+## Models and textures
+
+- `assets/manifest.ts` lists what chapter 1 needs; `boot.ts` loads all of it before `main.ts` is imported, so `getModel`, `getTexture` and `getNode` (`core/models.ts`) are synchronous everywhere else.
+- The single-file build inlines every file as a data URL. Loading must therefore never use `fetch` on `data:` or `blob:` URLs, and there is no KTX2, Draco or meshopt.
+- `src/assets/` must stay under 10 MB and `dist-single/index.html` under 16,000,000 bytes. Everything in it is generated by `art/build.mjs` and `art/game_earth.py`; sources and licences are in `docs/art/CREDITS.md`.
 
 ## Deliberate changes from the prototype
 
 - The page is a normal web app (`index.html` + modules), not an artifact fragment.
 - Saving: progress autosaves to `localStorage` (`lw-save-v1`) after each repair, at each puzzle start, at the end card and on leaving the page (the prototype only kept state across hot reloads). With a save, the cold screen offers 「▶　つづきから」 and 「はじめから」 instead of the single 「▶　はじめる」. A save made between a repair and its 「続ける」 shows that reward again on continue.
-- Point and spot lights use a lower r187 `decay` than r128 had (`newDecay` in `config/tuning.ts` LIGHTS), because r187's inverse-power fall-off cannot follow r128's near-linear one otherwise; each is matched to the reference screenshots. The test-fire flame light also gets its own r187 cut-off range (`newRange`, 44 m instead of 46) so that it follows r128 over its whole 2-40 m reach.
+- Look and sound: chapter 1's visuals and its synthesised sound follow the approved pilot, not the prototype (models, ground, light, grading, bloom, Bolt's movement, ambience). Unchanged are the ground's height, places, colliders, the Earth and the sun's path, the rabbit rock's outline and what the wall rock hides, and all timings.
+- Footprints: one print where each boot is planted (`boltHooks.onStep`), instead of a pair at fixed distances.
+- Repairs show: each installed part stays visible on the rocket (`setRepaired` in `world/rocket.ts`, called by `game/flow.ts` on install, reset and restore).
 - Puzzle 3: `S.waiting` is cleared once the shadow has matched or the core is found (and on puzzle 4's start). In the prototype, holding Q (or 「待つ」) through the match or the dig left it true for good, so Bolt could no longer move or jump (a soft lock); `tests/e2e/p3-wait-lock.mjs` covers it.
 - On touch screens, 「オープニングを飛ばす」 (`#skip`) sits at the bottom centre (`#stage.touchui #skip` in `styles/main.css`) instead of the bottom right. In the prototype it covered the 「叩く」 button on a landscape phone, so following the opening's prompt 「「叩く」で、パネルを叩く」 skipped the rest of the opening. Awaiting the owner's confirmation; `tests/e2e/mobile.mjs` checks that a tap on 「叩く」 whacks the panel.
 - The built CSS lists `-webkit-backdrop-filter` before `backdrop-filter` (the minifier keeps only the last of the pair, and Chromium ignores the prefixed one).

@@ -6,7 +6,7 @@ import { V } from '../core/three-helpers';
 import { rad } from '../core/math';
 import { heightAt } from '../world/terrain';
 import { RABBIT, SKIP_START, azOf } from '../world/layout';
-import { applyPower, resetIgnite } from '../world/rocket';
+import { applyPower, resetIgnite, setRepaired } from '../world/rocket';
 import { aimLamp } from '../world/lamp';
 import { setSun, sunState } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
@@ -270,6 +270,7 @@ export function finishInstall(): void {
     if (m.parent) m.parent.remove(m);
     B.carryMesh = null;
   }
+  setRepaired(S.p); // the part now shows on the ship (the test fire needs the igniter in place)
   autosave();
   const P = curPuzzle();
   if (P.install) void P.install().then(() => reward());
@@ -380,6 +381,7 @@ export function resetGame(withOpening: boolean): void {
   setShadowReach(false);
   PUZZLES.forEach((p) => p.reset());
   resetIgnite();
+  setRepaired(0);
   OP.cineCam = null;
   B.carryMesh = null;
   aimLamp(null);
@@ -434,6 +436,7 @@ function stateOf(data: SaveData): Partial<GameState> {
  */
 export function restoreGame(data: SaveData): void {
   resetState(stateOf(data));
+  setRepaired(S.done ? PUZZLES.length : data.rw ? S.p : Math.max(0, S.p - 1)); // rw: installed, reward not yet dismissed
   if (data.B) B.pos.set(data.B.x, data.B.y, data.B.z);
   if (['reward', 'op', 'cold', 'cine'].includes(S.phase)) S.phase = S.done ? 'end' : 'play';
   S.t0 = performance.now() - (data.el || 0) * 1000;
@@ -511,6 +514,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   S.opened = true;
   S.done = true;
   S.p = PUZZLES.length;
+  setRepaired(PUZZLES.length);
   S.phase = 'cine';
   if (s.ch1) {
     S.hints = s.ch1.hints || 0;

@@ -1,11 +1,11 @@
-// The ground: height field, permanent-shadow amount, surface colour, and the terrain mesh.
+// The ground: height field, permanent-shadow amount and surface colour. The mesh is in terrain/mesh.ts.
 // heightAt / shadowAmt / albedo are pure (no DOM, no scene) so logic and tests can use them freely.
+// albedo() reaches the screen through the macro maps (art/blender/game_ground.py): rebuild those after changing it,
+// or heightAt.
 // heightAt = the prototype's ground (baseH + chapter-1 craters, rilles, ruins, rabbit mound), unchanged, looked up
 // through a 32 m grid of the chapter-1 shapes near the point, then the authored area features (src/areas/*) from a
 // 32 m spatial hash (docs/ARCHITECTURE.md "World, terrain, comms and light data").
-import * as THREE from 'three';
-import { fbm2, lerp, mulberry32, noise2, smooth } from '../core/math';
-import { r128Diffuse } from '../core/r128-shading';
+import { fbm2, lerp, noise2, smooth } from '../core/math';
 import { AREAS } from '../areas';
 import { BASES, CRATERS, RABBIT, RILLES, SHADOWZ, type Crater, type Rille, type ShadowZone } from './layout';
 import { compileFeature } from './macro';
@@ -195,83 +195,4 @@ export function albedo(x: number, z: number): [number, number, number] {
 }
 
 /* ---------- terrain mesh ---------- */
-export const TERRAIN_SIZE = 440;
-const SEG = 440;
-
-function bumpTexture(): THREE.CanvasTexture {
-  const S = 256, c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#808080';
-  g.fillRect(0, 0, S, S);
-  const r2 = mulberry32(5);
-  for (let i = 0; i < 700; i++) {
-    const x = r2() * S, y = r2() * S, r = 1 + Math.pow(r2(), 3) * 10;
-    for (let ox = -1; ox <= 1; ox++)
-      for (let oy = -1; oy <= 1; oy++) {
-        const cx = x + ox * S, cy = y + oy * S;
-        if (cx < -r || cx > S + r || cy < -r || cy > S + r) continue;
-        const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-        gr.addColorStop(0, 'rgba(40,40,40,.9)');
-        gr.addColorStop(0.7, 'rgba(110,110,110,.5)');
-        gr.addColorStop(0.85, 'rgba(200,200,200,.6)');
-        gr.addColorStop(1, 'rgba(128,128,128,0)');
-        g.fillStyle = gr;
-        g.beginPath();
-        g.arc(cx, cy, r, 0, Math.PI * 2);
-        g.fill();
-      }
-  }
-  const im = g.getImageData(0, 0, S, S);
-  for (let i = 0; i < im.data.length; i += 4) {
-    const n = (r2() - 0.5) * 40;
-    im.data[i] += n;
-    im.data[i + 1] += n;
-    im.data[i + 2] += n;
-  }
-  g.putImageData(im, 0, 0);
-  const t = new THREE.CanvasTexture(c); // a height map, not a colour: no colour space
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(TERRAIN_SIZE / 4, TERRAIN_SIZE / 4);
-  t.anisotropy = 8;
-  return t;
-}
-
-/**
- * three r151+ normalises the screen-space surface derivatives in perturbNormalArb, which makes bump strength
- * independent of distance and far weaker up close. The approved look (r128) used the raw derivatives: the tiny
- * craters stand out sharply near Bolt and fade with distance. This restores the r128 function for the terrain only.
- */
-function useR128Bump(mat: THREE.MeshStandardMaterial): void {
-  mat.onBeforeCompile = (shader) => {
-    const chunk = THREE.ShaderChunk.bumpmap_pars_fragment
-      .replace('vec3 vSigmaX = normalize( dFdx( surf_pos.xyz ) );', 'vec3 vSigmaX = dFdx( surf_pos.xyz );')
-      .replace('vec3 vSigmaY = normalize( dFdy( surf_pos.xyz ) );', 'vec3 vSigmaY = dFdy( surf_pos.xyz );');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <bumpmap_pars_fragment>', chunk);
-  };
-  mat.customProgramCacheKey = () => 'r128-bump';
-}
-
-/** Build the 440 m terrain mesh (vertex-coloured, bump-mapped) and add it to the scene. */
-export function buildTerrain(scene: THREE.Scene): THREE.Mesh {
-  const tg = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEG, SEG);
-  tg.rotateX(-Math.PI / 2);
-  const p = tg.attributes.position, cols = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, heightAt(x, z));
-    const c = albedo(x, z);
-    cols[i * 3] = c[0];
-    cols[i * 3 + 1] = c[1];
-    cols[i * 3 + 2] = c[2];
-  }
-  tg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  tg.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, bumpMap: bumpTexture(), bumpScale: 0.25 });
-  useR128Bump(mat);
-  r128Diffuse(mat);
-  const terrain = new THREE.Mesh(tg, mat);
-  terrain.receiveShadow = true;
-  scene.add(terrain);
-  return terrain;
-}
+export { buildTerrain } from './terrain/mesh';

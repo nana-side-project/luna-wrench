@@ -7,7 +7,7 @@ import { V } from '../core/three-helpers';
 import { swoosh } from '../audio/sfx';
 import { aimSunAt, camera } from '../render/renderer';
 import { heightAt } from '../world/terrain';
-import { COLLIDERS } from '../world/props';
+import { COLLIDERS, type Collider } from '../world/props';
 import { sky } from '../world/sky';
 import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
@@ -25,6 +25,17 @@ export function applyTurnSpeed(yaw0: number): void {
   const k = SETTINGS.camSpeed;
   if (k === 1) return;
   cam.yaw = yaw0 + (cam.yaw - yaw0) * k;
+}
+
+/**
+ * How near the camera may come to the middle of a big collider, when it stands (dx, dz), d metres, from it. The rocket
+ * (the one at the origin) has a skirt wider than its collider; when it stands between Bolt and the camera, the camera
+ * keeps further back, so that the ship is seen and not one hull panel.
+ */
+function clearOf(c: Collider, dx: number, dz: number, d: number): number {
+  if (c.x || c.z) return c.r + CAMERA.colliderPad;
+  const behind = -(dx * B.pos.x + dz * B.pos.z) / (d * (Math.hypot(B.pos.x, B.pos.z) || 1));
+  return lerp(CAMERA.rocketClear, CAMERA.rocketClearFar, smooth(0, 0.8, behind));
 }
 
 const tmpV = V(0, 0, 0), tmpV2 = V(0, 0, 0);
@@ -71,7 +82,7 @@ export function updateCamera(dt: number): void {
     camera.position.set(eye.x * a + c1.x * b + tp.x * c, eye.y * a + c1.y * b + tp.y * c, eye.z * a + c1.z * b + tp.z * c);
     for (const q of COLLIDERS) {
       if (q.r < 1.5) continue;
-      const dx = camera.position.x - q.x, dz = camera.position.z - q.z, d = Math.hypot(dx, dz) || 1e-3, m = q.r + CAMERA.colliderPad;
+      const dx = camera.position.x - q.x, dz = camera.position.z - q.z, d = Math.hypot(dx, dz) || 1e-3, m = clearOf(q, dx, dz, d);
       if (d < m) {
         camera.position.x = q.x + (dx / d) * m;
         camera.position.z = q.z + (dz / d) * m;
@@ -102,7 +113,7 @@ export function updateCamera(dt: number): void {
     const want = target.clone().add(off);
     for (const c of COLLIDERS) {
       if (c.r < 1.5) continue;
-      const dx = want.x - c.x, dz = want.z - c.z, d = Math.hypot(dx, dz) || 1e-3, m = c.r + CAMERA.colliderPad;
+      const dx = want.x - c.x, dz = want.z - c.z, d = Math.hypot(dx, dz) || 1e-3, m = clearOf(c, dx, dz, d);
       if (d < m) {
         want.x = c.x + (dx / d) * m;
         want.z = c.z + (dz / d) * m;

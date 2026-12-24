@@ -119,3 +119,103 @@ Things to know:
 - iPhones mute web sound while the silent switch is on. The page shows a hint after the first tap. Setting `navigator.audioSession.type = 'playback'` in `initAudio()` would play anyway, but would interrupt the user's own music.
 - The arc lights the engine through the material of `Rocket_Mech` (`glowFromWeld` in `weld.ts`), not through a stronger point light, which would colour the ground.
 - With `prefers-reduced-motion` the camera does not drift and the arc burns steadily; the sparks stay.
+
+## Bolt in the game (`game_bolt.py`, `src/actors/bolt-anim.ts`, `src/actors/bolt.ts`)
+
+```
+node art/build.mjs game_bolt                      # src/assets/models/bolt.glb, several minutes
+node art/build.mjs game_bolt -- /tmp/out --fast   # half-size textures, about half a minute
+node art/build.mjs game_bolt -- /tmp/out --geo    # flat colours, no bake: for shapes and motion
+```
+
+- Rest pose: standing straight, arms down, wrench in his left fist (+X), torch in its clip on the pack. The leg and arm joints must stay on vertical lines, because the IK assumes bones along -y.
+- The joints are a flat list: every one is a child of `Bolt` with no rest rotation, and the animator computes each in model space. If a joint moves in `JOINTS`, change the same number at the top of `bolt-anim.ts`.
+- One skinned mesh, one atlas, plus the LEDs and the antenna tip. `Wrench_Tip` and `Torch_Tip` are empty nodes. The eyes are built in `bolt.ts` with three morph targets (happy, worry, focus).
+- The index buffer is sorted by part size. The shadow pass draws only the first `castTris` triangles (`userData` of `Bolt_Skin`).
+- The wrists slide out on telescopic tubes (`Bolt_TeleL/R`, up to 0.42 m). Without them his arms cannot hold a part over his large head.
+
+Animation (`BoltAnim.update()`):
+
+- Feet: a planted boot is fixed in the world until it lifts, so it cannot slide. `duty()` is the share of a stride on the ground, `contact()` the distance covered over one foot; stride rate follows from both. The hips drop, or the heel lifts, when a planted foot gets out of reach.
+- Actions are weights that ease in and out (`w`). Each arm starts from the walk/run pose, and `armTo()` blends it toward the poses of the running actions, in order. Wrist targets are in rest-pose coordinates carried by the body.
+- Landings and take-offs kick a spring under the hips (`hip`); the antenna has its own.
+- `strike`: the wrench arrives at 0.43 s, when `bolt.ts` makes the sparks. Keep the two together.
+- `tests/unit/bolt-anim.test.ts` checks reach, sliding, knees and NaN. For anything you can see, render frames of a sequence next to each other from the side and the front.
+
+# Game: rendering, sky, effects and sound (engine)
+
+## Earth (`src/assets/textures/earth.jpg`, `earth_clouds.jpg`, `art/game_earth.py`)
+
+Two full equirectangular maps (longitude -180..180): land and sea, and a grey cloud layer that drifts on its own. Same source map and recipe as the pilot's; see "Earth" above for the download, then `npm run art:earth -- land.jpg`.
+
+## Frame (`src/render/`)
+
+- `post.ts` draws everything. `renderFrame(scene, camera)` for the screen, `renderPhoto()` for memory photos (called by `grab43`). Never call `renderer.render()` on the game scene directly: the picture would miss tone mapping. `?post=off` shows the fallback for devices without float buffers.
+- Look: `RENDER`, `GRADE`, `SHADOW`, `LIGHTS` in `src/config/tuning.ts`. Light by the sun's height: `lighting.ts`. A sunlit white surface is about 2 in scene units, the bloom starts at `GRADE.bloomThreshold` in the brightest channel, so an emissive colour needs 2.5 or more in one channel to glow.
+- Exposure falls as the sun climbs (`exposureMorning`, `exposureNoon`), or midday soil would be a cream field on which Mira's amber subtitles cannot be read. Aim for sunlit soil at about sRGB 135 at noon. In the grading, `hue` keeps sunlit orange from turning yellow and `shoulder` holds back warm slopes in a low sun.
+- `cold.ts` darkens the permanent shadows inside three's light code, for every lit material at once (`COLD`): little sun, more fill. Soil, stones and prints need nothing of their own for it.
+- The number of visible lights must never change: three.js would rebuild every lit shader, which stops the picture for most of a second. Set a light's intensity to 0 instead of hiding it, and never put one in a group that gets hidden.
+- `paint.ts` holds back the sun's highlight on everything but bare metal while the light is behind the camera (`GLOSS`), or black paint and glass turn tan; the rims of backlit things keep it.
+- `SHADOW.bounce`: a high sun leaves a small share of its light in every shadow, which is the lit ground's doing; a low sun none.
+- `warmUp()` builds all shaders and uploads all textures behind the loading text, hidden objects included. Anything added to the scene later compiles when it first shows.
+- The sky dome is the only thing that writes alpha 0. The grading pass counts those pixels round the sun to know how much of it is hidden. New additive shaders should output alpha 0 with `CustomBlending` ONE/ONE; a transparent object must not write alpha 0 over the ground.
+- A `ShaderMaterial` that must look right with `?post=off` ends with `tonemapping_fragment` and `colorspace_fragment`; both do nothing in the float buffer.
+- `haze.ts` replaces three's fog chunks. Any material with `fog: true` gets the distance tint and ends in the horizon's colour. A `ShaderMaterial` with `fog: true` must also list `uHaze: { value: haze }`.
+- `scene.environment` is redrawn when the sun has moved 4 degrees in height; its direction is `scene.environmentRotation`. `lighting.ts` reuses one target and one generator through a private method of three 0.187 (`_allocateTarget`); check it when three is updated.
+- The one shadow-casting light is the sun by day and the Earth by night. Its box follows Bolt in whole texels. The map is redrawn when `shadowState.moved` is set, else every few frames; call `markShadowsDirty()` after moving something large at once.
+- Tiers in `quality.ts`; `?tier=phone|tablet|pc|test`. `test` is for software GL. The governor steps the pixel ratio, then bloom, multisampling and shadow rate down while frames average over 24 ms, and undoes a step that does not help.
+- `__lw.gfx()` measures a whole frame; `__lw.fx('sparks' | 'dust' | 'hole' | 'prints', x, y, z)` fires an effect, `__lw.fx('fire')` starts and stops the engine.
+
+## Effects (`src/fx/`)
+
+- `flare.ts` draws the hot glow wherever the `flash` light is lit; set the light's position and intensity and the glow follows.
+- `fire.ts` draws the test fire: jet, fire thrown outward along the ground, dust sheet. `ignite` and the flame light in `world/rocket.ts` drive it.
+- Dig holes cannot cut the ground mesh: the pit is flat, with the normals and darkness of a bowl; the bank and the clods are real geometry.
+- Marks take their colour from `albedo()` in `world/terrain.ts`. If the ground's colour changes there, they follow.
+
+## Sound (`src/audio/`)
+
+- `ambience.ts` holds the master chain and the layers that run all the time; `sfx.ts` holds the cues. Cues skip the limiter, so their levels stay as tuned; the final soft clip never passes 0.95.
+- `follow.ts` drives `setServo`, `setWeld` and `sparkBurst` from Bolt's state every frame. Nothing else should call `setServo` or `setWeld` every frame, or the two would fight.
+- Balance: `LEVEL` in `ambience.ts`.
+
+## Game: rocket and parts (`game_rocket.py`, `game_parts.py`, `lib_game.py`)
+
+These build `src/assets/models/rocket.glb` (HOMEWARD-7, complete from every side) and `parts.glb` (the four parts Bolt carries, and the work lamp). They use the same steps and options as the hard-surface assets above; `lib_game.py` patches the pilot's paint shader in memory and never changes the pilot's files.
+
+- Coordinates in `game_rocket.py` are those of `rocket.inner` in `src/world/rocket.ts`: the ship stands upright there, and the code leans it. `UP` and `TO_SHIP` bring world directions and the soil into that frame. If the lean, `heightAt()` near the origin or `FEET` changes, change it in both places.
+- Nodes the code relies on: `Rocket_Near` and `Rocket_Far` (drawn beyond 45 m), `Repair_1` to `Repair_4`, `Wires_Torn`, `Hole_Ember`, and the empties `Bell_Exit` (its -Y is the direction of thrust), `Terminal` and `Porthole`.
+- The screen, the porthole pane and all glows are added in `rocket.ts`, because the story switches them.
+- Repairs are baked in a second pass, so that they are clean and leave no occlusion on the hull while hidden.
+- The pump, antenna, core and igniter come from the same functions in `lib_game.py` for both files.
+- `casters.ts` also draws hull, machinery and repairs with fewer parts from 9 m away. The numbers are in `rocket.ts`; the smallest parts disappear first.
+- Hull plates: seams are 2 cm wide over a grey-brown filler (`SEAM`), each plate has its own white, and the lettering must stay clear of seams and chips: check that HOMEWARD-7 still reads as such after a change of plates.
+- The full build of `game_rocket.py` takes long without a GPU; `-- res=1024 spp=1 out=/tmp/x` gives a trial in about a minute.
+- Set `tmp=` on the full build and keep that folder: `maps=` with the same path rebuilds the `.glb` from its maps in under a minute, for changes after the bake (`thin`, `far_copy`, JPEG quality).
+
+## Game: ground, rim and landmarks (`game_ground.py`, `game_landmarks.py`, `game_props.py`, `lib_rim.py`)
+
+`heightAt` and `albedo` stay the only source of the walkable ground. `game_ground.py` reads them through `tools/ground-data.mjs` (needs node) and writes:
+
+- `ground_macro.jpg`, `ground_macro_nrm.jpg`: 320 m of albedo, and slope (x, z) with ambient occlusion in blue;
+- `regolith_fine.jpg` (1.6 m tile), `regolith_mid.jpg` (12.8 m tile): slope in red and green, tone in blue;
+- `rock_broken.jpg` (3.2 m tile, same channels): flat breaks with crisp steps, for cliffs and landmarks;
+- `rim.glb`: the landscape from 140 m to 640 m. `lib_rim.py` caps its height where Earth and the dawn sun stand, and turns chapter 2's evenly fluted southern cliffs into broken walls with beds and debris;
+- `rocks.glb`: three loose rocks, each with a far version, and one gravel stone.
+
+`game_landmarks.py` starts from the approved shapes (`tools/prototype-shapes.ts`) and reworks only their surface: joints, and blocks set in front of the wall rock (`wall_blocks`), under and along the rabbit rock's lip (`rabbit_plinth`, `rabbit_lip`) and between the ridge stones (`ridge_blocks`), all inside the approved outline: `landmarks.glb` (`Rabbit`, `Wall`, `Ridge_0..4`). It also builds the ruined base, `base.glb`. The rabbit rock and the wall rock are broken into flat faces at four scales (`broken_rock`), not into noise, which looks like dough. `game_props.py` runs the pilot's `props.py` at 1536 px into `props.glb`. Trial builds: `out=dir`, `only=...`, `--fast`. A full build takes several minutes per script.
+
+In the game:
+
+- `terrain/mesh-clip.ts` (pure, tested): nested grids round Bolt, 6 cm cells under his feet to 8 m at the edge. Heights live in a texture and only newly uncovered strips are computed, coarse grids first: the finest three interpolate where the ground is smooth and ask `heightAt` only elsewhere. Beyond 130 m, out of Bolt's reach, chapter 2's sheer cliffs are drawn smoothed (`drawnHeight`).
+- `terrain/mesh.ts`: `buildTerrain(scene, B.pos)`. Works from `scene.onBeforeRender`, so photo cameras get detail too; chain that hook, never overwrite it.
+- `terrain/mesh-material.ts`: one soil and rock family that shares the maps; `dusty()` lays the same soil on finished models. `soilColor()` (GLSL) and `soilTint()` in `fx/ground-marks.ts` bring the macro map close to grey; change both together. `contacts` darkens the soil under Bolt's boots and hips. Soil casts no shadow and ignores the light's normal bias, so shadows start at the foot of things.
+- The shadow map does not reach the rim, so `rimHorizon()` measures at load how high the land stands before each rim vertex in four directions, and the rim shades itself with that.
+- Loose stones take their colour from the soil they lie on, and rocks get the light the sunlit soil throws back (`rockMaterial`). Under a high sun the smallest are lit almost as the soil is. Without this they turn nearly black.
+- Things that lie on the ground beyond 130 m take their height from `groundAt()` (mesh.ts), the drawn surface, never from `heightAt`; `seat()` in `clutter.ts` does this for stones.
+- Steep land out of reach is textured from the side with `rockBroken`; slopes that turn away from the sun lose its light softly, or single grains flash in the shade. `broad.ts` does the same for the wall rock seen from afar.
+- Painted models (Bolt, rocket hull, base, tools) are darkened by `PAINT` in `config/tuning.ts`, or white paint clips and glows in the low sun.
+- `banks.ts` (pure, tested): soil banked against the rabbit rock and the wall rock, and their colliders. A bank may rise no more than 5 cm where Bolt can stand.
+- `clutter.ts` (pure, tested): small stones without colliders round boulders, craters, rilles, landmarks and the engine. `CLEAR` and `LINES` list what must stay free; add new dig places or walks there.
+- `props.ts`: the prototype's rock places (same random draws), gravel per 2 m cell, landmarks, bases, tools at the rocket. The colliders are unchanged.
+- `tests/unit/landscape.test.ts` checks the ground under Bolt, cracks, triangle counts, the skyline, and the silhouettes.

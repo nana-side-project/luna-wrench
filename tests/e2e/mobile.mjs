@@ -64,12 +64,14 @@ async function phone(viewport) {
       return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, shown };
     }, sel);
   /** Press and hold a touch at the centre of an element (optionally dragging to dx,dy) for ms, then lift. */
+  /** Press for `ms` milliseconds, or until the promise `ms()` returns is settled. */
   const touchHold = async (sel, ms, dx = 0, dy = 0) => {
     const b = await box(sel);
     const x = b.x + b.w / 2, y = b.y + b.h / 2;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
     if (dx || dy) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy, id: 1 }] });
-    await page.waitForTimeout(ms);
+    if (typeof ms === 'function') await ms();
+    else await page.waitForTimeout(ms);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   const load = async () => {
@@ -226,20 +228,19 @@ try {
   await page.evaluate(() => window.__lw.setSun(window.__lw.p3().tau3 - 0.45));
   const clock0 = await page.textContent('#clockT');
   const tau0 = await page.evaluate(() => window.__lw.p3().tau);
-  const hold = L.touchHold('#tWait', 2000);
-  // sample mid-hold once the press has landed: under load the touchStart itself can arrive a second or more late,
-  // so a fixed delay may read the state before the finger is down
-  await page.waitForTimeout(600);
-  await page.waitForFunction(() => window.__lw.S().waiting && window.__lw.p3().waitK > 0.2, null, { timeout: 8000, polling: 100 }).catch(() => {});
-  const mid = await page.evaluate(() => ({ waiting: window.__lw.S().waiting, waitK: window.__lw.p3().waitK }));
-  await L.shot('p3-wait');
-  await hold;
+  // the finger stays down until the game has felt it: on a busy machine a fixed time is only a frame or two
+  let mid;
+  await L.touchHold('#tWait', async () => {
+    await page.waitForFunction((t) => window.__lw.S().waiting && window.__lw.p3().waitK > 0.2 && window.__lw.p3().tau - t > 0.005, tau0, { timeout: 60000, polling: 100 }).catch(() => {});
+    mid = await page.evaluate(() => ({ waiting: window.__lw.S().waiting, waitK: window.__lw.p3().waitK }));
+    await L.shot('p3-wait');
+  });
   await page.waitForTimeout(600);
   const r1 = await page.evaluate(() => ({ ...window.__lw.p3(), waiting: window.__lw.S().waiting, matched: window.__lw.S().matched }));
   await page.waitForTimeout(1500);
   const r2 = await page.evaluate(() => ({ ...window.__lw.p3(), waiting: window.__lw.S().waiting }));
   const clock1 = await page.textContent('#clockT');
-  log(`  long press 2 s: tau ${tau0.toFixed(4)} -> ${r1.tau.toFixed(4)} (clock ${clock0} -> ${clock1}); 1.5 s later ${r2.tau.toFixed(4)}; mid-hold ${JSON.stringify(mid)}; after: waiting=${r1.waiting} snap=${r1.snap} matched=${r1.matched}`);
+  log(`  long press: tau ${tau0.toFixed(4)} -> ${r1.tau.toFixed(4)} (clock ${clock0} -> ${clock1}); 1.5 s later ${r2.tau.toFixed(4)}; mid-hold ${JSON.stringify(mid)}; after: waiting=${r1.waiting} snap=${r1.snap} matched=${r1.matched}`);
   check(mid.waiting === true, 'S.waiting while the button is held');
   check(r1.tau - tau0 > 0.005, 'long press on #tWait moves the sun on');
   check(r1.waiting === false, 'S.waiting false after the finger lifts');

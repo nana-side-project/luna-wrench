@@ -1,12 +1,21 @@
 // Static props: scattered rocks, the rabbit rock, the opening ridge, the base ruins, the puzzle-4 wall rock,
 // and the list of round colliders Bolt (and the camera) are pushed out of.
 import * as THREE from 'three';
-import { lerp, mulberry32, noise3, rad } from '../core/math';
-import { r128Diffuse } from '../core/r128-shading';
-import { V, col, jitterGeo } from '../core/three-helpers';
+import { hash3, mulberry32, noise2, rad, smooth } from '../core/math';
+import { getModel, getNode } from '../core/models';
+import { V, col } from '../core/three-helpers';
+import { PAINT } from '../config/tuning';
+import { addBroadNormals } from './broad';
+import { limitCasters } from './casters';
+import { tier } from '../render/quality';
 import { scene } from '../render/renderer';
+import { shrinkTexture, shrinkTextures } from '../render/shrink';
+import { MOUND, RABBIT_BANKS, RABBIT_COLLIDERS, WALL_BANKS, WALL_COLLIDERS, bankAt, bankMatrix, type Bank } from './banks';
+import { clutter, seat } from './clutter';
 import { BASES, EP2, RABBIT, RIDGE_C, ROCKF, VIEW, WALL_C, addG, type GP } from './layout';
 import { heightAt, shadowAmt } from './terrain';
+import { beforeRender, groundAt, inView } from './terrain/mesh';
+import { dusty, rockMaterial, soilMaterial } from './terrain/mesh-material';
 
 /** A round obstacle. With h, Bolt can jump over it once he is more than h above its ground. */
 export interface Collider {
@@ -19,8 +28,60 @@ export interface Collider {
 export const COLLIDERS: Collider[] = [];
 
 /* ---------- rocks ---------- */
+const rockSrc = getModel('rocks');
+shrinkTextures(rockSrc, 512);
+const rockMat = rockMaterial(getNode<THREE.Mesh>(rockSrc, 'Rock_0').material as THREE.MeshStandardMaterial, { instanced: true, detail: 0.9 });
+rockMat.shadowSide = THREE.FrontSide;
+
+/** An instanced set whose matrices and per-rock data (rockMaterial's aRock) are rewritten as the view moves. */
+class RockSet {
+  readonly mesh: THREE.InstancedMesh;
+  private readonly rock: THREE.InstancedBufferAttribute;
+  n = 0;
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, shadows: boolean) {
+    const g = geo.clone();
+    this.rock = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
+    this.rock.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aRock', this.rock);
+    this.mesh = new THREE.InstancedMesh(g, mat, max);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.count = 0;
+    this.mesh.castShadow = shadows;
+    this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+  }
+  /** Copy instance i of a store to the end of this set, f times its size. */
+  push(m: Float32Array, d: Float32Array, i: number, f = 1): void {
+    if (this.n >= this.max) return;
+    const a = this.mesh.instanceMatrix.array as Float32Array, b = this.rock.array as Float32Array, k = this.n++;
+    for (let j = 0; j < 16; j++) a[k * 16 + j] = j < 12 ? m[i * 16 + j] * f : m[i * 16 + j];
+    for (let j = 0; j < 4; j++) b[k * 4 + j] = d[i * 4 + j];
+  }
+  flush(): void {
+    this.mesh.count = this.n;
+    this.mesh.visible = this.n > 0;
+    for (const a of [this.mesh.instanceMatrix, this.rock]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.n * a.itemSize);
+      a.needsUpdate = true;
+    }
+    this.n = 0;
+  }
+}
+/** Soil banked against rocks and ruins (banks.ts); placed before the first frame. */
+const heaps = { mats: [] as number[], x: [] as number[], z: [] as number[] };
+const ht = new THREE.Quaternion(), UP = V(0, 1, 0);
+function heap(b: Bank): void {
+  heaps.mats.push(...bankMatrix(b).elements);
+  heaps.x.push(b.x);
+  heaps.z.push(b.z);
+}
+const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rockSrc, name).geometry;
+
 {
-  const g = jitterGeo(3), rng = mulberry32(77);
+  // the approved scatter: the same random draws in the same order, so every rock keeps its place, size and turn
+  const rng = mulberry32(77);
   const list: { x: number; z: number; s: number }[] = [];
   ROCKF.forEach((f) => {
     for (let i = 0; i < 44; i++) {
@@ -35,23 +96,138 @@ export const COLLIDERS: Collider[] = [];
     list.push({ x, z, s: 0.08 + Math.pow(rng(), 5) * 0.9 });
     n++;
   }
-  const rocks = new THREE.InstancedMesh(g, r128Diffuse(new THREE.MeshStandardMaterial({ color: col('#77736c'), roughness: 1, flatShading: true })), list.length);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V(1, 1, 1), ps = V(0, 0, 0), c = new THREE.Color();
+  const placed = list.length, extra = clutter(list), SHAPES = 3, total = placed + extra.length, mats = new Float32Array(total * 16), data = new Float32Array(total * 4);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V(1, 1, 1), ps = V(0, 0, 0);
   list.forEach((r, i) => {
     sc.set(r.s * (0.8 + rng() * 0.5), r.s * (0.6 + rng() * 0.4), r.s * (0.8 + rng() * 0.5));
-    ps.set(r.x, heightAt(r.x, r.z) - r.s * 0.22, r.z);
+    const lies = seat(groundAt, r.x, r.z), gy = lies ?? 0;
+    ps.set(r.x, gy - r.s * 0.22, r.z);
     e.set(rng() * 6, rng() * 6, rng() * 6);
     q.setFromEuler(e);
-    m.compose(ps, q, sc);
-    rocks.setMatrixAt(i, m);
-    const v = 0.75 + rng() * 0.4, sd = shadowAmt(r.x, r.z);
-    c.setRGB(lerp(v, 0.35, sd), lerp(v * 0.98, 0.4, sd), lerp(v * 0.95, 0.55, sd)); // linear tint, as in r128
-    rocks.setColorAt(i, c);
+    m.compose(ps, q, sc).toArray(mats, i * 16);
+    const v = 0.75 + rng() * 0.4;
+    data.set([gy, r.s, 0.62 + v * 0.36, shadowAmt(r.x, r.z)], i * 4);
+    if (lies === null) r.s = 0; // on a cliff out of reach: left out, after the draws it takes from rng
+    // soil heaped at the foot of the larger ones
+    if (r.s > 0.3 && Math.hypot(r.x, r.z) < 150) heap({ x: r.x, z: r.z, w: r.s * 1.75, h: r.s * 0.17, l: r.s * (1.5 + (i % 5) * 0.12), yaw: i });
   });
-  rocks.castShadow = rocks.receiveShadow = true;
-  scene.add(rocks);
+  // the small company between them, sunk by a third
+  extra.forEach((r, j) => {
+    const i = placed + j, h = (k: number): number => hash3(j, k, 77), gy = heightAt(r.x, r.z);
+    sc.set(r.s * (0.85 + h(0) * 0.35), r.s * (0.6 + h(1) * 0.3), r.s * (0.85 + h(2) * 0.35));
+    e.set(h(3) * 0.9 - 0.45, h(4) * 6.3, h(5) * 0.9 - 0.45);
+    m.compose(ps.set(r.x, gy + r.s * 0.12, r.z), q.setFromEuler(e), sc).toArray(mats, i * 16);
+    data.set([gy, r.s, 0.9 + 0.16 * h(6), shadowAmt(r.x, r.z)], i * 4);
+    list.push(r);
+  });
+  // full: near ones; far: simplified; quiet: simplified, out of the sun's shadow box or too small to matter in it
+  const full: RockSet[] = [], far: RockSet[] = [], quiet: RockSet[] = [];
+  for (let k = 0; k < SHAPES; k++) {
+    full.push(new RockSet(rockGeo(`Rock_${k}`), rockMat, 90, true));
+    far.push(new RockSet(rockGeo(`Rock_${k}_far`), rockMat, 150, true));
+    quiet.push(new RockSet(rockGeo(`Rock_${k}_far`), rockMat, 600, false));
+  }
+  // and the smallest of the company as gravel stones, a third of the triangles
+  far.push(new RockSet(rockGeo('Rock_3'), rockMat, 260, true));
+  quiet.push(new RockSet(rockGeo('Rock_3'), rockMat, 700, false));
+
+  // refilled when the camera has moved or turned a little; what is behind it stays only while it can cast a shadow into view
+  let lx = 1e9, lz = 1e9, ldx = 0, ldz = 0;
+  beforeRender((cam, fx, fz) => {
+    const E = cam.matrixWorld.elements, dx = -E[8], dz = -E[10];
+    if ((E[12] - lx) ** 2 + (E[14] - lz) ** 2 < 1 && dx * ldx + dz * ldz > 0.995 * Math.sqrt((dx * dx + dz * dz) * (ldx * ldx + ldz * ldz))) return;
+    lx = E[12];
+    lz = E[14];
+    ldx = dx;
+    ldz = dz;
+    for (let i = 0; i < total; i++) {
+      const { x, z, s } = list[i];
+      if (!s) continue;
+      const own = i < placed, d2 = (x - lx) ** 2 + (z - lz) ** 2, reach = own ? 60 + s * 260 : 14 + s * 320 * tier.density;
+      if (d2 > reach * reach) continue;
+      const f2 = (x - fx) ** 2 + (z - fz) ** 2, seen = inView(x, z, 3 + s);
+      const castIn = own ? s > 0.1 && f2 < 30 * 30 : s > 0.09 && f2 < 15 * 15 && (seen || f2 < 25);
+      if (!castIn && !seen) continue;
+      const near = own ? 5 + s * 16 : s > 0.1 ? 1.5 + s * 8 : 0, k = i % SHAPES;
+      if (d2 < near * near) full[k].push(mats, data, i);
+      else (castIn ? far : quiet)[own || s > 0.13 ? k : SHAPES].push(mats, data, i);
+    }
+    for (const r of full) r.flush();
+    for (const r of far) r.flush();
+    for (const r of quiet) r.flush();
+  });
 }
 
+/* ---------- gravel round Bolt: the same stones in the same places every time, one 2 m cell at a time ---------- */
+{
+  const CELL = 2, SIDE = tier.density > 0.9 ? 16 : 12, PER = Math.round(14 * (0.4 + 0.6 * tier.density)), REACH = (SIDE / 2 - 1) * CELL, count = SIDE * SIDE * PER;
+  const set = new RockSet(rockGeo('Rock_3'), rockMat, count, false);
+  const base = new Float32Array(count * 16), data = new Float32Array(count * 4), size = new Float32Array(count), gx = new Float32Array(count), gz = new Float32Array(count), here = new Int32Array(SIDE * SIDE * 2).fill(1 << 30);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V(1, 1, 1), ps = V(0, 0, 0);
+  const keepOut = (x: number, z: number): boolean => Math.hypot(x - RABBIT.x, z - RABBIT.z) < 3 || Math.hypot(x, z) < 1.2;
+  const fill = (cx: number, cz: number, slot: number): void => {
+    // stones gather in patches; most of the ground stays smooth dust
+    let patch = smooth(0.46, 0.72, noise2(cx * 0.37 + 40, cz * 0.37) * 0.6 + noise2(cx * 0.11, cz * 0.11 + 9) * 0.4);
+    for (const f of ROCKF) patch = Math.max(patch, smooth(11, 6, Math.hypot(cx * CELL + 1 - f.x, cz * CELL + 1 - f.z)));
+    for (let j = 0; j < PER; j++) {
+      const i = slot * PER + j, r = (k: number): number => hash3(cx, cz, j * 8 + k), big = r(5);
+      const x = (cx + r(0)) * CELL, z = (cz + r(1)) * CELL, s = r(2) > 0.12 + patch * 0.88 || keepOut(x, z) ? 0 : 0.018 + 0.075 * big * big * big + 0.02 * patch;
+      size[i] = s;
+      if (!s) continue;
+      const y = heightAt(x, z);
+      e.set(r(3) * 6, r(4) * 6, r(6) * 6);
+      m.compose(ps.set(x, y + s * 0.05, z), q.setFromEuler(e), sc.set(s, s * (0.7 + 0.3 * r(7)), s)).toArray(base, i * 16);
+      gx[i] = x;
+      gz[i] = z;
+      data[i * 4] = y;
+      data[i * 4 + 1] = Math.max(s, 0.001);
+      data[i * 4 + 2] = 0.9 + 0.14 * r(4);
+      data[i * 4 + 3] = shadowAmt(x, z);
+    }
+  };
+  let lx = 1e9, lz = 1e9, ldx = 0, ldz = 0;
+  beforeRender((cam, fx, fz) => {
+    const E = cam.matrixWorld.elements, dx = -E[8], dz = -E[10];
+    if ((fx - lx) ** 2 + (fz - lz) ** 2 < 0.09 && dx * ldx + dz * ldz > 0.998 * Math.sqrt((dx * dx + dz * dz) * (ldx * ldx + ldz * ldz))) return;
+    lx = fx;
+    lz = fz;
+    ldx = dx;
+    ldz = dz;
+    const cx = Math.floor(fx / CELL) - SIDE / 2 + 1, cz = Math.floor(fz / CELL) - SIDE / 2 + 1;
+    for (let a = 0; a < SIDE; a++)
+      for (let b = 0; b < SIDE; b++) {
+        const i = cx + a, k = cz + b, slot = (((k % SIDE) + SIDE) % SIDE) * SIDE + (((i % SIDE) + SIDE) % SIDE);
+        if (here[slot * 2] !== i || here[slot * 2 + 1] !== k) {
+          here[slot * 2] = i;
+          here[slot * 2 + 1] = k;
+          fill(i, k, slot);
+        }
+        if (!inView((i + 0.5) * CELL, (k + 0.5) * CELL, 1.6)) continue;
+        for (let j = slot * PER, e = j + PER; j < e; j++) {
+          if (!size[j]) continue;
+          // stones shrink away towards the edge of the patch, the finest ones first, so none pops up
+          const f = Math.min(1, (REACH * Math.min(1, 0.45 + size[j] * 9) - Math.max(Math.abs(gx[j] - fx), Math.abs(gz[j] - fz))) / 3);
+          if (f > 0) set.push(base, data, j, f);
+        }
+      }
+    set.flush();
+  });
+}
+
+/* ---------- landmarks: remodelled from the approved shapes, all from one atlas (art/blender/game_landmarks.py) ---------- */
+const markSrc = getModel('landmarks');
+shrinkTextures(markSrc, 1024);
+const markOwn = getNode<THREE.Mesh>(markSrc, 'Rabbit').material as THREE.MeshStandardMaterial;
+shrinkTexture(markOwn.map!, 512); // only broad tones: the shapes are in the normal map, the grain in the shared tiles
+const markMat = rockMaterial(markOwn, { instanced: false, detail: 1.6 });
+// the shaded side of the wall rock is seen from the rocket at dawn: the edges of its blocks must not glint one by one
+const wallMat = rockMaterial(markMat, { instanced: false, detail: 1.6, broad: true });
+markMat.shadowSide = wallMat.shadowSide = THREE.DoubleSide; // thin slabs leak light along their edges when only their back faces cast
+function landmark(name: string, mat = markMat): THREE.Mesh {
+  const m = new THREE.Mesh(getNode<THREE.Mesh>(markSrc, name).geometry, mat);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
 /* ---------- the rabbit rock: two ear-like spires, seen side by side only from the photo's hollow ---------- */
 export const RABBIT_GROUP = new THREE.Group();
 /** World position of the tip of the left (taller) ear: its shadow tip is puzzle 3's answer. */
@@ -61,93 +237,49 @@ export const EAR_TOP = new THREE.Vector3();
   RABBIT_GROUP.position.set(RABBIT.x, gy, RABBIT.z);
   RABBIT_GROUP.rotation.y = -rad(15);
   scene.add(RABBIT_GROUP);
-  const mat = r128Diffuse(new THREE.MeshStandardMaterial({ color: col('#8d8981'), roughness: 0.95, flatShading: true }));
-  const ear = (seed: number, side: number, hgt: number): THREE.Mesh => {
-    const g = new THREE.CylinderGeometry(0.5, 1.75, hgt, 10, 14), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (y + hgt / 2) / hgt, n = noise3(x * 0.9 + seed, y * 0.32, z * 0.9 + seed);
-      p.setXYZ(i, x * (0.82 + n * 0.4) + side * t * t * 1.9, y, z * (0.5 + n * 0.22));
-    }
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat);
-    m.position.set(side * 3.7, hgt / 2 - 0.6, 0);
-    m.castShadow = m.receiveShadow = true;
-    return m;
-  };
-  RABBIT_GROUP.add(ear(3, -1, 14.5), ear(9, 1, 13.2));
-  const mound = new THREE.Mesh(jitterGeo(21), mat);
-  mound.scale.set(7.5, 2.2, 4.8);
-  mound.position.y = 0.2;
-  mound.castShadow = mound.receiveShadow = true;
-  RABBIT_GROUP.add(mound);
+  RABBIT_GROUP.add(landmark('Rabbit'));
+  RABBIT_BANKS.forEach(heap);
   RABBIT_GROUP.updateMatrixWorld(true);
-  for (const s of [-1, 1]) {
-    const w = V(s * 3.7, 0, 0).applyMatrix4(RABBIT_GROUP.matrixWorld);
-    COLLIDERS.push({ x: w.x, z: w.z, r: 2.0 });
+  for (const { x, ...c } of RABBIT_COLLIDERS) {
+    const w = V(x, 0, 0).applyMatrix4(RABBIT_GROUP.matrixWorld);
+    COLLIDERS.push({ x: w.x, z: w.z, ...c });
   }
-  COLLIDERS.push({ x: RABBIT.x, z: RABBIT.z, r: 3.4, h: 2.2 });
   EAR_TOP.set(-5.6, 13.9, 0).applyMatrix4(RABBIT_GROUP.matrixWorld);
 }
 
 /* ---------- knee-high ridge across the opening walk: the first jump ---------- */
 for (let k = -2; k <= 2; k++) {
   const x = RIDGE_C.x + EP2.x * k * 2.2, z = RIDGE_C.z + EP2.z * k * 2.2, r = 1.2 + (k % 2 ? 0.15 : 0);
-  const m = new THREE.Mesh(jitterGeo(40 + k), r128Diffuse(new THREE.MeshStandardMaterial({ color: col('#8a867f'), roughness: 0.95, flatShading: true })));
-  m.scale.set(r, 0.8, r);
-  m.position.set(x, heightAt(x, z) + 0.3, z);
-  m.rotation.y = k;
-  m.castShadow = m.receiveShadow = true;
+  const m = landmark(`Ridge_${k + 2}`);
+  m.position.set(x, heightAt(x, z), z);
   scene.add(m);
+  heap({ x, z, w: r * 1.25, h: 0.2, l: r * 1.15, yaw: k });
   COLLIDERS.push({ x, z, r: r * 0.95, h: 1.0 });
 }
 
 /* ---------- base ruins ---------- */
+const CASTERS = { Base_Mesh: 6000, Dish_Mesh: 2000, Debris_Mesh: 1200, Toolbox_Mesh: 2500, ToolMat_Mesh: 2000, BatteryCase_Mesh: 700 };
+/** What is drawn of them from so many metres away. */
+const THIN = { Base_Mesh: [8000, 28], Dish_Mesh: [3000, 24], Debris_Mesh: [1500, 24], Toolbox_Mesh: [3500, 11], ToolMat_Mesh: [2500, 11], BatteryCase_Mesh: [1200, 13] } as const;
 function buildBase(p: GP, seed: number): void {
   const g = new THREE.Group(), y = heightAt(p.x, p.z), rng = mulberry32(seed);
   g.position.set(p.x, y, p.z);
   g.rotation.y = rng() * Math.PI;
-  const hull = new THREE.MeshStandardMaterial({ color: col('#cfcac0'), roughness: 0.6, metalness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: col('#3b3f48'), roughness: 0.7, metalness: 0.4 });
-  const band = new THREE.MeshStandardMaterial({ color: col('#d0682a'), roughness: 0.6 });
-  const m1 = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 6, 22), hull);
-  m1.rotation.z = Math.PI / 2;
-  m1.position.set(0, 1.5, 0);
-  g.add(m1);
-  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(1.63, 1.63, 0.35, 22), band);
-  b1.rotation.z = Math.PI / 2;
-  b1.position.set(1.4, 1.5, 0);
-  g.add(b1);
-  const m2mat = hull.clone();
-  m2mat.side = THREE.DoubleSide;
-  const m2 = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 4, 22, 1, true), m2mat);
-  m2.rotation.set(0.25, 0, Math.PI / 2 - 0.2);
-  m2.position.set(-1.5, 1.0, 4.2);
-  g.add(m2);
-  const domeMat = hull.clone();
-  domeMat.side = THREE.DoubleSide;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12, 0, Math.PI * 1.55, 0, Math.PI / 2), domeMat);
-  dome.position.set(4.5, 0, -3.2);
-  g.add(dome);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6, 8), dark);
-  mast.position.set(-4, 2.8, -2.5);
-  mast.rotation.z = 0.32;
-  g.add(mast);
-  const dish = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 8, 0, Math.PI * 2, 0, 0.9), dark);
-  dish.position.set(-5, 5.6, -2.5);
-  dish.rotation.z = 1.1;
-  g.add(dish);
-  for (let i = 0; i < 3; i++) {
-    const pnl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 1.2), new THREE.MeshStandardMaterial({ color: col('#1d3460'), metalness: 0.6, roughness: 0.3 }));
-    pnl.position.set(-2 + i * 2.4, 0.25 + i * 0.1, -4.8);
-    pnl.rotation.set(0.3 * rng(), rng(), 0.4 * (rng() - 0.5));
-    g.add(pnl);
+  const m = getNode<THREE.Mesh>(getModel('base'), 'Base_Mesh').clone();
+  m.castShadow = m.receiveShadow = true;
+  g.add(m);
+  // an antenna and crates from the pilot's set, inside the colliders below
+  for (const [name, x, z, yaw, s] of [['Dish', -0.5, -2.45, 2.6, 0.72], ['Debris', 4.6, -3.3, 0.7, 0.75]] as const) {
+    const o = getNode(getModel('props'), name).clone();
+    o.position.set(x, heightAt(p.x + x * Math.cos(g.rotation.y) + z * Math.sin(g.rotation.y), p.z - x * Math.sin(g.rotation.y) + z * Math.cos(g.rotation.y)) - y - 0.05, z);
+    o.rotation.y = yaw;
+    o.scale.setScalar(s);
+    o.traverse((c) => (c.castShadow = c.receiveShadow = (c as THREE.Mesh).isMesh));
+    g.add(o);
   }
-  g.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
-  });
+  // drifts along the modules and round the dome
+  for (const [x, z, w, h, l, turn] of [[-1.6, 1.5, 2.2, 0.5, 0.9, 0], [1.6, 1.6, 1.9, 0.4, 0.8, 0.1], [0.2, -1.6, 2.6, 0.55, 0.9, 0], [-1.6, 5.5, 2.4, 0.6, 1, 0.1], [-0.6, 3.0, 2, 0.4, 0.8, 0], [6.6, -2.2, 1, 0.5, 2, 0.2], [4.6, -5.4, 2.2, 0.5, 1, 0]] as const) heap(bankAt(p, x, z, w, h, l, g.rotation.y, turn));
+  limitCasters(g, CASTERS, THIN);
   scene.add(g);
   g.updateMatrixWorld(true);
   (
@@ -161,6 +293,13 @@ function buildBase(p: GP, seed: number): void {
     COLLIDERS.push({ x: w.x, z: w.z, r });
   });
 }
+{
+  const src = getModel('base'), mat = getNode<THREE.Mesh>(src, 'Base_Mesh').material as THREE.MeshStandardMaterial;
+  shrinkTextures(src, 1024, 512);
+  dusty(mat, 0.85);
+  mat.color.setScalar(PAINT);
+  mat.shadowSide = THREE.FrontSide;
+}
 BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
 
 /* ---------- puzzle 4: the wall rock that hides Earth from the shadow behind it ---------- */
@@ -169,28 +308,79 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
   g.position.set(WALL_C.x, heightAt(WALL_C.x, WALL_C.z), WALL_C.z);
   g.rotation.y = -rad(15);
   scene.add(g);
-  const mat = r128Diffuse(new THREE.MeshStandardMaterial({ color: col('#6e6a63'), roughness: 0.95, flatShading: true }));
-  (
-    [
-      [-6.4, 7.6, 6.8],
-      [-0.6, 9.2, 7.4],
-      [5.6, 8.1, 6.6],
-    ] as const
-  ).forEach(([x, h, w], i) => {
-    const geo = new THREE.BoxGeometry(w, h, 3.2, 6, 10, 3), q = geo.attributes.position;
-    for (let k = 0; k < q.count; k++) {
-      const px = q.getX(k), py = q.getY(k), pz = q.getZ(k), n = noise3(px * 0.45 + i * 7, py * 0.3, pz * 0.6), n2 = noise3(px * 1.3, py * 1.1 + i, pz * 1.3);
-      q.setXYZ(k, px * (0.78 + n * 0.42) + (n2 - 0.5) * 0.5, py + (py > 0 ? (n - 0.3) * 2.2 : 0), pz * (0.5 + n * 1.0) + (n2 - 0.5) * 0.6);
-    }
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, h / 2 - 0.8, (i - 1) * 0.6);
-    m.rotation.z = (i - 1) * 0.06;
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  });
-  for (let x = -8.5; x <= 8.6; x += 2.4) {
+  const wall = landmark('Wall', wallMat);
+  addBroadNormals(wall.geometry, 1.5);
+  g.add(wall);
+  WALL_BANKS.forEach(heap);
+  for (let x: number = WALL_COLLIDERS.from; x <= WALL_COLLIDERS.to; x += WALL_COLLIDERS.step) {
     const w = addG(WALL_C, EP2, x);
-    COLLIDERS.push({ x: w.x, z: w.z, r: 1.9 });
+    COLLIDERS.push({ x: w.x, z: w.z, r: WALL_COLLIDERS.r });
   }
+}
+
+/* ---------- Mira's things round the rocket: the pilot's props. Out of the way of walks and shots; nothing to bump into ---------- */
+{
+  const src = getModel('props');
+  shrinkTextures(src, 1024, 512);
+  const mat = getNode<THREE.Mesh>(src, 'Toolbox_Mesh').material as THREE.MeshStandardMaterial;
+  dusty(mat, 0.6);
+  mat.shadowSide = THREE.FrontSide;
+  const place = (name: string, x: number, z: number, yaw: number, s = 1, sink = 0.02): THREE.Object3D => {
+    const o = getNode(src, name), n = V(heightAt(x - 0.5, z) - heightAt(x + 0.5, z), 1, heightAt(x, z - 0.5) - heightAt(x, z + 0.5)).normalize();
+    o.position.set(x, heightAt(x, z) - sink, z);
+    o.quaternion.setFromUnitVectors(UP, n).multiply(ht.setFromAxisAngle(UP, yaw));
+    o.scale.setScalar(s);
+    o.traverse((c) => (c.castShadow = c.receiveShadow = (c as THREE.Mesh).isMesh));
+    limitCasters(o, CASTERS, THIN);
+    scene.add(o);
+    o.updateMatrixWorld(true);
+    return o;
+  };
+  // both stand against the rocket, inside its collider (r 2.3); the mat is flat enough to walk over
+  const at = (az: number, r: number): [number, number] => [r * Math.sin(rad(az)), r * Math.cos(rad(az))];
+  place('Toolbox', ...at(-68, 2.2), rad(-68), 0.8);
+  place('ToolMat', ...at(-78, 3.5), rad(-84), 0.75, 0).traverse((o) => (o.castShadow = false));
+  const batt = place('BatteryCase', ...at(-98, 2.25), rad(-98), 0.8);
+  // the cable from the battery into the engine bay, lying in the dust
+  const pts = [getNode(batt, 'Battery_CableL').getWorldPosition(V(0, 0, 0))];
+  for (const [az, r, h] of [[-109, 2.3, 0.03], [-112, 2.7, 0.02], [-104, 3.0, 0.02], [-93, 2.75, 0.02], [-90, 2.0, 0.03], [-96, 1.4, 0.04], [-112, 0.9, 0.35]] as const) {
+    const [x, z] = at(az, r);
+    pts.push(V(x, heightAt(x, z) + h, z));
+  }
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.022, 6), new THREE.MeshStandardMaterial({ color: col('#24211f'), roughness: 0.75 }));
+  cable.castShadow = cable.receiveShadow = true;
+  scene.add(cable);
+}
+
+/* ---------- the heaps, drawn in one go ---------- */
+{
+  const mound = new THREE.BufferGeometry();
+  mound.setAttribute('position', new THREE.Float32BufferAttribute(MOUND.pos, 3));
+  mound.setIndex(MOUND.idx);
+  const mounds = new THREE.InstancedMesh(mound, soilMaterial('mound'), heaps.x.length), out = mounds.instanceMatrix.array as Float32Array;
+  mounds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mounds.receiveShadow = true;
+  mounds.frustumCulled = false;
+  scene.add(mounds);
+  let lx = 1e9, lz = 1e9, ldx = 0, ldz = 0;
+  beforeRender((cam) => {
+    const E = cam.matrixWorld.elements, dx = -E[8], dz = -E[10];
+    if ((E[12] - lx) ** 2 + (E[14] - lz) ** 2 < 1 && dx * ldx + dz * ldz > 0.995 * Math.sqrt((dx * dx + dz * dz) * (ldx * ldx + ldz * ldz))) return;
+    lx = E[12];
+    lz = E[14];
+    ldx = dx;
+    ldz = dz;
+    let k = 0;
+    for (let i = 0; i < heaps.x.length; i++) {
+      const w = heaps.mats[i * 16] ** 2 + heaps.mats[i * 16 + 1] ** 2 + heaps.mats[i * 16 + 2] ** 2, reach = 40 + 30 * Math.sqrt(w);
+      if ((heaps.x[i] - lx) ** 2 + (heaps.z[i] - lz) ** 2 > reach * reach || !inView(heaps.x[i], heaps.z[i], 4)) continue;
+      for (let j = 0; j < 16; j++) out[k * 16 + j] = heaps.mats[i * 16 + j];
+      k++;
+    }
+    mounds.count = k;
+    mounds.visible = k > 0;
+    mounds.instanceMatrix.clearUpdateRanges();
+    mounds.instanceMatrix.addUpdateRange(0, k * 16);
+    mounds.instanceMatrix.needsUpdate = true;
+  });
 }

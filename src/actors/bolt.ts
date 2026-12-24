@@ -1,166 +1,122 @@
-// BOLT-7: the robot model, his state `B`, and his per-frame animation (wheels, arms, wrench strikes, head, antenna tip,
-// the part he carries). Movement and collisions live in actors/controller.ts.
+// BOLT-7: the robot model, his state `B`, and his per-frame animation (pose, eyes, wrench strikes, welding, antenna tip,
+// the part he carries). The poses come from actors/bolt-anim.ts; movement and collisions live in actors/controller.ts.
 import * as THREE from 'three';
 import { lerp } from '../core/math';
-import { V, canvasTex, col, glowSprite, legacyLightFactor, linHex, outline, toon } from '../core/three-helpers';
-import { CARRY, LIGHTS } from '../config/tuning';
+import { getModel, getNode } from '../core/models';
+import { V, col, glowSprite, legacyLightFactor, linHex } from '../core/three-helpers';
+import { CARRY, LIGHTS, PAINT } from '../config/tuning';
 import { noiseBurst, tone } from '../audio/sfx';
 import { emit, sparks } from '../fx/particles';
-import { FLASH, camera, flash, scene } from '../render/renderer';
+import { light } from '../render/lighting';
+import { FLASH, camera, flash, keyDir, scene } from '../render/renderer';
+import { shrinkTextures } from '../render/shrink';
+import { tier } from '../render/quality';
+import { COLLIDERS } from '../world/props';
+import { heightAt, shadowAmt } from '../world/terrain';
+import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
 import { G, OP, S, sig } from '../game/state';
+import { BoltAnim, JOINTS, type BoltInput, type Pose } from './bolt-anim';
 
+/* ---------- eyes: two soft rectangles that lie on the visor and change shape ---------- */
+const EYE = { x: 0.15, y: 0.33, w: 0.088, h: 0.19 }; // from the head joint
+/** The visor's surface over the head joint, a little in front of the glass. */
+const visorZ = (x: number, y: number): number => 0.391 + 0.045 * Math.sqrt(Math.max(0, 1 - (x / 0.38) ** 4 - ((y - 0.325) / 0.25) ** 4));
+
+function eyeGeometry(): THREE.BufferGeometry {
+  const N = 28, RINGS = 3;
+  const base: number[] = [], happy: number[] = [], worry: number[] = [], focus: number[] = [], index: number[] = [];
+  for (const side of [-1, 1]) {
+    const first = base.length / 3;
+    const put = (x: number, y: number): void => {
+      const w = EYE.w / 2, h = EYE.h / 2, u = x / w, v = y / h;
+      const at = (out: number[], ex: number, ey: number): void => {
+        const wx = side * EYE.x + ex;
+        out.push(wx, ey, visorZ(wx, EYE.y + ey));
+      };
+      at(base, x, y);
+      at(happy, x * 1.35, y * 0.3 + h * (0.5 - 0.75 * u * u)); // an arch
+      at(worry, x, y * 0.78 - h * 0.2 * (u * side) * (0.6 + 0.4 * v)); // the inner corners rise
+      at(focus, x * 1.12, y * 0.52 + h * 0.12 * (u * side)); // narrow, the inner corners sink
+    };
+    put(0, 0);
+    for (let r = 1; r <= RINGS; r++) {
+      for (let k = 0; k < N; k++) {
+        const a = (k / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = 2 / 3.2;
+        put(((Math.sign(c) * Math.abs(c) ** e * EYE.w) / 2) * (r / RINGS), ((Math.sign(s) * Math.abs(s) ** e * EYE.h) / 2) * (r / RINGS));
+        const i = first + 1 + (r - 1) * N + k, j = first + 1 + (r - 1) * N + ((k + 1) % N);
+        if (r === 1) index.push(first, i, j);
+        else index.push(i - N, i, j, i - N, j, j - N);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(base, 3));
+  g.morphAttributes.position = [happy, worry, focus].map((m) => new THREE.Float32BufferAttribute(m, 3));
+  g.setIndex(index);
+  return g;
+}
+
+/* ---------- the robot ---------- */
 export interface Robot {
   group: THREE.Group;
-  torso: THREE.Group;
-  head: THREE.Group;
-  armL: THREE.Group;
-  armR: THREE.Group;
-  wheels: THREE.Mesh[];
-  eyes: THREE.Mesh[];
+  head: THREE.Object3D;
+  /** The joints named in bolt-anim.ts, all children of the model's root. */
+  joints: { o: THREE.Object3D; pose: Pose }[];
+  anim: BoltAnim;
+  skin: THREE.SkinnedMesh;
+  eyes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   tipMat: THREE.MeshBasicMaterial; // antenna tip
   tipGlow: THREE.Sprite;
   tipMarker: THREE.Object3D; // wrench head, where sparks fly from
-  beam: THREE.Mesh; // scan cone while digging
-  gauge: THREE.Mesh[];
-  gOn: THREE.MeshBasicMaterial;
-  gOff: THREE.MeshBasicMaterial;
-  lastStrike: number;
+  torchTip: THREE.Object3D; // where the arc burns
+  arc: THREE.Sprite;
+  beam: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; // scan cone while digging: apex at its origin, along -y
 }
 
-type Mats = THREE.Material | THREE.Material[];
+/** Most triangles he draws into the shadow map. */
+const CAST_TRIS = 10000;
 
 export function buildRobot(): Robot {
-  const R = new THREE.Group();
-  const ivory = toon('#efe9dd'), orange = toon('#ff7a2e'), dark = toon('#2a2e39'), steel = toon('#9aa0ad'), bright = toon('#c9ced8');
-  const mk = (geo: THREE.BufferGeometry, mat: Mats, x: number, y: number, z: number, parent?: THREE.Object3D, ol?: number): THREE.Mesh => {
-    const me = new THREE.Mesh(geo, mat);
-    me.position.set(x, y, z);
-    me.castShadow = true;
-    me.receiveShadow = true;
-    if (ol !== 0) outline(me, ol || 1.06);
-    (parent || R).add(me);
-    return me;
+  const R = new THREE.Group(), model = getModel('bolt'), anim = new BoltAnim(heightAt);
+  shrinkTextures(model, 1024, 512);
+  R.add(model);
+  const skin = getNode<THREE.SkinnedMesh>(model, 'Bolt_Skin'), mat = skin.material as THREE.MeshStandardMaterial;
+  mat.color.setScalar(PAINT);
+  // his dark parts (grilles, lettering, joints) are dusty grey in the bake and would turn tan in full sun
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(.5, 1., smoothstep(.05, .25, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));');
   };
-  const wheels: THREE.Mesh[] = [];
-  for (const sx of [-0.34, 0.34]) {
-    mk(new THREE.BoxGeometry(0.28, 0.3, 0.74), dark, sx, 0.17, 0);
-    for (const wz of [-0.25, 0, 0.25]) {
-      const w = mk(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12), steel, sx + Math.sign(sx) * 0.165, 0.16, wz, R, 0);
-      w.rotation.z = Math.PI / 2;
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.06, 0.17), dark);
-      spoke.position.y = 0.028;
-      w.add(spoke);
-      wheels.push(w);
-    }
-  }
-  mk(new THREE.CylinderGeometry(0.2, 0.27, 0.24, 20), steel, 0, 0.42, 0);
-  const torso = new THREE.Group();
-  torso.position.y = 0.42;
-  R.add(torso);
-  const body = mk(new THREE.SphereGeometry(0.5, 36, 26), ivory, 0, 0.44, 0, torso);
-  body.scale.set(1, 0.92, 0.86);
-  mk(new THREE.BoxGeometry(0.42, 0.24, 0.1), orange, 0, 0.46, 0.41, torso, 1.1);
-  const gOn = new THREE.MeshBasicMaterial({ color: col('#7ef3ff') }), gOff = new THREE.MeshBasicMaterial({ color: col('#24414a') });
-  const gauge: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i++) {
-    const gm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.02), gOn.clone());
-    gm.position.set(-0.12 + i * 0.08, 0.46, 0.465);
-    torso.add(gm);
-    gauge.push(gm);
-  }
-  mk(new THREE.BoxGeometry(0.62, 0.58, 0.32), orange, 0, 0.54, -0.46, torso);
-  const solar = canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = '#10244a';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(150,200,255,.35)';
-    g.lineWidth = 2;
-    for (let x = 0; x <= w; x += 32) {
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x, h);
-      g.stroke();
-    }
-    for (let y = 0; y <= h; y += 32) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(w, y);
-      g.stroke();
-    }
-  });
-  const panelPivot = new THREE.Group();
-  panelPivot.position.set(0, 0.85, -0.58);
-  panelPivot.rotation.x = -0.75;
-  torso.add(panelPivot);
-  const pTop = new THREE.MeshStandardMaterial({ map: solar, metalness: 0.55, roughness: 0.25 }), pUnder = toon('#b8bdc8');
-  mk(new THREE.BoxGeometry(1.3, 0.03, 0.62), [pUnder, pUnder, pTop, pUnder, pUnder, pUnder], 0, 0.02, -0.4, panelPivot, 1.03);
-  mk(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 14), steel, 0, 0.88, 0, torso, 0);
-  const head = new THREE.Group();
-  head.position.set(0, 1.16, 0);
-  torso.add(head);
-  const skull = mk(new THREE.SphereGeometry(0.42, 36, 26), ivory, 0, 0, 0, head);
-  skull.scale.set(1.18, 0.88, 1);
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.4, 36, 26), new THREE.MeshStandardMaterial({ color: col('#0a0f1c'), metalness: 0.6, roughness: 0.1 }));
-  visor.scale.set(1.06, 0.66, 0.62);
-  visor.position.set(0, -0.01, 0.2);
-  head.add(visor);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: col('#8af6ff') });
-  const eyes: THREE.Mesh[] = [];
-  for (const sx of [-0.15, 0.15]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), eyeMat);
-    e.scale.set(0.55, 0.95, 0.3);
-    e.position.set(sx, 0, 0.445);
-    head.add(e);
-    eyes.push(e);
-    const gl = glowSprite('#7ef3ff', 0.42, 0.55);
-    gl.position.set(sx, 0, 0.5);
-    head.add(gl);
-  }
-  for (const sx of [-1, 1]) {
-    const ear = mk(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 22), orange, sx * 0.5, 0, 0, head, 1.12);
-    ear.rotation.z = Math.PI / 2;
-  }
-  mk(new THREE.CylinderGeometry(0.014, 0.014, 0.38, 6), steel, 0.24, 0.5, -0.06, head, 0);
-  const tipMat = new THREE.MeshBasicMaterial({ color: col('#ff4d3d') });
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), tipMat);
-  tip.position.set(0.24, 0.7, -0.06);
-  head.add(tip);
+  skin.frustumCulled = false; // its bounds are those of the rest pose
+  skin.castShadow = skin.receiveShadow = true;
+  for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
+  // the index buffer holds the largest parts first: screws and slats need not cast
+  const cast = 3 * Math.min(CAST_TRIS, skin.userData.castTris as number);
+  skin.onBeforeShadow = () => skin.geometry.setDrawRange(0, cast);
+  skin.onAfterShadow = () => skin.geometry.setDrawRange(0, Infinity);
+
+  const head = getNode(model, 'Bolt_Head');
+  const eyes = new THREE.Mesh(eyeGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.3, 1.75) }));
+  eyes.position.y = EYE.y;
+  eyes.frustumCulled = false;
+  head.add(eyes);
+  const tip = getNode<THREE.Mesh>(model, 'Bolt_AntennaTip'), tipMat = new THREE.MeshBasicMaterial();
+  tip.material = tipMat;
   const tipGlow = glowSprite('#ff4d3d', 0.35, 0.8);
   tipGlow.position.copy(tip.position);
-  head.add(tipGlow);
-  const EL = LIGHTS.eye;
-  const eyeLight = new THREE.PointLight(col('#7ef3ff'), EL.r128 * legacyLightFactor(EL.range, EL.decay, EL.matchAt, EL.newDecay), EL.range, EL.newDecay);
-  eyeLight.position.set(0, 0, 0.8);
-  head.add(eyeLight);
-  function arm(side: number): THREE.Group {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.6, 0.6, 0);
-    torso.add(pivot);
-    mk(new THREE.SphereGeometry(0.13, 18, 12), orange, 0, 0, 0, pivot);
-    mk(new THREE.CylinderGeometry(0.075, 0.065, 0.42, 14), steel, 0, -0.26, 0, pivot, 1.12);
-    mk(new THREE.SphereGeometry(0.1, 16, 12), dark, 0, -0.52, 0, pivot);
-    return pivot;
-  }
-  const armL = arm(-1), armR = arm(1);
-  armL.rotation.z = -0.12;
-  armR.rotation.z = 0.12;
-  const wrench = new THREE.Group();
-  wrench.position.set(0, -0.56, 0);
-  armL.add(wrench);
-  mk(new THREE.BoxGeometry(0.06, 0.48, 0.035), bright, 0, -0.22, 0, wrench, 1.08);
-  const wh = mk(new THREE.TorusGeometry(0.085, 0.032, 8, 18, Math.PI * 1.45), bright, 0, -0.52, 0, wrench, 1.08);
-  wh.rotation.z = -Math.PI * 0.22;
-  const tipMarker = new THREE.Object3D();
-  tipMarker.position.set(0, -0.58, 0);
-  wrench.add(tipMarker);
-  const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(0.9, 2.2, 24, 1, true),
+  tip.parent!.add(tipGlow);
+  const torchTip = getNode(model, 'Torch_Tip'), arc = glowSprite('#ffd9a0', 0.5, 1);
+  arc.material.color.setRGB(1.7, 1.05, 0.5);
+  arc.visible = false;
+  torchTip.add(arc);
+  const beam = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
+    new THREE.ConeGeometry(0.42, 1, 24, 1, true).translate(0, -0.5, 0),
     new THREE.MeshBasicMaterial({ color: col('#7ef3ff'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
   );
-  beam.position.set(0, -0.9, 0.9);
-  beam.rotation.x = -0.9;
-  head.add(beam);
-  return { group: R, torso, head, armL, armR, wheels, eyes, tipMat, tipGlow, tipMarker, beam, gauge, gOn, gOff, lastStrike: -1 };
+  beam.visible = false;
+  R.add(beam);
+  const joints = JOINTS.map((n) => ({ o: getNode(model, 'Bolt_' + n), pose: anim.joints[n] }));
+  return { group: R, head, joints, anim, skin, eyes, tipMat, tipGlow, tipMarker: getNode(model, 'Wrench_Tip'), torchTip, arc, beam };
 }
 
 export const bolt = buildRobot();
@@ -168,7 +124,49 @@ export const bolt = buildRobot();
 export const boltRoot = new THREE.Group();
 boltRoot.add(bolt.group);
 scene.add(boltRoot);
-/** Where a carried part sits, held up over his head. */
+
+/* ---------- the light of his eyes on what he looks at ---------- */
+const EL = LIGHTS.eye, eyeMax = EL.r128 * legacyLightFactor(EL.range, EL.decay, EL.matchAt, EL.newDecay);
+/** In the scene, not on his head: he is hidden at times, and a different number of lights would rebuild every lit material. */
+const eyeLight = new THREE.SpotLight(col(EL.color), 0, EL.range, EL.angle, 1, EL.newDecay);
+scene.add(eyeLight, eyeLight.target);
+let eyeK = 1, eyeWant = 1, eyeCheck = 0;
+
+/** Does the ground or a big rock stand between him and the sun (the Earth at night)? Rough: it only sets the strength of a glow. */
+function inShade(): boolean {
+  const { x, y, z } = B.pos, flat = Math.hypot(keyDir.x, keyDir.z), rise = keyDir.y / flat, dx = keyDir.x / flat, dz = keyDir.z / flat;
+  for (let d = 1.5; d < 80; d *= 1.35) if (heightAt(x + dx * d, z + dz * d) > y + 1.2 + rise * d) return true;
+  for (const c of COLLIDERS) {
+    if (c.r < 1.5) continue;
+    const ox = c.x - x, oz = c.z - z, along = ox * dx + oz * dz;
+    if (along > 0 && Math.abs(ox * dz - oz * dx) < c.r && 1.2 + rise * along < c.r * 3) return true;
+  }
+  return false;
+}
+function updateEyeLight(dt: number): void {
+  eyeCheck -= dt;
+  if (eyeCheck <= 0) {
+    eyeCheck = 0.3;
+    eyeWant = Math.max(inShade() ? EL.inShade : EL.inSun, shadowAmt(B.pos.x, B.pos.z), 1 - light.day);
+  }
+  eyeK += (eyeWant - eyeK) * Math.min(1, dt * 3);
+  bolt.head.updateWorldMatrix(true, false);
+  bolt.head.localToWorld(eyeLight.position.set(0, -0.02, 0.5));
+  bolt.head.localToWorld(eyeLight.target.position.set(0, -1.1, 1.75));
+  eyeLight.intensity = bolt.group.visible ? eyeMax * eyeK : 0;
+}
+/** Take a picture without him in it. */
+export function withoutBolt<T>(take: () => T): T {
+  const shown = boltRoot.visible, eye = eyeLight.intensity;
+  boltRoot.visible = false;
+  eyeLight.intensity = 0;
+  const r = take();
+  boltRoot.visible = shown;
+  eyeLight.intensity = eye;
+  return r;
+}
+
+/** Where a carried part sits: on his hands over his head, or held out in front of him while he welds it in. */
 export const carryAnchor = new THREE.Object3D();
 carryAnchor.position.set(0, 2.3, 0.1);
 bolt.group.add(carryAnchor);
@@ -191,7 +189,7 @@ export interface BoltState {
   ground: boolean;
   face: number; // heading, radians (0 = +z)
   moveAmt: number; // 0..1 of top speed
-  walkT: number;
+  walkT: number; // drives the first-person bob (camera/rig.ts); his feet keep their own time
   dustT: number;
   carryMesh: CarryMesh | null;
   lie: number; // 0 upright .. 1 lying on his back (the opening)
@@ -225,123 +223,223 @@ export const B: BoltState = {
 };
 
 /** Gameplay hooks animateBolt calls (set by the game; the goal text refreshes when a dug-up part reaches his hands). */
-export const boltHooks = { onCarryStart: (): void => {} };
+export const boltHooks = {
+  onCarryStart: (): void => {},
+  /** A boot has just taken his weight: world position, heading (0 = +z) and side (+1 his left). */
+  onStep: (_x: number, _z: number, _yaw: number, _side: number): void => {},
+};
 
-const tmpV = V(0, 0, 0);
+const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
+const look = { yaw: 0, pitch: 0 };
+const input: BoltInput = {
+  dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
+  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false,
+};
+bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
+
+/** Sparks from a point (world). */
+function spray(p: THREE.Vector3, n: number, speed: number, life: number): void {
+  for (let i = 0; i < n; i++)
+    emit(sparks, p.x, p.y, p.z, (Math.random() - 0.5) * speed, 0.6 + Math.random() * speed, (Math.random() - 0.5) * speed, life + Math.random() * life * 1.5, 1.6, 0.9, 0.3);
+}
+
+/* ---------- the carried part ---------- */
+/** offset: where the part still is on its way from the hole to his hands; spin: the turn it still has. */
+const held = { m: null as THREE.Object3D | null, offset: V(0, 0, 0), k: 0, spin: 0 };
+const box = new THREE.Box3(), part = new THREE.Box3(), inv = new THREE.Matrix4(), mm = new THREE.Matrix4();
+
+/** Size of a part without its glow, once per part, so that his hands fit it. */
+function measure(m: THREE.Object3D): void {
+  held.m = m;
+  m.updateWorldMatrix(true, true);
+  inv.copy(m.matrixWorld).invert();
+  box.makeEmpty();
+  m.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry;
+    if (!(o as THREE.Mesh).isMesh || !g) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    box.union(part.copy(g.boundingBox!).applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)));
+  });
+  const L = bolt.anim.load;
+  if (box.isEmpty()) return;
+  L.h = Math.min(0.6, Math.max(0.05, -box.min.y));
+  L.w = Math.min(0.6, Math.max(0.1, (box.max.x - box.min.x) / 2));
+}
+
+/** The part floats up out of the hole, then rides on his hands (or in his hand in first person). */
+function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
+  c.t += rdt;
+  if (!S.carry) {
+    const k = Math.min(1, c.t / CARRY.reveal);
+    c.m.position.y = c.from.y + Math.sin(k * Math.PI * 0.5) * CARRY.rise;
+    c.m.rotation.y += dt * 5;
+    if (c.t > CARRY.reveal) {
+      S.carry = true;
+      c.m.getWorldPosition(held.offset);
+      bolt.group.worldToLocal(held.offset).sub(carryAnchor.position);
+      held.k = 1;
+      held.spin = Math.atan2(Math.sin(c.m.rotation.y), Math.cos(c.m.rotation.y));
+      carryAnchor.add(c.m);
+      c.gl.material.opacity = 0.35;
+      boltHooks.onCarryStart();
+    }
+  }
+  if (!S.carry) return;
+  const want = cam.fp ? fpHold : carryAnchor;
+  if (c.m.parent !== want) want.add(c.m);
+  held.k *= Math.exp(-13 * dt);
+  if (held.k < 0.002) held.k = 0;
+  c.m.position.copy(held.offset).multiplyScalar(cam.fp ? 0 : held.k);
+  c.m.scale.setScalar(cam.fp ? 0.5 : 1);
+  c.gl.material.opacity = cam.fp ? 0 : 0.35 * (1 - bolt.anim.weld);
+  c.m.rotation.set(0, cam.fp ? 0.7 + Math.sin(t * 1.5) * 0.05 : held.spin * held.k + Math.sin(t * 1.5) * 0.06, 0);
+}
+
+/* ---------- per frame ---------- */
+let burst = 0, sparkT = 0;
+
+/** The wrench meets metal: sparks, flash and a clang. */
+function hit(): void {
+  bolt.tipMarker.getWorldPosition(tmpV);
+  spray(tmpV, 30, 2.6, 1);
+  flash.position.copy(tmpV);
+  flash.intensity = FLASH.strike;
+  noiseBurst(2600, 0.09, 0.09);
+  tone(1250, 'square', 0.04, 0.08);
+  tone(620, 'square', 0.03, 0.12);
+}
+
+/** The welding arc: a flickering point of light and bursts of sparks. audio/follow.ts turns `flash` into sound. */
+function weldArc(on: boolean, dt: number): void {
+  const R = bolt;
+  R.arc.visible = on;
+  if (!on) {
+    burst = 0;
+    return;
+  }
+  R.torchTip.getWorldPosition(tmpV);
+  const f = 0.55 + 0.45 * Math.random();
+  R.arc.scale.setScalar(0.16 + 0.2 * f);
+  R.arc.material.rotation = Math.random() * 6.28;
+  flash.position.copy(tmpV);
+  flash.intensity = Math.max(flash.intensity, FLASH.repair * 0.55 * f);
+  sparkT += dt * 60;
+  const n = Math.floor(sparkT);
+  sparkT -= n;
+  spray(tmpV, Math.min(4, n), 2, 0.5);
+  burst -= dt;
+  if (burst <= 0) {
+    burst = 0.12 + Math.random() * 0.12;
+    spray(tmpV, 9, 3, 0.7);
+    flash.intensity = FLASH.repair;
+  }
+}
 
 /** Per-frame animation. dt = physics step (max 0.05 s), t = game time, rdt = real elapsed time. */
 export function animateBolt(dt: number, t: number, rdt: number): void {
-  const R = bolt, holdKind = G.holdKind;
+  const R = bolt, A = R.anim, holdKind = G.holdKind, weld = holdKind === 'install' || G.repairing > 0;
   boltRoot.position.copy(B.pos);
   boltRoot.rotation.y = B.face;
   B.lie += (B.lieTarget - B.lie) * Math.min(1, 2.4 * dt);
-  R.group.rotation.x = -1.45 * B.lie;
-  R.group.position.y = 0.35 * B.lie - 0.26 * G.waitK;
   if (B.stumble > 0) B.stumble = Math.max(0, B.stumble - dt * 1.1);
   if (B.tilt > 0) B.tilt = Math.max(0, B.tilt - dt);
+  if (B.blinkT > 0) B.blinkT -= dt;
+  if (B.strikeT != null) B.strikeT += dt;
   B.walkT += dt * B.moveAmt * 10.5;
-  R.wheels.forEach((w) => {
-    w.rotation.x += dt * B.moveAmt * 20;
-  });
-  R.torso.position.y = 0.42 + (B.ground ? Math.abs(Math.sin(B.walkT)) * 0.03 * B.moveAmt + Math.sin(t * 2.1) * 0.008 : 0.0);
-  const stum = B.stumble > 0 ? Math.sin(Math.min(1, (1 - B.stumble) * 2.2) * Math.PI) * 0.85 : 0;
-  R.torso.rotation.x = lerp(R.torso.rotation.x, (holdKind === 'dig' ? 0.35 : 0) + B.moveAmt * 0.08 + stum, Math.min(1, 12 * dt));
-  let aL: number, aR: number;
+  const c = B.carryMesh;
+  if (c && c.m !== held.m) measure(c.m);
+  else if (!c) held.m = null;
+
+  // he glances at the camera now and then
+  camera.getWorldPosition(tmpV).sub(B.pos);
+  const lx = tmpV.x * Math.cos(B.face) - tmpV.z * Math.sin(B.face), lz = tmpV.x * Math.sin(B.face) + tmpV.z * Math.cos(B.face);
+  look.yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(lx, lz)));
+  look.pitch = Math.max(-0.5, Math.min(0.5, -Math.atan2(tmpV.y - 1.6, Math.hypot(lx, lz))));
+
+  const I = input;
+  I.dt = dt;
+  I.t = t;
+  I.x = B.pos.x;
+  I.y = B.pos.y;
+  I.z = B.pos.z;
+  I.face = B.face;
+  I.vx = B.vel.x;
+  I.vz = B.vel.z;
+  I.vy = B.vy;
+  I.ground = B.ground;
+  I.lie = B.lie < 0.004 ? 0 : B.lie;
+  I.wait = G.waitK < 0.004 ? 0 : G.waitK;
+  I.stumble = B.stumble;
+  I.tilt = B.tilt;
+  I.strike = B.strikeT;
+  I.dig = holdKind === 'dig';
+  I.weld = weld;
+  I.carry = S.carry;
+  I.reveal = !!c && !S.carry;
+  I.look = t % 7 > 4.5 ? look : null;
+  I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
+  A.update(I);
+  for (const j of R.joints) {
+    j.o.position.copy(j.pose.p);
+    j.o.quaternion.copy(j.pose.q);
+  }
+  boltRoot.updateMatrix();
+  R.group.updateMatrix();
+  for (let n = 0; n < 3; n++) {
+    const p = tmpV.copy((n === 0 ? A.joints.FootL : n === 1 ? A.joints.FootR : A.joints.Hips).p).applyMatrix4(R.group.matrix).applyMatrix4(boltRoot.matrix);
+    contacts[n].set(p.x, p.y, p.z, n < 2 ? 0.28 : 0.4);
+  }
+  carryAnchor.position.copy(A.anchor.p);
+  carryAnchor.quaternion.copy(A.anchor.q);
+
+  // eyes
+  const E = A.eyes, inf = R.eyes.morphTargetInfluences!, strong = Math.max(1, E.happy + E.worry + E.focus);
+  R.eyes.scale.y = lerp(E.open, Math.max(E.open, 0.75), E.happy);
+  R.eyes.position.x = E.x;
+  R.eyes.position.y = EYE.y + E.y;
+  inf[0] = E.happy / strong;
+  inf[1] = E.worry / strong;
+  inf[2] = E.focus / strong;
+
   if (B.strikeT != null) {
-    B.strikeT += dt;
-    const st = B.strikeT;
-    aL = st < 0.35 ? lerp(-0.3, -2.6, st / 0.35) : st < 0.45 ? lerp(-2.6, -1.0, (st - 0.35) / 0.1) : lerp(-1.0, -0.3, Math.min(1, (st - 0.45) / 0.5));
-    aR = -0.2;
-    if (!B.struck && st >= 0.43) {
+    if (!B.struck && B.strikeT >= 0.43) {
       B.struck = true;
-      R.tipMarker.getWorldPosition(tmpV);
-      for (let i = 0; i < 30; i++) emit(sparks, tmpV.x, tmpV.y, tmpV.z, (Math.random() - 0.5) * 2.6, 0.6 + Math.random() * 2.6, (Math.random() - 0.5) * 2.6, 1 + Math.random() * 1.5, 1.6, 0.9, 0.3);
-      flash.position.copy(tmpV);
-      flash.intensity = FLASH.strike;
-      noiseBurst(2600, 0.09, 0.09);
-      tone(1250, 'square', 0.04, 0.08);
-      tone(620, 'square', 0.03, 0.12);
+      hit();
     }
-    if (st > 1.1) {
+    if (B.strikeT > 1.1) {
       B.strikeT = null;
       B.struck = false;
     }
-  } else if (holdKind === 'install' || G.repairing > 0) {
-    const ph = (t % 0.6) / 0.6;
-    aL = ph < 0.6 ? lerp(-1.1, -2.6, ph / 0.6) : lerp(-2.6, -1.0, (ph - 0.6) / 0.4);
-    aR = -0.3;
-    if (ph > 0.95 && R.lastStrike !== Math.floor(t / 0.6)) {
-      R.lastStrike = Math.floor(t / 0.6);
-      R.tipMarker.getWorldPosition(tmpV);
-      for (let i = 0; i < 22; i++) emit(sparks, tmpV.x, tmpV.y, tmpV.z, (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 2.4, (Math.random() - 0.5) * 2.4, 1 + Math.random() * 1.4, 1.6, 0.9, 0.3);
-      flash.position.copy(tmpV);
-      flash.intensity = FLASH.repair;
-      noiseBurst(2600, 0.06, 0.07);
-      tone(1300, 'square', 0.02, 0.05);
-    }
-  } else if (S.carry) {
-    aL = aR = -2.85;
-  } else if (!B.ground) {
-    aL = aR = -1.0;
-  } else {
-    aL = Math.sin(B.walkT) * 0.55 * B.moveAmt - 0.05;
-    aR = -Math.sin(B.walkT) * 0.55 * B.moveAmt - 0.05;
   }
-  R.armL.rotation.x = lerp(R.armL.rotation.x, aL, Math.min(1, 14 * dt));
-  R.armR.rotation.x = lerp(R.armR.rotation.x, aR, Math.min(1, 14 * dt));
-  // head looks toward the camera when idle
-  const idle = B.moveAmt < 0.05 && !holdKind;
-  camera.getWorldPosition(tmpV);
-  const local = boltRoot.worldToLocal(tmpV.clone());
-  const toCam = Math.max(-1.1, Math.min(1.1, Math.atan2(local.x, local.z)));
-  R.head.rotation.y = lerp(R.head.rotation.y, idle && t % 7 > 4.5 ? toCam * 0.8 : 0, Math.min(1, 4 * dt));
-  R.head.rotation.x = lerp(R.head.rotation.x, holdKind === 'dig' ? 0.45 : 0, Math.min(1, 6 * dt));
-  R.head.rotation.z = lerp(R.head.rotation.z, B.tilt > 0 ? 0.38 : B.stumble > 0 && B.stumble < 0.5 ? Math.sin(t * 34) * 0.22 : 0, Math.min(1, 8 * dt));
-  if (B.blinkT > 0) {
-    B.blinkT -= dt;
-    const s = B.blinkT % 0.32 < 0.12 ? 0.1 : 0.95;
-    R.eyes.forEach((e) => (e.scale.y = s));
-  } else R.eyes.forEach((e) => (e.scale.y = 0.95));
-  (R.beam.material as THREE.MeshBasicMaterial).opacity = holdKind === 'dig' ? 0.18 + Math.sin(t * 20) * 0.06 : 0;
+  weldArc(weld && A.weld > 0.72, dt);
+
+  // scan beam: from the visor to the spot he digs
+  R.beam.visible = A.dig > 0.03 && !c;
+  if (R.beam.visible) {
+    const h = A.joints.Head, fx = Math.sin(B.face) * 0.8, fz = Math.cos(B.face) * 0.8;
+    R.beam.position.set(0, EYE.y - 0.05, 0.42).applyQuaternion(h.q).add(h.p);
+    tmpW.set(0, heightAt(B.pos.x + fx, B.pos.z + fz) - B.pos.y - 0.05, 0.8).sub(R.beam.position);
+    R.beam.scale.set(1, tmpW.length(), 1);
+    R.beam.quaternion.setFromUnitVectors(DOWN, tmpW.normalize());
+    R.beam.material.opacity = (0.2 + Math.sin(t * 20) * 0.07) * A.dig;
+  }
+
   // antenna tip: in puzzle 2 it shows the signal (cyan clear, amber muffled); otherwise a slow red blink.
-  // Raw hex values are linear here, as they were in r128.
+  // The two signal colours are deep, so that they do not wash out to white in the tone mapping.
   if (S.p === 2 && !S.found && S.opened) {
-    R.tipMat.color.copy(linHex(sig.clear ? 0x7ef3ff : 0xffb35c));
-    R.tipGlow.material.color.copy(linHex(sig.clear ? 0x7ef3ff : 0xffb35c));
+    const c2 = sig.clear ? TIP.cyan : TIP.amber;
+    R.tipMat.color.copy(c2).multiplyScalar(1 + sig.flash);
+    R.tipGlow.material.color.copy(c2);
     R.tipGlow.material.opacity = 0.25 + sig.flash * 0.75;
   } else {
     const on = t % 1.2 < 0.6;
-    R.tipMat.color.copy(linHex(on ? 0xff4d3d : 0x3a1210));
-    R.tipGlow.material.color.copy(linHex(0xff4d3d));
-    R.tipGlow.material.opacity = on ? 0.8 : 0.05;
+    R.tipMat.color.copy(on ? TIP.red : TIP.off);
+    R.tipGlow.material.color.copy(TIP.red);
+    R.tipGlow.material.opacity = on ? 0.45 : 0.03;
   }
-  // carried part: it floats up out of the hole, then rides over his head (or in his hand in first person)
-  if (B.carryMesh) {
-    const c = B.carryMesh;
-    c.t += rdt;
-    if (!S.carry) {
-      const k = Math.min(1, c.t / CARRY.reveal);
-      c.m.position.y = c.from.y + Math.sin(k * Math.PI * 0.5) * CARRY.rise;
-      c.m.rotation.y += dt * 5;
-      if (c.t > CARRY.reveal) {
-        S.carry = true;
-        carryAnchor.add(c.m);
-        c.m.position.set(0, 0, 0);
-        c.m.rotation.set(0, 0, 0);
-        c.gl.material.opacity = 0.35;
-        boltHooks.onCarryStart();
-      }
-    } else {
-      const want = cam.fp ? fpHold : carryAnchor;
-      if (c.m.parent !== want) {
-        want.add(c.m);
-        c.m.position.set(0, 0, 0);
-        c.m.rotation.set(0, 0, 0);
-      }
-      c.m.scale.setScalar(cam.fp ? 0.5 : 1);
-      c.gl.material.opacity = cam.fp ? 0 : 0.35;
-      c.m.rotation.y = cam.fp ? 0.7 + Math.sin(t * 1.5) * 0.05 : Math.sin(t * 1.5) * 0.2;
-    }
-  }
+  if (c) carryPart(c, dt, t, rdt);
   bolt.group.visible = !cam.fp || (!!OP.pull && OP.pull.u > 0.22);
+  updateEyeLight(dt);
 }
+
+const TIP = { cyan: new THREE.Color(0.06, 0.85, 1.2), amber: new THREE.Color(1.5, 0.45, 0.04), red: linHex(0xff4d3d), off: linHex(0x3a1210) };

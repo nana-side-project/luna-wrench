@@ -12,9 +12,9 @@ import { heightAt } from '../world/terrain';
 import { EAR_TOP } from '../world/props';
 import { rocket } from '../world/rocket';
 import { LAMP, aimLamp } from '../world/lamp';
-import { setAtmoSun, setSun, sky, sunAt, sunEl, sunState } from '../world/sky';
-import { holes, prints, rims } from '../fx/ground-marks';
-import { B, boltRoot } from '../actors/bolt';
+import { setSun, sky, sunAt, sunEl, sunState } from '../world/sky';
+import { holes, prints } from '../fx/ground-marks';
+import { B, withoutBolt } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
 import { hintAfter, hintEl } from '../game/hints';
@@ -75,18 +75,22 @@ export function captureShadowMemory(): void {
   sun.position.copy(mid).addScaledVector(SUN_DIR, 140);
   sun.target.position.copy(mid);
   sun.target.updateMatrixWorld();
-  setAtmoSun(photoCam.matrixWorldInverse);
   // the core lying where it fell, catching the sun
   const cv = core.visible;
   core.visible = true;
   core.position.y = heightAt(P3.x, P3.z) + 0.25;
-  const gl = glowSprite('#fff6d8', 3.4, 1);
+  const gl = glowSprite('#fff6d8', 2.6, 1);
+  gl.material.depthTest = false; // the ground would cut it in half
+  gl.material.color.multiplyScalar(2.5); // bright enough to find in the small, noisy photo
   gl.position.set(P3.x, heightAt(P3.x, P3.z) + 0.6, P3.z);
   scene.add(gl);
-  // before the crash: no rocket on the ground, no tracks of ours
-  const hide: THREE.Object3D[] = [boltRoot, rocket.outer, prints, holes, rims, LAMP.head, LAMP.spot], was = hide.map((o) => o.visible);
+  // before the crash: no rocket on the ground, no tracks of ours. Lamps are turned to 0, never hidden: a different
+  // number of lights would make three.js rebuild every lit material.
+  const hide: THREE.Object3D[] = [rocket.outer, prints, holes, LAMP.head], was = hide.map((o) => o.visible), lamp = LAMP.spot.intensity;
+  LAMP.spot.intensity = 0;
   hide.forEach((o) => (o.visible = false));
-  const color = grab43(photoCam);
+  const color = withoutBolt(() => grab43(photoCam));
+  LAMP.spot.intensity = lamp;
   hide.forEach((o, i) => (o.visible = was[i]));
   scene.remove(gl);
   core.visible = cv;
@@ -94,7 +98,7 @@ export function captureShadowMemory(): void {
   Object.assign(sc, { left: keepF[0], right: keepF[1], top: keepF[2], bottom: keepF[3] });
   sc.updateProjectionMatrix();
   setSun(keepTau);
-  setPhoto(color, amberize(color, 909));
+  setPhoto(color, amberize(color, 909, 1.5));
 }
 
 /** Waiting state: speed of time, the tick sound, the "settle on the moment" snap, the "let go now" cue. */

@@ -5,7 +5,6 @@ import { CAMERA, MOVE } from '../config/tuning';
 import { angLerp } from '../core/math';
 import { noiseBurst, tone } from '../audio/sfx';
 import { emit, dust } from '../fx/particles';
-import { addPrints, printMarks } from '../fx/ground-marks';
 import { heightAt } from '../world/terrain';
 import { COLLIDERS } from '../world/props';
 import { cam } from '../camera/state';
@@ -77,7 +76,6 @@ export function moveBolt(dt: number): void {
   IN.jumpBuf = Math.max(0, IN.jumpBuf - dt);
   if (B.ground) {
     B.pos.y = gh;
-    if (Math.hypot(B.pos.x - printMarks.lastX, B.pos.z - printMarks.lastZ) > MOVE.printStep) addPrints(B.pos, B.face);
     if (wantJump) {
       B.vy = S.carry ? MOVE.jumpCarry : MOVE.jump;
       B.ground = false;
@@ -103,7 +101,6 @@ export function moveBolt(dt: number): void {
       B.ground = true;
       B.vy = 0;
       noiseBurst(140, 0.08, 0.2);
-      addPrints(B.pos, B.face);
       if (B.air > MOVE.stumbleAir && !S.carry) {
         B.stumble = 1;
         tone(300, 'triangle', 0.05, 0.12);

@@ -2,6 +2,7 @@
 // Ported unchanged from the prototype: the seeds and hash constants shape the terrain, so never "improve" them.
 
 export const rad = (d: number): number => (d * Math.PI) / 180;
+export const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** Hermite smoothstep from a to b (a may be greater than b for a falling edge). */
 export const smooth = (a: number, b: number, x: number): number => {
@@ -78,15 +79,4 @@ export function noise3(x: number, y: number, z: number): number {
   const x1 = a + (b - a) * u, x2 = c + (d - c) * u, x3 = e + (f - e) * u, x4 = g + (h - g) * u;
   const y1 = x1 + (x2 - x1) * v, y2 = x3 + (x4 - x3) * v;
   return y1 + (y2 - y1) * w;
-}
-
-export function fbm3(x: number, y: number, z: number, o: number): number {
-  let s = 0, a = 0.5, f = 1, n = 0;
-  for (let i = 0; i < o; i++) {
-    s += a * noise3(x * f, y * f, z * f);
-    n += a;
-    f *= 2.03;
-    a *= 0.5;
-  }
-  return s / n;
 }

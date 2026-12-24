@@ -9,9 +9,9 @@ import { aimSunAt, camera, getRenderer } from '../render/renderer';
 import { amberize, grab43, photoCam, placePhotoCam } from '../render/memory-photo';
 import { ED2, RABBIT, VIEW, azOf, dirAzEl, type GP } from '../world/layout';
 import { heightAt } from '../world/terrain';
-import { setAtmoSun, sky } from '../world/sky';
+import { sky } from '../world/sky';
 import { aimLamp } from '../world/lamp';
-import { B, boltRoot } from '../actors/bolt';
+import { B, withoutBolt } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { S } from '../game/state';
 import type { Puzzle, SaveData } from '../game/puzzle';
@@ -50,11 +50,7 @@ export function capturePhoto(): void {
   placePhotoCam(pos, pos.clone().add(dirAzEl(15, 8)), 55);
   sky.position.copy(pos);
   aimSunAt(VIEW.x, y, VIEW.z);
-  setAtmoSun(photoCam.matrixWorldInverse);
-  const bv = boltRoot.visible;
-  boltRoot.visible = false;
-  const color = grab43(photoCam);
-  boltRoot.visible = bv;
+  const color = withoutBolt(() => grab43(photoCam));
   setPhoto(color, amberize(color, 808));
 }
 

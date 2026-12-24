@@ -1,4 +1,6 @@
 // All sound is synthesised with Web Audio: blips for Mira's voice, tones, noise bursts, and the opening's sounds.
+// The layers that run all the time (hum, motors, arc) and the master chain are in ambience.ts.
+import { cueOut, radioOut, setAmbienceMuted, startAmbience } from './ambience';
 
 /** Audio context, a shared white-noise buffer, and the player's mute choice (kept in localStorage 'lw-muted'). */
 export const audio = {
@@ -24,7 +26,9 @@ export function audioInit(): void {
       const d = audio.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (audio.ctx.state === 'suspended') void audio.ctx.resume();
+    if (!audio.muted && audio.ctx.state !== 'running') void audio.ctx.resume().catch(() => undefined);
+    setAmbienceMuted(audio.muted);
+    startAmbience(audio.ctx);
   } catch {
     audio.ctx = null;
   }
@@ -48,7 +52,7 @@ function live(): { AC: AudioContext; noise: AudioBuffer } | null {
   return { AC: audio.ctx, noise: audio.noise };
 }
 
-export function noiseBurst(freq: number, gain: number, dur: number): void {
+export function noiseBurst(freq: number, gain: number, dur: number, to?: AudioNode): void {
   const L = live();
   if (!L) return;
   const { AC } = L, t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
@@ -57,12 +61,12 @@ export function noiseBurst(freq: number, gain: number, dur: number): void {
   f.frequency.value = freq;
   g.gain.setValueAtTime(gain, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(AC.destination);
+  s.connect(f).connect(g).connect(to ?? cueOut(AC));
   s.start(t);
   s.stop(t + dur);
 }
 
-export function tone(freq: number, type: OscillatorType, gain: number, dur: number): void {
+export function tone(freq: number, type: OscillatorType, gain: number, dur: number, to?: AudioNode): void {
   const L = live();
   if (!L) return;
   const { AC } = L, t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
@@ -71,7 +75,7 @@ export function tone(freq: number, type: OscillatorType, gain: number, dur: numb
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(AC.destination);
+  o.connect(g).connect(to ?? cueOut(AC));
   o.start(t);
   o.stop(t + dur + 0.02);
 }
@@ -82,11 +86,14 @@ export function tone(freq: number, type: OscillatorType, gain: number, dur: numb
  */
 export function blip(ch: string, mlv: number): void {
   if ('…、。 　？'.includes(ch)) return;
+  const L = live();
+  if (!L) return;
+  const radio = radioOut(L.AC, mlv);
   if ('ザッ'.includes(ch) && mlv < 1) {
-    noiseBurst(1800, 0.05, 0.08);
+    noiseBurst(1800, 0.05, 0.08, radio);
     return;
   }
-  tone((mlv >= 2 ? 430 : 520) + ((ch.charCodeAt(0) * 37) % 9) * 26, mlv === 0 ? 'square' : mlv === 1 ? 'sawtooth' : 'triangle', mlv >= 2 ? 0.07 : 0.035, 0.065);
+  tone((mlv >= 2 ? 430 : 520) + ((ch.charCodeAt(0) * 37) % 9) * 26, mlv === 0 ? 'square' : mlv === 1 ? 'sawtooth' : 'triangle', mlv >= 2 ? 0.07 : 0.035, 0.065, radio);
 }
 
 /** Puzzle 2 signal beep: clear (sine, rising with nearness) or muffled (triangle through a low-pass, with hiss). Panned toward the source. */
@@ -105,8 +112,8 @@ export function sigBeep(pan: number, clear: boolean, prox: number): void {
   o.connect(f).connect(g);
   if (pn) {
     pn.pan.value = pan;
-    g.connect(pn).connect(AC.destination);
-  } else g.connect(AC.destination);
+    g.connect(pn).connect(cueOut(AC));
+  } else g.connect(cueOut(AC));
   o.start(t);
   o.stop(t + 0.4);
   if (!clear) {
@@ -118,7 +125,7 @@ export function sigBeep(pan: number, clear: boolean, prox: number): void {
     g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
     s2.connect(f2).connect(g2);
     if (pn) g2.connect(pn);
-    else g2.connect(AC.destination);
+    else g2.connect(cueOut(AC));
     s2.start(t);
     s2.stop(t + 0.26);
   }
@@ -139,7 +146,7 @@ export function roar(dur: number): void {
   g.gain.exponentialRampToValueAtTime(0.42, t + 0.3);
   g.gain.setValueAtTime(0.42, t + dur - 0.5);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.7);
-  s.connect(f).connect(g).connect(AC.destination);
+  s.connect(f).connect(g).connect(cueOut(AC));
   s.start(t);
   s.stop(t + dur + 0.8);
   tone(46, 'sine', 0.3, dur);
@@ -168,7 +175,7 @@ export function rumble(dur: number): void {
   f.frequency.value = 140;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(0.35, t + dur);
-  s.connect(f).connect(g).connect(AC.destination);
+  s.connect(f).connect(g).connect(cueOut(AC));
   s.start(t);
   rumbleNode = { s, g };
 }
@@ -199,7 +206,7 @@ export function powerOn(): void {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(0.04, t + 0.1);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-  o.connect(g).connect(AC.destination);
+  o.connect(g).connect(cueOut(AC));
   o.start(t);
   o.stop(t + 1.2);
 }
@@ -217,7 +224,7 @@ export function pad(): void {
     g.gain.exponentialRampToValueAtTime(i < 3 ? 0.03 : 0.016, t + 2.2);
     g.gain.setValueAtTime(i < 3 ? 0.03 : 0.016, t + 6);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 10);
-    o.connect(g).connect(AC.destination);
+    o.connect(g).connect(cueOut(AC));
     o.start(t);
     o.stop(t + 10.2);
   });
@@ -241,7 +248,7 @@ export function swoosh(dur: number): void {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(0.05, t + dur * 0.5);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(AC.destination);
+  s.connect(f).connect(g).connect(cueOut(AC));
   s.start(t);
   s.stop(t + dur + 0.05);
 }

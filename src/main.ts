@@ -4,14 +4,20 @@
 // widget slot, the checklist and the cinematic sequencer (each runs only where it applies; chapter 1 is unchanged).
 import { ASK_NEAR_ROCKET, RENDER } from './config/tuning';
 import { audioInit } from './audio/sfx';
+import { setAmbiencePaused } from './audio/ambience';
+import { followBolt } from './audio/follow';
+import { governFrame, renderFrame, warmUp } from './render/post';
 import { camera, fadeFlash, initRenderer, resize, scene } from './render/renderer';
 import { RABBIT, RIDGE_C, SHADOWZ, T2, VIEW, WALL_C, Z4, P4 } from './world/layout';
 import { buildTerrain, heightAt } from './world/terrain';
 import { ignite, updateIgnite, updateRocketGlow } from './world/rocket';
-import { setAtmoSun, setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
+import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
+import { updateGlow } from './fx/flare';
+import { updateFire } from './fx/fire';
 import { updateFrost } from './fx/frost';
-import { B, animateBolt } from './actors/bolt';
+import { B, animateBolt, boltHooks } from './actors/bolt';
+import { addPrint } from './fx/ground-marks';
 import { moveBolt } from './actors/controller';
 import { cam } from './camera/state';
 import { applyTurnSpeed, updateCamera } from './camera/rig';
@@ -107,16 +113,19 @@ function records(): RecordRow[] {
   return out.concat(chapterRecords());
 }
 
+/** The world is built and its shaders are ready: boot.ts keeps the loading text until then. */
+export let ready: Promise<void> = Promise.resolve();
 const renderer = initRenderer(D.canvas);
 if (!renderer) {
   D.nogl.hidden = false;
   D.cold.hidden = true;
 } else {
-  buildTerrain(scene);
+  buildTerrain(scene, B.pos);
   initCompass();
   initCards();
   initOverlays();
   initFlow();
+  boltHooks.onStep = addPrint;
   initInput();
   initFramework();
   new ResizeObserver(() => resize(D.stage)).observe(D.stage);
@@ -126,19 +135,20 @@ if (!renderer) {
   let last = performance.now(), cardT = 0, pausedT = 0, ch2On = false;
   const live: SaveLive = { playing: false, grounded: true, x: 0, z: 0, face: 0 };
   const frame = (now: number): void => {
+    setAmbiencePaused(!!IN.rotPaused || isPaused());
     if (IN.rotPaused) {
       last = now;
       requestAnimationFrame(frame);
       return;
     }
-    const rdt = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rdt);
+    const ms = now - last, rdt = Math.min(lw.maxStep, ms / 1000), dt = Math.min(0.05, rdt);
     last = now;
     if (isPaused()) {
       // the pause menu: no game logic; the picture is redrawn now and then (a resize clears the canvas)
       pausedT += rdt;
       if (pausedT >= 0.5) {
         pausedT = 0;
-        renderer.render(scene, camera);
+        renderFrame(scene, camera);
       }
       lw.frames++;
       requestAnimationFrame(frame);
@@ -190,13 +200,15 @@ if (!renderer) {
     tickVoice();
     tickSequencer(rdt);
     updateIgnite(rdt);
+    updateFire(rdt);
     stepPool(dust, dt, false);
     stepPool(sparks, dt, true);
+    followBolt(dt);
     fadeFlash(dt);
     updateFrost(T);
+    updateGlow(T);
     updateSky(T);
     updateRocketGlow(T);
-    setAtmoSun(camera.matrixWorldInverse);
     updateHud();
     updateCompass();
     drawSig();
@@ -207,7 +219,8 @@ if (!renderer) {
       drawPhotoCard();
       drawGhost();
     }
-    renderer.render(scene, camera);
+    governFrame(ms);
+    renderFrame(scene, camera);
     lw.frames++;
     requestAnimationFrame(frame);
   };
@@ -280,6 +293,7 @@ if (!renderer) {
   /* ---------- debug hooks (the prototype's, for tests) ---------- */
   const lw = {
     frames: 0,
+    maxStep: 0.25, // longest real time one frame may count for (s); gallery.mjs lowers it to catch short poses
     op: () => OP,
     startP4: () => p4.start(),
     p4: () => ({ P4, Z4: { x: Z4.x, z: Z4.z, r: Z4.r }, WALL_C, hid: earthHidden(B.pos.x, B.pos.z), words: [...document.querySelectorAll('#words li')].map((l) => l.classList.contains('on')) }),
@@ -325,5 +339,8 @@ if (!renderer) {
   Object.assign(lw, hooks); // hooks registered by other modules (src/debug/hooks.ts)
   (window as unknown as { __lw: typeof lw }).__lw = lw;
 
-  requestAnimationFrame(frame);
+  ready = warmUp(scene, camera).then(() => {
+    last = performance.now();
+    requestAnimationFrame(frame);
+  });
 }

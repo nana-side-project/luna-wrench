@@ -1,162 +1,170 @@
-// HOMEWARD-7: the rocket model, its power state (hatch, porthole, beacon), the opening flicker,
-// and the test-fire visuals (flame, flare, flame light, dust puffs).
+// HOMEWARD-7: the rocket model (art/blender/game_rocket.py), its repairs, its power state (hatch, porthole, beacon),
+// the opening flicker, and the test-fire visuals (flame, blast on the ground, flare, flame light, dust).
 import * as THREE from 'three';
-import { LIGHTS } from '../config/tuning';
-import { mulberry32 } from '../core/math';
-import { V, beamTex, canvasTex, col, cyl, dotTex, glowSprite, legacyLightFactor, outline, toon } from '../core/three-helpers';
+import { LIGHTS, PAINT } from '../config/tuning';
+import { getModel, getNode } from '../core/models';
+import { V, canvasTex, col, legacyLightFactor } from '../core/three-helpers';
 import { dust, emit, sparks } from '../fx/particles';
+import { light } from '../render/lighting';
+import { tier } from '../render/quality';
 import { scene } from '../render/renderer';
+import { shrinkTextures } from '../render/shrink';
+import { limitCasters } from './casters';
+import { halo, litDisplay } from './halo';
 import { LAMP } from './lamp';
 import { COLLIDERS } from './props';
 import { heightAt } from './terrain';
 
-const rocketTex = canvasTex(1024, 1024, (g, w, h) => {
-  g.fillStyle = '#e7e2d8';
-  g.fillRect(0, 0, w, h);
-  const r2 = mulberry32(77);
-  for (let i = 0; i < 500; i++) {
-    g.fillStyle = `rgba(${(120 + r2() * 40) | 0},${(110 + r2() * 30) | 0},${(95 + r2() * 20) | 0},${r2() * 0.06})`;
-    g.fillRect(r2() * w, r2() * h, 4 + r2() * 60, 2 + r2() * 20);
-  }
-  const band = (v0: number, v1: number, c: string): void => {
-    g.fillStyle = c;
-    g.fillRect(0, h * (1 - v1), w, h * (v1 - v0));
-  };
-  band(0.08, 0.135, '#c8352a');
-  band(0.455, 0.49, '#c8352a');
-  band(0.86, 1, '#c8352a');
-  band(0.6, 0.61, '#2a2e39');
-  g.strokeStyle = 'rgba(40,40,50,.22)';
-  g.lineWidth = 2;
-  for (let v = 0.04; v < 0.86; v += 0.065) {
-    g.beginPath();
-    g.moveTo(0, h * (1 - v));
-    g.lineTo(w, h * (1 - v));
-    g.stroke();
-  }
-  for (let u = 0; u <= 1; u += 1 / 16) {
-    g.beginPath();
-    g.moveTo(u * w, h * 0.14);
-    g.lineTo(u * w, h * 0.96);
-    g.stroke();
-  }
-  g.fillStyle = '#1d2030';
-  g.font = 'bold 54px sans-serif';
-  for (const u of [0.18, 0.68]) {
-    g.save();
-    g.translate(u * w, h * 0.62);
-    g.rotate(-Math.PI / 2);
-    g.fillText('HOMEWARD-7', 0, 0);
-    g.restore();
-  }
-  const soot = g.createLinearGradient(0, h, 0, h * 0.7);
-  soot.addColorStop(0, 'rgba(20,15,10,.85)');
-  soot.addColorStop(0.35, 'rgba(30,22,15,.35)');
-  soot.addColorStop(1, 'rgba(30,22,15,0)');
-  g.fillStyle = soot;
-  g.fillRect(0, 0, w, h);
-});
-
 export interface Rocket {
   outer: THREE.Group; // stands on the ground at the origin
-  inner: THREE.Group; // tilted as it landed
+  inner: THREE.Group; // tilted as it landed; the model's frame
   holeMat: THREE.MeshStandardMaterial; // the meteor hole's ember glow
   glassMat: THREE.MeshBasicMaterial; // porthole
-  hatchGlow: THREE.Sprite; // the terminal hatch where Bolt talks to Mira
+  hatchGlow: THREE.Sprite; // the terminal where Bolt talks to Mira
   hatchMat: THREE.MeshBasicMaterial;
   pg: THREE.Sprite; // porthole glow
   beacon: THREE.Sprite;
 }
 
+/** From here on the simplified model is drawn (m from the camera). */
+const FAR = 45;
+/** Footpads: [azimuth in degrees, distance from the origin], as FEET in game_rocket.py. */
+const FEET = [[-42, 2.47], [110, 2.6], [222, 2.45]] as const;
+
+const model = getModel('rocket');
+shrinkTextures(model, 1024, 512);
+
+/** A lit pane: `gain` lifts its colour above 1, so that it blooms while it is on. */
+function pane(g: THREE.BufferGeometry, map: THREE.Texture, gain: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(gain), 3));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col('#ffb35c'), map, vertexColors: true }));
+}
+
 export const rocket: Rocket = (() => {
   const outer = new THREE.Group(), G = new THREE.Group();
   outer.add(G);
-  const H = 11.6, N = 56, pts = [new THREE.Vector2(0.001, 0)];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    let r: number;
-    if (t < 0.06) r = 1.12 + (t / 0.06) * 0.23;
-    else if (t < 0.5) r = 1.35;
-    else r = 1.35 * Math.pow(Math.cos(((t - 0.5) / 0.5) * Math.PI / 2), 0.72);
-    pts.push(new THREE.Vector2(Math.max(r, 0.001), t * H));
-  }
-  const hull = new THREE.Mesh(new THREE.LatheGeometry(pts, 72), new THREE.MeshStandardMaterial({ map: rocketTex, metalness: 0.3, roughness: 0.42 }));
-  hull.castShadow = hull.receiveShadow = true;
-  outline(hull, 1.025);
-  G.add(hull);
-  const metal = new THREE.MeshStandardMaterial({ color: col('#3a3d44'), metalness: 0.85, roughness: 0.35 });
-  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 1.0, 0.9, 36, 1, true), metal);
-  noz.position.y = -0.4;
-  G.add(noz);
-  const fs = new THREE.Shape();
-  fs.moveTo(0, 2.7);
-  fs.lineTo(0, 0);
-  fs.lineTo(1.55, -0.7);
-  fs.lineTo(1.7, 0.1);
-  fs.quadraticCurveTo(1.0, 1.2, 0, 2.7);
-  const finGeo = new THREE.ExtrudeGeometry(fs, { depth: 0.11, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
-  finGeo.translate(0, 0, -0.055);
-  const finMat = toon('#c8352a');
-  for (const ang of [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189]) {
-    const f = new THREE.Mesh(finGeo, finMat);
-    const p = new THREE.Group();
-    p.rotation.y = ang - Math.PI / 2;
-    f.position.set(1.22, 0.35, 0);
-    f.castShadow = true;
-    outline(f, 1.03);
-    p.add(f);
-    G.add(p);
-  }
-  const legMat = toon('#8d93a0');
-  for (const a of [0, 2.094, 4.189]) {
-    const top = V(Math.sin(a) * 1.3, 1.8, Math.cos(a) * 1.3), foot = V(Math.sin(a) * 2.35, -0.45, Math.cos(a) * 2.35);
-    G.add(cyl(top, foot, 0.07, legMat));
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.08, 18), legMat);
-    pad.position.copy(foot);
-    G.add(pad);
-  }
-  const holeMat = new THREE.MeshStandardMaterial({ color: col('#191410'), roughness: 0.8, metalness: 0.4, emissive: col('#ff5a10'), emissiveIntensity: 0.15, side: THREE.DoubleSide });
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(1.365, 1.365, 0.95, 16, 1, true, Math.PI - 0.36, 0.72), holeMat);
-  hole.position.y = 1.45;
-  G.add(hole);
-  ['#e8402f', '#f2c230', '#3a8dff'].forEach((c, i) => {
-    const z0 = (i - 1) * 0.14;
-    const curve = new THREE.CatmullRomCurve3([V(z0, 1.35 + i * 0.06, -1.2), V(z0 + 0.1, 1.1, -1.55), V(z0 + 0.25, 0.4, -1.75), V(z0 + 0.5, -0.25, -1.8)]);
-    const w = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.025, 6, false), toon(c));
-    w.castShadow = true;
-    G.add(w);
+  G.add(model);
+  const near = getNode(model, 'Rocket_Near'), far = getNode(model, 'Rocket_Far');
+  const ember = getNode<THREE.Mesh>(model, 'Hole_Ember');
+  model.traverse((o) => {
+    const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    if (!m.isMesh) return;
+    const led = m.material.name.startsWith('LED');
+    m.castShadow = !led && m !== ember;
+    m.receiveShadow = !led;
+    m.material.shadowSide = THREE.FrontSide; // faces nobody can see were removed from the model
+    if (led) m.material.emissiveIntensity = 3;
+    if (m.material.name === 'Rocket_Hull') m.material.color.setScalar(PAINT);
+    for (const t of [m.material.map, m.material.normalMap, m.material.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
   });
-  const port = new THREE.Group();
-  port.add(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 10, 28), metal));
-  const glassMat = new THREE.MeshBasicMaterial({ color: col('#ffb35c') });
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.32, 28), glassMat);
-  glass.position.z = -0.01;
-  port.add(glass);
-  const pg = glowSprite('#ffa040', 1.6, 0.55);
-  pg.position.z = 0.1;
-  port.add(pg);
-  port.position.set(0, 7, 1.36 * 0.98);
-  G.add(port);
-  // terminal hatch glow at the base: where Bolt talks to Mira
-  const hatchMat = new THREE.MeshBasicMaterial({ color: col('#ffb35c') });
-  const hatch = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), hatchMat);
-  hatch.position.set(0, 1.0, 1.37);
-  G.add(hatch);
-  const hg = glowSprite('#ffb35c', 1.4, 0.7);
-  hg.position.set(0, 1.0, 1.5);
-  G.add(hg);
-  const beacon = glowSprite('#ff3b2f', 2.2, 1);
+  const lod = new THREE.LOD();
+  for (let n = 1; n <= 4; n++) near.add(getNode(model, `Repair_${n}`));
+  lod.addLevel(near, 0);
+  lod.addLevel(far, FAR, 0.05);
+  G.add(lod);
+  limitCasters(near, { Rocket_Hull: 3800, Rocket_Mech: 3600, Wires_Torn: 900, Repair_1_Mesh: 700, Repair_2_Mesh: 600, Repair_3_Mesh: 400, Repair_4_Mesh: 700 },
+    { Rocket_Hull: [9500, 9], Rocket_Mech: [16000, 9], Repair_1_Mesh: [1200, 9], Repair_2_Mesh: [1000, 9], Repair_3_Mesh: [900, 9], Repair_4_Mesh: [1400, 9] });
+
+  const holeMat = new THREE.MeshStandardMaterial({ color: col('#191410'), roughness: 0.8, metalness: 0.4, emissive: col('#ff5a10'), emissiveIntensity: 0.35, side: THREE.DoubleSide });
+  ember.material = holeMat;
+  litDisplay(getNode(G, 'Repair_3_Screen'));
+
+  const glass = pane(new THREE.CircleGeometry(0.33, 28), canvasTex(128, 128, (g) => {
+    const r = g.createRadialGradient(64, 78, 6, 64, 64, 66);
+    r.addColorStop(0, '#fff');
+    r.addColorStop(0.6, '#d8c8b8');
+    r.addColorStop(1, '#5a4638');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 128, 128);
+  }), 1.8);
+  glass.position.copy(getNode(model, 'Porthole').position);
+  const pg = halo('#ffa040', 1.6, 0.55);
+  pg.position.copy(glass.position).z += 0.12;
+  // the terminal at the base: where Bolt talks to Mira
+  const screen = pane(new THREE.PlaneGeometry(0.5, 0.36), canvasTex(256, 184, (g, w, h) => {
+    const r = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.62);
+    r.addColorStop(0, '#d2cabd');
+    r.addColorStop(1, '#4d443c');
+    g.fillStyle = r;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 5;
+    g.beginPath();
+    for (let x = 16; x <= w - 16; x += 2) {
+      const a = Math.exp(-(((x - w / 2) / 46) ** 2));
+      g.lineTo(x, h / 2 + Math.sin(x * 0.29) * 52 * a);
+    }
+    g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.22)';
+    for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2);
+  }), 2.2);
+  screen.position.copy(getNode(model, 'Terminal').position).z += 0.004;
+  const hg = halo('#ffb35c', 1.4, 0.7);
+  hg.position.copy(screen.position).z += 0.13;
+  const beacon = halo('#ff3b2f', 2.2, 1);
   beacon.position.set(0, 12.0, 0);
-  G.add(beacon);
+  G.add(glass, pg, screen, hg, beacon);
   G.position.y = -0.5;
   G.rotation.z = -0.2;
   G.rotation.x = 0.06;
   outer.position.set(0, heightAt(0, 0), 0);
   outer.rotation.y = 0.35;
   scene.add(outer);
-  return { outer, inner: G, holeMat, glassMat, hatchGlow: hg, hatchMat, pg, beacon };
+  outer.updateMatrixWorld(true);
+  return { outer, inner: G, holeMat, glassMat: glass.material, hatchGlow: hg, hatchMat: screen.material, pg, beacon };
 })();
 COLLIDERS.push({ x: 0, z: 0, r: 2.3 });
+const pads = FEET.map(([az, r]) => {
+  const a = THREE.MathUtils.degToRad(az) + rocket.outer.rotation.y;
+  return { x: Math.sin(a) * r, z: Math.cos(a) * r };
+});
+for (const p of pads) COLLIDERS.push({ ...p, r: 0.5 });
+
+/** Show the first n repairs on the ship (0..4): pump, antenna, core, igniter with the patched wiring. */
+export function setRepaired(n: number): void {
+  for (let i = 1; i <= 4; i++) getNode(rocket.inner, `Repair_${i}`).visible = i <= n;
+  getNode(rocket.inner, 'Wires_Torn').visible = n < 4;
+}
+setRepaired(0);
+
+/** A sheet over the ground around (cx, cz), in world axes; `at` gives its height above the soil and one value per vertex. */
+function groundSheet(cx: number, cz: number, radius: number, at: (x: number, z: number, r: number) => [up: number, value: number]): THREE.BufferGeometry {
+  const RINGS = 16, N = 48, pos: number[] = [], value: number[] = [], uv: number[] = [], index: number[] = [];
+  for (let j = 0; j <= RINGS; j++) {
+    for (let i = 0; i <= N; i++) {
+      const r = (radius * j) / RINGS, a = (i / N) * Math.PI * 2, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r, [up, v] = at(x, z, r);
+      pos.push(x, heightAt(x, z) + up, z);
+      value.push(v);
+      uv.push(i / N, r);
+      if (j < RINGS && i < N) {
+        const p = j * (N + 1) + i, q = p + N + 1;
+        index.push(p, q, p + 1, p + 1, q, q + 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aV', new THREE.Float32BufferAttribute(value, 1));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
+}
+
+/* ---------- the sky's light that the ship keeps off the soil under it ---------- */
+{
+  const g = groundSheet(0, 0, 4, (x, z, r) => {
+    let a = 0.5 * (1 - Math.min(1, r / 4)) ** 1.5;
+    for (const p of pads) a = Math.max(a, 0.75 * (1 - Math.min(1, Math.max(0, Math.hypot(x - p.x, z - p.z) - 0.35) / 0.5)) ** 2);
+    return [0.012, a];
+  });
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: 'attribute float aV; varying float vA; void main(){ vA = aV; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(.010, .009, .012, vA); }',
+  }));
+  m.renderOrder = 1;
+  rocket.outer.attach(m);
+}
 
 /* ---------- power ---------- */
 /** 1 once the rocket has power (after the two whacks in the opening). */
@@ -199,43 +207,110 @@ export function updateRocketGlow(T: number): void {
   } else rocket.beacon.material.opacity = T % 1.1 < 0.45 ? 1 : 0.06;
 }
 
-/* ---------- the test fire: flame from the nozzle, a ring of dust, the ground shaking ---------- */
+/* ---------- the test fire: flame from the bell, its blast over the ground, a ring of dust, the ground shaking ---------- */
+const uFire = { value: 0 }, uTime = { value: 0 };
+const GLOW = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
+const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float ns(vec2 p, float wrap){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = mod(i.x, wrap), b = mod(i.x + 1., wrap);
+    return mix(mix(h2(vec2(a, i.y)), h2(vec2(b, i.y)), f.x), mix(h2(vec2(a, i.y + 1.)), h2(vec2(b, i.y + 1.)), f.x), f.y); }`;
+const bell = getNode(rocket.inner, 'Bell_Exit');
+/** Where the jet meets the ground (world). */
+const hit = V(0, 0, 0);
+{
+  const q = bell.getWorldPosition(V(0, 0, 0)), axis = V(0, -1, 0).transformDirection(bell.matrixWorld);
+  while (q.y > heightAt(q.x, q.z)) q.addScaledVector(axis, 0.02);
+  hit.set(q.x, heightAt(q.x, q.z), q.z);
+}
 export const flameG = new THREE.Group();
 flameG.visible = false;
-rocket.inner.add(flameG);
+bell.add(flameG);
 {
-  const mk = (r: number, h: number, hex: string, op: number): THREE.Mesh => {
-    const m = new THREE.Mesh(
-      new THREE.ConeGeometry(r, h, 22, 1, true),
-      new THREE.MeshBasicMaterial({ map: beamTex, color: col(hex), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
-    );
-    m.rotation.x = Math.PI;
-    m.position.y = -h / 2 + 0.9;
-    return m;
+  // starts inside the bell and runs into the soil, which cuts it off
+  const jet = (r0: number, r1: number, up: number, len: number, inner: string, outer: string): THREE.Mesh => {
+    const g = new THREE.CylinderGeometry(r0, r1, len + up, 28, 8, true);
+    g.translate(0, (up - len) / 2, 0);
+    return new THREE.Mesh(g, new THREE.ShaderMaterial({
+      ...GLOW,
+      uniforms: { uK: uFire, uT: uTime },
+      vertexShader: `varying vec2 vUv; varying float vF; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.);
+        vF = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `${NOISE} varying vec2 vUv; varying float vF; uniform float uK, uT;
+        void main(){
+          float n = ns(vec2(vUv.x * 14., vUv.y * 5. + uT * 17.), 14.), shock = .8 + .35 * cos(vUv.y * 26.);
+          float a = vF * vF * smoothstep(1., .8, vUv.y) * (.55 + .7 * n) * shock;
+          gl_FragColor = vec4(mix(vec3(${outer}), vec3(${inner}), vF * vF * vF) * a * uK, 0.);
+        }`,
+    }));
   };
-  flameG.add(mk(1.6, 4.2, '#ff7a2e', 0.85), mk(0.9, 2.6, '#ffe2a8', 1));
+  flameG.add(jet(0.62, 1.15, 0.5, 1.6, '3.6, 1.5, .45', '2., .5, .08'), jet(0.36, 0.5, 0.55, 1.4, '9., 6.4, 3.8', '6., 3., 1.'));
 }
+const blast = new THREE.Mesh(
+  groundSheet(hit.x, hit.z, 5.2, (_x, _z, r) => [0.05 + 0.3 * Math.min(1, r / 3) ** 2, r / 5.2]),
+  new THREE.ShaderMaterial({
+    ...GLOW,
+    uniforms: { uK: uFire, uT: uTime },
+    vertexShader: 'attribute float aV; varying float vR; varying vec2 vUv; void main(){ vR = aV; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `${NOISE} varying float vR; varying vec2 vUv; uniform float uK, uT;
+      void main(){
+        float n = ns(vec2(vUv.x * 40., vUv.y * 1.3 - uT * 11.), 40.) * .65 + ns(vec2(vUv.x * 90., vUv.y * 3. - uT * 16.), 90.) * .35;
+        float a = smoothstep(.28 + vR * .5, .95, n + .45 * exp(-vR * 7.)) * (1. - smoothstep(.35, 1., vR));
+        vec3 c = mix(vec3(1.7, .42, .06), vec3(8., 5., 2.4), exp(-vR * 9.));
+        gl_FragColor = vec4(c * (a + .8 * exp(-vR * 9.)) * uK, 0.);
+      }`,
+  }),
+);
+blast.visible = false;
+blast.renderOrder = 4;
+rocket.outer.attach(blast);
+
 const FLAME = LIGHTS.flame,
   flameMax = FLAME.r128 * legacyLightFactor(FLAME.range, FLAME.decay, FLAME.matchAt, FLAME.newDecay, FLAME.newRange);
 export const flameLight = new THREE.PointLight(col('#ff9a4a'), 0, FLAME.newRange, FLAME.newDecay);
-flameLight.position.y = -1.2;
-rocket.inner.add(flameLight);
-const puffs = Array.from({ length: 36 }, () => {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: col('#c9c0b0'), transparent: true, opacity: 0, depthWrite: false }));
-  sp.visible = false;
-  scene.add(sp);
-  return { sp, l: 0, m: 1, v: V(0, 0, 0) };
-});
-let puffI = 0;
+flameLight.position.copy(hit).y += 0.75;
+rocket.outer.attach(flameLight);
+
+/** Big soft clouds of soil, one draw call. aP: position and size, aA: opacity. */
+const CLOUDS = 36;
+const clouds = Array.from({ length: CLOUDS }, () => ({ l: 0, m: 1, v: V(0, 0, 0) }));
+const cloudP = new THREE.InstancedBufferAttribute(new Float32Array(CLOUDS * 4), 4), cloudA = new THREE.InstancedBufferAttribute(new Float32Array(CLOUDS), 1);
+const cloudMesh = (() => {
+  const quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
+  g.index = quad.index;
+  g.setAttribute('position', quad.getAttribute('position'));
+  g.setAttribute('aP', cloudP);
+  g.setAttribute('aA', cloudA);
+  g.instanceCount = CLOUDS;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uLight: { value: light.dust }, uK: uFire, uHit: { value: hit } },
+    vertexShader: `attribute vec4 aP; attribute float aA; varying vec2 vQ; varying float vA, vS, vHot; uniform vec3 uHit;
+      void main(){
+        vQ = position.xy * 2.; vA = aA; vS = float(gl_InstanceID) * 2.4; vHot = 1. / (1. + dot(aP.xyz - uHit, aP.xyz - uHit) * .22);
+        vec4 p = viewMatrix * vec4(aP.xyz, 1.); p.xy += position.xy * aP.w; gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `${NOISE} varying vec2 vQ; varying float vA, vS, vHot; uniform vec3 uLight; uniform float uK;
+      void main(){
+        float n = ns(vQ * 2.2 + vS, 999.) * .6 + ns(vQ * 5. - vS, 999.) * .4, a = smoothstep(1., .15, length(vQ) + (n - .5) * .5) * vA;
+        if (a < .004) discard;
+        vec3 c = vec3(.80, .76, .69) * uLight * (.75 + .5 * n + .2 * vQ.y) + vec3(1.5, .52, .13) * vHot * uK;
+        gl_FragColor = vec4(c, a * (.6 + .5 * n));
+      }`,
+  }));
+  m.frustumCulled = false;
+  m.visible = false;
+  m.renderOrder = 3;
+  scene.add(m);
+  return m;
+})();
+let cloudI = 0;
 /** Test-fire state: on while the engine burns, `off` counts down the sputter, `shake` drives the camera shake. */
 export const ignite = { on: false, t: 0, off: 0, shake: 0 };
-export const flare = glowSprite('#ffa04a', 9, 0);
+export const flare = halo('#ffa04a', 9, 0);
+flare.position.copy(hit).y += 0.7;
+flare.visible = false;
 scene.add(flare);
 
-const tmpV = V(0, 0, 0);
 export function updateIgnite(rdt: number): void {
-  const base = rocket.inner.localToWorld(tmpV.set(0, -1.6, 0));
-  base.y = Math.max(base.y, heightAt(base.x, base.z) + 0.2);
   let k = 0;
   if (ignite.on) {
     ignite.t += rdt;
@@ -244,45 +319,45 @@ export function updateIgnite(rdt: number): void {
     ignite.off -= rdt;
     k = Math.random() < ignite.off * 1.4 ? 0.6 * Math.random() : 0; // sputters out
   }
-  flameG.visible = k > 0.02;
-  flameG.scale.set(1, 0.4 + k * 0.8, 1);
+  flameG.visible = blast.visible = flare.visible = k > 0.02;
+  uFire.value = k;
+  uTime.value = (uTime.value + rdt) % 1000;
   flameLight.intensity = flameMax * k;
-  flare.position.copy(base).y += 0.6;
   flare.material.opacity = 0.95 * k;
   flare.scale.setScalar(7 + k * 4);
   ignite.shake = Math.max(ignite.on ? 0.14 * Math.min(1, ignite.t / 0.35) : 0, ignite.shake - rdt * 0.2);
   if (k > 0.3) {
     for (let i = 0; i < 5; i++) {
       const a = Math.random() * 6.28, v = 5 + Math.random() * 9;
-      emit(sparks, base.x, base.y + 0.3, base.z, Math.cos(a) * v, 0.8 + Math.random() * 3, Math.sin(a) * v, 0.6 + Math.random() * 0.7, 1.7, 0.9, 0.35);
+      emit(sparks, hit.x, hit.y + 0.3, hit.z, Math.cos(a) * v, 0.8 + Math.random() * 3, Math.sin(a) * v, 0.6 + Math.random() * 0.7, 1.7, 0.9, 0.35);
     }
     for (let i = 0; i < 3; i++) {
       const a = Math.random() * 6.28, v = 4 + Math.random() * 7;
-      emit(dust, base.x, base.y, base.z, Math.cos(a) * v, 0.5 + Math.random() * 1.8, Math.sin(a) * v, 1.4 + Math.random(), 0.82, 0.78, 0.7);
+      emit(dust, hit.x, hit.y + 0.2, hit.z, Math.cos(a) * v, 0.5 + Math.random() * 1.8, Math.sin(a) * v, 1.4 + Math.random(), 0.82, 0.78, 0.7);
     }
     if (Math.random() < rdt * 14) {
-      const p = puffs[puffI];
-      puffI = (puffI + 1) % puffs.length;
-      const a = Math.random() * 6.28;
+      const p = clouds[cloudI]!, a = Math.random() * 6.28;
       p.l = p.m = 2.4 + Math.random() * 1.2;
-      p.sp.position.copy(base);
       p.v.set(Math.cos(a) * (3 + Math.random() * 3), 0.6 + Math.random(), Math.sin(a) * (3 + Math.random() * 3));
-      p.sp.visible = true;
+      cloudP.setXYZ(cloudI, hit.x, hit.y + 0.2, hit.z);
+      cloudI = (cloudI + 1) % CLOUDS;
+      cloudMesh.visible = true;
     }
   }
-  for (const p of puffs) {
+  if (!cloudMesh.visible) return;
+  let alive = false;
+  for (let i = 0; i < CLOUDS; i++) {
+    const p = clouds[i]!;
     if (p.l <= 0) continue;
     p.l -= rdt;
-    if (p.l <= 0) {
-      p.sp.visible = false;
-      continue;
-    }
-    const t = 1 - p.l / p.m;
-    p.sp.position.addScaledVector(p.v, rdt);
+    alive ||= p.l > 0;
+    const t = Math.min(1, 1 - p.l / p.m);
+    cloudP.setXYZW(i, cloudP.getX(i) + p.v.x * rdt, cloudP.getY(i) + p.v.y * rdt, cloudP.getZ(i) + p.v.z * rdt, 1.5 + t * 7);
     p.v.multiplyScalar(1 - rdt * 0.8);
-    p.sp.scale.setScalar(1.5 + t * 7);
-    p.sp.material.opacity = 0.42 * Math.sin(Math.PI * Math.min(1, t * 1.3));
+    cloudA.setX(i, p.l > 0 ? 0.42 * Math.sin(Math.PI * Math.min(1, t * 1.3)) : 0);
   }
+  cloudP.needsUpdate = cloudA.needsUpdate = true;
+  cloudMesh.visible = alive;
 }
 
 /** Stop the test fire and clear its visuals (used by a game reset). */

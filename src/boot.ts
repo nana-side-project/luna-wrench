@@ -13,7 +13,7 @@ async function boot(): Promise<void> {
       start.textContent = `準備中… ${Math.round((done / total) * 100)}%`;
     });
     await new Promise((r) => setTimeout(r)); // let 100% paint before the world is built
-    await import('./main');
+    await (await import('./main')).ready;
     start.textContent = label;
     start.disabled = false;
   } catch (e) {

@@ -1,0 +1,715 @@
+// BOLT-7's procedural animation: from the state of the game (speed, ground, what he is doing) to the pose of every joint.
+// Pure maths, no scene and no DOM, so tests/unit/bolt-anim.test.ts can run it. All joints are given in model space:
+// origin on the ground under him, +z ahead of him, +x his left. Nothing here moves him; actors/controller.ts does.
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { angLerp, lerp, smooth } from '../core/math';
+
+export const JOINTS = [
+  'Hips', 'Body', 'Head', 'Antenna', 'ArmR', 'ForearmR', 'TeleR', 'HandR', 'FingersR', 'ArmL', 'ForearmL', 'TeleL', 'HandL', 'FingersL',
+  'ThighR', 'ShinR', 'FootR', 'ThighL', 'ShinL', 'FootL', 'Wrench', 'Torch', 'Hose1', 'Hose2', 'Hose3', 'Hose4',
+] as const;
+export type JointName = (typeof JOINTS)[number];
+
+/** Rest positions, as in art/blender/game_bolt.py (which has the mirror image for the right side). */
+const HIPS = new Vector3(0, 0.66, 0), BODY = new Vector3(0, 0.76, 0), HEAD = new Vector3(0, 1.27, 0), ANTENNA = new Vector3(0.24, 1.95, -0.06);
+const LEG_X = 0.235, HIP_DY = -0.035, ANKLE = 0.135;
+const SHOULDER_Y = 1.06, ARM_X = 0.49;
+export const THIGH = 0.24, SHIN = 0.25, UPPER = 0.305, FORE = 0.31;
+/** How far the wrists can slide out of the forearms. */
+const TELE_MAX = 0.42;
+const TORCH = new Vector3(-0.445, 1.02, -0.575), WRENCH_CLIP = new Vector3(0.425, 1.0, -0.575);
+const HOSE = [new Vector3(-0.36, 0.76, -0.6), new Vector3(-0.4, 0.62, -0.64), new Vector3(-0.52, 0.56, -0.66), new Vector3(-0.6, 0.72, -0.68), new Vector3(-0.6, 0.98, -0.68)];
+/** Toe and heel edges of the sole, from the ankle. */
+const TOE = 0.24, HEEL = -0.17;
+
+const LEG = (THIGH + SHIN) * 0.995;
+const TAU = Math.PI * 2;
+const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
+/** Frame-rate independent approach. */
+const damp = (x: number, to: number, rate: number, dt: number): number => x + (to - x) * (1 - Math.exp(-rate * dt));
+const frac = (x: number): number => x - Math.floor(x);
+const wrap = (a: number): number => a - TAU * Math.round(a / TAU);
+
+/** One frame of input. Lengths in metres, angles in radians, times in seconds. */
+export interface BoltInput {
+  dt: number;
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  face: number;
+  vx: number;
+  vz: number;
+  vy: number;
+  ground: boolean;
+  lie: number; // 0 upright .. 1 on his back
+  wait: number; // 0..1 sitting down to wait
+  stumble: number; // 1 -> 0
+  tilt: number; // > 0: head tilted
+  strike: number | null; // seconds into a wrench strike
+  dig: boolean;
+  weld: boolean;
+  carry: boolean;
+  reveal: boolean; // a part is floating up out of the hole
+  look: { yaw: number; pitch: number } | null; // where to look (model space), or null for his own idea
+  blink: boolean;
+}
+
+export interface Pose {
+  p: Vector3;
+  q: Quaternion;
+}
+
+/* ---------- two-bone IK ---------- */
+
+const _a = new Vector3(), _x = new Vector3(), _z = new Vector3(), _y1 = new Vector3(), _z1 = new Vector3(), _m = new Matrix4();
+
+/**
+ * Bend a limb so that its end reaches `target`. Both bones hang along -y in the rest pose. `hinge` is the wanted axis of
+ * the middle joint; `side` +1 bends it forward (knee), -1 backward (elbow) when the hinge is +x and the limb hangs down.
+ * The end goes to the nearest reachable point.
+ */
+export function twoBone(root: Vector3, target: Vector3, l1: number, l2: number, hinge: Vector3, side: 1 | -1, mid: Pose, upper: Pose, end: Vector3): void {
+  _a.subVectors(target, root);
+  let d = _a.length();
+  if (d < 1e-5) _a.set(0, -1, 0);
+  else _a.multiplyScalar(1 / d);
+  d = clamp(d, Math.abs(l1 - l2) + 0.06, (l1 + l2) * 0.9995);
+  _x.copy(hinge).addScaledVector(_a, -hinge.dot(_a));
+  if (_x.lengthSq() < 1e-6) _x.set(-_a.y, _a.x, 0.001);
+  _x.normalize();
+  _z.crossVectors(_a, _x); // = hinge x (-a)
+  const c = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - c * c)) * side;
+  end.copy(root).addScaledVector(_a, d);
+  mid.p.copy(root).addScaledVector(_a, c).addScaledVector(_z, h);
+  upper.p.copy(root);
+  _y1.subVectors(root, mid.p).normalize();
+  upper.q.setFromRotationMatrix(_m.makeBasis(_x, _y1, _z1.crossVectors(_x, _y1)));
+  _y1.subVectors(mid.p, end).normalize();
+  mid.q.setFromRotationMatrix(_m.makeBasis(_x, _y1, _z1.crossVectors(_x, _y1)));
+}
+
+/* ---------- gait ---------- */
+
+/** Share of a stride each foot is on the ground, by speed: a walk above 0.5, a run with flight below. */
+export const duty = (v: number): number => 0.17 + 0.47 * Math.pow(1 - smooth(0.2, 7.8, v), 1.7);
+/** How far he travels over a planted foot (m). */
+export const contact = (v: number): number => 0.24 + 0.36 * smooth(0, 5.5, v);
+/** Strides per second. */
+export const cadence = (v: number): number => (v * duty(v)) / contact(v);
+
+export interface Foot {
+  side: 1 | -1;
+  off: number; // phase offset
+  down: boolean;
+  /** Where the sole is planted, in the world: under the ankle when flat. */
+  x: number;
+  y: number;
+  z: number;
+  yaw: number; // world heading
+  u: number; // 0..1 through the swing
+  /** Swing start, model space. */
+  fx: number;
+  fz: number;
+  fy: number;
+  pitch: number; // + heel up
+  slopeP: number;
+  slopeR: number;
+  /** This frame, model space: sole point, heading and ankle. */
+  mx: number;
+  my: number;
+  mz: number;
+  myaw: number;
+  ankle: Vector3;
+}
+
+const newFoot = (side: 1 | -1): Foot => ({
+  side, off: side > 0 ? 0 : 0.5, down: true, x: 0, y: 0, z: 0, yaw: 0, u: 0, fx: 0, fz: 0, fy: 0, pitch: 0, slopeP: 0, slopeR: 0,
+  mx: side * LEG_X, my: 0, mz: 0, myaw: 0, ankle: new Vector3(),
+});
+
+/* ---------- the animator ---------- */
+
+interface Arm {
+  /** Wrist target, hinge of the elbow and heading of the hand (model space). */
+  t: Vector3;
+  hinge: Vector3;
+  q: Quaternion;
+  free: number; // 1: the hand simply continues the forearm
+  tele: number;
+  curl: number; // fingers: 1 fist, 0 open
+}
+const newArm = (): Arm => ({ t: new Vector3(), hinge: new Vector3(1, 0, 0), q: new Quaternion(), free: 1, tele: 0, curl: 0.5 });
+
+const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), v4 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), e1 = new Euler();
+const TORCH_IN_HAND = new Quaternion().setFromEuler(new Euler((-35 * Math.PI) / 180, 0, 0));
+const CLIP_WRENCH = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0)); // head up
+const HOSE_DIR = [1, 2, 3, 4].map((i) => new Vector3().subVectors(HOSE[i + 1] ?? new Vector3(-0.5, 1.22, -0.63), HOSE[i - 1]).normalize());
+
+export class BoltAnim {
+  readonly joints: Record<JointName, Pose>;
+  readonly feet: [Foot, Foot] = [newFoot(1), newFoot(-1)];
+  /** Where a carried part belongs (its centre), and its lean. */
+  readonly anchor: Pose = { p: new Vector3(0, 2.3, 0.1), q: new Quaternion() };
+  /** Half height and half width of the carried part, for the hands. */
+  load = { h: 0.25, w: 0.3 };
+  /** Eye shape: open 0..1.2, happy (arched), worry (slanted), focus (narrow), and a small shift toward what he looks at. */
+  readonly eyes = { open: 1, happy: 0, worry: 0, focus: 0, x: 0, y: 0 };
+  /** 1 while the torch is in his hand and at work. */
+  weld = 0;
+  dig = 0;
+  /** Called when a foot takes his weight: world position, heading and side (+1 left). */
+  onStep: ((x: number, z: number, yaw: number, side: number) => void) | null = null;
+
+  private readonly heightAt: (x: number, z: number) => number;
+  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0 };
+  private phase = 0;
+  private moving = false;
+  private wasGround = true;
+  private px = 1e9;
+  private pz = 0;
+  private pface = 0;
+  private pvx = 0;
+  private pvz = 0;
+  private lastVy = 0;
+  private hip = { y: 0, v: 0 }; // spring under the hips: landings and take-offs
+  private drop = 0;
+  private wide = 1;
+  private lean = { x: 0, z: 0, yaw: 0 };
+  private head = { yaw: 0, pitch: 0, roll: 0 };
+  private ant = { x: 0, z: 0, vx: 0, vz: 0 };
+  private readonly arms: [Arm, Arm] = [newArm(), newArm()]; // left, right
+  private readonly hipP = new Vector3();
+  private readonly hipQ = new Quaternion();
+  private readonly bodyP = new Vector3();
+  private readonly bodyQ = new Quaternion();
+  private cos = 1;
+  private sin = 0;
+
+  constructor(heightAt: (x: number, z: number) => number) {
+    this.heightAt = heightAt;
+    this.joints = Object.fromEntries(JOINTS.map((n) => [n, { p: new Vector3(), q: new Quaternion() }])) as Record<JointName, Pose>;
+  }
+
+  /** A point given in rest-pose coordinates, carried along by the body. */
+  private onBody(x: number, y: number, z: number, out: Vector3): Vector3 {
+    return out.set(x - BODY.x, y - BODY.y, z - BODY.z).applyQuaternion(this.bodyQ).add(this.bodyP);
+  }
+
+  update(i: BoltInput): void {
+    const dt = clamp(i.dt, 0, 0.1), w = this.w, v = Math.hypot(i.vx, i.vz);
+    this.cos = Math.cos(i.face);
+    this.sin = Math.sin(i.face);
+    const c = this.cos, s = this.sin;
+    if (Math.hypot(i.x - this.px, i.z - this.pz) > 0.8 + v * dt * 2) this.reset(i);
+
+    // velocity and acceleration as he feels them
+    const vx = i.vx * c - i.vz * s, vz = i.vx * s + i.vz * c;
+    const ax = dt > 0 ? (i.vx - this.pvx) / dt : 0, az = dt > 0 ? (i.vz - this.pvz) / dt : 0;
+    const lax = clamp(ax * c - az * s, -40, 40), laz = clamp(ax * s + az * c, -40, 40);
+    const turn = dt > 0 ? clamp(wrap(i.face - this.pface) / dt, -8, 8) : 0;
+
+    /* ---- weights ---- */
+    const still = i.ground && v < 0.6;
+    const lieSit = smooth(0, 0.5, i.lie), back = smooth(0.42, 1, i.lie), sit = Math.max(lieSit, smooth(0, 1, i.wait));
+    const digging = i.dig || (i.reveal && still);
+    this.dig = damp(this.dig, digging ? 1 : 0, digging ? 20 : v > 0.6 ? 18 : 8, dt);
+    this.weld = damp(this.weld, i.weld ? 1 : 0, i.weld ? 16 : 10, dt);
+    w.move = damp(w.move, i.ground ? smooth(0.1, 1.6, v) : 0, 14, dt);
+    w.run = damp(w.run, i.ground ? smooth(2, 6.5, v) : 0, 12, dt);
+    w.air = damp(w.air, i.ground ? 0 : 1, i.ground ? 13 : 11, dt);
+    w.carry = damp(w.carry, i.carry ? 1 : 0, 11, dt);
+    w.receive = damp(w.receive, i.reveal ? 1 : 0, i.reveal ? 9 : 12, dt);
+    const st = i.strike;
+    w.strike = damp(w.strike, st != null && st < 0.72 ? 1 : 0, st != null && st < 0.72 ? 30 : 8, dt);
+    w.wrench = damp(w.wrench, i.weld || i.carry || i.reveal ? 1 : 0, i.weld || i.carry || i.reveal ? 18 : 10, dt);
+    w.torch = damp(w.torch, i.weld ? 1 : 0, i.weld ? 20 : 9, dt);
+    // in the air: how close the ground is (s)
+    const fall = i.ground ? 0 : (i.y - this.heightAt(i.x, i.z)) / Math.max(0.3, -i.vy);
+    w.tuck = damp(w.tuck, !i.ground && i.vy < 1.7 && (i.vy > -0.4 || fall > 0.38) ? 1 : 0, 7, dt);
+    w.reach = damp(w.reach, !i.ground && i.vy < 0 && fall < 0.38 ? 1 : 0, 12, dt);
+
+    /* ---- take-off and landing: a spring under the hips ---- */
+    if (i.ground && !this.wasGround) {
+      this.hip.v -= clamp(-this.lastVy * 1.25, 0.6, 4.6);
+      this.land(i);
+    } else if (!i.ground && this.wasGround) this.hip.v -= 1.8;
+    this.wasGround = i.ground;
+    this.lastVy = i.vy;
+    for (let n = 0; n < 2; n++) {
+      const h = dt / 2;
+      this.hip.v += (-this.hip.y * 230 - this.hip.v * 21) * h;
+      this.hip.y = clamp(this.hip.y + this.hip.v * h, -0.22, 0.05);
+    }
+    const squash = clamp(-this.hip.y / 0.18, 0, 1);
+
+    /* ---- gait ---- */
+    const was = this.moving;
+    this.moving = i.ground && v > (was ? 0.3 : 0.45) && sit < 0.2;
+    const d = duty(v), reach = contact(v), dph = dt * cadence(v), dx = v > 0.01 ? vx / v : 0, dz = v > 0.01 ? vz / v : 1;
+    if (this.moving) {
+      if (!was) {
+        // the rear foot goes first
+        const [L, R] = this.feet, l = L.mx * dx + L.mz * dz - LEG_X * dx, r = R.mx * dx + R.mz * dz + LEG_X * dx;
+        this.phase = l < r ? d : d + 0.5;
+      } else this.phase = frac(this.phase + dph);
+    }
+    for (const f of this.feet) this.stepFoot(f, i, dt, d, reach, dph, dx, dz, sit, back);
+
+    /* ---- hips ---- */
+    const ph = this.phase * TAU, bobP = Math.cos(2 * ph - d * TAU); // 1 at mid-stance
+    const walk = w.move * (1 - w.run);
+    const sway = Math.sin(i.t * 0.62) * (1 - w.move) * (1 - sit) * (1 - this.dig);
+    const breath = Math.sin(i.t * 2.1);
+    this.lean.x = damp(this.lean.x, clamp(laz * 0.011, -0.24, 0.26), 13, dt);
+    this.lean.z = damp(this.lean.z, clamp(-lax * 0.007 - turn * v * 0.0035, -0.24, 0.24), 10, dt);
+    this.lean.yaw = damp(this.lean.yaw, clamp(turn * 0.05, -0.3, 0.3), 10, dt);
+    const stum = i.stumble > 0 ? Math.sin(Math.min(1, (1 - i.stumble) * 2.2) * Math.PI) : 0;
+
+    const legYaw = -Math.cos(ph - d * Math.PI) * (0.16 * walk + 0.30 * w.run);
+    let hy = HIPS.y - 0.016 - 0.014 * walk - 0.035 * w.run + bobP * (0.013 * walk - 0.042 * w.run) + breath * 0.004 * (1 - w.move) + this.hip.y - 0.10 * stum;
+    let hx = sway * 0.018 + this.swayWalk(ph, d) * 0.022 * walk, hz = 0.02 * w.run, hp = 0.05 * walk + 0.13 * w.run + this.lean.x * 0.55 + squash * 0.18 + stum * 0.25;
+    hy = lerp(hy, 0.325, this.dig);
+    hx = lerp(hx, 0.02, this.dig);
+    hz = lerp(hz, -0.02, this.dig);
+    hp = lerp(hp, 0.12, this.dig);
+    if (sit > 0) {
+      const g = this.heightAt(i.x - s * 0.2, i.z - c * 0.2) - i.y, mid = Math.sin(sit * Math.PI);
+      const th = back * 1.2, lieY = 0.655 * Math.sin(th) - 0.015 * Math.cos(th) - 0.05;
+      hy = lerp(hy, Math.max(0.14, lieY) + g, sit);
+      hx *= 1 - sit;
+      hz = lerp(hz, -0.2, sit) - mid * 0.07;
+      hp = lerp(hp, -0.1 - th + 0.1 * back, sit) + mid * 0.35 * (1 - back);
+    }
+    const st0 = st != null ? st : 0, wind = w.strike * smooth(0, 0.3, st0) * (1 - smooth(0.34, 0.43, st0)), hit = w.strike * smooth(0.34, 0.43, st0);
+    this.hipQ.setFromEuler(e1.set(hp * 0.6, legYaw + 0.12 * wind - 0.12 * hit, this.lean.z * 0.5 + sway * 0.02 + this.swayWalk(ph, d) * 0.05 * w.move, 'YXZ'));
+    if (sit > 0) this.hipQ.setFromEuler(e1.set(lerp(hp * 0.6, hp, sit), legYaw * (1 - sit), e1.z * (1 - sit), 'YXZ'));
+    this.hipP.set(hx, hy, hz);
+    this.plantLegs(i, dt, sit);
+
+    /* ---- body ---- */
+    const J = this.joints;
+    J.Hips.p.copy(this.hipP);
+    J.Hips.q.copy(this.hipQ);
+    this.bodyP.set(0, BODY.y - HIPS.y, 0).applyQuaternion(this.hipQ).add(this.hipP);
+    let bp = hp + w.run * 0.10 + this.lean.x * 0.45 + squash * 0.22 + stum * 0.42 + breath * 0.006 + this.dig * 0.30 - w.tuck * 0.02 + w.air * 0.08 - w.reach * 0.06;
+    bp += (0.10 * hit - 0.10 * wind) * 1.4;
+    bp = lerp(bp, 0.02 + this.lean.x * 0.4 + squash * 0.1 + w.run * 0.05, w.carry * (1 - sit) * (1 - this.dig));
+    bp = lerp(bp, 0.10, this.weld);
+    let by = -legYaw * 0.75 + this.lean.yaw + 0.5 * wind - 0.42 * hit + 0.1 * this.dig;
+    by = lerp(by, legYaw * 0.15, w.carry * (1 - this.weld));
+    by = lerp(by, 0.16, this.weld);
+    this.bodyQ.setFromEuler(e1.set(bp, by * (1 - sit), this.lean.z - sway * 0.015 - this.swayWalk(ph, d) * 0.03 * w.move + Math.sin(i.t * 17) * 0.05 * stum, 'YXZ'));
+    J.Body.p.copy(this.bodyP);
+    J.Body.q.copy(this.bodyQ);
+
+    this.moveHead(i, dt, bp, by, sit, back, v, laz, lax);
+    this.moveArms(i, dt, ph, d, sit, back, st0, wind, hit, stum, squash);
+    this.moveTools();
+
+    this.px = i.x;
+    this.pz = i.z;
+    this.pface = i.face;
+    this.pvx = i.vx;
+    this.pvz = i.vz;
+  }
+
+  /** Side-to-side shift over the planted foot: +1 over the left. */
+  private swayWalk(ph: number, d: number): number {
+    return Math.cos(ph - d * Math.PI);
+  }
+
+  /* ---------- feet ---------- */
+
+  private toModel(f: Foot, i: BoltInput): void {
+    const x = f.x - i.x, z = f.z - i.z;
+    f.mx = x * this.cos - z * this.sin;
+    f.mz = x * this.sin + z * this.cos;
+    f.my = f.y - i.y;
+    f.myaw = wrap(f.yaw - i.face);
+  }
+
+  /** Put a foot down where it is now (model x, z), on the ground, tilted with the slope. */
+  private plant(f: Foot, i: BoltInput): void {
+    const c = this.cos, s = this.sin;
+    f.x = i.x + f.mx * c + f.mz * s;
+    f.z = i.z - f.mx * s + f.mz * c;
+    f.yaw = i.face + f.myaw;
+    f.y = this.heightAt(f.x, f.z);
+    f.my = f.y - i.y;
+    this.slope(f);
+    f.down = true;
+    f.u = 0;
+    this.onStep?.(f.x, f.z, f.yaw, f.side);
+  }
+
+  private slope(f: Foot): void {
+    const sx = Math.sin(f.yaw), sz = Math.cos(f.yaw), h = this.heightAt;
+    const toe = h(f.x + sx * TOE, f.z + sz * TOE), heel = h(f.x + sx * HEEL, f.z + sz * HEEL);
+    const a = h(f.x + sz * 0.12, f.z - sx * 0.12), b = h(f.x - sz * 0.12, f.z + sx * 0.12);
+    f.slopeP = clamp(-Math.atan2(toe - heel, TOE - HEEL), -0.5, 0.5);
+    f.slopeR = clamp(Math.atan2(a - b, 0.24), -0.35, 0.35);
+    f.y = Math.max(f.y, (toe * -HEEL + heel * TOE) / (TOE - HEEL)); // rest on the higher of the middle and the ends
+  }
+
+  private lift(f: Foot): void {
+    f.down = false;
+    f.u = 0;
+    f.fx = f.mx;
+    f.fz = f.mz;
+    f.fy = f.my;
+  }
+
+  private reset(i: BoltInput): void {
+    for (const f of this.feet) {
+      f.mx = f.side * LEG_X;
+      f.mz = f.side * 0.045;
+      f.myaw = f.side * 0.13;
+      f.pitch = 0;
+      const cb = this.onStep;
+      this.onStep = null;
+      this.plant(f, i);
+      this.onStep = cb;
+    }
+    this.hip.y = this.hip.v = this.drop = 0;
+    this.pvx = i.vx;
+    this.pvz = i.vz;
+    this.pface = i.face;
+    this.moving = false;
+  }
+
+  /** Both feet meet the ground. */
+  private land(i: BoltInput): void {
+    for (const f of this.feet) this.plant(f, i);
+    this.moving = false;
+  }
+
+  private stepFoot(f: Foot, i: BoltInput, dt: number, d: number, reach: number, dph: number, dx: number, dz: number, sit: number, back: number): void {
+    const run = this.w.run, p = frac(this.phase + f.off);
+    if (f.down) this.toModel(f, i);
+    if (!i.ground) {
+      // free legs: stretch after take-off, tuck at the top, reach for the ground
+      const { tuck, reach: down } = this.w, h = this.hipP.y;
+      const lead = f.side > 0 ? 1 : -0.55, leap = 0.25 * smooth(2, 7, Math.hypot(i.vx, i.vz)); // a running jump is a long stride
+      f.down = false;
+      const tx = f.side * (0.21 + 0.03 * tuck), tz = lerp(lerp(-0.17 + 0.05 * f.side, 0.10 + 0.13 * lead, tuck) + leap * lead * (1 - 0.6 * tuck), 0.05 + 0.05 * f.side, down);
+      const ty = h - lerp(lerp(0.63 - leap * (f.side > 0 ? 0.55 : 0.1), 0.44 - 0.05 * f.side, tuck), 0.615, down), tp = lerp(lerp(f.side > 0 ? lerp(0.75, 0.15, leap * 4) : 0.75, f.side > 0 ? 0.1 : 0.6, tuck), 0.05, down);
+      const k = 1 - Math.exp(-(tuck > 0.5 ? 9 : 16) * dt), g = this.heightAt(i.x, i.z) - i.y;
+      f.mx += (tx - f.mx) * k;
+      f.mz += (tz - f.mz) * k;
+      f.my = Math.max(g, f.my + (ty - f.my) * k);
+      f.myaw = angLerp(f.myaw, f.side * 0.08, k);
+      f.pitch += (tp - f.pitch) * k;
+      f.slopeP = damp(f.slopeP, 0, 8, dt);
+      f.slopeR = damp(f.slopeR, 0, 8, dt);
+      return;
+    }
+    // where this foot belongs when he stands, kneels or sits
+    let hx = f.side * LEG_X, hz = f.side * 0.045, hyaw = f.side * 0.13, rate = 5.5, tol = 0.11, hold = 0;
+    const kneel = this.dig > 0.05 && i.ground && (i.dig || i.reveal) && !this.moving;
+    if (kneel) {
+      hz = f.side > 0 ? 0.17 : -0.42;
+      hyaw = f.side * 0.06;
+      rate = 9;
+      tol = 0.05;
+      hold = f.side < 0 ? 1.25 : 0;
+    } else if (sit > 0.15) {
+      hx = f.side * (0.23 + 0.03 * back);
+      hz = lerp(0.22 + 0.05 * f.side, 0.03, back);
+      hyaw = f.side * 0.2;
+      rate = 4;
+      tol = 0.06;
+    } else if (i.weld || (i.strike != null && i.strike < 0.9)) hz = f.side * (i.weld ? 0.12 : -0.10);
+
+    const other = this.feet[f.side > 0 ? 1 : 0];
+    if (f.down) {
+      if (this.moving) {
+        const far = Math.hypot(f.mx - f.side * LEG_X, f.mz) > reach / 2 + 0.13;
+        if (p >= d || far) this.lift(f);
+      } else if (Math.hypot(f.mx - hx, f.mz - hz) > tol || Math.abs(wrap(f.myaw - hyaw)) > 0.45) {
+        if (kneel || other.down) this.lift(f);
+      }
+    }
+    if (f.down) {
+      let want = hold;
+      if (this.moving && p < d) {
+        const q = p / d;
+        want = -0.22 * (1 - smooth(0, 0.22, q)) + (0.55 + 0.35 * run) * smooth(0.5, 1, q);
+      }
+      f.pitch = damp(f.pitch, want, 26, dt);
+      return;
+    }
+    // swing
+    let tx = hx, tz = hz, du = rate * dt;
+    if (this.moving) {
+      const half = reach / 2, lat = f.side * lerp(LEG_X, 0.19, run);
+      tx = lat + dx * half;
+      tz = dz * half + 0.02;
+      hyaw = f.side * 0.06;
+      du = p >= d ? (1 - f.u) * Math.min(1, dph / Math.max(1 - p, 1e-4)) : Math.max(dt / 0.09, 1e-3);
+    }
+    f.u = Math.min(1, f.u + du);
+    const u = f.u, e = u * u * (3 - 2 * u);
+    // the foot folds up behind him first, then swings through and is already moving back as it lands
+    const over = this.moving ? 0.10 * run * u * u * (1 - u) * 6.75 : 0;
+    f.mx = lerp(f.fx, tx, e);
+    f.mz = lerp(f.fz, tz, e) + over * dz;
+    const c = this.cos, s = this.sin, g = this.heightAt(i.x + f.mx * c + f.mz * s, i.z - f.mx * s + f.mz * c) - i.y;
+    const arc = Math.pow(u, 0.72), high = this.moving ? lerp(0.075, 0.27, run) : kneel ? 0.03 : 0.055;
+    f.my = lerp(Math.max(f.fy, g), g, e) + high * Math.sin(arc * Math.PI);
+    f.myaw = angLerp(f.myaw, hyaw, Math.min(1, du * 3));
+    const want = this.moving ? lerp(0.5 + 0.7 * run, -0.22, smooth(0.15, 0.9, u)) : hold * u + 0.35 * Math.sin(u * Math.PI);
+    f.pitch = damp(f.pitch, want, 24, dt);
+    f.slopeP = damp(f.slopeP, 0, 10, dt);
+    f.slopeR = damp(f.slopeR, 0, 10, dt);
+    if (f.u >= 1) this.plant(f, i);
+  }
+
+  /** Ankle from the sole point: the boot rolls about its toe or heel edge. */
+  private ankle(f: Foot): void {
+    const p = f.pitch + f.slopeP, z = p > f.slopeP ? TOE : HEEL, c = Math.cos(p), s = Math.sin(p);
+    // the edge itself lies on the slope
+    const ey = -Math.sin(f.slopeP) * z, ez = Math.cos(f.slopeP) * z;
+    const y = ANKLE * c + z * s + ey, a = ez + ANKLE * s - z * c;
+    f.ankle.set(f.mx + Math.sin(f.myaw) * a, f.my + y, f.mz + Math.cos(f.myaw) * a);
+  }
+
+  /** Lower the hips until both planted feet are in reach, then solve the legs. */
+  private plantLegs(i: BoltInput, dt: number, sit: number): void {
+    let need = 0;
+    for (const f of this.feet) {
+      this.ankle(f);
+      if (!f.down) continue;
+      for (let n = 0; n < 9; n++) {
+        const over = this.overreach(f);
+        if (over <= 0) break;
+        if (n === 8) need = Math.max(need, over);
+        else {
+          // roll onto the toes (or heel) before the hips give way
+          const behind = f.mz < this.hipP.z + 0.03;
+          if (behind ? f.pitch > 1.05 : f.pitch < -0.3) {
+            need = Math.max(need, over);
+            break;
+          }
+          f.pitch += behind ? 0.09 : -0.05;
+          this.ankle(f);
+        }
+      }
+    }
+    need = Math.min(need, 0.2);
+    this.drop = need > this.drop ? need : damp(this.drop, need, 14, dt);
+    if (sit < 0.5 && this.dig < 0.9) this.hipP.y -= this.drop;
+    const J = this.joints;
+    for (const f of this.feet) {
+      const L = f.side > 0, th = L ? J.ThighL : J.ThighR, sh = L ? J.ShinL : J.ShinR, ft = L ? J.FootL : J.FootR;
+      v1.set(f.side * LEG_X, HIP_DY, 0).applyQuaternion(this.hipQ).add(this.hipP);
+      // knees follow the toes a little
+      const yaw = f.myaw * 0.6;
+      v2.set(Math.cos(yaw), 0, -Math.sin(yaw)).applyQuaternion(q1.copy(this.hipQ).slerp(q2.identity(), 0.5));
+      twoBone(v1, f.ankle, THIGH, SHIN, v2, 1, sh, th, ft.p);
+      ft.q.setFromEuler(e1.set(f.pitch + f.slopeP, f.myaw, f.slopeR, 'YXZ'));
+      if (f.down && ft.p.distanceTo(f.ankle) > 0.05 && i.ground && this.moving) this.lift(f);
+    }
+  }
+
+  private overreach(f: Foot): number {
+    v1.set(f.side * LEG_X, HIP_DY, 0).applyQuaternion(this.hipQ).add(this.hipP);
+    const h2 = (v1.x - f.ankle.x) ** 2 + (v1.z - f.ankle.z) ** 2;
+    return v1.y - f.ankle.y - Math.sqrt(Math.max(0, LEG * LEG - h2));
+  }
+
+  /* ---------- head ---------- */
+
+  private moveHead(i: BoltInput, dt: number, bp: number, by: number, sit: number, back: number, v: number, laz: number, lax: number): void {
+    const h = this.head, w = this.w, E = this.eyes;
+    const idle = v < 0.4 && !i.dig && !i.weld && i.strike == null && i.lie < 0.3;
+    let yaw = 0, pitch = 0;
+    if (i.look && idle) {
+      yaw = i.look.yaw * 0.8;
+      pitch = i.look.pitch * 0.6;
+    } else if (idle) {
+      // his own idea: a slow look to one side, now and then
+      const n = Math.floor(i.t / 7), k = i.t % 7, r = frac(Math.sin(n * 127.1 + 3.7) * 43758.5);
+      if (k > 1 && k < 3.4) {
+        yaw = (r - 0.5) * 1.5;
+        pitch = -0.12 * frac(r * 7.3);
+      }
+      if (sit > 0.5) pitch -= 0.16;
+    }
+    yaw += clamp(this.lean.yaw * 1.6, -0.4, 0.4);
+    if (i.dig) pitch = 0.38;
+    if (i.reveal) pitch = -0.22;
+    if (i.weld) {
+      yaw = 0.05;
+      pitch = 0.12;
+    }
+    if (i.carry && !i.weld) pitch += 0.05;
+    if (!i.ground) pitch += i.vy > 0 ? -0.16 : 0.22;
+    if (i.strike != null) pitch += 0.08;
+    const roll = i.tilt > 0 ? 0.36 : i.stumble > 0 && i.stumble < 0.5 ? Math.sin(i.t * 34) * 0.2 : 0;
+    h.yaw = damp(h.yaw, yaw, idle ? 5 : 11, dt);
+    h.pitch = damp(h.pitch, pitch, 8, dt);
+    h.roll = damp(h.roll, roll, i.stumble > 0 ? 20 : 9, dt);
+    // the head stays much steadier than the body
+    const J = this.joints, nod = this.hip.v * 0.018;
+    J.Head.q.setFromEuler(e1.set(clamp(bp * 0.38 + h.pitch - nod, -0.6, 0.75), by * 0.25 + h.yaw, this.lean.z * 0.5 + h.roll, 'YXZ'));
+    if (back > 0) J.Head.q.slerp(q1.copy(this.bodyQ).multiply(q2.setFromEuler(e1.set(0.18, 0, 0))), back);
+    this.onBody(HEAD.x, HEAD.y - 0.035 * w.carry * (1 - this.weld) + clamp(this.hip.y * 0.12, -0.02, 0.01), HEAD.z, J.Head.p);
+    // antenna: a whip on a spring
+    const a = this.ant, n = 3, k = dt / n;
+    for (let m = 0; m < n; m++) {
+      a.vx += (-a.x * 260 - a.vx * 7 - clamp(laz, -30, 30) * 1.6 + this.hip.v * 9) * k;
+      a.vz += (-a.z * 260 - a.vz * 7 + clamp(lax, -30, 30) * 1.6) * k;
+      a.x = clamp(a.x + a.vx * k, -0.7, 0.7);
+      a.z = clamp(a.z + a.vz * k, -0.7, 0.7);
+    }
+    J.Antenna.p.subVectors(ANTENNA, HEAD).applyQuaternion(J.Head.q).add(J.Head.p);
+    // folded back while a part is overhead
+    J.Antenna.q.setFromEuler(e1.set(a.x - 1.25 * w.carry * (1 - 0.6 * this.weld), 0, a.z, 'XYZ')).premultiply(J.Head.q);
+
+    // eyes
+    const c = (i.t + 1.3 * Math.floor(i.t / 9)) % 4.3, blink = i.blink || i.lie > 0.9 ? 0.08 : smooth(0, 0.07, Math.abs(c - 4.1)) * 0.92 + 0.08;
+    const busy = i.weld || i.dig || (i.strike != null && i.strike < 0.5);
+    E.focus = damp(E.focus, busy ? 1 : 0, 14, dt);
+    E.happy = damp(E.happy, i.reveal || (i.carry && !i.weld && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
+    E.worry = damp(E.worry, i.tilt > 0 || i.stumble > 0 ? 1 : 0, 12, dt);
+    this.wide = damp(this.wide, i.ground ? 1 : 1.12, 10, dt);
+    E.open = this.wide * blink;
+    E.x = damp(E.x, clamp(h.yaw * 0.05, -0.03, 0.03), 9, dt);
+    E.y = damp(E.y, clamp(-h.pitch * 0.05, -0.025, 0.025), 9, dt);
+  }
+
+  /* ---------- arms ---------- */
+
+  /** Blend an arm toward a pose: wrist (rest-pose coordinates, carried by the body), elbow hinge, hand heading. */
+  private armTo(a: Arm, side: number, k: number, x: number, y: number, z: number, out: number, px: number, py: number, pz: number, tele: number, curl: number, onBody = true): void {
+    if (k <= 0.001) return;
+    if (onBody) this.onBody(side * x, y, z, v1);
+    else v1.set(side * x, y, z);
+    a.t.lerp(v1, k);
+    // out: 0 elbow behind .. 1 elbow out to the side with the arm raised
+    v2.set(1 - out, 0, side * (0.3 * (1 - out) - out)).applyQuaternion(this.bodyQ);
+    a.hinge.lerp(v2, k);
+    q1.setFromEuler(e1.set(px, side * py, side * pz, 'YXZ')).premultiply(this.bodyQ);
+    a.q.slerp(q1, k);
+    a.free *= 1 - k;
+    a.tele = lerp(a.tele, tele, k);
+    a.curl = lerp(a.curl, curl, k);
+  }
+
+  private moveArms(i: BoltInput, dt: number, ph: number, d: number, sit: number, back: number, st: number, wind: number, hit: number, stum: number, squash: number): void {
+    const w = this.w, J = this.joints, breath = Math.sin(i.t * 2.1 + 0.5);
+    const load = this.load, cw = clamp(load.w * 0.8 + 0.06, 0.28, 0.55);
+    // the part: over his head, or held against the rocket while he welds
+    const up = w.carry;
+    this.onBody(0, 2.0 + load.h, 0.1, v3);
+    this.onBody(0.1, 1.08, 0.98 + load.w, v4);
+    this.anchor.p.copy(v3).lerp(v4, smooth(0, 1, this.weld));
+    this.anchor.q.copy(this.bodyQ);
+
+    for (const n of [0, 1] as const) {
+      const a = this.arms[n], s = n === 0 ? 1 : -1;
+      const swing = -Math.cos(ph - d * Math.PI * 0.5) * s; // forward with the other leg
+      const g = n === 0 ? 1 - w.wrench : 0; // holding the wrench
+      const walk = w.move * (1 - w.run), run = w.run;
+      // standing, walking and running are one continuous pose
+      const x = 0.525 - 0.045 * run + 0.01 * breath * (1 - w.move) - 0.05 * run * Math.max(0, swing);
+      const y = 0.485 + 0.02 * g + 0.004 * breath + walk * 0.03 + run * (0.27 + 0.10 * swing);
+      const z = 0.07 + walk * 0.20 * swing + run * (0.07 + 0.25 * swing);
+      a.free = 1;
+      a.tele = 0;
+      a.curl = n === 0 ? 1 : 0.55 + 0.3 * run;
+      this.onBody(s * x, y, z, a.t);
+      a.hinge.set(1, 0, s * (0.32 + 0.15 * run)).applyQuaternion(this.bodyQ);
+      q1.setFromEuler(e1.set(lerp(0.52, -0.42, run) + 0.12 * walk * swing, s * 0.10, s * 0.05, 'YXZ')).premultiply(this.bodyQ);
+      a.q.copy(q1);
+      a.free = 1 - g;
+
+      // in the air: arms out for balance, up when he falls, forward for the landing
+      const flap = Math.sin(i.t * 7 + n * 2) * 0.03;
+      this.armTo(a, s, w.air, lerp(0.70, 0.60, w.reach), lerp(lerp(0.72, 1.02, w.tuck), 0.95, w.reach) + flap, lerp(lerp(-0.12, 0.10, w.tuck), 0.34, w.reach), 0.3, -0.5, 0.25, 0.2, 0, n === 0 ? 1 : 0.2);
+      this.armTo(a, s, squash * (1 - w.run) * (1 - w.carry) * 0.8, 0.60, 0.74, 0.30, 0.25, 0, 0.2, 0.1, 0, n === 0 ? 1 : 0.3);
+      if (stum > 0) this.armTo(a, s, stum * 0.9, 0.74, 1.06 + 0.22 * Math.sin(i.t * 15 + n * Math.PI), 0.12 + 0.2 * Math.cos(i.t * 15 + n * Math.PI), 0.4, -0.6, 0.3, 0.2, 0, n === 0 ? 1 : 0);
+
+      // dig: right hand in the soil, left on his knee
+      if (this.dig > 0.001) {
+        const sift = Math.sin(i.t * 19);
+        if (n === 1) this.armTo(a, s, this.dig, 0.20 + 0.05 * sift, 0.16 + 0.02 * Math.cos(i.t * 19), 0.52, 0.12, -0.35, 0, 0, 0.12, 0.25, false);
+        else this.armTo(a, s, this.dig, 0.36, 0.48, 0.32, 0.25, 0.15, 0.25, 0.1, 0, 1, false);
+      }
+      // sitting: one hand on the ground beside him, the wrench across his knee; on his back: arms spread
+      if (sit > 0) {
+        if (n === 1) this.armTo(a, s, sit, 0.62, 0.60, -0.12, 0.2, 0.1, 0.4, 0.2, 0, 0.1);
+        else this.armTo(a, s, sit, 0.36, 0.86, 0.38, 0.3, 0.1, -0.5, 0.1, 0, 1);
+        this.armTo(a, s, back, 0.80, 0.86, -0.36, 0.45, -0.3, 0.9, 0.5, 0, n === 0 ? 1 : 0.2);
+      }
+      // the part comes to his hands, then goes over his head
+      this.armTo(a, s, w.receive * (1 - up), 0.34, 1.12, 0.52, 0.2, -1.5, 0, 0.9, 0.1, 0);
+      this.armTo(a, s, up * (1 - this.weld), cw, 1.965, 0.1, 0.85, 0, 0, -1.15, 0.36, 0.1);
+
+      // wrench strike: up beside his head, then a whip forward. The hit is at 0.43 s.
+      if (n === 0 && w.strike > 0.001) {
+        const k = clamp((st - 0.31) / 0.12, 0, 1), e = k * k, m = 1 - e, rec = smooth(0.43, 0.52, st) * 0.09;
+        const bx = m * m * 0.72 + 2 * m * e * 0.74 + e * e * 0.40, byy = m * m * 1.42 + 2 * m * e * 1.62 + e * e * 1.05, bz = m * m * -0.12 + 2 * m * e * 0.30 + e * e * 0.52;
+        this.armTo(a, s, w.strike * smooth(0, 0.22, st), bx, byy + rec, bz - rec, 0.55 * m, lerp(-2.25, -0.08, e) - rec * 3, 0, 0, 0.05 + 0.12 * e, 1);
+      }
+      // weld: torch in the right hand, the left one steadies the part
+      if (this.weld > 0.001) {
+        const jit = 0.004 * Math.sin(i.t * 31), draw = Math.sin(i.t * 5.2) * 0.022;
+        if (n === 1) this.armTo(a, s, this.weld, 0.30 - draw, 1.0 + jit, 0.46, 0.2, -0.93, -0.34, 0, 0, 1);
+        else this.armTo(a, s, this.weld, 0.42, 1.03, 0.78, 0.25, -1.5, 0, 0, 0.26, 0.35);
+      }
+
+      // solve
+      const arm = n === 0 ? J.ArmL : J.ArmR, fo = n === 0 ? J.ForearmL : J.ForearmR, te = n === 0 ? J.TeleL : J.TeleR;
+      const ha = n === 0 ? J.HandL : J.HandR, fi = n === 0 ? J.FingersL : J.FingersR;
+      const shrug = 0.045 * up * (1 - this.weld) + 0.02 * wind * (n === 0 ? 1 : 0);
+      this.onBody(s * ARM_X, SHOULDER_Y + shrug, 0, v3);
+      const fore = FORE + clamp(a.tele, 0, TELE_MAX);
+      twoBone(v3, a.t, UPPER, fore, a.hinge, -1, fo, arm, te.p);
+      te.q.copy(fo.q);
+      ha.p.copy(te.p);
+      ha.q.copy(a.q).slerp(fo.q, a.free);
+      // fingers turn about their knuckles
+      v2.set(s * 0.062, 0, 0).applyQuaternion(ha.q);
+      fi.p.copy(ha.p).add(v2);
+      fi.q.setFromEuler(e1.set(0, 0, s * 0.75 * (1 - a.curl))).premultiply(ha.q);
+    }
+  }
+
+  /* ---------- torch, wrench, hose ---------- */
+
+  private moveTools(): void {
+    const J = this.joints, w = this.w, k = smooth(0, 1, w.torch), kw = 1 - smooth(0, 1, w.wrench);
+    // torch: clip -> hand, swinging clear of the pack on the way
+    this.onBody(TORCH.x, TORCH.y, TORCH.z, v1);
+    v2.set(0, -0.06, 0).applyQuaternion(J.HandR.q).add(J.HandR.p);
+    J.Torch.p.copy(v1).lerp(v2, k);
+    J.Torch.q.copy(this.bodyQ).slerp(q1.copy(J.HandR.q).multiply(TORCH_IN_HAND), k);
+    v3.set(-0.16 * Math.sin(k * Math.PI), 0, 0).applyQuaternion(this.bodyQ);
+    J.Torch.p.add(v3);
+    // wrench: hand -> clip
+    this.onBody(WRENCH_CLIP.x, WRENCH_CLIP.y, WRENCH_CLIP.z, v1);
+    v2.set(0, -0.06, 0).applyQuaternion(J.HandL.q).add(J.HandL.p);
+    J.Wrench.p.copy(v1).lerp(v2, kw);
+    J.Wrench.q.copy(this.bodyQ).multiply(CLIP_WRENCH).slerp(J.HandL.q, kw);
+    v3.set(0.16 * Math.sin(kw * Math.PI), 0, 0).applyQuaternion(this.bodyQ);
+    J.Wrench.p.add(v3);
+    // hose: its modelled loop when stowed, a hanging curve to the torch's tail in use
+    this.onBody(HOSE[0].x, HOSE[0].y, HOSE[0].z, v1);
+    v2.set(-0.22, -0.2, 0.02).applyQuaternion(this.bodyQ).add(v1);
+    v4.set(0, 0.2, 0).applyQuaternion(J.Torch.q).add(J.Torch.p);
+    v3.set(0, 0.42, 0).applyQuaternion(J.Torch.q).add(J.Torch.p);
+    v3.y -= 0.16;
+    for (let n = 0; n < 4; n++) {
+      const j = J[HOSE_NAMES[n]], t = (n + 1) / 5, m = 1 - t;
+      _a.copy(v1).multiplyScalar(m * m * m).addScaledVector(v2, 3 * m * m * t).addScaledVector(v3, 3 * m * t * t).addScaledVector(v4, t * t * t);
+      _x.subVectors(v2, v1).multiplyScalar(m * m).addScaledVector(_z.subVectors(v3, v2), 2 * m * t).addScaledVector(_z.subVectors(v4, v3), t * t).normalize();
+      this.onBody(HOSE[n + 1].x, HOSE[n + 1].y, HOSE[n + 1].z, j.p).lerp(_a, k);
+      q1.setFromUnitVectors(HOSE_DIR[n], _x);
+      j.q.copy(this.bodyQ).slerp(q1, k);
+    }
+  }
+}
+
+const HOSE_NAMES = ['Hose1', 'Hose2', 'Hose3', 'Hose4'] as const;

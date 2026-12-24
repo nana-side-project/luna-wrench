@@ -2,9 +2,12 @@
 import * as THREE from 'three';
 import { LIGHTS } from '../config/tuning';
 import { RM } from '../core/env';
-import { V, col, cyl, glowSprite, legacyLightFactor, outline, toon } from '../core/three-helpers';
+import { getModel, getNode } from '../core/models';
+import { V, col, legacyLightFactor } from '../core/three-helpers';
 import { noiseBurst } from '../audio/sfx';
 import { scene } from '../render/renderer';
+import { limitCasters } from './casters';
+import { halo } from './halo';
 import { RABBIT, W, type GP } from './layout';
 import { COLLIDERS } from './props';
 import { heightAt } from './terrain';
@@ -21,29 +24,28 @@ export interface Lamp {
 
 export const LAMP: Lamp = (() => {
   const p = W(-4.5, 3.5), base = V(p.x, heightAt(p.x, p.z), p.z), head = base.clone().add(V(0, 2.5, 0)), tgt = V(0.3, 1.6, 0.6);
-  const lm = toon('#2a2e39');
-  for (let i = 0; i < 3; i++) {
-    const a = i * 2.094 + 0.4, f = V(base.x + Math.cos(a) * 0.6, 0, base.z + Math.sin(a) * 0.6);
-    f.y = heightAt(f.x, f.z);
-    scene.add(cyl(head.clone().add(V(0, -0.25, 0)), f, 0.03, lm));
-  }
+  const src = getModel('parts');
   const hg = new THREE.Group();
   hg.position.copy(head);
   scene.add(hg);
   hg.lookAt(tgt);
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.3), toon('#ff7a2e'));
-  box.castShadow = true;
-  outline(box, 1.06);
-  hg.add(box);
-  const lensMat = new THREE.MeshBasicMaterial({ color: col('#fff2d8') });
-  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.26), lensMat);
+  const stand = getNode(src, 'Lamp_Stand').clone();
+  stand.position.copy(base);
+  scene.add(stand);
+  hg.add(getNode(src, 'Lamp_Head').clone());
+  for (const g of [hg, stand]) g.traverse((o) => (o.castShadow = o.receiveShadow = true));
+  for (const g of [hg, stand]) limitCasters(g, { Lamp_Head: 500, Lamp_Stand: 700 });
+  const lensGeo = new THREE.PlaneGeometry(0.38, 0.26);
+  lensGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(4), 3)); // above 1: it blooms while it is on
+  const lensMat = new THREE.MeshBasicMaterial({ color: col('#fff2d8'), vertexColors: true });
+  const lens = new THREE.Mesh(lensGeo, lensMat);
   lens.position.z = 0.155;
   hg.add(lens);
-  const gl = glowSprite('#ffb066', 2.2, 0.85);
+  const gl = halo('#ffb066', 2.2, 0.85);
   gl.position.z = 0.3;
   hg.add(gl);
   const L = LIGHTS.lamp, restIntensity = L.r128 * legacyLightFactor(L.range, L.decay, L.matchAt, L.newDecay);
-  const spot = new THREE.SpotLight(col('#ffab66'), restIntensity, L.range, L.angle, L.penumbra, L.newDecay);
+  const spot = new THREE.SpotLight(col('#ffd2a8'), restIntensity, L.range, L.angle, L.penumbra, L.newDecay);
   spot.position.copy(head);
   spot.target.position.copy(tgt);
   scene.add(spot, spot.target);

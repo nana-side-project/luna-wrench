@@ -3,67 +3,92 @@
 //
 // Lighting note: the prototype ran on three r128 with legacy (non-physical) lights. three r187 only has
 // physical lights, so the r128 values are kept here next to the factor that converts them:
-//  - directional, hemisphere and ambient lights: r187 intensity = r128 intensity x PI;
+//  - directional, hemisphere and environment light: set for the chapter-1 art (render/lighting.ts), no longer r128's;
 //  - point and spot lights: the fall-off curve changed shape (r128: (1 - d/range)^decay, r187: 1/d^decay with a
 //    soft cut at range), so each one is converted to match r128 exactly at one chosen distance (`matchAt`),
 //    see legacyLightFactor() in core/three-helpers.ts. Nearer than that the r187 light is a little brighter,
 //    further away a little dimmer.
 
-const PI = Math.PI;
-
 /* ---------- renderer ---------- */
 export const RENDER = {
-  maxPixelRatio: 2,
-  exposure: 1.05, // ACES filmic tone mapping exposure
-  background: 0x020308, // clear colour (sRGB)
-  fogColor: 0x03040a,
-  fogNear: 190,
-  fogFar: 430,
+  exposure: 1.25, // ACES filmic tone mapping exposure, by day while the sun is low ...
+  exposureMorning: 0.8, // ... with the sun 17 deg up ...
+  exposureNoon: 0.68, // ... and at its highest, 40 deg
+  exposureNight: 1.9, // the eye adapts while the sun is down (puzzle 3)
+  background: 0x020308, // clear colour (sRGB); the sky dome covers it
+  hazeColor: [0.05, 0.062, 0.092], // cool tint of distant ground by day (linear); gold is added towards a low sun
+  fogNear: 240, // distant ground starts to melt into the sky's horizon colour ...
+  fogFar: 620, // ... and is gone here
   fov: 55,
   near: 0.1,
   far: 2600,
 } as const;
 
+/** Post-processing (render/post.ts). */
+export const GRADE = {
+  bloom: 0.12,
+  bloomRadius: 0.5,
+  bloomThreshold: 1.9, // scene units, brightest channel: sunlit paint stays under it, emissive colours of 2.5 and more glow
+  contrast: 0.28, // mild S-curve; a high sun gets contrastNoon instead
+  contrastNoon: 0.48,
+  hue: 0.65, // how far bright paint keeps its own hue instead of ACES's drift to yellow
+  shoulder: 1, // how strongly sunlit warm brights are held back
+  vignette: 0.42,
+  photoVignette: 0.2, // memory photos lie over the live view, which has its own
+  grain: 0.02,
+} as const;
+
 /* ---------- sun shadow ---------- */
 export const SHADOW = {
-  mapSize: 2048,
   reach: 34, // half-size of the sun's shadow box around Bolt (m)
   reachWide: 75, // puzzle 3: long shadows need a wider box
+  casterHeight: 15, // things up to this high above Bolt cast into the box (the rocket is 12 m)
+  below: 5, // ... and ground this far below him receives
   near: 1,
   far: 260,
   bias: -0.0004,
-  normalBias: 0.04,
+  normalBias: 2, // in texels: must cover the soft edge's radius, or faces that the light grazes turn speckled
+  radius: 2, // softness of the edge (texels)
+  bounce: 0.09, // share of a high sun that reaches its shadows by way of the lit ground
   sunDistance: 140, // the sun light sits this far from Bolt along SUN_DIR
 } as const;
 
+/** Painted metal (Bolt, the rocket, the base) is darkened by this, or white paint in the low sun clips and glows. */
+export const PAINT = 0.72;
+
+/** Highlights on paint (render/paint.ts): the share left with the light behind the camera; from / full: cosine between light and view. */
+export const GLOSS = { front: 0.12, from: -0.2, full: 0.5 } as const;
+
+/** Permanent shadow (render/cold.ts): the share of sunlight that still arrives, and what the sky's fill is multiplied by. */
+export const COLD = { sun: 0.1, fill: [3.1, 3.0, 2.4] } as const;
+
 /* ---------- lights ---------- */
 export const LIGHTS = {
-  /** sky fill: blue from above, near-black from the ground (r128: 0.26) */
-  hemi: 0.26 * PI,
-  /** the low sun (r128: 2.7) */
-  sun: 2.7 * PI,
-  /** a cool fill from the Earth's direction (r128: 0.38) */
-  earthshine: 0.38 * PI,
+  /** the sun low over the horizon (gold) and high (nearly white; weaker, because flat ground then faces it) */
+  sun: { low: 9.4, high: 4.3, lowColor: '#ffca92', highColor: '#ffe8cd', goldUntil: 8, whiteFrom: 30 },
+  /** sky fill by day (low and high sun) and by night: neutral, slightly cool, so that shadowed soil stays grey */
+  hemi: { day: 0.7, high: 0.42, night: 0.95, sky: '#b2bfd0', ground: '#3a3734' },
+  /** a cool fill from the Earth's direction by day; at night it becomes the key light, with shadows */
+  earthshine: { day: 0.42, night: 1.5, color: '#98bff5' },
+  /** strength of scene.environment by day and by night */
+  env: { day: 0.78, night: 0.55 },
   /**
-   * Bolt's eye glow on his own body and the ground in front of him (matched on his chest, ~0.9 m from it).
-   * newDecay 1.2 follows r128's (1 - d/3)^2 within about 10% from 1 to 2 m, so the cyan pool on the ground stays.
+   * Bolt's eye glow on what his face points at (matched ~0.9 m from it): a soft cone, so that no pool of light stands
+   * round his feet. inSun and inShade are its share of full strength outside permanent shadow and night.
    */
-  eye: { r128: 0.7, range: 3, decay: 2, newDecay: 1.2, matchAt: 0.9 },
+  eye: { r128: 0.7, range: 4, decay: 2, newDecay: 1.2, matchAt: 0.9, color: '#b4eaf5', angle: 0.62, inSun: 0.15, inShade: 0.4 },
   /**
    * the spark flash when Bolt's wrench hits metal. newDecay: the r187 light's decay, chosen so its fall-off follows
    * r128's (1 - d/7)^2 within about 25% from 1 to 4 m (with decay 2 it was 6x too bright at 0.5 m and half as bright at 3 m)
    */
   flash: { r128Strike: 5, r128Repair: 4, r128FadePerSecond: 28, range: 7, decay: 2, newDecay: 1, matchAt: 1.5 },
-  /**
-   * test-fire flame light under the rocket. newDecay 0.4 with an r187 cut-off range of 44 m follows r128's (1 - d/46)^1.6
-   * within about 20% from 2 to 40 m (decay 0.25 matched at 8 m was 1.4-2.4x too bright on the ground 20-40 m out)
-   */
-  flame: { r128: 9, range: 46, decay: 1.6, newDecay: 0.4, newRange: 44, matchAt: 3 },
+  /** test-fire flame light: matched to r128 3 m out, warm to about 8 m and gone by 16 m */
+  flame: { r128: 9, range: 46, decay: 1.6, newDecay: 1.4, newRange: 16, matchAt: 3 },
   /**
    * work lamp at rest, lighting the rocket's side and the ground beside it. newDecay 0.55 follows r128's (1 - d/22)^1.4
    * within about 10% from 3 to 12 m (with 1.4 the ground 8-10 m out was 12% too dark)
    */
-  lamp: { r128: 2.6, range: 22, angle: 0.7, penumbra: 0.6, decay: 1.4, newDecay: 0.55, matchAt: 5.5 },
+  lamp: { r128: 1.6, range: 22, angle: 0.7, penumbra: 0.6, decay: 1.4, newDecay: 0.55, matchAt: 5.5 },
   /** work lamp swung round as a hint (matched at the spot it points to) */
   lampAimed: { r128: 4.2, range: 95, angle: 0.2, turnMs: 2600 },
 } as const;
@@ -71,8 +96,8 @@ export const LIGHTS = {
 /* ---------- particles and ground marks ---------- */
 export const FX = {
   gravity: 1.62, // m/s^2, lunar gravity for dust and sparks
-  dust: { count: 420, size: 0.09, opacity: 0.75 },
-  sparks: { count: 260, size: 0.09 },
+  dust: { count: 420, size: 0.18, opacity: 0.62 }, // size: metres across at birth; a puff doubles as it spreads
+  sparks: { count: 520, width: 0.02, streak: 0.05 }, // width in metres, streak: seconds of motion drawn as a line
   footprints: 1600, // FP_N: footprints kept on the ground (no wind on the Moon)
   digHoles: 80, // HOLE_N
 } as const;
@@ -99,7 +124,6 @@ export const MOVE = {
   bodyRadius: 0.55, // added to collider radii
   commsRadius: 128, // m from the rocket: beyond this Mira's signal is lost
   commsToastMs: 2000,
-  printStep: 0.5, // m between pairs of track prints
   dustStep: 0.05, // s between dust puffs while running
 } as const;
 
@@ -123,6 +147,8 @@ export const CAMERA = {
   cineLerp: 2.5, // cutscene camera smoothing
   groundClear: 0.6, // keep the camera this high over the ground
   colliderPad: 0.7, // and this far outside big colliders (r >= 1.5)
+  rocketClear: 3.65, // ... but this far from the rocket's axis, whose skirt is wider than its collider ...
+  rocketClearFar: 5.6, // ... and this far when the rocket stands between Bolt and the camera
   eyeHeight: 1.62, // first-person eye height standing (0.55 lying down)
   dragYaw: 0.005, // rad per pixel of drag
   dragPitch: 0.004,
