@@ -263,7 +263,7 @@ function measure(m: THREE.Object3D): void {
   const L = bolt.anim.load;
   if (box.isEmpty()) return;
   L.h = Math.min(0.6, Math.max(0.05, -box.min.y));
-  L.w = Math.min(0.6, Math.max(0.1, (box.max.x - box.min.x) / 2));
+  L.w = Math.min(0.6, Math.max(0.1, Math.min(box.max.x, -box.min.x))); // the pump's pipe sticks out on one side
 }
 
 /** The part floats up out of the hole, then rides on his hands (or in his hand in first person). */

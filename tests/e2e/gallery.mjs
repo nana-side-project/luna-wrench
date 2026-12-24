@@ -85,6 +85,11 @@ async function digAndInstall(p, { carry = false, sparks = false } = {}) {
     await stand(-9, 13, azTo(-9, 13, 0, 0), { off: 28, dist: 5.5, settle: 14 });
     await shot('carry');
   }
+  const front = `carry-front-${(await lw(() => window.__lw.S())).p}`;
+  if (want(front)) {
+    await stand(-9, 13, 100, { off: 150, dist: 4.5, settle: 14 });
+    await shot(front);
+  }
   await stand(0.9, 4.4, azTo(0.9, 4.4, 0, 0), { off: 38, dist: 5, pitch: 0.16, settle: 3 });
   await hold('e', () => window.__lw.S().phase !== 'play', 'installed', sparks && want('install-sparks') ? async () => {
     await until(() => window.__lw.boltPose().weld > 0.75, 'welding');
@@ -179,10 +184,10 @@ try {
   }
 
   /* ---------- puzzle 1 ---------- */
-  const LATER = ['p2-rille', 'memory-3', 'p3-morning', 'p3-noon', 'p3-evening', 'p3-night', 'p4-wall', 'p4-wall-back', 'test-fire', 'repaired'];
+  const LATER = ['p2-rille', 'memory-3', 'p3-morning', 'p3-noon', 'p3-evening', 'p3-night', 'p4-wall', 'p4-wall-back', 'test-fire', 'repaired', 'carry-front-2', 'carry-front-3', 'carry-front-4'];
   await memory('memory-1');
   const v = await lw(() => window.__lw.view());
-  if (['rabbit-photo', 'rabbit-photo-fp', 'digging', 'carry', 'install-sparks', ...LATER].some(want)) {
+  if (['rabbit-photo', 'rabbit-photo-fp', 'digging', 'carry', 'carry-front-1', 'install-sparks', ...LATER].some(want)) {
     await stand(v.x, v.z, 15, { settle: 3 });
     await until(() => window.__lw.S().matched, 'photo matched');
     await frames(12);
@@ -193,7 +198,7 @@ try {
       await shot('rabbit-photo-fp');
     }
   }
-  if (['digging', 'carry', 'install-sparks', ...LATER].some(want)) {
+  if (['digging', 'carry', 'carry-front-1', 'install-sparks', ...LATER].some(want)) {
     await digAndInstall({ ...(await lw(() => window.__lw.pumpAt())), digShot: want('digging') }, { carry: true, sparks: true });
     await nextPuzzle(2);
   }
@@ -227,7 +232,7 @@ try {
       await frames(2);
       await lw(() => (window.__lw.maxStep = 0.25));
     }
-    if (['p4-wall', 'p4-wall-back', 'test-fire', 'repaired'].some(want)) {
+    if (['p4-wall', 'p4-wall-back', 'test-fire', 'repaired', 'carry-front-3', 'carry-front-4'].some(want)) {
       await lw(() => window.__lw.setSun(window.__lw.p3().tau3));
       await digAndInstall(await lw(() => window.__lw.p3().P3));
       await nextPuzzle(4);

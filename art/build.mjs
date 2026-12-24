@@ -1,4 +1,4 @@
-// Regenerates the pilot's art: runs every art/blender/*.py (except lib_*.py) through headless Blender, in name order.
+// Regenerates the art of the pilot and the game: runs every art/blender/*.py (except lib_*.py) through headless Blender, in name order.
 // Usage: node art/build.mjs [name ...] [-- key=value ...]   e.g. node art/build.mjs rocket -- spp=4
 // Set BLENDER to use another binary (default: /usr/local/bin/blender, version 4.2 LTS).
 import { spawnSync } from 'node:child_process';

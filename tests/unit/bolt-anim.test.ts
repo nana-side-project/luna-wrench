@@ -195,15 +195,18 @@ describe('poses', () => {
     expect(tip.y).toBeLessThan(1.5);
   });
 
-  it('carries with both hands under the part, clear of his head', () => {
+  it('carries the part resting on his head, a hand on each side', () => {
     const A = new BoltAnim(flat), i = start(flat);
     i.carry = true;
     for (let n = 0; n < 90; n++) (drive(i, flat, 6.24, 0), A.update(i));
     const bottom = A.anchor.p.y - A.load.h;
     expect(bottom).toBeGreaterThan(A.joints.Head.p.y + 0.68);
-    for (const h of [A.joints.HandL, A.joints.HandR]) {
-      expect(bottom - h.p.y).toBeGreaterThan(0);
-      expect(bottom - h.p.y).toBeLessThan(0.15);
+    expect(bottom).toBeLessThan(A.joints.Head.p.y + 0.73);
+    for (const [h, s] of [[A.joints.HandL, 1], [A.joints.HandR, -1]] as const) {
+      expect(h.p.y).toBeGreaterThan(bottom - 0.02);
+      expect(h.p.y).toBeLessThan(A.anchor.p.y + A.load.h);
+      expect(s * (h.p.x - A.anchor.p.x) - A.load.w).toBeGreaterThan(-0.02);
+      expect(s * (h.p.x - A.anchor.p.x) - A.load.w).toBeLessThan(0.08);
     }
   });
 

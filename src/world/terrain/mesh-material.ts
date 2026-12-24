@@ -220,7 +220,7 @@ export function rockMaterial(src: THREE.MeshStandardMaterial, opt: { instanced: 
         ${opt.instanced ? 'vec3 rP = mix(vec3((rF.x - .5) * 1.6, (rF.y - .5) * 1.6, (.5 - rF.x) * 1.2), vec3(rF.x - .5, 0., rF.y - .5) * 1.6, rT);' : ''}
         ${opt.broad ? `float rFar = smoothstep(16., 32., length(vW - cameraPosition));
         normal = normalize(mix(normal, normalize(vNormal), rFar * .85));
-        rP *= 1. - .8 * rFar;` : ''}
+        rP *= .4 * (1. - .8 * rFar); // on flat blocks the small breaks would read as crumpled paper` : ''}
         normal = normalize(normal + (viewMatrix * vec4(rP, 0.)).xyz);
         vec3 rW = (vec4(normal, 0.) * viewMatrix).xyz;
         ${opt.instanced

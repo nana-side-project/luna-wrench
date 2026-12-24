@@ -222,6 +222,7 @@ shrinkTexture(markOwn.map!, 512); // only broad tones: the shapes are in the nor
 const markMat = rockMaterial(markOwn, { instanced: false, detail: 1.6 });
 // the shaded side of the wall rock is seen from the rocket at dawn: the edges of its blocks must not glint one by one
 const wallMat = rockMaterial(markMat, { instanced: false, detail: 1.6, broad: true });
+wallMat.normalScale.setScalar(0.45);
 markMat.shadowSide = wallMat.shadowSide = THREE.DoubleSide; // thin slabs leak light along their edges when only their back faces cast
 function landmark(name: string, mat = markMat): THREE.Mesh {
   const m = new THREE.Mesh(getNode<THREE.Mesh>(markSrc, name).geometry, mat);

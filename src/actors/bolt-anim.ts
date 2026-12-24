@@ -599,10 +599,10 @@ export class BoltAnim {
 
   private moveArms(i: BoltInput, dt: number, ph: number, d: number, sit: number, back: number, st: number, wind: number, hit: number, stum: number, squash: number): void {
     const w = this.w, J = this.joints, breath = Math.sin(i.t * 2.1 + 0.5);
-    const load = this.load, cw = clamp(load.w * 0.8 + 0.06, 0.28, 0.55);
+    const load = this.load, cw = clamp(load.w + 0.03, 0.2, 0.45);
     // the part: over his head, or held against the rocket while he welds
     const up = w.carry;
-    this.onBody(0, 2.0 + load.h, 0.1, v3);
+    this.onBody(0, 1.93 + load.h, 0.1, v3); // resting on his head
     this.onBody(0.1, 1.08, 0.98 + load.w, v4);
     this.anchor.p.copy(v3).lerp(v4, smooth(0, 1, this.weld));
     this.anchor.q.copy(this.bodyQ);
@@ -645,7 +645,7 @@ export class BoltAnim {
       }
       // the part comes to his hands, then goes over his head
       this.armTo(a, s, w.receive * (1 - up), 0.34, 1.12, 0.52, 0.2, -1.5, 0, 0.9, 0.1, 0);
-      this.armTo(a, s, up * (1 - this.weld), cw, 1.965, 0.1, 0.85, 0, 0, -1.15, 0.36, 0.1);
+      this.armTo(a, s, up * (1 - this.weld), cw, 1.93 + Math.min(0.2, load.h), 0.1, 0.85, 0, 0, -0.35, 0.36, 0.1);
 
       // wrench strike: up beside his head, then a whip forward. The hit is at 0.43 s.
       if (n === 0 && w.strike > 0.001) {

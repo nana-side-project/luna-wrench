@@ -171,7 +171,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #gl.blur{filter:blur(10px)}
 #gl.dip{opacity:0}
 .flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 56%,rgba(255,150,70,.55),rgba(110,36,8,.22) 42%,rgba(0,0,0,0) 72%);opacity:0;pointer-events:none;z-index:16}
-.sub{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:17;width:max-content;max-width:calc(100vw - 32px);text-align:center;font-family:var(--f-voice);color:var(--mira);font-size:clamp(18px,3vw,26px);line-height:1.5;text-shadow:0 0 16px rgba(255,179,92,.55);pointer-events:none}
+.sub{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:17;width:max-content;max-width:calc(100vw - 32px);text-align:center;font-family:var(--f-voice);color:var(--mira);font-size:clamp(18px,3vw,26px);line-height:1.5;text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95),0 0 9px rgba(8,10,18,.8),0 0 16px rgba(255,179,92,.4);pointer-events:none}
 .cue{position:absolute;left:50%;top:56%;transform:translateX(-50%);z-index:17;font-size:15px;letter-spacing:.08em;color:var(--ink);pointer-events:none;animation:breathe 2.2s ease-in-out infinite;white-space:nowrap}
 .cue kbd,.hint kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;margin-right:4px;background:rgba(0,0,0,.35)}
 @keyframes breathe{50%{opacity:.35}}
@@ -355,7 +355,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* resume greeting: dark to bright in 1 s */
 .ch2-fade{position:absolute;inset:0;z-index:18;background:#000;pointer-events:none}
 /* Yui's lines (flashbacks): warm white with a thin amber underline */
-.sub.ch2-yui{color:#FFE7C2;text-shadow:0 0 12px rgba(255,231,194,.35);text-decoration:underline;text-decoration-color:rgba(255,179,92,.65);text-decoration-thickness:1px;text-underline-offset:7px}
+.sub.ch2-yui{color:#FFE7C2;text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95),0 0 9px rgba(8,10,18,.8),0 0 12px rgba(255,231,194,.35);text-decoration:underline;text-decoration-color:rgba(255,179,92,.65);text-decoration-thickness:1px;text-underline-offset:7px}
 /* the jump button in the air: 「スラスター」 with its charge pips */
 .tb[data-pips]::after{content:attr(data-pips);display:block;margin-top:1px;font-size:8px;line-height:1;letter-spacing:2px;color:#7EF3FF}
 /* cold screen with a save: 「つづきから」 big, 「はじめから」 small (with one confirmation) */
