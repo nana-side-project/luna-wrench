@@ -2,7 +2,6 @@
 // a save), and runs the prototype's frame() in the same order. window.__lw exposes the prototype's debug hooks.
 // Chapter 2's framework is wired here too: save v2, the pause menu, the hint director, Mira's voice queue, the
 // widget slot, the checklist and the cinematic sequencer (each runs only where it applies; chapter 1 is unchanged).
-import './styles/main.css';
 import { ASK_NEAR_ROCKET, RENDER } from './config/tuning';
 import { audioInit } from './audio/sfx';
 import { camera, fadeFlash, initRenderer, resize, scene } from './render/renderer';
