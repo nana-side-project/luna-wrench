@@ -1,7 +1,8 @@
-// What Bolt's sight frames in play, and its words (the system is ui/sight.ts). Only things he knows already: never a
-// part that has not been found, and nothing that tells an answer. Whoever adds something to see (the workbench, the
+// What Bolt's sight frames in play, and its words (the system is ui/sight.ts). Only things he knows already: nothing
+// that tells an answer, and of a buried part no more than the sign it gives once its puzzle is solved. Whoever adds something to see (the workbench, the
 // ship's port, a ball of sand, the first iron) puts one entry here.
 import { V } from '../core/three-helpers';
+import { notice } from '../actors/bolt';
 import { S, sig } from '../game/state';
 import { inLaterChapter } from '../game/chapters';
 import { RABBIT } from '../world/layout';
@@ -17,6 +18,16 @@ const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0) };
 
 export function initSight(): void {
   sightThings.push(
+    {
+      // what his eyes have just found (he turns his head to it as well): the pump's pipe in puzzle 1, in puzzle 3 the
+      // screen that answers. On a phone, where the goal is one line, this also says where to dig
+      id: 'noticed',
+      name: () => (S.p === 1 ? 'ポンプの管' : '返事をした部品'),
+      at: () => ((S.p === 1 || S.p === 3) && !S.found && !inLaterChapter() ? notice.at : null),
+      r: 0.6,
+      near: 1.8,
+      far: 999,
+    },
     {
       // the very last hint: the way the work lamp points. Not a thing but a direction, and gone before the place itself
       id: 'lamp-way',
@@ -50,10 +61,10 @@ export function initSight(): void {
       far: 999,
     },
     {
-      // puzzle 3 is about its shadow, and she calls it by its name
+      // puzzle 3 is about its shadow, and she calls it by its name; once the shadow has matched, the answer counts, not the rock
       id: 'rabbit',
       name: () => 'うさぎ岩',
-      at: () => (S.p === 3 && !S.found && !S.done && !inLaterChapter() ? v.rock.set(RABBIT.x, heightAt(RABBIT.x, RABBIT.z) + 3.8, RABBIT.z) : null),
+      at: () => (S.p === 3 && !S.matched && !S.found && !S.done && !inLaterChapter() ? v.rock.set(RABBIT.x, heightAt(RABBIT.x, RABBIT.z) + 3.8, RABBIT.z) : null),
       r: 4.8,
       near: 18,
       far: 160,

@@ -3,7 +3,7 @@
 //   moment has passed is not said; a finished line stays about three seconds, a longer one longer
 // - 「ミラのことば」 in the pause menu: newest first, fits the smallest phone, kept over a reload
 // - Bolt's sight: at most two circles, never on Bolt, on the panels or on the words above his head; gone while the puzzle
-//   answers; the rock of puzzle 3 gets one, a part nobody has found never does
+//   answers; the rock of puzzle 3 gets one, a part nobody has found never does, the sign of a solved puzzle does
 // - the lamp's hint turns its head and throws no pool of light; only the very last hint marks the direction
 // - the words above his head: clear of him, also when he hops; the line under them fills while the button is held
 // Needs a server at LW_URL (default http://localhost:4173/). LW_SHOTS=dir saves e2e-words-*.png.
@@ -255,6 +255,26 @@ try {
       if (box && bolt.there && box.y1 > bolt.y0 && box.x0 < bolt.x1 && box.x1 > bolt.x0) on++;
     }
     check(!on, `${w}x${h}: in a hop the words never lie on him`);
+    if (touch) {
+      // solved: what he notices is framed as well, and the lamp has nothing more to point at
+      const v = await Q.lw(() => window.__lw.view());
+      await Q.stand(v.x, v.z, v.x + 8, v.z - 30);
+      await Q.until(() => window.__lw.S().matched, null, 'the photo matches');
+      await Q.until(() => window.__lw.sight().some((m) => m.id === 'noticed' && m.a > 0.9 && m.text === 'ポンプの管'), null, 'the circle round the pipe', 90000).catch(async (e) => {
+        log(JSON.stringify(await Q.lw(() => window.__lw.sightState())));
+        throw e;
+      });
+      await Q.until(() => window.__lw.lampLight() > 0, null, 'the lamp is back at rest', 30000);
+      check((await Q.lw(() => window.__lw.sight().length)) === 1, 'puzzle 1 solved: one circle, round the pipe he has noticed, and the lamp is back at rest');
+      await Q.shot('pipe-844');
+      // puzzle 2 begins: the view is on the windows that call, then comes round to the signal
+      await Q.lw(() => window.__lw.teleport(-5, 4));
+      await Q.frames(1);
+      const az = await Q.lw(() => (window.__lw.startP2(), window.__lw.lookAz()));
+      check(Math.abs(az - 34) < 3, `puzzle 2 begins with the ship in view (azimuth ${az.toFixed(0)})`);
+      await Q.until(() => Math.abs(window.__lw.lookAz() - 330) < 1, null, 'the view comes round to the signal', 60000);
+      check(true, 'and comes round to the signal');
+    }
     await Q.ctx.close();
   }
 } catch (e) {

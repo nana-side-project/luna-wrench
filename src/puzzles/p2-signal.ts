@@ -10,11 +10,13 @@ import { camera } from '../render/renderer';
 import { RABBIT, T2, azOf } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { aimLamp } from '../world/lamp';
+import { callOut } from '../world/mira-lights';
 import { B } from '../actors/bolt';
+import { tweenCam } from '../camera/rig';
 import { cam } from '../camera/state';
 import { G, S, reduced, sig } from '../game/state';
 import type { Puzzle } from '../game/puzzle';
-import { touch } from '../input/controls';
+import { IN, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { hideHintLater, renderGoal, showHint } from '../ui/hud';
 import { miraLine } from '../ui/text';
@@ -97,6 +99,20 @@ function update(rdt: number, now: number): void {
   }
 }
 
+/** The ship has power again and calls its antenna: first the view is on her windows, then it comes round to where the answer is heard. */
+function callFirst(): void {
+  const to = { yaw: -rad(330), pitch: 0.18 }, C = P2.call, t0 = performance.now();
+  callOut();
+  Object.assign(cam, to);
+  if (reduced()) return;
+  cam.yaw = Math.atan2(B.pos.x, B.pos.z) + C.aside;
+  cam.pitch = C.pitch;
+  setTimeout(() => {
+    // whoever has set off or looked round himself keeps his view
+    if (S.p === 2 && S.phase === 'play' && !cam.fp && B.moveAmt < 0.1 && IN.camManualT < t0) tweenCam({ yaw: cam.yaw + Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw)), pitch: to.pitch }, C.ms, undefined, true);
+  }, C.hold);
+}
+
 function start(): void {
   Object.assign(S, { p: 2, found: false, carry: false, matched: true, hintLv: 0, heard: false, echoHint: false, talkN: 0, t0: performance.now() });
   G.mlv = 1;
@@ -106,9 +122,8 @@ function start(): void {
   aimLamp(null);
   S.phase = 'play';
   cam.fp = false;
-  cam.pitch = 0.18;
   cam.dist = 8;
-  cam.yaw = -rad(330);
+  callFirst();
   renderGoal();
   D.canvas.focus();
   const H = HINTS.p2;

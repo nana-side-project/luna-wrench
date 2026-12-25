@@ -2,19 +2,24 @@
 // pointed straight at Earth. Holding "wait" (Q) runs the lunar day until the shadow matches her memory.
 import * as THREE from 'three';
 import { HINTS, P3 as T } from '../config/tuning';
-import { smooth } from '../core/math';
+import { rad, smooth } from '../core/math';
+import { getNode } from '../core/models';
 import { V, glowSprite } from '../core/three-helpers';
+import { signalDue } from '../audio/follow';
 import { cue, waitTick } from '../audio/sfx';
-import { getRenderer, scene, setShadowReach, sun } from '../render/renderer';
+import { camera, getRenderer, scene, setShadowReach, sun } from '../render/renderer';
 import { amberize, grab43, photoCam } from '../render/memory-photo';
 import { RABBIT, SUN_DIR, azOf, type GP } from '../world/layout';
 import { heightAt } from '../world/terrain';
+import { beforeLanding } from '../world/terrain/iron-map';
 import { EAR_TOP } from '../world/props';
 import { rocket } from '../world/rocket';
 import { LAMP, aimLamp } from '../world/lamp';
+import { callOut } from '../world/mira-lights';
 import { setSun, sky, sunAt, sunEl, sunState } from '../world/sky';
+import { REPLY_EVERY, replyLevel } from '../fx/beats';
 import { holes, prints } from '../fx/ground-marks';
-import { B, withoutBolt } from '../actors/bolt';
+import { B, notice, withoutBolt } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
 import { hintAfter, hintEl } from '../game/hints';
@@ -24,7 +29,7 @@ import { D } from '../ui/dom';
 import { photo, resetPhotoState, setPhoto, showPhoto } from '../ui/cards';
 import { hideHint, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { miraLine, miraSay } from '../ui/text';
-import { buildCore, glint, homePart, lightBeam, matchChime, partGlow } from './common';
+import { buildCore, homePart, lookThere, matchChime, partGlow } from './common';
 
 // lunar time of day: TAU 0..1 is one cycle (sky.ts sunAt). Holding "wait" runs it forward.
 
@@ -49,8 +54,51 @@ function homeCore(): void {
   homePart(core, P3.x, P3.z, 0.1, 0.3, 0.8, 0.2);
 }
 homeCore();
-const coreGlint = glint('#cff4ff', 1.7, P3.x, P3.z, 0.35);
-const coreBeam = lightBeam(P3.x, P3.z);
+/** Its screen, half out of the soil: dark until she calls, then it answers every few seconds and keeps a glow between. */
+const screen = getNode<THREE.Mesh>(core, 'Core_Screen'), screenMat = (screen.material as THREE.MeshBasicMaterial).clone(), SCREEN = screenMat.color.clone();
+screen.material = screenMat;
+/** t: seconds since the shadow matched (-1: not yet), told: answers heard so far. */
+const reply = { t: -1, told: 0 };
+/** For the tests: seconds since the call and how many answers were heard. */
+export const coreReply = (): { t: number; told: number; light: number } => ({ ...reply, light: coreGl.material.opacity });
+const atEye = V(0, 0, 0), glowAt = V(0, 0, 0), screenAt = V(0, 0, 0);
+/** How the screen stands in the ground: tipped back, towards the plain and the ship. */
+function bedCore(): void {
+  homePart(core, P3.x, P3.z, T.bed, 0, Math.atan2(-P3.x, -P3.z), 0);
+  core.rotation.set(-T.tip, core.rotation.y, 0.16, 'YXZ');
+}
+function stopReply(): void {
+  reply.t = -1;
+  reply.told = 0;
+  if (notice.at === screenAt) notice.at = null;
+  screenMat.color.copy(SCREEN);
+  coreGl.position.set(0, 0, 0);
+  coreGl.scale.setScalar(2);
+}
+/** Once a frame after the match: the glow round the screen has at least the same size on the picture however far he is. */
+function answer(rdt: number): void {
+  const before = reply.t;
+  reply.t += rdt;
+  const u = reply.t - T.replyAfter;
+  if (u < 0) return;
+  if (before < T.replyAfter) lookThere(P3);
+  const level = replyLevel(u);
+  screenMat.color.copy(SCREEN).multiplyScalar(0.5 + 2 * level);
+  core.getWorldPosition(glowAt).y += 0.32;
+  screenAt.copy(glowAt);
+  notice.at = screenAt;
+  const d = atEye.setFromMatrixPosition(camera.matrixWorld).sub(glowAt).length();
+  glowAt.y += d * T.glowUp;
+  coreGl.position.copy(core.worldToLocal(glowAt.addScaledVector(atEye, Math.min(1.2, d * 0.3) / d)));
+  coreGl.scale.setScalar(Math.max(T.glow, d * T.glowFar));
+  coreGl.material.opacity = level;
+  // heard as well: once in full, then softer, and only now and then while he rests
+  if (Math.floor(u / REPLY_EVERY) !== Math.floor((before - T.replyAfter) / REPLY_EVERY) || before < T.replyAfter) {
+    const far = smooth(6, 70, Math.hypot(B.pos.x - P3.x, B.pos.z - P3.z)), due = signalDue(reply.told < 3);
+    camera.getWorldDirection(atEye);
+    if (due && S.phase === 'play') cue('reply', { level: due * Math.max(0.45, 0.8 ** reply.told++) * (1 - 0.6 * far), pan: 0.8 * Math.sin(rad(azOf(P3.x - B.pos.x, P3.z - B.pos.z) - azOf(atEye.x, atEye.z))) });
+  }
+}
 
 /** Memory #3: the core lying at the shadow's tip, seen from above as the ship fell (no rocket, no tracks). */
 export function captureShadowMemory(): void {
@@ -89,7 +137,7 @@ export function captureShadowMemory(): void {
   const hide: THREE.Object3D[] = [rocket.outer, prints, holes, LAMP.head], was = hide.map((o) => o.visible), lamp = LAMP.spot.intensity;
   LAMP.spot.intensity = 0;
   hide.forEach((o) => (o.visible = false));
-  const color = withoutBolt(() => grab43(photoCam));
+  const color = beforeLanding(() => withoutBolt(() => grab43(photoCam)));
   LAMP.spot.intensity = lamp;
   hide.forEach((o, i) => (o.visible = was[i]));
   scene.remove(gl);
@@ -118,8 +166,7 @@ function start(): void {
   homeCore();
   aimLamp(null);
   coreGl.material.opacity = 0;
-  coreGlint.material.opacity = 0;
-  coreBeam.material.opacity = 0;
+  stopReply();
   setShadowReach(true);
   captureShadowMemory();
   resetPhotoState(0.35);
@@ -143,14 +190,21 @@ function start(): void {
   );
 }
 
+function wakeCore(): void {
+  bedCore();
+  core.visible = true;
+  reply.t = reply.told = 0;
+}
 function onShadowMatch(): void {
   S.matched = true;
   S.tMatch = (performance.now() - S.t0) / 1000;
   hideHint();
   showWaitUI(false);
   D.photo.classList.add('done');
+  if (S.hintLv >= 3) aimLamp(null); // the core itself shows the place now
   matchChime();
-  coreGlint.material.opacity = 1;
+  wakeCore();
+  callOut(); // now she knows where: the ship calls, and the screen out there answers
   renderGoal();
   toast('影が、ミラの記憶と重なった！', 'good', 2600);
   setTimeout(() => void miraSay(['……この影。あのときと同じ。', 'ナビコアは、長いほうの耳の影の、いちばん先よ。'], 70, { now: true }), HINTS.p3.matchLineDelay);
@@ -163,10 +217,7 @@ function update(rdt: number, now: number): void {
     // good, because only the code below this branch ever clears it, and that froze Bolt (moveBolt ignores input
     // while waiting).
     S.waiting = false;
-    if (!S.found) {
-      coreGlint.material.opacity = 0.3 + 0.7 * Math.pow(Math.max(0, Math.sin(now / 260)), 6);
-      coreBeam.material.opacity = Math.min(1, photo.reveal) * (0.32 + 0.1 * Math.sin(now / 300));
-    } else coreBeam.material.opacity = Math.max(0, coreBeam.material.opacity - rdt);
+    if (!S.found && reply.t >= 0) answer(rdt);
     if (photo.reveal < 1) photo.reveal = Math.min(1, photo.reveal + rdt / 0.8);
     G.waitK = Math.max(0, G.waitK - rdt * T.waitEase);
     const el = (performance.now() - S.t0) / 1000;
@@ -268,7 +319,7 @@ export const p3: Puzzle = {
     void miraLine(S.found ? '早く、ボルト。' : S.matched ? '長いほうの耳の影の、いちばん先よ。' : 'あのとき、影は地球を指してた。太陽が動くのを待ってみて。', 70);
   },
   goal: () =>
-    S.matched ? { t: 'ナビコアを掘り出す', p: '影の先の、光っている場所を掘ろう' } : { t: 'ミラの記憶の影を探す', p: S.waited ? '影が地球を指したら、手をはなそう' : 'うさぎ岩の影が、記憶と同じになるのはいつ？' },
+    S.matched ? { t: 'ナビコアを掘り出す', p: '影の先の、返事をしている場所を掘ろう' } : { t: 'ミラの記憶の影を探す', p: S.waited ? '影が地球を指したら、手をはなそう' : 'うさぎ岩の影が、記憶と同じになるのはいつ？' },
   reward: {
     lines: ['ナビコア……これで、帰り道がわかる。', 'ねえ、ボルト。地球に帰ったら、最初に何を見たい？', 'わたしはね……あなたと見る、朝日がいい。'],
     speed: 62,
@@ -277,7 +328,7 @@ export const p3: Puzzle = {
     next: '続ける',
   },
   onFound() {
-    coreGlint.material.opacity = 0;
+    stopReply();
     showWaitUI(false);
   },
   foundLine: ['それ！　ナビコア！', 70],
@@ -288,8 +339,7 @@ export const p3: Puzzle = {
     IN.waitHeld = false;
     homeCore();
     coreGl.material.opacity = 0;
-    coreGlint.material.opacity = 0;
-    coreBeam.material.opacity = 0;
+    stopReply();
     showWaitUI(false);
     D.clock.hidden = true;
   },
@@ -302,6 +352,7 @@ export const p3: Puzzle = {
     captureShadowMemory();
     setMemoryTitle();
     if (S.matched) {
+      if (S.p === 3 && !S.found) wakeCore();
       photo.reveal = 1;
       D.photo.classList.add('done');
     }

@@ -57,7 +57,7 @@ const turn = { n: 0 };
 /**
  * Turn the lamp's head to a place (to the rabbit rock's ears, 6 m up), or back to rest with null. Only the head tells the
  * way: the light it throws on the ship's side goes out meanwhile, and no pool of light lies on the ground out there.
- * quiet: it stands so already (a continued game).
+ * quiet: at once and without a sound (a continued or a new game).
  */
 export function aimLamp(on: GP | null, quiet = false): void {
   const to = on ? V(on.x, heightAt(on.x, on.z) + (on === RABBIT ? 6 : 0.5), on.z) : LAMP.tgt.clone();
@@ -65,7 +65,7 @@ export function aimLamp(on: GP | null, quiet = false): void {
   const lit = LAMP.spot.intensity, rest = on ? 0 : LAMP.restIntensity;
   const stepA = (): void => {
     if (n !== turn.n) return; // it has been turned elsewhere meanwhile
-    const k = Math.min(1, (performance.now() - t0) / (on && !quiet && !reduced() ? LIGHTS.lampAimed.turnMs : 1)), e = k * k * (3 - 2 * k), p = from.clone().lerp(to, e);
+    const k = Math.min(1, (performance.now() - t0) / (!quiet && !reduced() ? LIGHTS.lampAimed.turnMs : 1)), e = k * k * (3 - 2 * k), p = from.clone().lerp(to, e);
     LAMP.head.lookAt(p);
     LAMP.spot.intensity = lit + (rest - lit) * Math.min(1, e * 2);
     LAMP.spot.target.position.copy(p);

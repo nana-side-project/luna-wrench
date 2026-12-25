@@ -78,6 +78,12 @@ export const LIGHTS = {
    */
   eye: { r128: 0.7, range: 4, decay: 2, newDecay: 1.2, matchAt: 0.9, color: '#b4eaf5', angle: 0.62, inSun: 0.15, inShade: 0.4 },
   /**
+   * The same eyes on something he has noticed (bolt.ts `notice`): a narrow light that arrives with `power` whatever the
+   * distance, on a spot of radius `spot` (m). near / far: from where to where (m) he keeps an eye on it;
+   * `turn`: how far round (rad) he can look.
+   */
+  notice: { power: 12, spot: 1.5, near: 1, far: 30, turn: 1.35, ease: 3 },
+  /**
    * the spark flash when Bolt's wrench hits metal. newDecay: the r187 light's decay, chosen so its fall-off follows
    * r128's (1 - d/7)^2 within about 25% from 1 to 4 m (with decay 2 it was 6x too bright at 0.5 m and half as bright at 3 m)
    */
@@ -293,11 +299,28 @@ export const P1 = {
   matchOff: 7, // m from the photo's strip that counts as standing where it was taken
   matchHold: 0.3, // s standing there (on the ground) before it matches
   revealSecs: 0.8, // the photo turns from amber to colour
+  scarMin: 1.8, // m: the pump does not lie nearer to him than this when the photo matches
+  scarBehind: 5, // m a scar behind the camera counts as farther away
+  pipeRise: 0.7, // s its pipe takes to come out of the sand
   ghostMax: 0.62, // first-person ghost overlay opacity at full clarity
 } as const;
+/** "There it is" (puzzles/common.ts lookThere): how the view comes round to what Bolt has just noticed. */
+export const LOOK_THERE = {
+  off: 0.42, // rad: farther out of the view's middle than this, the view turns to it, ...
+  past: 0.32, // ... nearer to the middle, where Bolt stands before it, a little aside, ...
+  close: 0.6, // ... and more so, by this / its distance (m), close by: his sight needs room for a circle beside him ...
+  ms: 1400, // ... gently
+  hands: 1000, // ms since the player looked round himself: his view is left alone
+} as const;
+/** Grains of iron that stand up where he steps on dark sand (fx/filings.ts): seconds, metres. */
+export const FILINGS = { max: 60, perStep: 14, ring: [0.24, 0.72], size: 0.125, clear: 7, up: 0.28, stand: 0.45, down: 0.8, soundGap: 0.7 } as const;
 /** Puzzles 1 and 2: for this long (ms) after the start the repeating signal never steps back, even if Bolt stands still. */
 export const SIGNAL_INSIST = 20000;
-export const P2 = { clearNear: 12, flyAir: 0.9 } as const; // within 12 m, or higher than 0.9 m, the signal is clear
+export const P2 = {
+  clearNear: 12, // within 12 m ...
+  flyAir: 0.9, // ... or higher than 0.9 m the signal is clear
+  call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800 }, // the start: the view on the calling windows (rad), for this long (ms), then round to the signal
+} as const;
 export const P3 = {
   waitAccel: 0.045, // lunar day fraction per s^2 while holding "wait"
   waitMax: 0.065, // top speed (day fraction per second)
@@ -306,6 +329,11 @@ export const P3 = {
   cueZone: 0.015, // "let go now" window, and the snap window
   snapMs: 500,
   waitEase: 2.5,
+  bed: 0.02, // m: the middle of the core over the soil once it answers: the upper half with the screen shows
+  tip: 0.35, // rad it leans back, so that the screen looks up
+  replyAfter: 1.5, // s from the match (the ship calls meanwhile) to the first answer
+  glow: 2.6, glowFar: 0.09, // m: size of the glow round the screen near by, and its share of the distance far off
+  glowUp: 0.014, // it hangs this much higher per m of distance, over the rises between
 } as const;
 export const P4 = { sparkEvery: 1.1, sparkHear: 45 } as const;
 

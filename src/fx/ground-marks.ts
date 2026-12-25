@@ -6,6 +6,7 @@ import { clamp01, mulberry32, noise2, smooth } from '../core/math';
 import { getTexture } from '../core/models';
 import { tier } from '../render/quality';
 import { scene } from '../render/renderer';
+import { ironAt } from '../world/iron';
 import { albedo, heightAt } from '../world/terrain';
 import { MACRO_HALF, SOIL_GLSL } from '../world/terrain/mesh-material';
 
@@ -25,7 +26,9 @@ function place(mesh: THREE.InstancedMesh, i: number, x: number, z: number, lift:
   qSlope.setFromUnitVectors(UP, nrm).multiply(qYaw.setFromAxisAngle(UP, yaw));
   at.set(x, heightAt(x, z), z).addScaledVector(nrm, lift);
   mesh.setMatrixAt(i, m4.compose(at, qSlope, ONE));
-  if (mesh !== holes) mesh.setColorAt(i, soilTint(x, z)); // holes read the ground's own maps
+  // holes read the ground's own maps; the dark sand is laid over both, as the ground's shader does it
+  const c = mesh === holes ? tint.setRGB(1, 1, 1) : soilTint(x, z), iron = ironAt(x, z), k = 1 - 0.8 * iron;
+  mesh.setColorAt(i, c.setRGB(c.r * k * (1 + 0.12 * iron), c.g * k, c.b * k * (1 - 0.14 * iron)));
   mesh.instanceMatrix.needsUpdate = true;
   mesh.instanceColor!.needsUpdate = true;
 }

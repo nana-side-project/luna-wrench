@@ -13,7 +13,7 @@ const LATE: Readonly<Record<number, { lamp: number; last: number; to: GP }>> = {
   3: { lamp: 3, last: 3, to: P3 },
   4: { lamp: 4, last: 4, to: P4 },
 };
-/** Puzzle 2 has nothing to match; in the others the light on the place itself takes over once it is matched. */
+/** Puzzle 2 has nothing to match; in the others the place itself gives a sign once it is matched, and the lamp goes back to rest. */
 const searching = (): boolean => S.opened && !S.done && !inLaterChapter() && !S.found && !S.carry && (S.p === 2 || !S.matched);
 const from = (k: 'lamp' | 'last'): GP | null => {
   const l = LATE[S.p];

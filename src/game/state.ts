@@ -64,7 +64,7 @@ export interface OpeningState {
   press: boolean;
   canMove: boolean;
   lock: boolean; // camera look is locked
-  tween: { from: Record<string, number>; to: Record<string, number>; t0: number; dur: number } | null;
+  tween: { from: Record<string, number>; to: Record<string, number>; t0: number; dur: number; yields?: boolean } | null;
   pull: { t0: number; dur: number; p0: number; u: number } | null; // pull-out from Bolt's eyes
   /** a scripted shot. `move` (camera/rig.ts cineShot): a true ease from where the camera was; without it the camera drifts there */
   cineCam: { pos: THREE.Vector3; look: THREE.Vector3; move?: { t0: number; dur: number; from: THREE.Vector3; fromLook: THREE.Vector3 } } | null;

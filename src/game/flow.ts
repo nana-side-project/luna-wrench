@@ -441,7 +441,7 @@ export function resetGame(withOpening: boolean): void {
   resetWindows();
   speechReset();
   B.carryMesh = null;
-  aimLamp(null);
+  aimLamp(null, true);
   D.sig.hidden = true;
   resetPrints();
   resetHoles();

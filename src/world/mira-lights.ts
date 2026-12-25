@@ -26,7 +26,7 @@ const RING = { y: 8.44, r: 1.258, off: 0.056, glowOff: 0.09, tilt: (14.2 * Math.
 
 const panes = newPanes();
 /** What a scene asks for: the windows (null = as many as Mira has regained) and a light level of its own. */
-const script = { list: null as number[] | null, boost: 0, from: 0, to: 0, t: 0, dur: 0 };
+const script = { list: null as number[] | null, boost: 0, from: 0, to: 0, t: 0, dur: 0, back: 0 };
 const dim = { from: 1, to: 1, t: 0, dur: 0 };
 let line = -1, count = -1;
 
@@ -101,7 +101,12 @@ export function lightWindows(list: readonly number[] | null, fade: number = M.pa
 }
 /** A scene lifts the lit windows to `level` (as if she spoke) over `secs`. */
 export function swellWindows(level: number, secs: number): void {
-  Object.assign(script, { from: script.boost, to: level, t: 0, dur: secs });
+  Object.assign(script, { from: script.boost, to: level, t: 0, dur: secs, back: 0 });
+}
+/** She calls something far away: the lit windows rise once and sink again. */
+export function callOut(level = 1): void {
+  swellWindows(level, 0.7);
+  script.back = 1.5;
 }
 /** A scene holds the picture back to `k` (1 = as always) over `secs`; the panes keep their light. */
 export function dimWorld(k: number, secs: number): void {
@@ -110,7 +115,7 @@ export function dimWorld(k: number, secs: number): void {
 }
 /** A scene is over or was skipped: the usual windows, no light of its own. */
 export function resetWindows(): void {
-  script.boost = script.to = script.dur = 0;
+  script.boost = script.to = script.dur = script.back = 0;
   dimWorld(1, 0);
   lightWindows(null);
 }
@@ -133,7 +138,10 @@ export function updateMiraLights(rdt: number): void {
     script.t += rdt;
     const k = Math.min(1, script.t / script.dur);
     script.boost = script.from + (script.to - script.from) * k * k * (3 - 2 * k);
-    if (k >= 1) script.dur = 0;
+    if (k >= 1) {
+      script.dur = 0;
+      if (script.back) swellWindows(0, script.back);
+    }
   }
   if (line !== speech.line) {
     line = speech.line;

@@ -76,6 +76,7 @@ function onWordsMatch(): void {
   S.tMatch = (performance.now() - S.t0) / 1000;
   hideHint();
   D.words.classList.add('done');
+  if (S.hintLv >= 4) aimLamp(null);
   matchChime();
   renderGoal();
   toast('ミラの言葉と、この場所が重なった！', 'good', 2600);
