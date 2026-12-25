@@ -5,7 +5,7 @@
 import { ASK_NEAR_ROCKET, MIRA_LIGHT, MOVE, RENDER } from './config/tuning';
 import { audioInit, cue, onAudioStart } from './audio/sfx';
 import { setMixerPaused } from './audio/mixer';
-import { followBolt, stepSound } from './audio/follow';
+import { followBolt, ironSound, stepSound } from './audio/follow';
 import { sampleMusic, startMusic } from './audio/music';
 import { followScene } from './audio/scene';
 import { governFrame, warmUp } from './render/post';
@@ -17,6 +17,7 @@ import { ignite, updateIgnite, updateRocketGlow } from './world/rocket';
 import { updateMiraLights } from './world/mira-lights';
 import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
+import { stepFilings, stirIron } from './fx/filings';
 import { updateGlow } from './fx/flare';
 import { updateFire } from './fx/fire';
 import { updateFrost } from './fx/frost';
@@ -140,6 +141,7 @@ if (!renderer) {
   boltHooks.onStep = (x, z, yaw, side) => {
     addPrint(x, z, yaw);
     stepSound(x, z, side);
+    if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z)) ironSound();
   };
   boltHooks.onHit = knockRing;
   talkHooks.stage = firstListen;
@@ -225,6 +227,7 @@ if (!renderer) {
     updateFire(rdt);
     stepPool(dust, dt, false);
     stepPool(sparks, dt, true);
+    stepFilings(dt);
     followBolt(dt, rdt);
     followScene(ms / 1000);
     fadeFlash(dt);

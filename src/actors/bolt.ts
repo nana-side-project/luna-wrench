@@ -1,7 +1,7 @@
 // BOLT-7: the robot model, his state `B`, and his per-frame animation (pose, eyes, wrench strikes, welding, antenna tip,
 // the part he carries). The poses come from actors/bolt-anim.ts; movement and collisions live in actors/controller.ts.
 import * as THREE from 'three';
-import { lerp } from '../core/math';
+import { lerp, smooth } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, col, glowSprite, legacyLightFactor, linHex } from '../core/three-helpers';
 import { CARRY, LIGHTS, PAINT } from '../config/tuning';
@@ -155,7 +155,44 @@ function updateEyeLight(dt: number): void {
   bolt.head.localToWorld(eyeLight.position.set(0, -0.02, 0.5));
   bolt.head.localToWorld(eyeLight.target.position.set(0, -1.1, 1.75));
   eyeLight.intensity = bolt.group.visible ? eyeMax * eyeK : 0;
+  eyeLight.angle = EL.angle;
+  eyeLight.distance = EL.range;
+  const k = notice.k;
+  if (!k) return;
+  // from the glow before his feet to a narrow light on what he has noticed (in first person, too: it comes from his eyes)
+  eyeLight.target.position.lerp(noticed, smooth(0, 0.5, k));
+  const d = Math.max(1, eyeLight.position.distanceTo(noticed));
+  eyeLight.angle = lerp(EL.angle, Math.atan(NO.spot / d), smooth(0, 0.5, k));
+  eyeLight.distance = d * 1.5; // and not on what stands behind it
+  eyeLight.intensity = lerp(eyeLight.intensity, NO.power * d ** EL.newDecay, k * k);
 }
+/* ---------- something he has noticed: he keeps his head turned to it, and the light of his eyes lies on it ---------- */
+/** The point (world), or null. Set it as long as it holds; he looks when his hands are free and it is before him. */
+export const notice = { at: null as THREE.Vector3 | null, k: 0 };
+const NO = LIGHTS.notice, noticed = V(0, 0, 0);
+/** The way he turns by himself when a scene asks for it (radians, or null). */
+let turnWant: number | null = null;
+/** Turn him on the spot to a heading; his own steps end it. */
+export function turnBolt(face: number): void {
+  turnWant = face;
+}
+function stepNotice(dt: number): void {
+  if (turnWant !== null) {
+    const d = Math.atan2(Math.sin(turnWant - B.face), Math.cos(turnWant - B.face));
+    B.face += d * Math.min(1, dt * 5);
+    if (Math.abs(d) < 0.03 || B.moveAmt > 0.1) turnWant = null;
+  }
+  const p = notice.at;
+  let on = false;
+  if (p) {
+    noticed.copy(p);
+    const dx = p.x - B.pos.x, dz = p.z - B.pos.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - B.face;
+    on = d > NO.near && d < NO.far && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < NO.turn && B.lie < 0.01 && !G.holdKind && !S.carry && !B.carryMesh && !gaze.at;
+  }
+  notice.k += ((on ? 1 : 0) - notice.k) * Math.min(1, dt * NO.ease);
+  if (notice.k < 0.004) notice.k = 0;
+}
+
 /** Take a picture without him in it. */
 export function withoutBolt<T>(take: () => T): T {
   const shown = boltRoot.visible, eye = eyeLight.intensity;
@@ -370,10 +407,11 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   camera.getWorldPosition(tmpV).sub(B.pos);
   const lx = tmpV.x * Math.cos(B.face) - tmpV.z * Math.sin(B.face), lz = tmpV.x * Math.sin(B.face) + tmpV.z * Math.cos(B.face);
   lookAt(lx, tmpV.y - 1.6, lz);
-  const listens = gaze.at !== null || listening(holdKind);
+  stepNotice(dt);
+  const sees = notice.k > 0.2 && !gaze.at, listens = gaze.at !== null || sees || listening(holdKind);
   if (listens) {
-    // up at the ship's windows, or where a scene has him look
-    const hx = (gaze.at?.x ?? 0) - B.pos.x, hz = (gaze.at?.z ?? 0) - B.pos.z, hy = gaze.at?.y ?? heightAt(0, 0) + 8;
+    // up at the ship's windows, where a scene has him look, or at what he has noticed
+    const at = gaze.at ?? (sees ? noticed : null), hx = (at?.x ?? 0) - B.pos.x, hz = (at?.z ?? 0) - B.pos.z, hy = at?.y ?? heightAt(0, 0) + 8;
     lookAt(hx * Math.cos(B.face) - hz * Math.sin(B.face), hy - B.pos.y - 1.6, hx * Math.sin(B.face) + hz * Math.cos(B.face));
   }
 

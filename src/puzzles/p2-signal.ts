@@ -10,6 +10,7 @@ import { camera } from '../render/renderer';
 import { RABBIT, T2, azOf } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { aimLamp } from '../world/lamp';
+import { callOut } from '../world/mira-lights';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S, reduced, sig } from '../game/state';
@@ -111,6 +112,7 @@ function start(): void {
   cam.yaw = -rad(330);
   renderGoal();
   D.canvas.focus();
+  callOut(); // the ship has power again and calls its antenna; the antenna answers with the signal
   const H = HINTS.p2;
   setTimeout(() => void miraLine('……アンテナ……ヨンデル……', 130), H.introDelay);
   setTimeout(() => {

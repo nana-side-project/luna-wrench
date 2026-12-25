@@ -1,12 +1,19 @@
-// Small pieces several puzzles share: the "it matches!" chime, the light column over an answer, part meshes.
+// Small pieces of the puzzles: the "it matches!" chime, the pump's torn pipe, a twinkle over a part, the part meshes.
 import * as THREE from 'three';
+import { LOOK_THERE } from '../config/tuning';
 import { getModel, getNode } from '../core/models';
-import { beamTex, col, glowSprite } from '../core/three-helpers';
+import { col, glowSprite } from '../core/three-helpers';
 import { cueMusic } from '../audio/music';
 import { cue } from '../audio/sfx';
+import { B, turnBolt } from '../actors/bolt';
+import { tweenCam } from '../camera/rig';
+import { cam } from '../camera/state';
+import { reduced } from '../game/state';
+import { IN } from '../input/controls';
 import { scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { halo, litDisplay } from '../world/halo';
+import type { GP } from '../world/layout';
 import { heightAt } from '../world/terrain';
 
 /** The sound when a clue clicks into place; the piano answers it. */
@@ -15,22 +22,42 @@ export function matchChime(): void {
   cueMusic('match');
 }
 
-/** A soft column of light over a spot, so it can be found from far off. Shares one geometry. */
-const beamGeo = new THREE.CylinderGeometry(0.32, 0.55, 9, 20, 1, true);
-const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, color: col('#8ff0ff'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-/** Dies out towards its outline, so it reads as light and not as a glass tube, and round the camera, which may stand in it. */
-const softBeam = (sh: THREE.WebGLProgramParametersWithUniforms): void => {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSoft;').replace('#include <project_vertex>', `#include <project_vertex>
-    vec3 bN = normalize((modelViewMatrix * vec4(position.x, 0., position.z, 0.)).xyz);
-    vSoft = pow(abs(dot(bN, normalize(vec3(mvPosition.x, 0., mvPosition.z)))), 5.) * smoothstep(1.5, 6., length(mvPosition.xz));`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSoft;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vSoft * .5 * smoothstep(0., .12, vMapUv.y);');
-};
-export function lightBeam(x: number, z: number): THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial> {
-  const m = new THREE.Mesh(beamGeo, beamMat.clone());
-  m.material.onBeforeCompile = softBeam;
-  m.position.set(x, heightAt(x, z) + 4.5, z);
+/**
+ * The end of the pipe that tore off with the fuel pump, sticking up out of the soil and bent over: what shows where the
+ * pump lies. Its foot is at the origin, it leans along +x. One mesh, painted by its corners.
+ */
+export function tornPipe(): THREE.Mesh {
+  const SEG = 9, R = 0.075;
+  const way = new THREE.CatmullRomCurve3([[0, -0.4, 0], [0.01, 0.15, 0], [0.05, 0.5, 0], [0.2, 0.74, 0.02], [0.46, 0.8, 0.05], [0.68, 0.74, 0.08]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const g = new THREE.TubeGeometry(way, 22, R, SEG, false), at = g.getAttribute('position'), n = g.getAttribute('normal'), tint = new Float32Array(at.count * 3);
+  const steel = col('#5f5c58'), orange = col('#c85a12'), soot = col('#2a2623'), c = new THREE.Color();
+  for (let i = 0; i < at.count; i++) {
+    const ring = Math.floor(i / (SEG + 1)), k = ring / 22, a = (i % (SEG + 1)) % SEG;
+    // a flange half way, two bands of the ship's orange, and the end torn open into teeth
+    const wide = ring === 9 || ring === 10 ? 0.045 : ring >= 21 ? 0.02 * (ring - 20) : 0;
+    c.copy(ring === 9 || ring === 10 ? steel : k > 0.42 && k < 0.86 ? orange : k >= 0.95 ? soot : steel);
+    at.setXYZ(i, at.getX(i) + n.getX(i) * wide + (ring === 22 ? 0.09 * (((a * 5) % 7) / 6 - 0.4) : 0), at.getY(i) + n.getY(i) * wide, at.getZ(i) + n.getZ(i) * wide);
+    tint.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide }));
+  m.name = 'Torn_Pipe';
+  m.scale.setScalar(1.45);
+  m.castShadow = m.receiveShadow = true;
+  m.visible = false;
   scene.add(m);
   return m;
+}
+
+/** "There it is": Bolt turns to it if he stands still, and the view comes round if it would miss it, or have it behind his back. */
+export function lookThere(p: GP): void {
+  const dx = p.x - B.pos.x, dz = p.z - B.pos.z, now = performance.now();
+  if (B.moveAmt < 0.1) turnBolt(Math.atan2(dx, dz));
+  if (cam.fp || now - IN.camManualT < LOOK_THERE.hands) return;
+  const want = Math.atan2(-dx, -dz), off = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
+  const side = off < 0 ? -1 : 1, k = Math.min(LOOK_THERE.off, Math.max(LOOK_THERE.past, Math.abs(off)));
+  if (Math.abs(Math.abs(off) - k) > 0.01) tweenCam({ yaw: cam.yaw + off - side * k }, reduced() ? 1 : LOOK_THERE.ms, undefined, true);
 }
 
 /** A twinkle on the ground over a buried part. */

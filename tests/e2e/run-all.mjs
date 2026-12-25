@@ -215,6 +215,13 @@ try {
     await until(() => window.__lw.S().matched, null, 'photo matched');
     const goal = await page.textContent('#goalT');
     if (!goal.includes('燃料ポンプを掘り出す')) throw new Error('goal after match: ' + goal);
+    if (!(await page.textContent('#goalP')).includes('黒い跡から出ている管')) throw new Error('how to go on: ' + (await page.textContent('#goalP')));
+    // the sign: the pump's pipe stands in one of the scars, not under his feet, and he turns his eyes to it
+    await until(() => window.__lw.pipe().up && window.__lw.noticed() > 0.9, null, 'the pipe is up and he looks at it');
+    const at = await page.evaluate(() => ({ pipe: window.__lw.pipe(), pump: window.__lw.pumpAt(), scars: window.__lw.scars(), bolt: window.__lw.bolt() }));
+    const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    if (far(at.pipe, at.pump) > 0.01 || Math.min(...at.scars.map((s) => far(s, at.pump))) > 0.01) throw new Error('the pump does not lie in a scar: ' + JSON.stringify(at));
+    if (far(at.pipe, at.bolt) < 1.5 || far(at.pipe, at.bolt) > 6.5) throw new Error('the pipe is not near him: ' + JSON.stringify(at));
   });
   await step('puzzle 1: dig up the fuel pump, carry, install', async () => {
     const p = await page.evaluate(() => window.__lw.pumpAt());
@@ -274,6 +281,8 @@ try {
     if (!s.matched) throw new Error('shadow never matched');
     const tip = await page.evaluate(() => window.__lw.p3());
     if (Math.abs(tip.tau - tip.tau3) > 1e-9) throw new Error('sun did not settle on the moment: ' + tip.tau);
+    if (!(await page.textContent('#goalP')).includes('返事をしている場所')) throw new Error('how to go on: ' + (await page.textContent('#goalP')));
+    await until(() => window.__lw.reply().light > 0.3 && window.__lw.reply().told > 0, null, "the core's screen answers, seen and heard");
   });
   await step('puzzle 3: dig up the navigation core, carry, install', async () => {
     const p3 = await page.evaluate(() => window.__lw.p3().P3);

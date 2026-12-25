@@ -12,6 +12,7 @@ import { COLLIDERS, type Collider } from '../world/props';
 import { sky } from '../world/sky';
 import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
+import { IN } from '../input/controls';
 import { ghost } from '../ui/cards';
 import { G, OP, SETTINGS, reduced } from '../game/state';
 import { cam } from './state';
@@ -47,11 +48,11 @@ export function pullOut(ms: number): void {
   swoosh(RM ? 0.4 : ms / 1000);
 }
 
-/** Ease part of the camera state (yaw, pitch, dist, fpPitch) to new values over `dur` ms. */
-export function tweenCam(to: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>, dur: number, from?: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>): void {
+/** Ease part of the camera state (yaw, pitch, dist, fpPitch) to new values over `dur` ms. yields: the player's own look round ends it. */
+export function tweenCam(to: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>, dur: number, from?: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>, yields = false): void {
   const f: Record<string, number> = {};
   for (const k in to) f[k] = from && (from as Record<string, number>)[k] != null ? (from as Record<string, number>)[k] : (cam as unknown as Record<string, number>)[k];
-  OP.tween = { from: f, to: to as Record<string, number>, t0: performance.now(), dur };
+  OP.tween = { from: f, to: to as Record<string, number>, t0: performance.now(), dur, yields };
 }
 
 /**
@@ -129,6 +130,7 @@ function stepCine(c: NonNullable<typeof OP.cineCam>, dt: number): void {
 
 export function updateCamera(dt: number): void {
   const target = tmpV2.set(B.pos.x, B.pos.y + CAMERA.targetHeight, B.pos.z);
+  if (OP.tween?.yields && IN.camManualT > OP.tween.t0) OP.tween = null;
   if (OP.tween) {
     const w = OP.tween, k = Math.min(1, (performance.now() - w.t0) / w.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     const c = cam as unknown as Record<string, number>;

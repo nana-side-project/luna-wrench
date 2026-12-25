@@ -53,20 +53,6 @@ const dotTex = canvasTex(64, 64, (g) => {
   g.fillRect(0, 0, 64, 64);
 });
 
-/** Vertical fade (clear at the top, bright at the bottom) for light columns and the test-fire flame. Not colour-managed, as in r128. */
-export const beamTex: THREE.CanvasTexture = (() => {
-  const c = document.createElement('canvas');
-  c.width = 4;
-  c.height = 64;
-  const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(0.55, 'rgba(255,255,255,.18)');
-  g.addColorStop(1, 'rgba(255,255,255,.9)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 4, 64);
-  return new THREE.CanvasTexture(c);
-})();
-
 /** An additive glow sprite. */
 export function glowSprite(hex: string, scale: number, opacity?: number): THREE.Sprite {
   const s = new THREE.Sprite(

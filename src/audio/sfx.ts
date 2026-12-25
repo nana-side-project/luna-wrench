@@ -108,6 +108,12 @@ const CUES = {
     for (let i = 0; i < 4; i++) drop(d, 0.01 + 0.06 * r(), note(['A5', 'B5', 'D6', 'E6'][i]) * jit(r, 0.01), 0.16 + 0.16 * r(), 0.014);
     gourd(d, 0.01, stepNote(i), 0.24, r, 0.03);
   }) },
+  /** Grains of iron stand up round his boot and lie down again: a breath of fine sand and three tiny crumbs, hardly there. */
+  ironStir: { level: 0.02, n: 5, vary: 50, make: (r) => into(0.8, (d) => {
+    puff(d, 0, r, 450, 1500, 0.06, 0.02, 0.09, 0.8);
+    for (let i = 0; i < 3; i++) drop(d, 0.05 + 0.13 * i + 0.05 * r(), note(['F#5', 'A5', 'B5', 'D6'][Math.floor(r() * 4)]), 0.3 + 0.2 * r(), 0.02);
+    puff(d, 0.42, r, 300, 1000, 0.05, 0, 0.07, 0.35);
+  }) },
   /** Beside the rocket the ground is thin over its feet: a warmer, longer note. */
   stepMetal: { level: 0.048, n: 6, vary: 25, make: (r, _hz, i) => into(0.45, (d) => (dustPuff(d, 0, r, 0.9, 540), mode(d, 0.008, note(i % 2 ? 'F#3' : 'A3'), 0.07, 0.4, 0.008), mode(d, 0.008, note(i % 2 ? 'D4' : 'E4') * 1.004, 0.05, 0.22, 0.008))) },
   jump: { level: 0.075, n: 3, vary: 25, make: (r) => into(0.4, (d) => (glide(d, 0, note('D4') * 0.86, note('A4'), 0.055, 0.07, 1, 0.012, 0.1), dustPuff(d, 0, r, 0.45, 500, 0.05))) },
@@ -159,6 +165,8 @@ const CUES = {
   waitStart: { level: 0.045, make: (r) => into(1.1, (d) => (puff(d, 0, r, 180, 650, 0.18, 0.05, 0.12, 0.8), murmur(d, 0.05, note('A3'), 0.3, 0.94, 0.45))) },
   waitTick: { level: 0.038, make: (r, hz) => into(0.25, (d) => wood(d, 0, hz, 1, r, 0.035)) },
   letGo: { level: 0.062, wet: 'mid', make: () => into(1.6, (d) => (bell(d, 0, note('A5'), 0.9, 0.28), bell(d, 0.12, note('D6'), 0.7, 0.35), bell(d, 0.12, note('D5'), 0.5, 0.35))) },
+  /** Puzzle 3: the core answers the ship's call, two small drops from far off. */
+  reply: { level: 0.05, wet: 'far', make: () => into(1.2, (d) => (drop(d, 0, note('A5'), 0.8, 0.09), bell(d, 0.55, note('D6'), 0.7, 0.2), drop(d, 0.55, note('D6'), 0.6, 0.09))) },
   /** Puzzle 4: the igniter answers, "ka-chi", dry wood. */
   igniter: { level: 0.08, wet: 'near', n: 2, vary: 10, make: (r) => into(0.4, (d) => (wood(d, 0, note('B5'), 1, r, 0.016), wood(d, 0.07, note('F#5'), 0.85, r, 0.022))) },
 
