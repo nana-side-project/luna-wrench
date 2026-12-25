@@ -7,28 +7,37 @@ import { GATHER, IRON } from '../config/tuning';
 import { setShadowReach } from '../render/renderer';
 import { D } from '../ui/dom';
 import { glowGoal, promptText, showWaitUI, type Goal } from '../ui/hud';
+import { mline, miraLine } from '../ui/text';
+import { pdelay } from '../story/timing';
 import { callOut } from '../world/mira-lights';
 import { decodeDug, digOut, dug, encodeDug, resetDug } from '../world/iron-dug';
 import { iron, isFull, kit, loadIron, onIron, resetIron, saveIron, takeUp } from './iron';
 import { flushSave, readAside, registerAside, registerSaveExt, requestSave, writeAside } from './save';
 import { G, S } from './state';
 
+/** What she calls after a quiet minute, and how fast she says it (ms a character). */
+export interface GatherCall {
+  text: string;
+  speed: number;
+}
 /** The words, registered by content (chapters/ch1/gather-text.ts). */
-export const gatherText = { goal: { t: '', p: '' } as Goal, ask: '', askButton: '', give: '', giveButton: '', full: '', back: '', ship: '' };
+export const gatherText = { goal: { t: '', p: '' } as Goal, ask: '', askButton: '', give: '', giveButton: '', full: '', back: '', ship: '', iron: '', port: '', call: (_next: number): GatherCall | null => null };
 
 /** Between two puzzles. */
 export const gathering = (): boolean => S.gather && S.opened && !S.done;
 /** Dark sand gives iron: from the moment the first part is on the ship. */
 export const canGather = (): boolean => S.opened && !S.done && S.p > 1;
 
-/** t: s since this gathering time began or was gone on with; quiet: s in which he did nothing of it. */
-export const gather = { t: 0, quiet: 0 };
-/** grace: s the hint clock still stands after a scoop; unsaved: s since the first scoop that is not in the save yet (0: none). */
-const run = { grace: 0, unsaved: 0 };
+/** t: s since this gathering time began or was gone on with; quiet: s in which he did nothing of it; calls: how often she has called him. */
+export const gather = { t: 0, quiet: 0, calls: 0 };
+/** grace: s the hint clock still stands after a scoop; unsaved: s since the first scoop that is not in the save yet (0: none); gave: s since a hand-in ended. */
+const run = { grace: 0, unsaved: 0, gave: 1e3 };
+/** A hand-in has only just ended: whoever taps the button again has not asked her anything. */
+export const justGave = (): boolean => run.gave < GATHER.afterGive;
 
 /** The picture of the gathering time, begun or gone on with: nothing of a puzzle is on the screen. */
 export function gatherScene(): void {
-  Object.assign(gather, { t: 0, quiet: 0 });
+  Object.assign(gather, { t: 0, quiet: 0, calls: 0 });
   run.grace = 0;
   G.mlv = S.p - 1;
   G.waitK = 0;
@@ -51,6 +60,7 @@ export function scoopAt(x: number, z: number): number {
 export function stepGather(rdt: number): void {
   if (!canGather() || S.phase !== 'play') return;
   const busy = G.holdKind === 'give' || (G.holdKind === 'dig' && !!G.inter?.iron);
+  run.gave += rdt;
   run.grace = busy ? GATHER.hintGrace : Math.max(0, run.grace - rdt);
   if (run.unsaved > 0 && (run.unsaved += rdt) >= IRON.saveEvery) {
     run.unsaved = 0;
@@ -65,13 +75,22 @@ export function stepGather(rdt: number): void {
     return;
   }
   gather.t += rdt;
-  gather.quiet = busy ? 0 : gather.quiet + rdt;
-  if (gather.quiet >= GATHER.quiet) {
-    gather.quiet = 0;
-    // without words until the owner has seen hers: the ship's windows rise once, and the goal glows
-    callOut(0.6);
-    glowGoal();
-  }
+  // any hold counts as doing something: a dig in pale sand too
+  gather.quiet = G.holdKind ? 0 : gather.quiet + rdt;
+  if (gather.quiet >= (gather.calls ? GATHER.quietAgain : GATHER.quiet) && !mline.busy) callHim();
+}
+
+/** Nothing has happened for a while: her windows rise and the goal glows; the first time she calls him as well. */
+function callHim(): void {
+  const line = gather.calls++ ? null : gatherText.call(S.p), next = S.p;
+  gather.quiet = 0;
+  callOut(0.6);
+  glowGoal();
+  if (!line) return;
+  void pdelay(GATHER.callLead * 1000, GATHER.callLead * 1000).then(() => {
+    // he has begun something meanwhile: it can wait
+    if (gathering() && S.p === next && S.phase === 'play' && !G.holdKind) void miraLine(line.text, line.speed);
+  });
 }
 
 /* ---------- save ---------- */
@@ -95,8 +114,8 @@ function loadGround(): void {
 export function resetGather(old = 0): void {
   resetIron(old);
   resetDug();
-  Object.assign(gather, { t: 0, quiet: 0 });
-  Object.assign(run, { grace: 0, unsaved: 0 });
+  Object.assign(gather, { t: 0, quiet: 0, calls: 0 });
+  Object.assign(run, { grace: 0, unsaved: 0, gave: 1e3 });
 }
 export function initGather(): void {
   registerSaveExt('iron', {
@@ -114,6 +133,7 @@ export function initGather(): void {
   });
   // the amounts first, then the ground: whatever is lost in between, it is never his iron
   onIron('pourEnd', (e) => {
+    run.gave = 0;
     if (!e.n) return;
     run.unsaved = 0;
     flushSave();

@@ -22,3 +22,27 @@ export async function askNext(page, n, { keys = false, timeout = 240000 } = {}) 
   } else await page.evaluate(() => void window.__lw.askMira());
   await at(page, (n) => window.__lw.S().p === n && !window.__lw.S().gather && window.__lw.S().phase === 'play', n, `puzzle ${n}`, timeout);
 }
+
+/** Dig dark sand with E (at least `scoops` times), carry it to the ship and hand all of it in, as a player does. */
+export async function gatherSome(page, scoops = 3, timeout = 240000) {
+  const g = () => page.evaluate(() => window.__lw.gather()), was = await g();
+  if (!(await page.evaluate(() => window.__lw.toIron()))) throw new Error('no dark sand left');
+  await at(page, () => window.__lw.gather().dark, null, 'dark sand before him', timeout);
+  // a place is empty after three scoops: on to the next
+  for (let n = 0; n < scoops; n = (await g()).scoops - was.scoops) {
+    await page.evaluate(() => window.__lw.gather().dark || window.__lw.toIron());
+    await at(page, () => window.__lw.gather().dark, null, 'more dark sand', timeout);
+    await page.keyboard.down('e');
+    await at(page, ([w, s]) => window.__lw.gather().scoops >= w + s || !window.__lw.gather().dark, [was.scoops, scoops], 'scoops', timeout);
+    await page.keyboard.up('e');
+  }
+  const back = (await g()).back;
+  await page.evaluate(() => window.__lw.teleport(0, 4.6));
+  await at(page, () => window.__lw.gather().inter === 'give' && !document.querySelector('#prompt').hidden, null, 'the prompt to hand in', timeout);
+  await page.keyboard.down('e');
+  await at(page, () => window.__lw.gather().back === 0, null, 'handed in', timeout);
+  await page.keyboard.up('e');
+  const now = await g();
+  if (now.ship !== was.ship + back || now.dug !== was.dug + back - was.back || now.misses !== was.misses) throw new Error('the iron does not add up: ' + JSON.stringify({ was, now }));
+  return now;
+}

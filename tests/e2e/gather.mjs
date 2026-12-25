@@ -36,6 +36,24 @@ try {
   await inGather(page, 2);
   must((await g()).inter !== null && (await line()) === null, 'the gathering time begins, still without amounts');
 
+  await until(() => window.__lw.sight().some((m) => m.id === 'iron' && m.text === '鉄' && m.box), 'his sight names the dark sand');
+  must(true, 'a circle and one word: 鉄');
+  // the next part, of which nobody has spoken: his hand right over it finds nothing
+  await page.evaluate(() => { const t = window.__lw.t2(); window.__lw.teleport(t.x, t.z); });
+  await until(() => window.__lw.gather().inter === 'dig', 'a dig over the antenna');
+  await page.keyboard.down('e');
+  await until(() => !document.querySelector('#toast').hidden, 'the answer to that dig');
+  await page.keyboard.up('e');
+  must(await page.evaluate(() => !window.__lw.S().found && window.__lw.gather().misses === 0), 'no part comes up before she has spoken of it, and it is no miss');
+  // a quiet minute
+  await page.evaluate(() => { window.__lw.fastText(false); window.__lw.quietFor(60); });
+  await until(() => document.querySelector('#sub').textContent.includes('ト？'), 'she calls him');
+  must((await g()).calls === 1 && (await g()).next === 2, 'after a quiet minute she calls him, and nothing begins');
+  await until(() => !document.querySelector('#sub').dataset.who, 'the call has gone');
+  await page.evaluate(() => { window.__lw.fastText(true); window.__lw.quietFor(61); });
+  await frames(4);
+  must((await g()).calls === 1, 'a minute later she leaves him in peace');
+
   await page.evaluate(() => window.__lw.toIron());
   await until(() => window.__lw.gather().dark, 'dark sand before him');
   await page.keyboard.down('e');
@@ -45,14 +63,32 @@ try {
   must(dug.back === dug.dug && dug.back >= 8 && (await line())?.includes(`${dug.back}／40`), `the sand is on his back and on the screen: ${await line()}`);
   await page.screenshot({ path: OUT + '/dug.png' });
 
-  await page.evaluate(() => { window.__lw.giveIron(99); window.__lw.teleport(0, 5); });
+  // far from the ship with a full back: where the sand goes
+  await page.evaluate(() => { window.__lw.giveIron(99); window.__lw.teleport(9, 20); const az = Math.atan2(-9, 20); window.__lw.cam({ yaw: -az - 0.25, pitch: 0.2, dist: 8, fp: false, face: Math.PI - az }); });
+  await until(() => window.__lw.sight().some((m) => m.id === 'port' && m.text && m.box), 'a circle where the sand goes in');
+  must(!(await page.evaluate(() => window.__lw.sight().some((m) => m.id === 'iron'))), 'the sand is not named again, the way into the ship is');
+  // let go in the middle: it stops there
+  await page.evaluate(() => { window.__lw.teleport(0, 5); window.__lw.maxStep = 0.05; });
+  await until(() => window.__lw.gather().inter === 'give', 'the prompt to hand in');
+  await page.keyboard.down('e');
+  await until(() => window.__lw.gather().ship >= 6, 'some of it is in the ship');
+  await page.keyboard.up('e');
+  await frames(2);
+  const part = await g();
+  await frames(4);
+  must(part.back > 0 && part.back + part.ship === 40 && (await g()).back === part.back && !part.pouring, `he lets go: ${part.ship} are in, ${part.back} stay on his back`);
+  await page.evaluate(() => { window.__lw.maxStep = 0.25; });
   await until(() => window.__lw.gather().inter === 'give', 'the prompt to hand in');
   must((await page.textContent('#promptT')).includes('砂をわたす'), 'by the ship: hand it in');
   await page.keyboard.down('e');
-  await until(() => window.__lw.gather().ship >= 40, 'all of it is in the ship');
+  await until(() => window.__lw.gather().ship >= 40 && (window.__lw.maxStep = 0.001), 'all of it is in the ship'); // time nearly stands still
   await frames(3);
   must((await g()).next === 2 && !(await g()).asking, 'still holding, he does not ask by mistake');
   await page.keyboard.up('e');
+  await page.keyboard.press('e');
+  await frames(2);
+  must(!(await g()).asking && (await g()).next === 2, 'a tap right after it is no question either');
+  await page.evaluate(() => { window.__lw.maxStep = 0.25; });
   const kept = await page.evaluate(() => ({ save: JSON.parse(localStorage['lw-save-v2']), ground: JSON.parse(localStorage['lw-ground-v1'] || 'null') }));
   must(kept.save.ext.iron.ship === 40 && kept.save.ext.iron.back === 0 && kept.save.ch1.gather === true, 'the hand-in is saved at once');
   must(kept.ground?.id === kept.save.ext.iron.id && kept.ground.map.length > 0, 'and so is the dug ground, in its own entry');

@@ -112,9 +112,11 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 **Save.** `ch1.gather/held/heldM`; `ext.iron` with its own `v`; the ground in `lw-ground-v1`, known by `iron.id`, written only at the end of a hand-in and on leaving the page, after the save itself. When the storage is full the ground is given up first (`registerAside` in `game/save.ts`). A save from before has `iron.old` = parts already fitted, for the grant of step 6. An older build reads a gathering save as the start of the next puzzle.
 
+**What is said and shown.** Until he has dug some, his sight names one place in the dark sand 「鉄」 (`world/iron-ahead.ts` picks it: beside him on the picture, not behind the ship). Until the first hand-in, and whenever his back is full, it names where the sand goes in (`world/port.ts`, the one place for the circle, the stream and the ship's answer). Both only between puzzles: in a puzzle they would look like a clue, or push. After 60 s without a hold her windows rise and she calls him with words she already has (`gather-text.ts`, `CALLS`), once in a gathering time; after that only the windows, every 3 minutes. For 0.9 s after a hand-in the button offers nothing, so that tapping on is not taken for the question.
+
 **Places left for step 3.** `kit` for the tools, `spend()` for prices, the comment in `findInteract()` for the workbench, `digOut(x, z, r)` for the rake.
 
-**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself.
+**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`, `quietFor(s)`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself, and `run-all.mjs` goes through the chapter without a grain, or with `LW_GATHER=1` gathering before and in every puzzle from the second on.
 
 ## Reasons for the light (puzzles 1 to 3)
 

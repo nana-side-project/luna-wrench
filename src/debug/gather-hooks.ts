@@ -1,6 +1,7 @@
 // Debug hooks for the gathering of iron (window.__lw): __lw.gather() how things stand, __lw.toGather(k) the gathering
 // time after puzzle k at once, __lw.askMira() ask about the next part from anywhere, __lw.giveIron(n) n grains on his
-// back, __lw.toIron() put him before dark sand, __lw.scoop(x, z) one scoop there.
+// back, __lw.toIron() put him before dark sand, __lw.scoop(x, z) one scoop there,
+// __lw.quietFor(s) as if he had done nothing for so long.
 import { B } from '../actors/bolt';
 import { asking, askNext, startGather } from '../game/flow';
 import { canGather, gather, gathering, scoopAt } from '../game/gather';
@@ -12,7 +13,7 @@ import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
 addHooks({
-  gather: () => ({ on: gathering(), can: canGather(), next: S.gather ? S.p : 0, asking: asking.on, t: gather.t, quiet: gather.quiet, inter: G.inter?.type ?? null, dark: !!G.inter?.iron, pouring: pour.on, held: S.held, ...iron, cap: kit.cap, dirty: dug.dirty }),
+  gather: () => ({ on: gathering(), can: canGather(), next: S.gather ? S.p : 0, asking: asking.on, t: gather.t, quiet: gather.quiet, calls: gather.calls, inter: G.inter?.type ?? null, dark: !!G.inter?.iron, pouring: pour.on, held: S.held, misses: G.farDigs, ...iron, cap: kit.cap, dirty: dug.dirty }),
   /** As after the reward of puzzle k (1 to 3), without its movie. */
   toGather: (k: number): void => {
     S.p = Math.max(1, Math.min(3, k));
@@ -36,6 +37,10 @@ addHooks({
     return null;
   },
   giveIron: (n: number): number => takeUp(n, B.pos.x, B.pos.z),
+  /** As if he had done nothing for s seconds. */
+  quietFor: (s: number): void => {
+    gather.quiet = s;
+  },
   scoop: (x: number, z: number): number => scoopAt(x, z),
   dug: dugAt,
   ironLeft,

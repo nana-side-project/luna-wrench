@@ -10,7 +10,7 @@ import { camera } from '../render/renderer';
 import { V } from '../core/three-helpers';
 import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../game/state';
 import { rocketName } from '../game/names';
-import { iron } from '../game/iron';
+import { iron, isFull } from '../game/iron';
 import { touch } from '../input/controls';
 import { D } from './dom';
 import { readMs } from './line-queue';
@@ -219,7 +219,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
     return;
   }
-  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && S.gather && iron.scoops < IRON.teach))) {
+  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && S.gather && iron.scoops < IRON.teach && !isFull()))) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;

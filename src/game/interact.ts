@@ -17,7 +17,7 @@ import { rocketName } from './names';
 import { goOn, miraLine } from '../ui/text';
 import { darkUnder, ironLeft } from '../world/iron-dug';
 import { askNext, asking, curPart, curPuzzle, finishInstall } from './flow';
-import { canGather, gatherText, gathering, scoopAt } from './gather';
+import { canGather, gatherText, gathering, justGave, scoopAt } from './gather';
 import { beginPour, endPour, iron, isFull, pour, stepPour } from './iron';
 import { G, OP, S, type Interaction } from './state';
 
@@ -36,7 +36,7 @@ export function findInteract(): Interaction | null {
   // back, and with empty hands her voice. Handing in, once begun, runs on a little farther out.
   if (d < 6.5 && S.carry) return { type: 'install' };
   if (!S.carry && canGather() && iron.back >= 1 && d < (G.holdKind === 'give' ? IRON.giveKeep : IRON.giveR)) return { type: 'give' };
-  if (d < 6.5) return { type: gathering() ? 'ask' : 'talk' };
+  if (d < 6.5) return gathering() ? (justGave() ? null : { type: 'ask' }) : { type: 'talk' };
   if (S.carry || S.found) return null;
   const at = hand(), dark = canGather() && ironLeft(at.x, at.z);
   if (gathering()) return { type: 'dig', iron: dark }; // of the next part nobody has spoken yet
