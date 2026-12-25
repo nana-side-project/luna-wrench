@@ -137,6 +137,14 @@ async function render(name) {
     t = opSay(t + (O.photoDelay + O.afterPhoto) / 1000, '……ポンプ……ココ……ドコ？', 150, 700);
     set(t + (O.afterLook + O.end) / 1000, { phase: 'play' });
     end += 22;
+  } else if (name === 'signs') {
+    // over the dark sand, with the grains at his boots; then the core's screen answers, as in puzzle 3 (no music: to measure them)
+    st.phase = 'opening';
+    set(0.5, { place: 'plain' });
+    walk(1, 9);
+    for (let t = 1.2, k = 0; t < 9; t += 1.1) on(t, () => sfx.cue('ironStir', { level: Math.max(0.4, 0.78 ** k++) }), 'iron');
+    for (let i = 0; i < 6; i++) on(13 + 3 * i, () => sfx.cue('reply', { level: Math.max(0.45, 0.8 ** i), pan: 0.3 }), 'reply');
+    end = 32;
   } else if (name === 'radio') {
     // the same lines beside the ship, out on the plain (the small speaker, with its click) and at the edge of the reach
     let t = 2;
@@ -255,7 +263,7 @@ async function scene(name) {
   });
 }
 try {
-  for (const n of ['chapter1', 'opening', 'radio', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
+  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
 } finally {
   await browser.close();
   await server.close();
