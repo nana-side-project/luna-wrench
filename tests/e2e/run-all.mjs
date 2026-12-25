@@ -6,6 +6,7 @@
 // Exits non-zero on any failed step or page error.
 import fs from 'node:fs';
 import path from 'node:path';
+import { askNext, inGather } from './gather-helper.mjs';
 
 const PW = process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs';
 const { chromium } = await import(PW);
@@ -233,7 +234,10 @@ try {
     const tags = await page.evaluate(() => window.__tags);
     log('  name tag and lines:', JSON.stringify(tags));
     if (!tags[0].startsWith('ROCKET|') || !tags.at(-1).startsWith('MIRA|') || tags.some((t) => t.startsWith('MIRA|') && !t.includes('ワタシ……ミラ。'))) throw new Error('the reward tag goes ROCKET -> MIRA with her name');
-    await until(() => window.__lw.S().p === 2 && window.__lw.S().phase === 'play', null, 'puzzle 2 started');
+    await inGather(page, 2);
+    if (!(await page.isHidden('#sig')) || !(await page.isHidden('#photo'))) throw new Error('something of a puzzle is on the screen between two');
+    if ((await page.textContent('#goalT')) !== 'ミラに、次の部品のことを聞く') throw new Error('goal between puzzles: ' + (await page.textContent('#goalT')));
+    await askNext(page, 2, { keys: true });
     if (await page.isHidden('#sig')) throw new Error('signal arc not shown in puzzle 2');
   });
 
@@ -244,7 +248,7 @@ try {
     await digUp();
     await install();
     await rewardContinue('墜落の理由が分かった');
-    await until(() => window.__lw.S().p === 3 && window.__lw.S().phase === 'play', null, 'puzzle 3 started');
+    await askNext(page, 3, { keys: true });
     if (await page.isHidden('#clock')) throw new Error('lunar clock not shown in puzzle 3');
   });
 
@@ -298,7 +302,7 @@ try {
     await digUp();
     await install();
     await rewardContinue('帰り道が分かった');
-    await until(() => window.__lw.S().p === 4 && window.__lw.S().phase === 'play', null, 'puzzle 4 started');
+    await askNext(page, 4, { keys: true });
     if (await page.isHidden('#words')) throw new Error('words card not shown in puzzle 4');
   });
 

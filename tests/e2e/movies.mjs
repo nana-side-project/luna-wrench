@@ -1,6 +1,7 @@
 // The short movies of chapter 1: they play after the reward, may be skipped by holding, survive a reload in the middle,
 // can be watched again from the pause menu, never start by themselves in a save that is past them, and do without the
 // cabin when it does not come. LW_URL as in run-all.mjs; LW_ONLY: comma list of parts (play, press, reload, skip, cut, again, away, end, past, late).
+import { askNext, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const URL_ = process.env.LW_URL || 'http://localhost:4173/', ONLY = process.env.LW_ONLY?.split(',');
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s]`, ...a);
@@ -59,8 +60,8 @@ const parts = {
     await until(() => window.__lw.movie().lamps === 6, null, 'six lamps');
     await until(() => document.querySelector('#sub').textContent.includes('ダイジ'), null, 'the line about the box');
     await until(() => window.__lw.movie().id && !window.__lw.movie().cabin, null, 'the shot outside');
-    await inPlay(2);
-    must((await movie()).seen.includes('ch1-A'), 'movie A plays to its end, then puzzle 2 begins');
+    await inGather(page, 2);
+    must((await movie()).seen.includes('ch1-A'), 'movie A plays to its end, then the gathering time begins');
     must(!(await page.$('.goal .recap:not([hidden])')), 'no summary for whoever watched');
     must(!(await lw(() => document.querySelector('#stage').classList.contains('movie'))), 'the HUD is back');
   },
@@ -73,7 +74,7 @@ const parts = {
     must(true, 'holding E brings his hand to the grip');
     await until(() => window.__lw.movie().press.on && window.__lw.movie().lamps < 6, null, 'the lamps go out after letting go');
     await until(() => window.__lw.movie().lamps === 0, null, 'the last lamp');
-    await inPlay(3);
+    await inGather(page, 3);
     must((await movie()).seen.includes('ch1-B'), 'movie B goes on after letting go, to its end');
   },
   async reload() {
@@ -98,13 +99,13 @@ const parts = {
     await page.keyboard.up('Enter');
     must((await movie()).id === 'ch1-B', 'a short press does not skip');
     await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
-    await inPlay(3);
+    await inGather(page, 3);
     must((await page.textContent('.goal .recap')) === '地球まであと3日で、落ちた', 'one line over the goal tells what was skipped');
     must(await page.isVisible('.goal .recap'), 'and it can be seen, on a low screen too');
     const m = await movie();
     must(m.seen.includes('ch1-B') && !m.cabin && !m.press.on, 'nothing of the movie is left');
     await resume();
-    await inPlay(3);
+    await inGather(page, 3);
     must((await movie()).seen.includes('ch1-B'), 'the save remembers it');
   },
   async cut() {
@@ -114,7 +115,7 @@ const parts = {
     await until(() => document.querySelector('#sub').textContent.includes('ダイジ') && document.querySelector('#sub').dataset.rest, null, 'the line about the box, half typed');
     await lw(() => { window.__said = []; new MutationObserver(() => { const s = document.querySelector('#sub'); if (s.textContent && !s.dataset.rest && !window.__lw.movie().id && s.textContent !== window.__said.at(-1)) window.__said.push(s.textContent); }).observe(document.querySelector('#sub'), { childList: true, characterData: true, subtree: true, attributes: true }); });
     await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
-    await inPlay(2);
+    await askNext(page, 2);
     await until(() => window.__said.length > 0, null, 'the first line of puzzle 2');
     must(!(await lw(() => window.__said.join())).includes('ダイジ'), 'skipped in the middle of a line, the next puzzle still begins with its own: ' + (await lw(() => window.__said[0])));
   },
@@ -187,7 +188,7 @@ const parts = {
     await until(() => window.__lw.movie().id === 'ch1-A', null, 'movie A');
     await until(() => document.querySelector('.mv-word')?.classList.contains('on'), null, 'its words in the dark');
     must(!(await movie()).cabin, 'without the cabin the movie tells itself in words');
-    await inPlay(2);
+    await inGather(page, 2);
     must((await movie()).seen.includes('ch1-A'), 'and the story goes on');
     await page.unroute('**/cabin-*.glb');
   },
