@@ -223,15 +223,28 @@ try {
         Object.assign(S, { matched: n === 2, found: false, carry: false, waited: true, heard: true, hintLv: lv, t0: S.t0 + 1e7 });
       }, [n, lv]);
       await P.frames(2);
+      // the turn puzzle 2 begins with goes on over a jump of the test: it must be over first
+      if (n === 2) await P.until(() => Math.abs(window.__lw.lookAz() - 330) < 0.5, null, 'the first turn of puzzle 2', 60000);
       const g = await P.lw(() => window.__lw.lastHint()), L = Math.hypot(g.x, g.z), at = [[4, 8], [-4, 4.5]];
       for (const d of [45, 20]) if (d < L - 7) at.push([g.x - (g.x / L) * d, g.z - (g.z / L) * d]);
-      const none = [], bad = new Set();
+      const none = [], bad = new Set(), behind = [];
+      const seen = (ms) => P.until(() => window.__lw.sight().some((m) => m.id === 'lamp-way' && m.a > 0.9), null, 'the circle', ms).then(() => true, () => false);
       for (const [x, z] of at) {
         await P.stand(x, z, g.x, g.z);
-        await P.until(() => window.__lw.sight().some((m) => m.id === 'lamp-way' && m.a > 0.9), null, 'the circle', 30000).catch(() => none.push(`${x.toFixed(0)},${z.toFixed(0)}`));
+if (!(await seen(20000))) {
+          // behind the ship nothing is framed: it would mark the ship. A few steps to one side it must be there
+          const hid = Math.hypot(x, z) < 12 && (await P.lw(() => window.__lw.sightState().things.find((t) => t.id === 'lamp-way').blocked)), D = Math.hypot(g.x - x, g.z - z);
+          let ok = false;
+          for (const k of hid ? [7, -7] : []) {
+            if (ok) break;
+            await P.stand(x - ((g.z - z) / D) * k, z + ((g.x - x) / D) * k, g.x, g.z);
+            ok = await seen(20000);
+          }
+          (ok ? behind : none).push(`${x.toFixed(0)},${z.toFixed(0)}`);
+        }
         (await look(2)).bad.forEach((b) => bad.add(b));
       }
-      check(!none.length && !bad.size, `${w}x${h}: puzzle ${n}'s last hint has its circle from ${at.length} places, on nothing ${[...none, ...bad].join(' ')}`);
+      check(!none.length && !bad.size, `${w}x${h}: puzzle ${n}'s last hint has its circle from ${at.length} places, on nothing ${[...none, ...bad].join(' ')}${behind.length ? `(behind the ship, so 7 m aside: ${behind.join(' ')})` : ''}`);
     }
   }
 
