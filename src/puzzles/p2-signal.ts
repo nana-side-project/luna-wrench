@@ -80,7 +80,7 @@ function update(rdt: number, now: number): void {
     }
     if (!S.echoHint && Math.hypot(B.pos.x - RABBIT.x, B.pos.z - RABBIT.z) < H.echoRadius) {
       S.echoHint = true;
-      void miraLine('……ココ……チガウ……ハネカエリ……');
+      void miraLine('……ココ……チガウ……ハネカエリ……', undefined, { now: true });
     }
   } else {
     if (S.hintLv < 4 && hel > H.north) {

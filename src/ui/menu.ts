@@ -9,6 +9,7 @@ import { audio } from '../audio/sfx';
 import { SETTINGS, setPaused, type HintSpeed } from '../game/state';
 import { saveStatus } from '../game/save';
 import { rocketName } from '../game/names';
+import { words } from './words';
 import { bindSliders, onSoundChange, setSound, volumeRowsHTML } from './volume';
 
 export interface RecordRow {
@@ -34,7 +35,7 @@ export const menuHooks = {
   renderMute: (): void => {},
 };
 
-const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, nosave: null as HTMLElement | null };
+const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, wordRow: null as HTMLElement | null, words: null as HTMLElement | null, nosave: null as HTMLElement | null };
 let open = false;
 
 const fmt = (x: number): string => {
@@ -56,7 +57,7 @@ export function initMenu(): void {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', '一時停止');
   root.innerHTML = `<div class="ch2-menu-panel">
-  <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b><button type="button" class="ch2-mbtn ch2-mem-row" data-act="mem" hidden>思い出を見る</button></div>
+  <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b><button type="button" class="ch2-mbtn ch2-word-row" data-act="words" hidden></button><button type="button" class="ch2-mbtn ch2-mem-row" data-act="mem" hidden>思い出を見る</button></div>
   <div class="ch2-menu-rows">
     <div class="ch2-mrow"><span>ヒントの早さ</span>${seg('hint', [['soon', 'すぐ'], ['normal', 'ふつう'], ['off', 'なし']])}</div>
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
@@ -67,6 +68,7 @@ export function initMenu(): void {
   </div>
   <div class="ch2-menu-rec" hidden><dl class="stats ch2-rec-list"></dl><button type="button" class="ch2-mbtn" data-act="back">もどる</button></div>
   <div class="ch2-menu-rec ch2-menu-mem" hidden><div class="ch2-memos"></div><button type="button" class="ch2-mbtn" data-act="back">もどる</button></div>
+  <div class="ch2-menu-rec ch2-menu-words" hidden><p><b></b><span>新しい順</span></p><ol tabindex="0"></ol><button type="button" class="ch2-mbtn" data-act="back">もどる</button></div>
   <p class="ch2-nosave" hidden>この端末では、続きを保存できません</p>
   <button type="button" class="btn ch2-menu-close" data-act="close">つづける</button>
 </div>`;
@@ -85,6 +87,8 @@ export function initMenu(): void {
   dom.memRow = root.querySelector('.ch2-mem-row');
   dom.mem = root.querySelector('.ch2-menu-mem');
   dom.memList = root.querySelector('.ch2-memos');
+  dom.wordRow = root.querySelector('.ch2-word-row');
+  dom.words = root.querySelector('.ch2-menu-words');
   dom.nosave = root.querySelector('.ch2-nosave');
   let downOn: EventTarget | null = null;
   root.addEventListener('click', (e) => {
@@ -99,6 +103,7 @@ export function initMenu(): void {
     if (act === 'close') return closeMenu();
     if (act === 'rec') return showRecords(true);
     if (act === 'mem') return showMemories();
+    if (act === 'words') return showWords();
     if (act === 'back') return showRecords(false);
     if (b.dataset.memory) {
       closeMenu();
@@ -154,6 +159,7 @@ function render(): void {
 function showRecords(on: boolean): void {
   if (!dom.rows || !dom.rec || !dom.recList) return;
   if (dom.mem) dom.mem.hidden = true;
+  if (dom.words) dom.words.hidden = true;
   dom.rows.hidden = on;
   dom.rec.hidden = !on;
   if (on) {
@@ -185,6 +191,7 @@ export const memoryButtons = (cls: string): HTMLButtonElement[] =>
 
 function showMemories(): void {
   if (!dom.rows || !dom.mem || !dom.memList) return;
+  if (dom.words) dom.words.hidden = true;
   dom.rows.hidden = true;
   if (dom.rec) dom.rec.hidden = true;
   dom.mem.hidden = false;
@@ -192,12 +199,32 @@ function showMemories(): void {
   dom.memList.querySelector('button')?.focus();
 }
 
+/** 「ミラのことば」: what she has said so far, newest first. */
+function showWords(): void {
+  if (!dom.rows || !dom.words) return;
+  dom.rows.hidden = true;
+  if (dom.rec) dom.rec.hidden = true;
+  if (dom.mem) dom.mem.hidden = true;
+  dom.words.hidden = false;
+  const list = dom.words.querySelector('ol')!;
+  dom.words.querySelector('b')!.textContent = `${rocketName()}のことば`;
+  list.replaceChildren(
+    ...words().map((w) => {
+      const li = document.createElement('li');
+      li.textContent = w;
+      return li;
+    }),
+  );
+  list.scrollTop = 0;
+  list.focus();
+}
+
 export const menuOpen = (): boolean => open;
 
 /** Tab while the menu is open: it goes round inside the panel, never to what lies behind. */
 export function menuTab(e: KeyboardEvent): void {
   if (!dom.root) return;
-  const all = [...dom.root.querySelectorAll<HTMLElement>('button, input')].filter((el) => el.offsetParent !== null);
+  const all = [...dom.root.querySelectorAll<HTMLElement>('button, input, ol[tabindex]')].filter((el) => el.offsetParent !== null);
   const i = all.indexOf(document.activeElement as HTMLElement), next = e.shiftKey ? i - 1 : i + 1;
   if (i >= 0 && next >= 0 && next < all.length) return; // the browser's own step stays inside
   e.preventDefault();
@@ -210,6 +237,10 @@ export function openMenu(): void {
   setPaused('menu', true);
   showRecords(false);
   if (dom.memRow) dom.memRow.hidden = !menuHooks.memories().length || !menuHooks.canRecall();
+  if (dom.wordRow) {
+    dom.wordRow.hidden = !words().length;
+    dom.wordRow.textContent = `${rocketName()}のことば`;
+  }
   render();
   dom.root.hidden = false;
   menuHooks.onOpen();

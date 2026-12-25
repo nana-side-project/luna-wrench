@@ -18,7 +18,7 @@ export const toastState = { timer: 0 };
 export function toast(text: string, kind?: string, ms?: number): void {
   const t = D.toast;
   t.textContent = text;
-  t.className = 'toast box' + (kind ? ' ' + kind : '');
+  t.className = 'toast' + (kind ? ' ' + kind : '');
   t.hidden = false;
   clearTimeout(toastState.timer);
   toastState.timer = window.setTimeout(() => {

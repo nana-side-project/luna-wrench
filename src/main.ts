@@ -38,6 +38,9 @@ import { D } from './ui/dom';
 import { drawRobotView } from './ui/robot-view';
 import { drawGhost, drawPhotoCard, drawSig, initCards, photo, refreshNoise } from './ui/cards';
 import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, updateCompass, updateHud } from './ui/hud';
+import { placeHeadWords } from './ui/overhead';
+import { stepSight } from './ui/sight';
+import { updateView } from './ui/view';
 import { initOverlays } from './ui/overlays';
 import { knockRing } from './ui/knock';
 import { mline, speakLine } from './ui/text';
@@ -47,6 +50,7 @@ import { checklistHooks, initChecklist, setLeftOwner } from './ui/checklist';
 import { volumeHooks } from './ui/volume';
 import { initMenu, menuHooks, type RecordRow } from './ui/menu';
 import { seqState, skipLayoutDirty, tickSequencer } from './story/sequencer';
+import { initSight } from './story/sight-things';
 import { firstListen } from './story/first-word';
 import { initMovies, updateMovies } from './story/movies';
 import { updateSpeech } from './story/speech';
@@ -144,6 +148,7 @@ if (!renderer) {
   boltHooks.onHit = knockRing;
   talkHooks.stage = firstListen;
   initMovies();
+  initSight();
   onAudioStart(startMusic);
   initInput();
   initFramework();
@@ -237,6 +242,9 @@ if (!renderer) {
     updateHud();
     updateCompass();
     drawSig();
+    updateView();
+    placeHeadWords();
+    stepSight(rdt);
     drawRobotView();
     cardT -= rdt;
     if (cardT <= 0) {

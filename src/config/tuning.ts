@@ -89,8 +89,8 @@ export const LIGHTS = {
    * within about 10% from 3 to 12 m (with 1.4 the ground 8-10 m out was 12% too dark)
    */
   lamp: { r128: 1.6, range: 22, angle: 0.7, penumbra: 0.6, decay: 1.4, newDecay: 0.55, matchAt: 5.5 },
-  /** work lamp swung round as a hint (matched at the spot it points to) */
-  lampAimed: { r128: 4.2, range: 95, angle: 0.2, turnMs: 2600 },
+  /** its head is turned as a hint */
+  lampAimed: { turnMs: 2600 },
 } as const;
 
 /* ---------- particles and ground marks ---------- */
@@ -171,7 +171,16 @@ export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part float
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */
 export const TEXT = {
   speed: 140, // ms per character of a subtitle line (her broken early voice)
-  linger: 1900, // ms a subtitle stays after it is typed
+  linger: 3000, // ms a line in play stays after it is typed, at least
+  readBase: 2600, // a line in play stands this long in all (ms) ...
+  readChar: 190, // ... and this much longer for each character
+  beat: 1900, // ms a line of a scene (the films, the test fire) stays after it is typed
+  beatBase: 1200, // the least such a line stands in all: this long ...
+  beatChar: 100, // ... and this much for each character
+  gap: 120, // ms between two lines
+  heard: 1200, // a line that stood whole for this long counts as heard when another cuts in
+  briefMs: 4000, // an answer to what Bolt did just then is not said later than this
+  press: 600, // ms a line stands whole before pressing the talk button goes on from it
   sayHold: 1300, // opening lines: default hold after typing
   ellipsis: 1.6, // '…' takes this many characters' time (opening: 1.4)
   pause: 4, // '、' and '。' (opening: 3)
@@ -179,6 +188,35 @@ export const TEXT = {
   sayPause: 3,
   busyPoll: 120, // ms between checks while waiting for a line to finish
   half: 700, // a line too long for two rows is shown in two parts: ms the first part stays
+} as const;
+
+/** 「ミラのことば」 in the pause menu: how many lines are kept, and the longest text taken from a save. */
+export const WORDS = { keep: 60, longest: 200 } as const;
+
+/** Bolt's sight in play (ui/sight.ts) and the words above his head (ui/overhead.ts). Lengths on the screen in px. */
+export const SIGHT = {
+  most: 2, // circles at a time
+  sure: 0.35, // s in full view before a circle comes
+  least: 0.9, // s it stays at least
+  show: 4, // s until it has been read and leaves
+  forget: 7, // s out of view after which it comes again
+  ahead: 0.8, // s: what is about to run behind Bolt or out of the picture in this time is not framed
+  calm: 1, // s after a sign of the puzzle, a hold or a scene
+  settle: 0.42, // s in which it closes round the thing, from 2.3 times its size
+  letter: 0.07, // s for each letter of the word
+  edge: 30, // it fades within this distance of the edge of the screen
+  bigH: 560, // screens higher than this are read from farther away
+  minR: { phone: 13, pc: 17 },
+  pad: 5,
+  tight: 0.7, // beside a panel it may draw in to this much of its size
+  maxR: 0.3, // of the screen's height: a thing that large needs no circle
+  hideR: 1.2, // m: rocks at least this wide hide what is behind them
+  boxes: 0.6, // s between two looks at where the panels are
+  things: 0.12, // s between two looks at what there is
+  headRest: 0.235, // the words above his head: of the screen's height, unless his head or the panels need another
+  headGap: 12, // clear of his antenna
+  headSnap: 60, // Bolt this near the middle: the words stand in the middle
+  headSide: 120,
 } as const;
 
 /* ---------- Mira's light: the ship's twelve windows follow her voice (story/speech.ts, world/mira-lights.ts) ---------- */

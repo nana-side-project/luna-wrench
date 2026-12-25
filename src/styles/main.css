@@ -75,17 +75,31 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .compass .pt.done{color:var(--muted);border-color:rgba(142,149,167,.4);text-decoration:line-through}
 .compass .mid{position:absolute;left:50%;top:0;width:0;height:0;border:5px solid transparent;border-top-color:var(--lamp);transform:translateX(-50%)}
 
-.prompt{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:14px;white-space:nowrap}
-.prompt kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;background:rgba(0,0,0,.35)}
-.prompt .ring{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--lamp) var(--p,0%),rgba(255,255,255,.12) 0)}
+/* words over the picture, without a box: soft dark behind them, so they read on sand and on the sky */
+/* above Bolt's head (ui/overhead.ts moves them); the line under them fills while the button is held */
+.prompt,.cue.over-head{position:absolute;left:0;top:0;height:28px;padding:0 18px;font:700 15px/28px var(--f-body);letter-spacing:0;white-space:nowrap;color:#fff4e2;pointer-events:none;background:radial-gradient(closest-side,rgba(5,7,13,.5) 35%,transparent);text-shadow:0 0 2px #05070d,0 0 2px #05070d,0 1px 3px #05070d,0 0 9px #05070d;transition:opacity .22s}
+.no-room{opacity:0!important}
+.prompt kbd{font:12px/18px var(--f-mono);border:1px solid rgba(255,244,226,.7);border-radius:3px;padding:0 6px;margin-right:3px;background:rgba(5,7,13,.5);text-shadow:none}
+.prompt .ring{position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:1px;background:linear-gradient(90deg,#ff9a45 var(--p,0%),rgba(255,244,226,.5) 0);box-shadow:0 0 0 1px rgba(5,7,13,.35)}
+#stage:not(.touchui) :is(.prompt,.cue.over-head){font-size:17px}
 .site{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));padding:9px 14px;max-width:min(380px,calc(100vw - 32px));font-size:12.5px}
 .site b{font-family:var(--f-mono);color:var(--bolt);font-weight:400;font-size:14px;margin-right:6px}
 .site .warn{color:var(--lamp)}
 .keys{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));font-size:11px;color:var(--muted);display:grid;gap:3px;text-align:right}
 .keys kbd{font-family:var(--f-mono);font-size:10.5px;color:var(--ink);border:1px solid rgba(255,255,255,.3);padding:0 5px;margin-left:6px;background:rgba(0,0,0,.3)}
-.toast{position:absolute;left:50%;top:30%;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:11px 18px;font-size:15px;text-align:center;background:rgba(8,11,18,.9);border:1px solid var(--lamp);box-shadow:0 0 24px rgba(255,138,61,.25)}
-.toast.good{border-color:var(--bolt);box-shadow:0 0 24px rgba(126,243,255,.25)}
-.toast.mira{border-color:var(--mira);font-family:var(--f-voice);color:var(--mira)}
+/* one small line under the compass, and under the signal or the clock when they are there: what just happened (.toast), or
+   what to do (.hint), one at a time */
+.hint,.toast{--under:58px;position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + var(--under));transform:translateX(-50%);z-index:12;width:max-content;max-width:calc(100vw - 32px);padding:1px 40px;font:700 14px/1.55 var(--f-body);text-align:center;text-wrap:balance;word-break:auto-phrase;color:#fff4e2;pointer-events:none;text-shadow:0 0 2px #05070d,0 1px 3px #05070d,0 0 8px #05070d;background:linear-gradient(90deg,transparent,rgba(5,7,13,.34) 20%,rgba(5,7,13,.34) 80%,transparent)}
+.toast.good{color:#d3fbff}
+.toast.mira{font-family:var(--f-voice);font-weight:400;color:var(--mira)}
+#stage:has(#clock:not([hidden])) :is(.hint,.toast){--under:98px}
+#stage:has(#sig:not([hidden])) :is(.hint,.toast){--under:180px}
+/* a low screen has no room under the signal's arc: there the line stands at the left, where the photo is away meanwhile */
+@media (max-height:500px) and (min-width:641px){
+  #stage:has(#sig:not([hidden])) :is(.hint,.toast){--under:52px;left:max(16px,env(safe-area-inset-left,0px));transform:none;max-width:calc(50vw - 116px);padding:3px 18px 3px 0;text-align:left;background:linear-gradient(90deg,rgba(5,7,13,.34) 70%,transparent)}
+}
+@media (max-width:640px){#stage :is(.hint,.toast){--under:200px;padding-inline:16px}}
+#stage:has(#toast:not([hidden])) .hint{visibility:hidden}
 
 /* touch controls */
 .touch{position:absolute;inset:0;pointer-events:none}
@@ -203,7 +217,6 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .cue{position:absolute;left:50%;top:56%;transform:translateX(-50%);z-index:17;font-size:15px;letter-spacing:.08em;color:var(--ink);pointer-events:none;animation:breathe 2.2s ease-in-out infinite;white-space:nowrap}
 .cue kbd,.hint kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;margin-right:4px;background:rgba(0,0,0,.35)}
 @keyframes breathe{50%{opacity:.35}}
-.hint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px);transform:translateX(-50%);z-index:12;padding:9px 16px;font-size:14px;max-width:calc(100vw - 32px);text-align:center}
 .title{position:absolute;inset:0;z-index:14;display:grid;place-content:start center;padding-top:max(5vh,calc(50vh - 260px));justify-items:center;gap:10px;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.6s ease}
 .title.show{opacity:1}
 .title h1{font-family:var(--f-display);font-weight:400;font-size:clamp(46px,9vw,112px);line-height:.88;margin:0;letter-spacing:.02em;color:var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.4),0 0 40px rgba(90,184,255,.25)}
@@ -221,13 +234,11 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;color:var(--muted);text-align:center}
 
 @media (max-width:640px){
-  .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 196px)}
   .keys{display:none}
   .status .row{display:none}
   .goal p{display:none}
   .compass{top:calc(max(12px,env(safe-area-inset-top,0px)) + 92px)}
   .site{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 176px)}
-  .prompt{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 186px);white-space:normal;max-width:calc(100vw - 32px)}
 }
 @media (prefers-reduced-motion:reduce){.track b{transition:none}}
 /* signal receiver (puzzle 2) */
@@ -238,9 +249,10 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .sig .pip{fill:#ffb35c;filter:drop-shadow(0 0 6px rgba(255,179,92,.9))}
 .sig.clear .arc{stroke:rgba(126,243,255,.7);stroke-dasharray:none}
 .sig.clear .pip{fill:#7ef3ff;filter:drop-shadow(0 0 9px rgba(126,243,255,1))}
-.sig-l{font-size:11.5px;color:var(--muted);letter-spacing:.14em;margin-top:-4px}
+.sig-l{font-size:11.5px;color:#d5d9e2;text-shadow:0 0 2px #05070d,0 0 2px #05070d,0 1px 3px #05070d,0 0 6px #05070d;letter-spacing:.14em;margin-top:-4px}
 .sig.clear .sig-l{color:var(--bolt)}
 @media (max-width:640px){.sig{top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px);width:150px}}
+.clock.box{background:linear-gradient(90deg,transparent,rgba(5,7,13,.4) 18%,rgba(5,7,13,.4) 82%,transparent);border:0;clip-path:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 0 2px #05070d,0 1px 3px #05070d}
 .clock{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 58px);transform:translateX(-50%);padding:5px 12px;font-size:12px;color:var(--mira);white-space:nowrap;pointer-events:none}
 .clock .num{font-size:14px;margin-left:6px;color:var(--ink)}
 .clock .num.chill{color:#9fe6ff}
@@ -296,9 +308,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #stage.touchui #mute{width:44px;height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #stage.touchui #mute svg{width:22px;height:22px}
 .goal h3{padding-right:56px;word-break:auto-phrase;text-wrap:balance}
-.hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 120px)}
 @media (max-width:640px){
-  .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 196px)}
   .photo{left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:auto;top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px);width:min(168px,44vw);transform-origin:right top}
   .photo.big{width:calc(100vw - 32px)}
 }
@@ -322,12 +332,10 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .photo.big{width:min(calc((100vh - 110px)*4/3),calc(100vw - 32px))}
   #joy{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .tbtns{bottom:max(14px,env(safe-area-inset-bottom,0px))}
-  .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px)}
   .sub{bottom:30%}
-  /* one text at a time: hint and prompt come back when the line has gone (the action button says the same as the prompt);
-     only the ring of a button being held stays, above the line */
-  #stage.touchui.sub-on :is(.hint,.prompt){visibility:hidden}
-  #stage.touchui.sub-on .prompt:has(.ring:not([hidden])){visibility:visible}
+  .sig-l{margin-top:-24px} /* between the ends of the arc: below it is Bolt's head */
+  /* one text at a time: the hint comes back when her line has gone */
+  #stage.touchui.sub-on .hint{visibility:hidden}
   /* between the memory card (wider than the stick) and the buttons, above the prompt, in at most two rows */
   #stage.touchui #sub{left:calc(max(16px,env(safe-area-inset-left,0px)) + min(176px,24vw) + 8px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);bottom:max(33%,calc(max(12px,env(safe-area-inset-bottom,0px)) + 124px));font-size:clamp(16px,calc(3.4vw - 6.7px),23px)}
   #end .card{padding:14px 20px;max-height:calc(100vh - 24px);overflow-y:auto}
@@ -451,12 +459,10 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* 動きを減らす (menu): the reduced paths at runtime, like the OS setting */
 #stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
 #stage.ch2-rm .hud,#stage.ch2-rm #lids i,#stage.ch2-rm #gl,#stage.ch2-rm .title,#stage.ch2-rm .photo{transition:none}
-/* a line that begins while neither hint nor prompt is up goes low, clear of Bolt; what comes meanwhile stands above it */
+/* a line stands low, clear of Bolt */
 #stage #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px)}
 /* on a phone in play, where 「オープニングを飛ばす」 is not there, lower still: two rows clear his feet */
 #stage.touchui:not(:has(#skip:not([hidden]))) #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 8px)}
-.hint,.prompt{transition:bottom .25s ease}
-#stage.sub-low :is(.hint,.prompt){bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 164px)}
 /* the short movies (story/movies, ui/movie-ui.ts): the picture alone. HUD, buttons and hints are away; the voice, the
    sound button and the two offers (hold on, skip) stay */
 #stage.movie .hud,#stage.movie .touch,#stage.movie .hint,#stage.movie #ghost{opacity:0;pointer-events:none;visibility:hidden}
@@ -497,9 +503,18 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* one line for whoever skipped a movie, over the next goal */
 .goal .recap{margin:0 0 4px;font-size:12.5px;line-height:1.5;color:var(--mira)}
 .goal .recap:not([hidden]){display:block} /* also on short screens, where the goal's other small text is away */
+/* 「ミラのことば」 in the pause menu: newest first */
+.ch2-menu-words p{display:flex;align-items:baseline;gap:12px;margin:0;font-size:12px;color:var(--muted)}
+.ch2-menu-words p b{font-size:15px;color:var(--mira)}
+.ch2-menu-words ol{list-style:none;margin:0;padding:0 6px 0 0;max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;outline:none;scrollbar-width:thin}
+#stage:not(.touchui) .ch2-menu-words ol:focus-visible{box-shadow:inset 2px 0 0 #7EF3FF}
+.ch2-menu-words li{padding:7px 2px 7px 10px;border-top:1px solid rgba(255,255,255,.1);font:400 16px/1.5 var(--f-voice);color:var(--mira);line-break:strict}
+.ch2-menu-words li:first-child{border-top:0}
 /* 「思い出を見る」 in the pause menu */
-.ch2-mem-row{margin-left:auto;white-space:nowrap}
-@media (max-width:720px){.ch2-menu-head:has(.ch2-mem-row:not([hidden])) .ch2-menu-tag{display:none}.ch2-menu-head{gap:6px}.ch2-menu-head b{font-size:14px;white-space:nowrap}}
+.ch2-mem-row,.ch2-word-row{white-space:nowrap}
+.ch2-menu-head b{margin-right:auto}
+@media (max-width:1000px){.ch2-menu-head:has(button:not([hidden])) .ch2-menu-tag{display:none}.ch2-menu-head{gap:6px}.ch2-menu-head b{font-size:14px;white-space:nowrap}}
+@media (max-width:780px){.ch2-menu-head:not(:has(button[hidden])) b{display:none}.ch2-menu .ch2-menu-head .ch2-mbtn{padding-inline:6px;font-size:12px}.ch2-menu-close{padding-inline:12px}}
 .end-mem{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:13px;color:var(--muted)}
 .end-mem[hidden]{display:none}
 .ch2-memos{display:grid;gap:8px;justify-items:start;margin-bottom:12px}

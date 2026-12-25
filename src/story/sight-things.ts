@@ -1,0 +1,63 @@
+// What Bolt's sight frames in play, and its words (the system is ui/sight.ts). Only things he knows already: never a
+// part that has not been found, and nothing that tells an answer. Whoever adds something to see (the workbench, the
+// ship's port, a ball of sand, the first iron) puts one entry here.
+import { V } from '../core/three-helpers';
+import { S, sig } from '../game/state';
+import { inLaterChapter } from '../game/chapters';
+import { RABBIT } from '../world/layout';
+import { heightAt } from '../world/terrain';
+import { LAMP } from '../world/lamp';
+import { lampAt, lastHintAt } from '../puzzles/last-hint';
+import { p3State } from '../puzzles/p3-shadow';
+import { photo } from '../ui/cards';
+import { sightHooks, sightThings } from '../ui/sight';
+
+const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 8, 0) };
+
+export function initSight(): void {
+  sightThings.push(
+    {
+      // the very last hint: the way the work lamp points. Not a thing but a direction, and gone before the place itself
+      id: 'lamp-way',
+      name: () => 'ライトの先',
+      at: () => {
+        const p = lastHintAt();
+        return p && v.sign.set(p.x, heightAt(p.x, p.z) + (p === RABBIT ? 6 : 1.5), p.z);
+      },
+      r: 5,
+      near: 16,
+      far: 999,
+      stays: true,
+      through: true,
+    },
+    {
+      // 「ライトを見て」: which light she means
+      id: 'lamp',
+      name: () => '作業灯',
+      at: () => (lampAt() ? LAMP.head.position : null),
+      r: 0.45,
+      near: 3,
+      far: 70,
+    },
+    {
+      // with a part in his arms: where it goes (her windows, high enough to stand clear of the part)
+      id: 'ship',
+      name: () => 'ロケット',
+      at: () => (S.carry ? v.ship : null),
+      r: 2.6,
+      near: 22,
+      far: 999,
+    },
+    {
+      // puzzle 3 is about its shadow, and she calls it by its name
+      id: 'rabbit',
+      name: () => 'うさぎ岩',
+      at: () => (S.p === 3 && !S.found && !S.done && !inLaterChapter() ? v.rock.set(RABBIT.x, heightAt(RABBIT.x, RABBIT.z) + 5, RABBIT.z) : null),
+      r: 5.5,
+      near: 18,
+      far: 160,
+    },
+  );
+  // in chapter 1 pale blue is also the colour of 「あっている」: no circle while the photo, the signal or the shadow answers
+  sightHooks.busy = () => photo.pulse > 0 || photo.hold > 0 || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap;
+}

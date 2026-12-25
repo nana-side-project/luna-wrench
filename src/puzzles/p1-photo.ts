@@ -149,7 +149,7 @@ function onMatch(fromDig: boolean): void {
   pump.visible = true;
   pumpGlint.material.opacity = 1;
   renderGoal();
-  setTimeout(() => void miraLine('……ココ！', 150), 450);
+  setTimeout(() => void miraLine('……ココ！', 150, { now: true }), 450);
 }
 
 /** She says her name: the ship is seen saying it. */
@@ -192,7 +192,7 @@ export const p1: Puzzle = {
     photo.pulse = Math.max(photo.pulse, HINTS.p1.digNearPulse);
   },
   onDigFar(farDigs) {
-    if (!S.matched && farDigs % 3 === 2) void miraLine('……チガウ……');
+    if (!S.matched && farDigs % 3 === 2) void miraLine('……チガウ……', undefined, { now: true, brief: true });
   },
   reset() {
     resetPhotoState(0.4);

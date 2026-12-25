@@ -35,7 +35,7 @@ export async function igniteCine(): Promise<void> {
   const ca = a + rad(T.camAngle), r0 = heightAt(0, 0);
   OP.cineCam = { pos: V(Math.sin(ca) * T.camDist, r0 + 3.2, Math.cos(ca) * T.camDist), look: V(0, r0 + 2.6, 0) };
   await seenDelay(T.before);
-  await miraSay(['イグナイター、接続。', '……点火テスト、いくよ。'], 60);
+  await miraSay(['イグナイター、接続。', '……点火テスト、いくよ。'], 60, { beat: true });
   await seenDelay(0); // her lines may have run out behind another app: the countdown waits until it is seen
   cueMusic('fire'); // the low strings under the countdown; the motif opens with the flame and comes home with the hop
   for (const n of ['3', '2', '1']) {
@@ -66,7 +66,7 @@ export async function igniteCine(): Promise<void> {
   B.ground = false;
   B.air = 0;
   cue('joy');
-  await miraSay(['……動いた。', '動いたよ、ボルト！'], 60);
+  await miraSay(['……動いた。', '動いたよ、ボルト！'], 60, { beat: true });
   await seenDelay(T.after);
   OP.cineCam = null;
   S.phase = 'reward';

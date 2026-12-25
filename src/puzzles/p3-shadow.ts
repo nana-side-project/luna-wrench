@@ -153,7 +153,7 @@ function onShadowMatch(): void {
   coreGlint.material.opacity = 1;
   renderGoal();
   toast('影が、ミラの記憶と重なった！', 'good', 2600);
-  setTimeout(() => void miraSay(['……この影。あのときと同じ。', 'ナビコアは、長いほうの耳の影の、いちばん先よ。'], 70), HINTS.p3.matchLineDelay);
+  setTimeout(() => void miraSay(['……この影。あのときと同じ。', 'ナビコアは、長いほうの耳の影の、いちばん先よ。'], 70, { now: true }), HINTS.p3.matchLineDelay);
 }
 
 function update(rdt: number, now: number): void {

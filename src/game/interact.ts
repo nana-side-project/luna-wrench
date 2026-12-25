@@ -13,11 +13,14 @@ import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { rocketName } from './names';
-import { mline, miraLine } from '../ui/text';
+import { goOn, miraLine } from '../ui/text';
 import { curPart, curPuzzle, finishInstall } from './flow';
 import { G, OP, S, type Interaction } from './state';
 
 const NOTHING = ['何もなかった', '出てきたのは、ただの石ころ', 'さらさらの砂だけ', '何もない。掘った跡だけが残った'];
+
+/** What she says to something Bolt did just now. */
+const REACT = { now: true, brief: true } as const;
 
 export function findInteract(): Interaction | null {
   if (S.done) return null;
@@ -48,7 +51,7 @@ export function actUp(): void {
 export const talkHooks = { stage: (talk: () => void): boolean => (void talk, false) };
 
 function talkMira(): void {
-  if (mline.busy) return;
+  if (!goOn()) return;
   const talk = (): void => curPuzzle().talk();
   if (!talkHooks.stage(talk)) talk();
 }
@@ -75,13 +78,13 @@ function finishDig(): void {
     cueMusic('found');
     renderGoal();
     const [line, speed] = PZ.foundLine;
-    setTimeout(() => void miraLine(line, speed), 300);
+    setTimeout(() => void miraLine(line, speed, { now: true }), 300);
   } else if (d < P.near) {
     PZ.onDigNear?.();
     B.tilt = 0.8;
     cue('digNear', { at: 0.1 });
     toast('ここじゃない。でも、近い気がする', '', 2000);
-    void miraLine('……チカイ……');
+    void miraLine('……チカイ……', undefined, REACT);
   } else {
     B.tilt = 0.9;
     cue('digNothing', { at: 0.1 });

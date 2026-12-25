@@ -17,7 +17,7 @@ import type { Puzzle, SaveData } from '../game/puzzle';
 import { D } from '../ui/dom';
 import { setWords } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
-import { mline, miraLine, miraSay } from '../ui/text';
+import { mayAnswer, miraLine, miraSay } from '../ui/text';
 import { igniteCine } from '../story/test-fire';
 import { buildIgniter, glint, homePart, matchChime, partGlow } from './common';
 
@@ -79,7 +79,7 @@ function onWordsMatch(): void {
   matchChime();
   renderGoal();
   toast('ミラの言葉と、この場所が重なった！', 'good', 2600);
-  void miraSay(['……地球が、見えない。寒くて、きらきらして……ここよ、ボルト。', 'イグナイター、呼んでみる。……聞こえる？　カチ、カチって。'], 60);
+  void miraSay(['……地球が、見えない。寒くて、きらきらして……ここよ、ボルト。', 'イグナイター、呼んでみる。……聞こえる？　カチ、カチって。'], 60, { now: true });
 }
 
 function update(rdt: number, now: number): void {
@@ -117,16 +117,16 @@ function update(rdt: number, now: number): void {
     if (zi !== st.lastZone) {
       // if she is mid-sentence, she says it as soon as she can
       if (zi >= 0 && zi !== 4 && now - (st.zoneSaid[zi] || -1e9) > H.zoneRepeatMs) {
-        if (!mline.busy) {
+        if (mayAnswer()) {
           st.zoneSaid[zi] = now;
-          void miraLine(WRONG[Object.keys(st.zoneSaid).length % 2], 60);
+          void miraLine(WRONG[Object.keys(st.zoneSaid).length % 2], 60, { now: true });
           st.lastZone = zi;
         }
       } else st.lastZone = zi;
     }
-    if (hid && !cold && !mline.busy && now - st.warmSaid > H.warmRepeatMs) {
+    if (hid && !cold && mayAnswer() && now - st.warmSaid > H.warmRepeatMs) {
       st.warmSaid = now;
-      void miraLine('地球は見えない……でも、ここはあったかい。もっと寒いところ。', 60);
+      void miraLine('地球は見えない……でも、ここはあったかい。もっと寒いところ。', 60, { now: true });
     }
     if (S.hintLv < 1 && el > H.compare) {
       S.hintLv = 1;
