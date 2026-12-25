@@ -272,10 +272,14 @@ function draw(m: Mark): void {
 export const sightMarks = (): { id: string; text: string; a: number; x: number; y: number; r: number; box: Box | null }[] =>
   marks.filter((m) => m.t && m.a > 0.02).map((m) => ({ id: m.t!.id, text: m.box && m.word > 0 ? m.text : '', a: m.a, x: m.x, y: m.y, r: m.r, box: m.box }));
 /** Why a thing has no circle (for whoever adds one): is this a moment for circles at all, and what becomes of each. */
-export const sightState = (): { away: boolean; calm: number; things: { id: string; there: boolean; blocked: boolean; framed: boolean; shown: number }[] } => ({
+export const sightState = (): { away: boolean; calm: number; things: { id: string; there: boolean; blocked: boolean; framed: boolean; shown: number; r: number; bolt: number; panel: number }[] } => ({
   away: away(),
   calm: clock.calm,
-  things: [...tracks.values()].map((t) => ({ id: t.t.id, there: !!t.p, blocked: t.blocked, framed: framed(t), shown: t.shown })),
+  // r: the circle in px; bolt, panel: how far its middle is from him and from the nearest panel
+  things: [...tracks.values()].map((t) => {
+    const q = t.p && project(t.p), at = q ? { x: q.x, y: q.y, r: circleSize(t.t.r, q.z, view.pxm, view.h) } : { x: 0, y: 0, r: 0 };
+    return { id: t.t.id, there: !!t.p, blocked: t.blocked, framed: framed(t), shown: t.shown, r: at.r, bolt: toBolt(at.x, at.y), panel: Math.min(...boxes.map((b) => gapTo(at.x, at.y, b))) };
+  }),
 });
 /** He forgets what he has seen (a new game). */
 export function resetSight(): void {

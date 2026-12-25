@@ -75,6 +75,8 @@ describe('its word', () => {
     expect(wordSide(0, () => true, 100, 100, 20, 60, 18)).toBe(1);
     const wall: Box = { x0: 120, y0: 0, x1: 400, y1: 400 }, free = (b: Box, pad: number): boolean => !meet(b, wall, pad);
     expect(wordSide(0, free, 100, 100, 20, 60, 18)).toBe(2);
+    // a panel just above: beside the circle, but a little lower
+    expect(wordSide(0, (b) => b.y0 > 95, 100, 100, 20, 60, 18)).toBe(5);
     expect(wordSide(3, () => true, 100, 100, 20, 60, 18)).toBe(3);
     expect(wordSide(1, () => false, 100, 100, 20, 60, 18)).toBe(0);
   });

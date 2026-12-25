@@ -45,17 +45,17 @@ export function stepLook(l: Look, dt: number, sees: boolean, holds: boolean, roo
 /** px radius of a thing of r m at a distance of z m; pxm: px of one metre seen from one metre. */
 export const circleSize = (r: number, z: number, pxm: number, h: number): number => Math.max(h > SIGHT.bigH ? SIGHT.minR.pc : SIGHT.minR.phone, (r * pxm) / Math.max(0.5, z) + SIGHT.pad);
 
-/** The sides a word may stand on: right, left, above, below. */
-export type Side = 1 | 2 | 3 | 4;
-export function wordBox(side: Side, x: number, y: number, r: number, w: number, h: number): Box {
-  const g = 7, x0 = side === 1 ? x + r + g : side === 2 ? x - r - g - w : x - w / 2;
-  const y0 = side === 3 ? y - r - h - 3 : side === 4 ? y + r + 3 : y - Math.min(r * 0.55, 26) - h / 2;
+/** The sides a word may stand on: right, left, right and left a little lower (under a panel), above, below. */
+export type Side = 1 | 2 | 3 | 4 | 5 | 6;
+export function wordBox(s: Side, x: number, y: number, r: number, w: number, h: number): Box {
+  const g = 7, side = s === 5 ? 1 : s === 6 ? 2 : s, x0 = side === 1 ? x + r + g : side === 2 ? x - r - g - w : x - w / 2;
+  const y0 = side === 3 ? y - r - h - 3 : side === 4 ? y + r + 3 : y - Math.min(r * 0.55, 26) * (s > 4 ? -1 : 1) - h / 2;
   return { x0, y0, x1: x0 + w, y1: y0 + h };
 }
 /** The side for the word, the one it has if that is still free; 0 when there is room nowhere. */
 export function wordSide(now: Side | 0, free: (b: Box, pad: number) => boolean, x: number, y: number, r: number, w: number, h: number): Side | 0 {
   if (now && free(wordBox(now, x, y, r, w, h), 2)) return now;
-  return ([1, 2, 3, 4] as const).find((s) => free(wordBox(s, x, y, r, w, h), 8)) ?? 0;
+  return ([1, 2, 5, 6, 3, 4] as const).find((s) => free(wordBox(s, x, y, r, w, h), 8)) ?? 0;
 }
 
 /**

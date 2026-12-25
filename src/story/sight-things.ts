@@ -7,12 +7,13 @@ import { inLaterChapter } from '../game/chapters';
 import { RABBIT } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { LAMP } from '../world/lamp';
+import { rocket } from '../world/rocket';
 import { lampAt, lastHintAt } from '../puzzles/last-hint';
 import { p3State } from '../puzzles/p3-shadow';
 import { photo } from '../ui/cards';
 import { sightHooks, sightThings } from '../ui/sight';
 
-const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 8, 0) };
+const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0) };
 
 export function initSight(): void {
   sightThings.push(
@@ -40,11 +41,11 @@ export function initSight(): void {
       far: 70,
     },
     {
-      // with a part in his arms: where it goes (her windows, high enough to stand clear of the part)
+      // with a part in his arms: where it goes (her middle; she leans)
       id: 'ship',
       name: () => 'ロケット',
-      at: () => (S.carry ? v.ship : null),
-      r: 2.6,
+      at: () => (S.carry ? rocket.inner.localToWorld(v.ship.set(0, 7.25, 0)) : null),
+      r: 2,
       near: 22,
       far: 999,
     },
