@@ -49,6 +49,8 @@ export const addG = (p: GP, v: GP, s: number): GP => ({ x: p.x + v.x * s, z: p.z
 // puzzle 1: the rabbit rock, and the hollow its photo was taken from (26 m short of it, looking toward Earth)
 export const RABBIT = W(-62.2, 12.9);
 export const VIEW = addG(RABBIT, ED2, -26);
+/** Along the ground from the rabbit rock back down the line the photo was taken from. */
+export const PHOTO_DIR: GP = { x: -ED2.x, z: -ED2.z };
 
 export const CRATERS: Crater[] = [
   { ...W(28.3, 60.7), r: 7, dep: 2.4 },
