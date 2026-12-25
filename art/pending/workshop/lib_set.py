@@ -661,3 +661,15 @@ def jpeg444(png, res, quality, tmp):
     p = os.path.join(tmp, os.path.basename(png)[:-4] + '_444.jpg')
     assert b.write(p), b.geterror()
     return open(p, 'rb').read()
+
+
+def squeeze(jpg):
+    """The same picture, bit for bit, in fewer bytes (better Huffman tables and scans). Needs `pip install mozjpeg-lossless-optimization` for the python3
+    of the system; without it the file is only about 27 kB larger."""
+    import subprocess
+    run = subprocess.run(['python3', '-c', 'import sys, mozjpeg_lossless_optimization as m; sys.stdout.buffer.write(m.optimize(sys.stdin.buffer.read(), copy=m.COPY_MARKERS.NONE))'], input=jpg, capture_output=True)
+    if run.returncode or not run.stdout.startswith(b'\xff\xd8'):
+        print('SQUEEZE not available: the maps stay as they are', run.stderr.decode()[-200:], flush=True)
+        return jpg
+    print('SQUEEZE', len(jpg), '->', len(run.stdout), flush=True)
+    return run.stdout

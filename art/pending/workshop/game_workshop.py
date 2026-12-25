@@ -260,7 +260,7 @@ B.box((PW + 0.10, PW + 0.10, 0.10), POST @ T(0, 0, 0.05), BEAM, 0.015)
 for z in (2.78, 2.86):
     B.lathe([(PW * 0.72, -0.02), (PW * 0.73, 0.0), (PW * 0.72, 0.02)], POST @ T(0, 0, z) @ R('Z', 45), GUN, 4)
 # read on a phone: large letters, a thick brush
-NAMES = [('ソウ', 0.78), ('モモ', 0.93), ('リク', 1.07), ('ハナ', 1.20), ('タキ', 1.33), ('ユイ', 1.465)]     # the six children born here
+NAMES = [('ソウ', 0.78), ('モモ', 0.93), ('リク', 1.07), ('ハナ', 1.20), ('タキ', 1.33), ('ユイ', 1.465)]     # the six children who grew up here
 
 
 def mark(b, z, text, seed, size=0.058, FM=FACE, line=True):
@@ -275,6 +275,16 @@ def mark(b, z, text, seed, size=0.058, FM=FACE, line=True):
 
 for i, (n, z) in enumerate(NAMES):
     mark(B, z, n, 20 + i, 0.054 if n == 'ユイ' else 0.058)
+
+# They are children of six houses: the post stood in the village's day room. Before each name stands the name of the house (as on the batteries, FAM),
+# and every family wrote with its own hand and ink. The room's sign hangs on the post to this day. All this is made after the atlas is packed, by
+# late_writing(): it takes texels that late_paint() paints into an empty corner of the finished maps, so it needs no new bake. The plain names
+# above stay in the packing and are dropped afterwards; what the bake painted under them is wiped off there.
+HOMES = {   # first name: (house, ink, seed, thickness, height of the letters, slope in degrees)
+    'タキ': ('ミナセ', 'blue', 61, 0.022, 1.00, 0.0), 'ハナ': ('トオノ', 'brown', 72, 0.016, 1.10, 2.0), 'リク': ('カザマ', 'black', 83, 0.026, 0.98, -1.5),
+    'モモ': ('ツムギ', 'red', 94, 0.018, 0.92, 1.0), 'ソウ': ('ヒナタ', 'green', 105, 0.024, 1.04, -2.0), 'アカリ': ('モリベ', 'black', 116, 0.018, 1.00, 0.0)}
+SIGN_W, SIGN_H = 0.190, 0.152                    # こども / べや. Left of the post under the magnet: the only free place that all the shots of the post see
+SIGN_AT = FACE @ T(-0.148, -0.0145, 1.652) @ R('Y', -2.0)
 
 # ------------------------------------------------------------------ the bench
 BX0, BX1, BY, BZ = 2.05, 3.15, 1.38, 0.62
@@ -1464,6 +1474,174 @@ elif 'geo' not in A:
 
 drop_faces(static, {p.index for p in static.data.polygons if p.center.x > 100})      # the samples have done their work
 
+# ------------------------------------------------------------------ the sign of the day room, the names of the houses
+LATE_X, LATE_Y = 5, 800                           # an empty corner of the 2048 atlas (pixels from the left and from the top)
+SIGN_PX = (192, 160)
+INKS = {'blue': (0.12, 0.15, 0.27), 'brown': (0.29, 0.17, 0.10), 'red': (0.35, 0.12, 0.09), 'green': (0.12, 0.22, 0.17), 'black': None, 'wood': (0.40, 0.31, 0.23)}     # as stored (sRGB); None: the common ink
+patch_px = lambda k: (LATE_X + 10 + 20 * list(INKS).index(k), LATE_Y + SIGN_PX[1] + 16)      # the middle of a 16 pixel patch
+
+
+def late_writing():
+    """-> (objects for Workshop_Static, objects for Mark_Baby): thin letters and the sign, with their texels."""
+    out, inv = {}, POST.inverted()
+
+    def texel(o, k):
+        u = q_ if INKS[k] is None else ((patch_px(k)[0]) / 2048, 1 - patch_px(k)[1] / 2048)
+        uv = o.data.uv_layers['UVMap'].data
+        for i in range(len(uv)):
+            uv[i].uv = u
+        return o
+
+    gone = set()                                   # the plain names; their lines take the ink of the house
+    uv = static.data.uv_layers['UVMap'].data
+    for p in static.data.polygons:
+        c = inv @ p.center
+        if int(static.data.attributes['A'].data[p.index].vector[0]) != INK or abs(c.y + PW / 2) > 0.004 or abs(c.x) > 0.12:
+            continue
+        for n, z in NAMES:
+            if n in HOMES and abs(c.z - z) < 0.006 and INKS[HOMES[n][1]]:
+                x, y = patch_px(HOMES[n][1])
+                for i in p.loop_indices:
+                    uv[i].uv = (x / 2048, 1 - y / 2048)
+            elif n in HOMES and 0.006 < c.z - z < 0.09:
+                gone.add(p.index)
+    assert len(gone) > 100, len(gone)
+    drop_faces(static, gone)
+    for n, z in NAMES:
+        if n in HOMES:
+            h, k, seed, bold, tall, tilt = HOMES[n]
+            b = Set('Late_' + n, seed)
+            M = lambda x, dz: FACE @ T(x, -0.0012, z + 0.010 + dz) @ R('Y', tilt)
+            b.write(h, M(-0.0530, 0.022) @ Matrix.Diagonal((1, 1, 1.50 * tall, 1)), 0.05, INK, seed=seed, bold=min(bold * 0.75, 0.012 if 'ザ' in h else 1), width=0.077)       # not past the chamfer: there they vanish against the wall
+            b.write(n, M(0.0495, 0.032) @ Matrix.Diagonal((1, 1, 1.04 * tall, 1)), 0.058, INK, seed=20 + [m[0] for m in NAMES].index(n), bold=max(bold, 0.020), width=0.105)
+            out[n] = texel(b.obj(), k)
+    h, k, seed, bold, tall, tilt = HOMES['アカリ']  # three letters and three do not fit on one line: this house wrote its name above
+    b = Set('Late_baby', seed)
+    b.write(h, T(-0.028, -0.0012, 0.545 + 0.095) @ Matrix.Diagonal((1, 1, 1.12, 1)), 0.05, INK, seed=seed, bold=bold, width=0.108)
+    baby = texel(b.obj(), k)
+
+    w, h = SIGN_W / 2, SIGN_H / 2                  # an old board, one corner broken off
+    P = [(-w + 0.027, -h), (w - 0.002, -h + 0.001), (w, h - 0.002), (-w + 0.002, h), (-w, -h + 0.030), (-w + 0.009, -h + 0.024), (-w + 0.013, -h + 0.012), (-w + 0.023, -h + 0.008)]
+    b = Set('Late_board', 5)
+    b.poly(P, SIGN_AT, PLANK)
+    face = b.obj()
+    uv = face.data.uv_layers['UVMap'].data
+    for l in face.data.loops:
+        v = SIGN_AT.inverted() @ face.data.vertices[l.vertex_index].co
+        uv[l.index].uv = ((LATE_X + (v.x / SIGN_W + 0.5) * SIGN_PX[0]) / 2048, 1 - (LATE_Y + (0.5 - v.z / SIGN_H) * SIGN_PX[1]) / 2048)
+    b = Set('Late_edge', 6)
+    n = len(P)
+    b._add([(x, y, z) for y in (0, 0.012) for x, z in P], [([i, i + n, (i + 1) % n + n, (i + 1) % n], [(0, 0)] * 4, i, PLANK, 0.5, (1, 1, 0)) for i in range(n)], SIGN_AT)
+    return [*out.values(), face, texel(b.obj(), 'wood')], [baby]
+
+
+KANA = {   # the strokes of the sign's letters; x to the right, y down, 0..1
+    'こ': [[(0.18, 0.20), (0.50, 0.15), (0.82, 0.21)], [(0.15, 0.62), (0.20, 0.80), (0.50, 0.87), (0.88, 0.80)]],
+    'ど': [[(0.28, 0.10), (0.34, 0.28), (0.42, 0.46)], [(0.78, 0.34), (0.42, 0.48), (0.18, 0.66), (0.20, 0.84), (0.48, 0.91), (0.82, 0.86)], [(0.72, 0.02), (0.80, 0.15)], [(0.92, -0.04), (1.00, 0.09)]],
+    'も': [[(0.48, 0.03), (0.41, 0.38), (0.38, 0.72), (0.52, 0.93), (0.76, 0.90), (0.88, 0.74), (0.84, 0.58)], [(0.14, 0.29), (0.42, 0.31), (0.72, 0.26)], [(0.12, 0.55), (0.40, 0.57), (0.68, 0.52)]],
+    'べ': [[(0.02, 0.66), (0.18, 0.48), (0.32, 0.33), (0.46, 0.40), (0.70, 0.62), (0.96, 0.82)], [(0.62, 0.18), (0.71, 0.32)], [(0.82, 0.10), (0.91, 0.24)]],
+    'や': [[(0.06, 0.48), (0.38, 0.34), (0.70, 0.24), (0.92, 0.34), (0.86, 0.52), (0.62, 0.57)], [(0.50, 0.00), (0.61, 0.13)], [(0.22, 0.14), (0.35, 0.50), (0.52, 0.96)]]}
+
+
+def late_paint(color, orm):
+    """The texels of late_writing(): paints the sign and the inks, and wipes the plain names off the post. Returns the paths of the new maps."""
+    W, H = SIGN_PX
+    S = 3                                          # drawn three times as large
+    r = np.random.default_rng(7)
+
+    def noise(cx, cy, w=W * S, h=H * S):           # smooth noise 0..1 with cells of cx by cy pixels (of the map)
+        g = r.random((int(h / S / cy) + 3, int(w / S / cx) + 3))
+        x, y = np.arange(w) / S / cx, np.arange(h) / S / cy
+        i, j = x.astype(int), y.astype(int)
+        fx, fy = (lambda t: t * t * (3 - 2 * t))(x - i), (lambda t: t * t * (3 - 2 * t))(y - j)[:, None]
+        g0, g1 = g[j][:, i] * (1 - fx) + g[j][:, i + 1] * fx, g[j + 1][:, i] * (1 - fx) + g[j + 1][:, i + 1] * fx
+        return g0 * (1 - fy) + g1 * fy
+
+    ss_ = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)
+    Y, X = np.mgrid[0:H * S, 0:W * S] / S + 0.5 / S
+    grain = 0.6 * noise(26, 1.6) + 0.4 * noise(60, 4)
+    img = np.array(INKS['wood'])[None, None] * (0.72 + 0.56 * grain)[..., None]
+    lay = lambda c, a: img * (1 - a[..., None]) + np.array(c)[None, None] * a[..., None]
+    edge = np.minimum(np.minimum(X, W - X), np.minimum(Y, H - Y))
+    broken = np.hypot(X, H - Y) / 40               # about 1 at the broken corner
+    worn = 0.45 * noise(9, 5) + 0.35 * noise(4, 2) + 0.20 * grain - 0.30 * (1 - ss_(0, 9, edge)) - 0.35 * (1 - ss_(0.7, 1.25, broken))
+    coat = ss_(0.235, 0.275, worn)
+    img = lay((0.80, 0.745, 0.615), coat * (0.90 + 0.10 * noise(20, 14)))
+    img *= (0.93 + 0.10 * noise(34, 26))[..., None]
+    band = ss_(3.6, 4.4, edge) * (1 - ss_(8.0, 8.8, edge)) * ss_(0.36, 0.46, worn)
+    img = lay((0.36, 0.55, 0.60), 0.85 * band)      # a border that was sky blue
+    thin = 0.55 * noise(5, 3.5) + 0.45 * noise(2.2, 1.8)      # where the brush colour has come off
+    rub = 0.94 * ss_(0.20, 0.32, thin) * ss_(0.20, 0.27, worn)
+    red, blue, green = (0.64, 0.22, 0.14), (0.17, 0.31, 0.45), (0.18, 0.36, 0.22)
+    for i, c in enumerate((red, blue, green, blue, red)):      # painted with a round brush, a colour for each letter
+        d = np.full(X.shape, 9e9)
+        for line in KANA['こどもべや'[i]]:
+            q = np.array(line, float) * (48, 55) + (17 + 54 * (i % 3), 18 + 67 * (i // 3))
+            q = np.stack([np.interp(np.linspace(0, len(q) - 1, 40), range(len(q)), q[:, k]) for k in (0, 1)], 1)
+            for _ in range(12):                    # rounds the bends
+                q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
+            w_ = 3.9 + 0.5 * np.sin(np.arange(40) / 7 + i)
+            for (x, y), k in zip(q, w_):
+                d = np.minimum(d, np.hypot(X - x, Y - y) - k)
+        img = lay(c, (1 - ss_(-0.3, 0.5, d + 0.9 * (thin - 0.5))) * rub)
+    dx, dy = X - 150, Y - 113                      # and a flower, to fill the line
+    rr, an = np.hypot(dx, dy), np.arctan2(dy, dx)
+    img = lay((0.80, 0.42, 0.10), (rr < 15 + 5.5 * np.cos(5 * an + 1.6)) * rub)
+    img = lay((0.80, 0.745, 0.615), (rr < 6.6) * rub)
+    for y in (15, H - 15):                         # two nails, and rust under them
+        x = W - 14
+        img = lay((0.36, 0.19, 0.10), 0.55 * (np.abs(X - x) < 2.6) * (Y > y) * (1 - ss_(3, 20, Y - y)))
+        d = np.hypot(X - x, Y - y)
+        img = lay((0.20, 0.17, 0.15), 1 - ss_(4.6, 5.6, d))
+        img = lay((0.46, 0.42, 0.38), 1 - ss_(0.8, 2.4, np.hypot(X - x + 1.4, Y - y + 1.6)))
+    img *= (0.80 + 0.20 * ss_(0, 5, edge))[..., None]
+    img = np.clip(img.reshape(H, S, W, S, 3).mean((1, 3)), 0, 1)
+
+    me = static.data                               # where the marked face of the post lies in the atlas
+    uv, inv = me.uv_layers['UVMap'].data, POST.inverted()
+    p = max((p for p in me.polygons if int(me.attributes['A'].data[p.index].vector[0]) == POSTW and abs((inv @ p.center).y + PW / 2) < 0.002), key=lambda p: p.area)
+    C = np.array([[*(lambda v: (v.x, v.z, 1))(inv @ me.vertices[me.loops[i].vertex_index].co), *uv[i].uv] for i in p.loop_indices])
+    to_uv = np.linalg.lstsq(C[:, :3], C[:, 3:], rcond=None)[0]
+    assert abs(to_uv[0, 1]) < 1e-3 and abs(to_uv[1, 0]) < 1e-3, 'the post lies across in the atlas'
+    paths = []
+    for path, name in ((color, 'color_late.png'), (orm, 'orm_late.png')):
+        im = bpy.data.images.load(path, check_existing=False)
+        if path == orm:
+            im.colorspace_settings.name = 'Non-Color'
+        w, h = im.size
+        assert (w, h) == (2048, 2048), 'the places above are given for an atlas of 2048 pixels'
+        px = np.empty(w * h * 4, np.float32)
+        im.pixels.foreach_get(px)
+        px = px.reshape(h, w, 4)[::-1].copy()      # rows from the top
+        x0, y0 = LATE_X, LATE_Y
+        assert px[y0 - 4:y0 + H + 28, x0 - 4:x0 + W + 4, :3].max() == 0, 'the corner of the atlas is not empty any more: choose another'
+        if path == color:
+            px[y0:y0 + H, x0:x0 + W, :3] = img
+        else:
+            px[y0:y0 + H + 26, x0:x0 + W, :3] = (1, 0.80, 0)
+        for pad in range(3):                       # the border repeats outwards
+            px[y0 - 1 - pad, x0:x0 + W], px[y0 + H + pad, x0:x0 + W] = px[y0, x0:x0 + W], px[y0 + H - 1, x0:x0 + W]
+            px[y0 - 3:y0 + H + 3, x0 - 1 - pad], px[y0 - 3:y0 + H + 3, x0 + W + pad] = px[y0 - 3:y0 + H + 3, x0], px[y0 - 3:y0 + H + 3, x0 + W - 1]
+        if path == color:
+            for k, c in INKS.items():
+                if c:
+                    x, y = patch_px(k)
+                    px[y - 8:y + 8, x - 8:x + 8, :3] = c
+        for n, z in NAMES:                         # the grain of the post runs upwards: carry it across the old letters
+            if n in HOMES:
+                (u0, v0), (u1, v1) = np.array([-0.064, z + 0.074, 1]) @ to_uv, np.array([0.080, z + 0.0075, 1]) @ to_uv
+                a, b, c, d = int(u0 * w), int(u1 * w) + 1, int((1 - v0) * h), int((1 - v1) * h)
+                a, b, c, d = min(a, b), max(a, b), min(c, d), max(c, d)
+                px[c:d, a:b, :3] = px[c - 3:c, a:b, :3].mean(0)[None] * (1 + 0.05 * (np.random.default_rng(c).random((d - c, 1, 1)) - 0.5))
+        im.pixels.foreach_set(px[::-1].ravel())
+        im.filepath_raw, im.file_format = os.path.join(TMP, name), 'PNG'
+        im.save()
+        paths.append(im.filepath_raw)
+    return paths
+
+
+late_static, late_baby = late_writing()
+
 # ------------------------------------------------------------------ the finished set
 G = SetGlb()
 MAT = {}
@@ -1471,19 +1649,20 @@ if maps:
     TUBES = [people[n] for n in ('Yui_Sleeve_13', 'Yui_Sleeve_15', 'Old_Sleeve', 'Yui_Coat')]
     maps['normal'] = soften_normals(maps['normal'], os.path.join(TMP, 'normal_soft.png'), TUBES)
     maps['color'] = plain_cloth(maps['color'], os.path.join(TMP, 'color_plain.png'), TUBES)
+    maps['color'], maps['orm'] = late_paint(maps['color'], maps['orm'])
     q = int(A.get('q', 56))
-    tex = {k: G.texture((jpeg444 if k == 'color' else LH.jpeg)(maps[k], r, qq, TMP), 'workshop_' + k, True) for k, r, qq in (('color', RES, q), ('orm', RES // 2, 46), ('normal', RES // 2, 64))}
+    tex = {k: G.texture(squeeze((jpeg444 if k == 'color' else LH.jpeg)(maps[k], r, qq, TMP)), 'workshop_' + k, True) for k, r, qq in (('color', RES, q), ('orm', RES // 2, 46), ('normal', RES // 2, 64))}
     MAT['Workshop'] = G.material('Workshop', pbrMetallicRoughness={'baseColorTexture': {'index': tex['color']}, 'metallicRoughnessTexture': {'index': tex['orm']}, 'metallicFactor': 1, 'roughnessFactor': 1},
                                  occlusionTexture={'index': tex['orm']}, normalTexture={'index': tex['normal']})
 else:
     MAT['Workshop'] = G.material('Workshop', pbrMetallicRoughness={'baseColorFactor': [0.5, 0.45, 0.4, 1], 'metallicFactor': 0, 'roughnessFactor': 0.8})
 MAT['Glass'] = G.material('Glass', alphaMode='BLEND', pbrMetallicRoughness={'baseColorFactor': [0.75, 0.86, 0.9, 0.05], 'metallicFactor': 0, 'roughnessFactor': 0.10})
 root = G.node('Workshop')
-G.put('Workshop_Static', [static] + ([copies] if copies else []), MAT['Workshop'], root)
+G.put('Workshop_Static', [static] + ([copies] if copies else []) + late_static, MAT['Workshop'], root)
 nodes = {}
 for n, (b, M, par) in moving.items():
     nodes[n] = G.frame(n, M, nodes[par] if par else root)
-    G.put(n + '_Mesh', [obs[n]], MAT['Workshop'], nodes[n])
+    G.put(n + '_Mesh', [obs[n]] + (late_baby if n == 'Mark_Baby' else []), MAT['Workshop'], nodes[n])
 for n, (M, par) in ANCHOR.items():
     nodes[n] = G.frame(n, M, nodes[par])
 for n, (b, M, par, col, k) in glow.items():
