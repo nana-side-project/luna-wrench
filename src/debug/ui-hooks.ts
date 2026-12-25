@@ -16,7 +16,7 @@ import { leftCards, layoutLeftCards } from '../ui/checklist';
 import { widgetOwner } from '../ui/widget';
 import { action, setAction, setJumpLabel, type ActionLabel } from '../ui/hud';
 import { canSkip, isSeen, runSequence, skipSequence, seqState } from '../story/sequencer';
-import { mline, miraLine, type LineOpts } from '../ui/text';
+import { mline, miraLine, miraSay, type LineOpts } from '../ui/text';
 import { fastText } from '../story/timing';
 import { speech } from '../story/speech';
 import { dimWorld, facing, lightWindows, miraWindows, swellWindows } from '../world/mira-lights';
@@ -130,6 +130,7 @@ addHooks({
     return { pos: pos.toArray(), look: look.toArray(), three: facing(pos, 3) };
   },
   /** Say a line now, as the game would (tests, pictures). */
+  sayAll: (lines: string[]): void => void miraSay(lines, 60),
   sayNow: (text: string, speed?: number, o?: LineOpts): void => void miraLine(text, speed, o),
   /** 「ヒントの早さ」 (appendix C): set it ('soon' | 'normal' | 'off') and/or read it. */
   hintSpeed: (s?: HintSpeed): HintSpeed => {

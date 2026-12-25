@@ -311,6 +311,8 @@ try {
     await digUp();
     await teleport(0, 4.6);
     await until(() => document.querySelector('#promptT').textContent.includes('取り付ける'), null, 'install prompt');
+    // lines still waiting when a quick player installs: they must not play over the countdown
+    await page.evaluate(() => window.__lw.sayAll(['古い言葉、一。', '古い言葉、二。', '古い言葉、三。']));
     let sawCine = false, sawFire = false;
     await page.keyboard.down('e');
     try {
@@ -318,6 +320,7 @@ try {
     } finally {
       await page.keyboard.up('e');
     }
+    const before = await page.evaluate(() => window.__subLog.length);
     // watch the cutscene until the reward screen comes up
     const deadline = Date.now() + SLOW;
     while (Date.now() < deadline) {
@@ -329,6 +332,9 @@ try {
     }
     log(`  test fire: cutscene ${sawCine ? 'seen' : 'NOT seen'}, flame ${sawFire ? 'seen' : 'not caught (reduced motion makes it 60 ms)'}`);
     if (!sawCine) throw new Error('test-fire cutscene did not run');
+    const fireLog = await page.evaluate((n) => window.__subLog.slice(n), before);
+    if (fireLog.some((t) => t.includes('古い言葉'))) throw new Error('an old line played in the test fire: ' + fireLog.join(' / '));
+    if (!fireLog.some((t) => t.includes('3'))) throw new Error('the countdown was not seen: ' + fireLog.join(' / '));
     await rewardContinue('エンジンに火が入った');
   });
 

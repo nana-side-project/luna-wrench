@@ -24,6 +24,8 @@ import { clearSub, say } from '../ui/text';
 import { lightWindows, resetWindows } from '../world/mira-lights';
 import { endShot, firstWord, shipView } from './first-word';
 import { speechReset } from './speech';
+import { earthSight, sitUpSight, tiltSight, wakeSight } from './bolt-sight';
+import { robotView } from '../ui/robot-view';
 import { OPSKIP, opCtl, opWait, step, until } from './timing';
 
 /** Bolt makes a wrench strike, facing the rocket. */
@@ -85,6 +87,7 @@ export async function runOpening(): Promise<void> {
     OP.press = false;
     await step(until(() => OP.press));
     hideCue();
+    wakeSight(); // drawn over the lids below, which open unseen behind it
     D.canvas.classList.add('blur');
     D.lids.classList.add('peek');
     cue('eyesOpen');
@@ -98,6 +101,7 @@ export async function runOpening(): Promise<void> {
     // sit up: still in Bolt's eyes, the gaze comes down from the stars to the horizon
     B.lieTarget = 0;
     cue('getUp');
+    sitUpSight();
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * 6.28, v = 0.3 + Math.random() * 1.2;
       emit(dust, B.pos.x + Math.cos(a) * 0.5, B.pos.y + 0.3, B.pos.z + Math.sin(a) * 0.5, Math.cos(a) * v, 0.4 + Math.random() * 1.2, Math.sin(a) * v, 2 + Math.random() * 1.5, 0.78, 0.74, 0.68);
@@ -107,9 +111,11 @@ export async function runOpening(): Promise<void> {
     // the rocket's beacon, far off: Bolt tilts his head
     B.tilt = 1.2;
     cue('huh');
+    tiltSight();
     await step(opWait(O.tilt));
     // leave his eyes: the view rises out of his head and pulls back until we see him
     pullOut(O.pullOut);
+    robotView.leave(O.pullOut);
     await step(opWait(O.afterPull));
     OP.lock = false;
     OP.canMove = true;
@@ -172,6 +178,7 @@ export async function runOpening(): Promise<void> {
     OP.tween = { from: { yaw: cam.yaw, fpPitch: 0 }, to: { yaw: rad(345), fpPitch: O.earthPitch }, t0: performance.now(), dur: RM ? 400 : O.earthTurn };
     B.face = earthFace;
     cueMusic('earth');
+    earthSight();
     await step(opWait(O.afterTurn));
     cueMusic('title');
     D.title.classList.add('show');
@@ -224,6 +231,7 @@ export function finishOpening(skipped: boolean): void {
   D.stage.classList.remove('op');
   D.skip.hidden = true;
   D.cold.hidden = true;
+  robotView.off();
   D.lids.classList.remove('peek');
   D.lids.classList.add('open');
   D.canvas.classList.remove('blur', 'dip');

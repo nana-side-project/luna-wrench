@@ -230,8 +230,12 @@ try {
         if (t) window.__subLog.push(t);
       }).observe(document.querySelector('#sub'), { childList: true, characterData: true, subtree: true });
     });
-    // two presses at once (two key presses from here can lie more than 1.5 s apart on a busy machine): the second is ignored
-    await page.evaluate(() => ['keydown', 'keyup', 'keydown', 'keyup'].forEach((t) => window.dispatchEvent(new KeyboardEvent(t, { key: 'h', code: 'KeyH', bubbles: true }))));
+    // both presses in one page tick: on a slow machine two real presses can land more than 1.5 s apart
+    await page.evaluate(() => {
+      for (let i = 0; i < 2; i++) {
+        for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { key: 'h', code: 'KeyH', bubbles: true }));
+      }
+    }); // the second is within 1.5 s: ignored
     await until(() => window.__lw.hints().step >= 1, null, 'step 1 after H');
     check((await page.evaluate(() => window.__lw.hints().step)) === 1, 'a second ask within 1.5 s is ignored');
     await until(() => window.__subLog.some((t) => t.includes('A: step one')), null, 'step 1 said by Mira', 60000);

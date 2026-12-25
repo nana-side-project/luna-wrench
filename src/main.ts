@@ -35,6 +35,7 @@ import { recordTrail } from './game/trail';
 import { IN, touch } from './input/controls';
 import { goLandscape, initInput, menuAllowed, releaseHeld, renderMute } from './input/input';
 import { D } from './ui/dom';
+import { drawRobotView } from './ui/robot-view';
 import { drawGhost, drawPhotoCard, drawSig, initCards, photo, refreshNoise } from './ui/cards';
 import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, updateCompass, updateHud } from './ui/hud';
 import { initOverlays } from './ui/overlays';
@@ -236,6 +237,7 @@ if (!renderer) {
     updateHud();
     updateCompass();
     drawSig();
+    drawRobotView();
     cardT -= rdt;
     if (cardT <= 0) {
       cardT = 0.07;

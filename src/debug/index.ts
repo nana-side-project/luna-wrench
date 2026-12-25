@@ -4,4 +4,5 @@ export {};
 import './ui-hooks'; // WP-B1: hintSpeed, devChapter, menu, ask, hints, saveDoc
 import './world-hooks'; // WP-A1: tpLocal, map, local, temp, light, los, bake
 import './movie-hooks'; // the short movies: movie, recall, pack
+import './robot-view-hooks';
 import './gfx-hooks'; // gfx: triangles, draw calls, textures and the quality settings in use

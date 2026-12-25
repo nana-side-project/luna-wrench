@@ -925,7 +925,7 @@ def write(g, body, leds, tip, mat):
     w1 = np.round(a['w1'] * 255) / 255
     a['joints'] = np.stack([a['j0'], np.where(w1 > 0, a['j1'], 0), z, z], 1)
     a['weights'] = np.stack([1 - w1, w1, z, z], 1)
-    # largest parts first: the shadow pass draws only the first `castTris` triangles
+    # largest parts first; art/shadow-order.mjs then sorts them by outline for the shadow pass
     tri = a['idx'].reshape(-1, 3)
     size = a['size'][tri[:, 0]]
     tri = tri[np.argsort(-np.round(size, 4), kind='stable')]

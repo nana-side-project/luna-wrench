@@ -133,6 +133,51 @@ describe('gait', () => {
     expect(A.joints.FootL.p.x - A.joints.FootR.p.x).toBeGreaterThan(0.3);
     expect(A.joints.Head.p.y).toBeGreaterThan(1.2);
   });
+
+  for (const fps of [60, 30])
+    it(`stands on uneven ground without a tremble in either boot, ${fps} fps`, () => {
+      let worst = 0;
+      for (let place = 0; place < 40; place++) {
+        const A = new BoltAnim(hills), i = start(hills), dir = place * 0.7;
+        Object.assign(i, { x: place * 1.3, z: place * 0.9, y: hills(place * 1.3, place * 0.9), face: dir, dt: 1 / fps, t: place * 3, carry: place % 3 === 0 });
+        if (place % 2) for (let n = 0; n < fps; n++) (drive(i, hills, 2 + (place % 5), dir), A.update(i));
+        for (let n = 0; n < 1.5 * fps; n++) (drive(i, hills, 0, i.face), A.update(i));
+        const was = [new Vector3(), new Vector3()];
+        for (let n = 0; n < 10 * fps; n++) {
+          drive(i, hills, 0, i.face); // his breathing and swaying go on
+          A.update(i);
+          for (const k of [0, 1] as const) {
+            const heel = sole(A, i, k, -0.17), toe = sole(A, i, k, 0.24);
+            if (n > 0) worst = Math.max(worst, Math.abs(heel.y - toe.y - was[k].x), Math.abs(heel.y - was[k].y));
+            was[k].set(heel.y - toe.y, heel.y, 0);
+          }
+        }
+      }
+      expect(worst).toBeLessThan(0.001); // 1 mm from one frame to the next
+    });
+
+  for (const speed of [0.5, 0.9, 1.5, 2.5])
+    it(`rolls each boot without a tremble in a slow walk over uneven ground: ${speed} m/s`, () => {
+      let worst = 0;
+      for (let place = 0; place < 30; place++) {
+        const A = new BoltAnim(hills), i = start(hills), dir = place * 0.7, turns = [0, 0], was = [NaN, NaN], way = [0, 0];
+        Object.assign(i, { x: place * 1.3, z: place * 0.9, y: hills(place * 1.3, place * 0.9), face: dir });
+        for (let n = 0; n < 5 * 60; n++) {
+          drive(i, hills, speed, dir);
+          A.update(i);
+          for (const k of [0, 1] as const) {
+            const f = A.feet[k], d = f.pitch - was[k]!;
+            was[k] = f.down ? f.pitch : NaN;
+            if (!f.down) turns[k] = way[k] = 0;
+            else if (Math.abs(d) > 0.003) {
+              if (d * way[k]! < 0) worst = Math.max(worst, ++turns[k]!);
+              way[k] = d;
+            }
+          }
+        }
+      }
+      expect(worst).toBeLessThan(6); // heel, sole, toes: a few turns while a boot is down; a tremble has a dozen
+    });
 });
 
 describe('poses', () => {

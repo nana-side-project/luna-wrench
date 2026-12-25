@@ -115,6 +115,14 @@ describe('a performance', () => {
     expect(a[3].at).not.toBe(b[3].at);
     expect(perform(PHRASES[0].score, mulberry32(1))).toEqual(a);
   });
+  it('lets the old harmony overlap the new one, but not for long', () => {
+    for (const p of PHRASES.filter((q) => q.score.lifts.length)) {
+      const lift = p.score.lifts[0], old = perform(p.score, () => 0.5, 1).filter((n) => n.at < lift - 0.05);
+      const last = Math.max(...old.map((n) => n.end));
+      expect(last, p.id).toBeGreaterThan(lift + 0.5);
+      expect(last, p.id).toBeLessThan(lift + 0.9);
+    }
+  });
   it("brings the test fire home together with Bolt's hop, every time", () => {
     // music.ts starts it 0.45 s after the countdown; the high note of cue('joy') comes 0.13 s into the cue
     const hop = (3 * TEST_FIRE.count + TEST_FIRE.burn + TEST_FIRE.sputter) / 1000 + 0.13;

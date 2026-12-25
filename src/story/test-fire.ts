@@ -14,13 +14,14 @@ import { cam } from '../camera/state';
 import { OP, S } from '../game/state';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
-import { clearSub, miraSay, showSub } from '../ui/text';
+import { clearSub, dropLines, miraSay, showSub } from '../ui/text';
 import { seenDelay } from './timing';
 
 export async function igniteCine(): Promise<void> {
   S.phase = 'cine';
   hideHint();
   D.prompt.hidden = true;
+  dropLines(); // a quick player may still have the puzzle's lines waiting: they would play over the countdown
   // step back to watch: ten metres out, facing the rocket
   const a = Math.atan2(B.pos.x, B.pos.z), bx = Math.sin(a) * T.standOff, bz = Math.cos(a) * T.standOff;
   B.pos.set(bx, heightAt(bx, bz), bz);

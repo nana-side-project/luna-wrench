@@ -1,4 +1,4 @@
-// The mixer: where every sound goes. Music, cues and Mira's voice each have an input; one long dark room (reverbIn) is
+// The mixer: where every sound goes. Music, cues and Mira's voice each have an input; one dark room (reverbIn) is
 // shared, so the piano and the cues stand in the same place. Nothing here makes sound by itself: with no input the
 // output is digital silence. sfx.ts owns the AudioContext and the mute choice; the sliders are in volume.ts.
 //
@@ -15,7 +15,12 @@ import { gainOf, onVolume } from './volume';
 const LIMIT_DB = -9, KNEE = 0.36, TOP = 0.5;
 /** Music level while Mira speaks (-5 dB). */
 const DUCK = 0.56;
-const ROOM_SECONDS = 3.4, ROOM_PARTS = 4;
+/**
+ * The room: seconds until it has fallen by 60 dB, the clean moment before it answers, and how much of its low middle (under
+ * about 450 Hz, where notes pile up into a haze) is taken out. Its impulse ends just after the fall.
+ */
+const DECAY = 2.7, PRE_DELAY = 0.018, HAZE = 0.3;
+const ROOM_SECONDS = 2.8, ROOM_PARTS = 4;
 
 interface Mixer {
   ctx: BaseAudioContext;
@@ -63,19 +68,28 @@ export function softClip(n = 4097): Float32Array<ArrayBuffer> {
 /** A DynamicsCompressor adds make-up gain by itself (Web Audio spec); this takes it out again. */
 export const makeUp = (thresholdDb: number, ratio: number): number => Math.pow(10, (0.6 * (-thresholdDb + thresholdDb / ratio)) / 20);
 
+/** What the room's filters remember; all zero to begin with. */
+interface RoomState {
+  a: number;
+  b: number;
+  lo: number;
+  haze: number;
+}
 /**
- * One slice of the room: noise that fades over about 3.4 s (-60 dB) while its highs die much sooner, after a short soft
- * onset. No separate echoes, no metal: a big dark hall with cloth on the walls. `st` carries the filter state between slices.
+ * One slice of the room: after a clean 18 ms and a short soft onset, noise that fades over about 2.7 s (-60 dB) while its
+ * highs die much sooner. No separate echoes, no metal: a dark hall with cloth on the walls. `st` carries the filter state
+ * between slices.
  */
-export function roomSlice(d: Float32Array, from: number, to: number, sr: number, rnd: () => number, st: { a: number; b: number; lo: number }): void {
-  const T = d.length / sr;
+export function roomSlice(d: Float32Array, from: number, to: number, sr: number, rnd: () => number, st: RoomState): void {
+  const T = d.length / sr, kh = 1 - Math.exp((-2 * Math.PI * 450) / sr);
   for (let i = from; i < to; i++) {
     const t = i / sr, k = 1 - Math.exp((-2 * Math.PI * (420 + 3000 * Math.exp(-t / 0.35))) / sr);
     st.a += k * (rnd() * 2 - 1 - st.a);
     st.b += k * (st.a - st.b);
     st.lo += 0.016 * (24000 / sr) * 2 * (st.b - st.lo); // takes out the boom under ~120 Hz
-    const late = Math.min(1, (T - t) / 0.6);
-    d[i] = (st.b - st.lo) * (1 - Math.exp(-t / 0.02)) * Math.exp((-6.9 * t) / 3.4) * late * late;
+    const x = st.b - st.lo, u = Math.max(0, t - PRE_DELAY), late = Math.min(1, (T - t) / 0.6);
+    st.haze += kh * (x - st.haze);
+    d[i] = (x - HAZE * st.haze) * (1 - Math.exp(-u / 0.015)) * Math.exp((-6.9 * u) / DECAY) * late * late;
   }
 }
 
@@ -84,7 +98,7 @@ async function makeRoom(m: Mixer): Promise<void> {
   const sr = m.ctx.sampleRate, size = partSize(sr), n = size * ROOM_PARTS, step = 12000, next = (): Promise<void> => new Promise((f) => setTimeout(f, 0));
   const parts = m.room.map(() => m.ctx.createBuffer(2, size, sr));
   for (let c = 0; c < 2; c++) {
-    const d = new Float32Array(n), r = mulberry32(901 + c * 77), st = { a: 0, b: 0, lo: 0 };
+    const d = new Float32Array(n), r = mulberry32(901 + c * 77), st = { a: 0, b: 0, lo: 0, haze: 0 };
     for (let i = 0; i < n; i += step) {
       roomSlice(d, i, Math.min(n, i + step), sr, r, st);
       await next();

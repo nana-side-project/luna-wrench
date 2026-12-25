@@ -120,9 +120,9 @@ export function typeInto(el: HTMLElement, text: string, speed: number, o: LineOp
 /**
  * One subtitle line is on screen (a new miraLine is dropped while busy); lastEnd: playNow() when one last ended;
  * gen: bumped by clearSub() so a line still typing stops writing. wait: a movie from the menu is on, and what the game
- * was saying goes on after it.
+ * was saying goes on after it. scene: bumped by dropLines().
  */
-export const mline = { busy: false, lastEnd: -1e9, gen: 0, wait: false };
+export const mline = { busy: false, lastEnd: -1e9, gen: 0, wait: false, scene: 0 };
 
 /** Clear the subtitle at once (a skipped cinematic). */
 export function clearSub(): void {
@@ -131,6 +131,12 @@ export function clearSub(): void {
   mline.busy = false; // the next line need not wait until the old one would have gone
   G.speaking = 0;
   shutSub();
+}
+
+/** A new scene begins: the line on screen goes, and what miraSay() still had to say is never said. */
+export function dropLines(): void {
+  mline.scene++;
+  clearSub();
 }
 
 /** How long typing a line takes at `speed` ms per character (the same pauses as typeInto). */
@@ -194,9 +200,11 @@ export async function miraLine(text: string, speed?: number, o: LineOpts = {}): 
 
 /** Mira says several lines in order, each waiting for the subtitle to be free. A line cut short by a movie from the menu is said again after it. */
 export async function miraSay(lines: string[], speed?: number): Promise<void> {
+  const scene = mline.scene;
   for (const l of lines) {
     for (let gen = -1; gen !== mline.gen; ) {
-      while (mline.busy || mline.wait) await pdelay(TEXT.busyPoll);
+      while (mline.scene === scene && (mline.busy || mline.wait)) await pdelay(TEXT.busyPoll);
+      if (mline.scene !== scene) return;
       gen = mline.gen;
       await miraLine(l, speed);
     }
