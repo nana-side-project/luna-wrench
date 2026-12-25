@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lerp, smooth } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, col, glowSprite, legacyLightFactor, linHex } from '../core/three-helpers';
-import { CARRY, LIGHTS, PAINT } from '../config/tuning';
+import { CARRY, IRON_FEEL, LIGHTS, PAINT } from '../config/tuning';
 import { cue } from '../audio/sfx';
 import { emit, sparks } from '../fx/particles';
 import { light } from '../render/lighting';
@@ -248,6 +248,9 @@ export interface BoltState {
   struck: boolean;
   tilt: number; // head tilt ("huh?")
   blinkT: number;
+  heaveT: number | null; // seconds since a scoop of dark sand came up
+  load: number; // 0..1 how full the tray on his back is, as it is seen
+  gladT: number; // > 0: pleased, he looks up at the ship
 }
 
 export const B: BoltState = {
@@ -268,6 +271,9 @@ export const B: BoltState = {
   struck: false,
   tilt: 0,
   blinkT: 0,
+  heaveT: null,
+  load: 0,
+  gladT: 0,
 };
 
 /** Gameplay hooks animateBolt calls (set by the game; the goal text refreshes when a dug-up part reaches his hands). */
@@ -286,7 +292,7 @@ const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
 const look = { yaw: 0, pitch: 0 };
 const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
-  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false,
+  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false,
 };
 bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
 
@@ -407,6 +413,8 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   if (B.stumble > 0) B.stumble = Math.max(0, B.stumble - dt * 1.1);
   if (B.tilt > 0) B.tilt = Math.max(0, B.tilt - dt);
   if (B.blinkT > 0) B.blinkT -= dt;
+  if (B.gladT > 0) B.gladT -= rdt;
+  if (B.heaveT != null && (B.heaveT += dt) > IRON_FEEL.heave) B.heaveT = null;
   if (B.strikeT != null) B.strikeT += dt;
   B.walkT += dt * B.moveAmt * 10.5;
   const c = B.carryMesh;
@@ -418,7 +426,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   const lx = tmpV.x * Math.cos(B.face) - tmpV.z * Math.sin(B.face), lz = tmpV.x * Math.sin(B.face) + tmpV.z * Math.cos(B.face);
   lookAt(lx, tmpV.y - 1.6, lz);
   stepNotice(dt);
-  const sees = notice.k > 0.2 && !gaze.at, listens = gaze.at !== null || sees || listening(holdKind);
+  const sees = notice.k > 0.2 && !gaze.at, glad = B.gladT > 0 && !holdKind, listens = gaze.at !== null || sees || glad || listening(holdKind);
   if (listens) {
     // up at the ship's windows, where a scene has him look, or at what he has noticed
     const at = gaze.at ?? (sees ? noticed : null), hx = (at?.x ?? 0) - B.pos.x, hz = (at?.z ?? 0) - B.pos.z, hy = at?.y ?? heightAt(0, 0) + 8;
@@ -446,6 +454,10 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.carry = S.carry;
   I.reveal = !!c && !S.carry;
   I.look = listens || t % 7 > 4.5 ? look : null;
+  I.heave = B.heaveT;
+  I.give = holdKind === 'give';
+  I.load = B.load;
+  I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
   A.update(I);
   for (const j of R.joints) {

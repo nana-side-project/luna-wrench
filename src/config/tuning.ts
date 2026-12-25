@@ -191,6 +191,19 @@ export const IRON = {
   teach: 3, // the first scoops say 「掘る」 over his head (between puzzles only: in a puzzle it would look like a clue)
   saveEvery: 10, // s between two writes while he digs
 } as const;
+/** How gathering looks (fx/gather-feel.ts, actors/bolt-load.ts, world/intake.ts): seconds, metres. */
+export const IRON_FEEL = {
+  flight: 0.62, // s from the ground, by way of his hand, to his back
+  perGrain: 3, atMost: 36, // specks drawn for a grain that comes up, and for one scoop
+  heave: 0.34, // s: the hand comes up over his shoulder and goes down again
+  unfold: 0.22, fold: 0.45, rest: 1.4, // the tray opens, closes, and stays open for so long once it is empty
+  lamps: 10, // how full it is, on its back
+  heavy: 0.75, // from this share on he feels the weight: sand rustles with his steps, and a full tray loses a speck now and then
+  run: 0.5, // s a speck flies from the tray into the ship
+  stream: [14, 110], // specks of a hand-in, of the smallest and of a full load
+  open: 0.16, shut: 0.38, // s: the lid of the intake
+  look: 1.5, // s he looks up at the ship when she has it all
+} as const;
 /** The time between two puzzles (game/gather.ts). */
 export const GATHER = {
   askAfter: 0.8, // s after it begins in which a press meant for the button before is no question

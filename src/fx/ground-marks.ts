@@ -6,7 +6,7 @@ import { clamp01, mulberry32, noise2, smooth } from '../core/math';
 import { getTexture } from '../core/models';
 import { tier } from '../render/quality';
 import { scene } from '../render/renderer';
-import { ironAt } from '../world/iron';
+import { ironNow } from '../world/iron-dug';
 import { albedo, heightAt } from '../world/terrain';
 import { MACRO_HALF, SOIL_GLSL } from '../world/terrain/mesh-material';
 
@@ -26,11 +26,28 @@ function place(mesh: THREE.InstancedMesh, i: number, x: number, z: number, lift:
   qSlope.setFromUnitVectors(UP, nrm).multiply(qYaw.setFromAxisAngle(UP, yaw));
   at.set(x, heightAt(x, z), z).addScaledVector(nrm, lift);
   mesh.setMatrixAt(i, m4.compose(at, qSlope, ONE));
-  // holes read the ground's own maps; the dark sand is laid over both, as the ground's shader does it
-  const c = mesh === holes ? tint.setRGB(1, 1, 1) : soilTint(x, z), iron = ironAt(x, z), k = 1 - 0.8 * iron;
-  mesh.setColorAt(i, c.setRGB(c.r * k * (1 + 0.12 * iron), c.g * k, c.b * k * (1 - 0.14 * iron)));
+  tintMark(mesh, i, x, z);
   mesh.instanceMatrix.needsUpdate = true;
+}
+/** The colour of the soil under a mark. Holes read the ground's own maps; the dark sand is laid over both, as the ground's shader does it. */
+function tintMark(mesh: THREE.InstancedMesh, i: number, x: number, z: number): void {
+  const c = mesh === holes ? tint.setRGB(1, 1, 1) : soilTint(x, z), iron = ironNow(x, z), k = 1 - 0.8 * iron;
+  mesh.setColorAt(i, c.setRGB(c.r * k * (1 + 0.12 * iron), c.g * k, c.b * k * (1 - 0.14 * iron)));
   mesh.instanceColor!.needsUpdate = true;
+}
+/** Dark sand was dug up at (x, z): prints within r are gone with it, and the marks round it take the colour the ground has now. */
+export function turnSoil(x: number, z: number, r: number): void {
+  for (const mesh of [prints, holes]) {
+    const m = mesh.instanceMatrix.array;
+    for (let i = 0; i < mesh.count; i++) {
+      const px = m[i * 16 + 12]!, pz = m[i * 16 + 14]!, d = (px - x) ** 2 + (pz - z) ** 2;
+      if (d > (r + 0.7) ** 2) continue;
+      tintMark(mesh, i, px, pz);
+      if (mesh === holes || d > r * r) continue;
+      for (let k = 0; k < 12; k++) m[i * 16 + k] = 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
 }
 /** Marks cast nothing, so they read the sun's shadow where they lie, as the soil does: no gap, no speckle at its edge. */
 const flatShadow = (sh: THREE.WebGLProgramParametersWithUniforms): void => {

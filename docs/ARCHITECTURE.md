@@ -100,6 +100,10 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 | `game/iron.ts` | amounts, `kit` (what his gear gives), `takeUp`, `beginPour/stepPour/endPour`, `spend`, events (`onIron`), `ext.iron` | shared contract, pure |
 | `world/iron-dug.ts` | coarse map of the dug ground: `digOut`, `richAt`, `darkUnder`, `ironLeft`, `dugAt`, `dug.version`, text form | shared contract, pure |
 | `fx/gather-feel.ts` | everything seen and heard: listens to the events, changes no amount | feel |
+| `fx/grains.ts` | specks in flight, one instanced mesh, `fly()` with goals that may move; drawn only while some fly | feel |
+| `actors/bolt-load.ts` | the tray that folds out of his pack, the heap, ten small lamps; `load` says what it shows | feel |
+| `world/intake.ts` | three hatches on the hull, `openIntake(x, z)` the nearest; `intakeFrom(x, z)` where it is | feel |
+| `audio/gather.ts` | which note when (pure); the sounds are cues in `sfx.ts` | feel |
 | `game/gather.ts`, `game/interact.ts`, `game/flow.ts` | rules, hint clock, reminder, saving; order of the action button; the phase | flow |
 | `ui/amounts.ts`, `styles/gather.css`, `chapters/ch1/gather-text.ts` | the line of amounts, the words | flow |
 | `game/ch1-save.ts` | `mendCh1()`: any old or damaged snapshot to one the game goes on from | flow |
@@ -114,7 +118,11 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 **Places left for step 3.** `kit` for the tools, `spend()` for prices, the comment in `findInteract()` for the workbench, `digOut(x, z, r)` for the rake.
 
-**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself.
+**How it feels** (`IRON_FEEL` in `config/tuning.ts`). What is seen trails the amounts by the flight of the specks: `inTray()` is `iron.back` less what is still in the air, and the ship answers when the last speck is in, not at `pourEnd`. A scoop: he throws it over his shoulder (`heaved()` in `bolt-anim.ts`), specks go by way of his hand, the heap grows, each lamp has the next note of the scale, the tenth is `trayFull`. A scoop without room runs off the heap, softly: nothing scolds. A hand-in: he turns, tips the tray, the hatch opens, `pourRun()` climbs to E5, the hum resolves on D, her windows rise (`callOut`), he looks up. Let go: the hatch closes, no hum. The tray is hidden in the movies, the opening and the test fire, where he has no gear. `set` snaps all of it.
+
+**Dug ground.** `showDug()` uploads the map when `dug.version` changed; the soil loses its iron down to `STAIN`, lies a little lower, and is hidden with `uLanded` for the memory photos. Whoever takes the soil's colour asks `ironNow()`, not `ironAt()`. `turnSoil()` clears the prints where he digs.
+
+**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`; `feel()`, `intake(x, z)`. `npm run audio:check` has a scene `gather`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself.
 
 ## Reasons for the light (puzzles 1 to 3)
 
