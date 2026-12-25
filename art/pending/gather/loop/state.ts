@@ -8,9 +8,9 @@ const fresh = () => ({
   lv: Object.fromEntries(KEYS.map((k) => [k, 0])) as Record<LineKey, number>,
   bought: 0, parts: [] as PartKey[], wish: '' as LineKey | '', picked: false,
   aimOn: true, autoOn: true, benchUp: false, used: false, burns: 0,
-  panels: 0, digs: 0, darkDigs: 0, flow: 0, dug: 0, throws: 0, autos: 0, hits: 0, centres: 0, shorts: 0, wides: 0, lumps: 0,
+  panels: 0, digs: 0, darkDigs: 0, flow: 0, dug: 0, throws: 0, autos: 0, hits: 0, centres: 0, shorts: 0, wides: 0, lumps: 0, given: 0,
   combT: 0, homeT: 0, stillT: 0, benchT: 0, raw: 0, freeT: 0,
-  gift: false, done: false, lifted: false, log: [] as LogRow[],
+  opens: 0, gift: false, done: false, lifted: false, log: [] as LogRow[],
 });
 export const L = fresh();
 export const resetL = (): void => void Object.assign(L, fresh());
@@ -29,7 +29,8 @@ export function gate(k: LineKey): PartKey | null {
   const need = isMax(k) ? 0 : TIER(price(k)) - L.parts.length;
   return need > 0 ? PART_ORDER.filter((p) => !L.parts.includes(p))[need - 1] ?? null : null;
 }
-export const partName = (p: PartKey): string => PARTS.find((q) => q.key === p)!.name;
+/** How many parts are still missing for it (the menu names none of them before it is found). */
+export const missing = (k: LineKey): number => (isMax(k) ? 0 : Math.max(0, TIER(price(k)) - L.parts.length));
 /** On offer: open, not at its highest, no part missing. */
 export const offered = (k: LineKey): boolean => opened(k) && !isMax(k) && !gate(k);
 /** A thousandth of a grain either way: the bank is a sum of many small pours. */

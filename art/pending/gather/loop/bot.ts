@@ -23,7 +23,7 @@ const P = {
   normal: { stick: 0.9, idle: 0.08, noise: 0.5, read: 2.5, look: 12, head: 0.6, turn: 1.0, err: 5.5, menu: 1.0 },
   quick: { stick: 1, idle: 0, noise: 0.15, read: 1, look: 15, head: 0.5, turn: 0.6, err: 3.5, menu: 0.5 },
 };
-export const bot = { on: false, who: 'normal' as Who, order: 'balanced' as Order, byHand: false, a: 0, busy: 0, headT: 0, hold: 0, aim: 0, seen: 0, go: false, rnd: '' as LineKey | '', visits: 0, aimErr: 0, chose: 0 };
+export const bot = { on: false, who: 'normal' as Who, order: 'balanced' as Order, byHand: false, a: 0, busy: 0, headT: 0, hold: 0, aim: 0, seen: 0, go: false, rnd: '' as LineKey | '', visits: 0, aimErr: 0, chose: 0, /** for checks: he carries everything home and hands it in */ walks: false };
 export function startBot(who: Who = 'normal', order: Order = 'balanced', byHand = false): void {
   keep = since = 0;
   Object.assign(bot, { on: true, who, order, byHand, a: B.face, busy: 1.5 + P[who].read, headT: 0, hold: 0, aim: 0, seen: 0, go: false, rnd: '', visits: 0, chose: 0 });
@@ -178,20 +178,23 @@ export function stepBot(dt: number): void {
     bot.hold = s;
     still();
   }, toss = (): void => {
+    if (bot.walks && L.benchUp) return bring();
     bot.aimErr = (gauss() * p.err * Math.PI) / 180;
     bot.aim = 0.001;
     still();
     throwPress();
   };
-  const home = { x: Math.cos(-0.84) * 5.8, z: Math.sin(-0.84) * 5.8 };
+  const home = { x: Math.cos(-0.84) * 5.8, z: Math.sin(-0.84) * 5.8 }, side = { x: 5.3, z: -1.9 };
+  /** To the ship's side, and hold until the basket is empty. */
+  const bring = (): void => (act.kind === 'give' ? hold(1.35) : void to(side, k, 0.3));
   if (S.carry) return act.kind === 'install' ? hold(N.install + 0.1) : void to(home, k, 0.3);
   if (B.carryMesh) return still();
-  const able = canThrow() && R > N.home, self = L.lv.auto > 0 && L.autoOn && R <= V('throw') * V('auto');
+  const able = canThrow() && R > N.home, self = L.lv.auto > 1 && L.autoOn && R <= V('throw') * V('auto');
   /* --- the first seconds: dig three times, throw, build --- */
   if (!L.benchUp) {
     if (L.delivered >= 12 - 1e-3) return benchDist() < 2.3 ? hold(0.05) : void to(benchAt, k, 0.5);
     if (outside() > 0) return still();
-    if (L.bag + L.delivered >= 12 - 1e-3) return able ? toss() : void to(home, k, 0.3);
+    if (L.bag + L.delivered >= 12 - 1e-3) return able ? toss() : bring();
     const v = nearDark(B.pos.x, B.pos.z, 9);
     if (!v) return void go(-1, 0, k);
     if (to(v, k, 0.9)) hold(N.digPeriod + 0.04), (bot.busy = 0.12 + (1 - k));
@@ -214,6 +217,7 @@ export function stepBot(dt: number): void {
   /* --- a part Mira has found: he follows the light, or the bearing --- */
   const m = find.i >= 0 ? mark() : null;
   if (m) {
+    if (full() && bot.walks && !self) return bring();
     if (full() && able && !self && R <= V('throw') + N.hull) return toss();
     if (to(m, k, 1.3)) hold(N.digPeriod + 0.04);
     return;
@@ -223,16 +227,16 @@ export function stepBot(dt: number): void {
     if (to(lump, k, 0.9)) hold(N.digPeriod + 0.04);
     return;
   }
-  if (L.hand > 0) return able ? toss() : void to(home, k, 0.3);
+  if (L.hand > 0) return able ? toss() : bring();
   const near = full() ? null : lying().find((b) => b.way === 'lie' && Math.hypot(b.p.x, b.p.z) > N.magnet && Math.hypot(b.p.x - B.pos.x, b.p.z - B.pos.z) < 26);
   if (near) return void to(near.p, k, 0.2);
   if (full()) {
     if (self) return go(Math.cos(bot.a), Math.sin(bot.a), k);
     if (able) return toss();
-    return void to(home, k, 0.3);
+    return bring();
   }
   const need = w ? price(w) : Infinity;
-  if (hasLoad() && L.bag > 5 && L.bank + outside() < need && L.bank + outside() + L.bag >= need && able && R <= V('throw') + N.hull) return toss();
+  if (hasLoad() && L.bag > 5 && L.bank + outside() < need && L.bank + outside() + L.bag >= need && (bot.walks || (able && R <= V('throw') + N.hull))) return toss();
   if (Math.random() < p.idle * dt * 0.5) {
     bot.busy = 2 * Math.random() + 0.5;
     return;

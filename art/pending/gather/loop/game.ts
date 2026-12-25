@@ -15,18 +15,19 @@ import { rocket } from '../world/rocket';
 import { COLLIDERS } from '../world/props';
 import { heightAt } from '../world/terrain';
 import * as snd from '../audio/sfx';
-import { clearSub, farHook, hideHint, pingShip, popBonus, popNumber, setAction, setThrow, updateSub } from '../ui/hud';
+import { clearSand, clearSub, farHook, hideHint, pingShip, popGain, setAction, setNear, setSand, setThrow, updateSub } from '../ui/hud';
 import { D } from '../ui/dom';
 import { clearBits, sendBit, updateBits } from './bits';
 import { bench, benchDist, benchHooks, buildBench, openBench, resetBench, refreshBench, updateBench, working } from './bench';
 import { comb, combHooks, drawMounds, fitComb, mounds, placeComb, resetComb, setTeeth, take, updateComb } from './comb';
 import { darkAt, resetField, scoop } from './field';
-import { burning, digPart, findHooks, installPart, partNear, resetFinds, updateFinds } from './finds';
+import { burning, carriedName, digPart, findHooks, installPart, partNear, resetFinds, updateFinds } from './finds';
 import { endGlance, updateGlance } from './glance';
-import { kickBasket, resetGear, swing, toBasket, updateGear } from './gear';
+import { kickBasket, lampPop, resetGear, swing, tipped, toBasket, updateGear } from './gear';
 import { didHint, giveHint, once, resetGuide, updateGuide } from './guide';
 import { updateMenu } from './menu';
-import { closePanel, openPort, panelSpots, portFrom, resetPanels, setAimLamp, updateShip } from './ship';
+import { resetSight, stepSight } from './sight';
+import { closePanel, lightPort, openPort, panelSpots, portFrom, resetPanels, setAimLamp, updateShip } from './ship';
 import { L, V, cap, complete, dist, full, resetL, retarget } from './state';
 import { AUTO_WAIT, KEYS, LINES, N, PANEL, PANELS } from './table';
 import { balls, canThrow, faceError, hand, hasLoad, judge, outside, resetBalls, source, throwCancel, throwFrom, throwHooks, updateBalls, updateHand } from './throw';
@@ -43,7 +44,7 @@ function thinOut(): void {
 }
 
 /* ---------- to the ship ---------- */
-function bankIn(n: number, quiet = false): void {
+function bankIn(n: number): void {
   if (n <= 0) return;
   L.bank += n;
   L.delivered += n;
@@ -52,11 +53,16 @@ function bankIn(n: number, quiet = false): void {
     if (i < panelSpots) closePanel(i);
     snd.panelClick();
   }
-  if (!quiet) popNumber();
 }
-let pour = 0, pourRing = 0, selfT = 0, inRow = 0, wides = 0, autoN = 0, autoAt = -99, aimT = 0, aimWas = false;
+/** Something was handed in: at the port, on the compass, beside the number. */
+function welcome(p: THREE.Vector3, n: number): void {
+  openPort(p);
+  snd.arrive(0, Math.min(1, n / 300));
+  pingShip();
+}
+let pour = 0, rungAt = -99, selfT = 0, inRow = 0, wides = 0, autoN = 0, autoAt = -99, aimT = 0, aimWas = false;
 /** The spring arm would throw from here. */
-const armReady = (): boolean => L.lv.auto > 0 && L.autoOn && dist() <= V('throw') * V('auto') && dist() > N.home && S.phase === 'play';
+const armReady = (): boolean => L.lv.auto > 1 && L.autoOn && dist() <= V('throw') * V('auto') && dist() > N.home && S.phase === 'play';
 combHooks.selfThrow = armReady;
 combHooks.filled = () => void (selfT = AUTO_WAIT[L.lv.auto]!);
 combHooks.lump = () => giveHint('H5');
@@ -78,12 +84,12 @@ throwHooks.arrive = (n, centre, auto, quiet, at) => {
   }
   if (centre) {
     snd.hullBell(inRow++);
-    if (!quiet) popBonus();
     once('centre', 'まんなか。いい音。すこし、多く入ったよ。');
   }
   else if (!auto) inRow = 0;
   if (!auto) wides = 0;
-  bankIn(n * (centre ? N.centrePay : 1), quiet);
+  bankIn(n * (centre ? N.centrePay : 1));
+  if (!quiet) popGain(n * (centre ? N.centrePay : 1), centre);
 };
 throwHooks.landed = (_b, wide) => {
   inRow = 0;
@@ -102,28 +108,66 @@ function updateDelivery(dt: number): void {
   }
   updateHand(dt);
   updateBalls(dt);
-  // near the ship or the bench basket and hand empty by themselves, in 0.6 s, while he walks on; once begun it runs to the end
-  pourRing -= dt;
+  // the first level of the arm: near the ship or the bench it hands everything in while he walks on; once begun it runs to the end
   const load = L.bag + L.hand;
-  if (load > 0 && !hand.down && !hand.out && (pour > 0 || dist() < N.home || benchDist() < N.benchPour)) {
+  if (load > 0 && L.lv.auto > 0 && L.autoOn && !S.carry && !G.holdKind && !hand.down && !hand.out && (pour > 0 || ((dist() < N.home || benchDist() < N.benchPour) && (load >= cap() * 0.25 || comb.quiet > 0.6)))) {
     if (!pour) {
+      // combing round the ship brings a few grains at a time: it waits for a handful, and does not ring for each
+      const ring = L.t - rungAt > 1.2;
       pour = Math.max(load, 2) / N.pour;
-      if (load >= 2 && pourRing <= 0) {
-        openPort(portFrom(B.pos.x, B.pos.z, tmp));
-        snd.arrive(0, Math.min(1, load / 300));
-        pourRing = 1.2;
-      }
+      swing(tmp);
+      if (ring) (rungAt = L.t), welcome(portFrom(B.pos.x, B.pos.z, tmp), load);
+      popGain(load, false, ring);
     }
-    let n = Math.min(load, pour * dt);
-    if (load - n < 1e-3) n = load; // the last step takes the whole rest
-    const h = Math.min(L.hand, n);
-    L.hand -= h;
-    L.bag = Math.max(0, L.bag - (n - h));
-    bankIn(n);
-    const goal = portFrom(B.pos.x, B.pos.z, V3(0, 0, 0));
-    toBasket(tmp);
-    for (let i = 0; i < 2; i++) if (Math.random() < Math.min(1, n * 3) * dt * 45) sendBit(tmp.x, tmp.y, tmp.z, (o) => o.copy(goal), 0.55 + Math.random() * 0.2, 0.7 + Math.random() * 0.5, 0.045);
+    stream(run(pour * dt), dt, 90);
   } else pour = 0;
+}
+/** Take n grains out, first of his hand, then of the basket, into the ship; returns how many there were. */
+function run(n: number): number {
+  const load = L.bag + L.hand, m = load - n < 1e-3 ? load : n, h = Math.min(L.hand, m); // the last step takes the whole rest
+  L.hand -= h;
+  L.bag = Math.max(0, L.bag - (m - h));
+  bankIn(m);
+  return m;
+}
+const from = V3(0, 0, 0);
+let nth = 0;
+/** They are seen on their way: `most` bits a second. byHand: larger, some of them lit, and high over his head, for he is seen from behind. */
+function stream(n: number, dt: number, most: number, byHand = false): void {
+  const goal = portFrom(B.pos.x, B.pos.z, V3(0, 0, 0)), k = Math.min(1, n * 3) * dt * most;
+  toBasket(from);
+  for (let i = Math.floor(k + Math.random()); i > 0; i--) sendBit(from.x + (Math.random() - 0.5) * 0.35, from.y, from.z + (Math.random() - 0.5) * 0.35, (o) => o.copy(goal), 0.5 + Math.random() * 0.16, (byHand ? 0.85 : 0.45) + Math.random() * 0.5, byHand ? 0.08 : 0.05, null, byHand && nth++ % 3 === 0);
+}
+/* ---------- handing in by hand: hold, and it runs, faster and faster ---------- */
+const give = { t: 0, whole: 0, out: 0, note: 0, sandT: 0 };
+/** 0..1 of what was there when he began. */
+const given = (): number => (give.whole ? Math.min(1, give.out / give.whole) : 0);
+function beginGive(): void {
+  Object.assign(give, { t: 0, whole: L.bag + L.hand, out: 0, note: -1, sandT: 0 });
+}
+/** One step of it; true when nothing is left. */
+function stepGive(dt: number): boolean {
+  give.t += dt;
+  if (tipped() < 0.45) return false; // first he turns and tips it
+  const k0 = given(), size = Math.max(give.whole, cap()), n = run(((0.35 + 2 * k0 + 0.4 * (1 - give.whole / size)) * size * dt) / N.give);
+  give.out += n;
+  const k = given(), note = Math.floor(k * 10 * Math.min(1, give.whole / size) + 0.001);
+  portFrom(B.pos.x, B.pos.z, tmp);
+  if (k0 === 0) openPort(tmp);
+  lightPort(tmp);
+  stream(n, dt, 70 + 170 * k, true);
+  popGain(n, false, k0 === 0);
+  if (note > give.note) {
+    give.note = note;
+    snd.pourNote(k);
+    lampPop[Math.min(9, Math.max(0, Math.ceil((L.bag / cap()) * 10)))] = 1;
+  }
+  if ((give.sandT -= dt) < 0) (give.sandT = 0.11 - 0.05 * k), snd.pourSand(k);
+  if (L.bag + L.hand > 1e-3) return false;
+  L.given++;
+  welcome(portFrom(B.pos.x, B.pos.z, tmp), give.whole);
+  popGain(0, false, false);
+  return true;
 }
 /** Is he lined up? Judged on his own face, so the lamp teaches the hand. */
 function updateAim(rdt: number): void {
@@ -140,28 +184,39 @@ function updateAim(rdt: number): void {
 }
 
 /* ---------- the dig button ---------- */
-type Act = 'dig' | 'install' | 'build' | 'bench' | null;
-export const act = { down: false, dug: false, t: 0, used: false, finish: false, kind: null as Act };
+type Act = 'dig' | 'install' | 'build' | 'bench' | 'give' | null;
+export const act = { down: false, dug: false, t: 0, used: false, finish: false, kind: null as Act, /** something is buried before him */ find: false };
 function findAct(): Act {
+  act.find = false;
   if (S.phase !== 'play' || (B.carryMesh && !S.carry) || G.benchLook) return null;
   if (S.carry) return dist() < N.reach ? 'install' : null;
-  const fx = B.pos.x + Math.sin(B.face) * 0.8, fz = B.pos.z + Math.cos(B.face) * 0.8, near = partNear(fx, fz, 2.4) >= 0 || mounds.some((m) => Math.hypot(m.x - fx, m.z - fz) < 1.6);
-  if (!near && !burning() && benchDist() < N.benchR) {
+  const fx = B.pos.x + Math.sin(B.face) * 0.8, fz = B.pos.z + Math.cos(B.face) * 0.8;
+  act.find = partNear(fx, fz, 2.4) >= 0 || mounds.some((m) => Math.hypot(m.x - fx, m.z - fz) < 1.6);
+  if (act.find) return 'dig';
+  const load = L.bag + L.hand, arm = L.lv.auto > 0 && L.autoOn, near = dist() < N.giveR && load >= 1 && B.throwT == null && !arm; // with the arm on there is nothing left to do by hand
+  // where the two places overlap: a well filled basket first, unless something can be made
+  if (near && L.benchUp && !bench.lit && load >= cap() * 0.5) return 'give';
+  if (!burning() && benchDist() < N.benchR) {
     if (L.benchUp) return 'bench';
     if (L.delivered >= 12 - 1e-3 || L.gift) return 'build';
   }
+  if (near) return 'give';
   return dist() > 3.4 ? 'dig' : null;
 }
+/** When the hand-in was last on offer. */
+let gaveAt = -9;
 export function press(): void {
   if (S.phase !== 'play' || G.benchLook) return;
   endGlance();
   if (act.finish) return void (act.finish = false); // tapping on: the scoop under way goes on
   act.kind = findAct();
+  // running past, he pressed what stood there a moment ago
+  if (act.kind === 'dig' && !act.find && L.t - gaveAt < 0.3 && L.bag + L.hand >= 1) act.kind = 'give';
   if (act.kind === 'bench') return openBench();
   if (act.kind === 'build') {
-    didHint('H3');
     return buildBench();
   }
+  if (act.kind === 'give') beginGive();
   act.down = true;
   act.dug = act.used = act.finish = false;
   act.t = 0;
@@ -172,22 +227,44 @@ export function cancel(): void {
   act.t = 0;
   G.holdKind = null;
 }
+/** s: so long it runs even if he only taps. */
+const TASTE = 0.4;
 /** No press goes unanswered: let go before the scoop is done, it is finished all the same. */
 export function release(): void {
-  if (act.down && !act.used && !act.dug && S.phase === 'play' && !act.finish && act.kind === 'dig') {
+  if (act.down && !act.used && !act.dug && S.phase === 'play' && !act.finish && (act.kind === 'dig' || (act.kind === 'give' && act.t < TASTE))) {
     act.finish = true;
     return;
   }
   cancel();
 }
 let siftT = 0;
-const LABEL: Record<NonNullable<Act>, string> = { dig: '長押しで掘る', install: '長押しで取付', build: 'つくる', bench: '作業台' };
+const LABEL: Record<NonNullable<Act>, string> = { dig: '長押しで掘る', install: '長押しで取付', build: 'つくる', bench: '作業台', give: '砂をわたす' };
+/** Over his head, when there is something to do just here. */
+const HERE: Record<NonNullable<Act>, string> = { dig: '長押しで掘り出す', install: '長押しで取り付ける', build: '作業台をつくる', bench: '作業台を開く', give: '長押しで砂をわたす' };
+/** Done a few times, he knows that it is held. */
+const hereText = (k: NonNullable<Act>): string => ((k === 'give' && L.given >= 5) || (k === 'dig' && L.lumps + L.parts.length > 2) ? HERE[k].replace('長押しで', '') : HERE[k]);
+const told = { text: '', t: 0 };
 function updateAct(rdt: number): void {
-  act.kind = findAct();
-  if (act.finish && act.kind !== 'dig') cancel();
+  // what he pressed it stays: handing in to the last grain, also when he coasts on past the ship, digging even when the scoop
+  // beside the ship fills his basket
+  if (act.down && !act.used && act.kind === 'give' && (dist() > N.giveR + 2 || hand.down || B.throwT != null)) cancel();
+  const next = findAct(), kept = act.down && !act.used && (act.kind === 'give' || (act.kind === 'dig' && next === 'give'));
+  if (!kept) act.kind = next;
+  if (next === 'give') gaveAt = L.t;
+  if (act.finish && act.kind !== 'dig' && (act.kind !== 'give' || act.t >= TASTE)) cancel();
   let k = act.kind;
   let hold = 0;
-  if (act.down && !act.used && (k === 'dig' || k === 'install')) {
+  if (act.down && !act.used && k === 'give') {
+    act.t += rdt;
+    if (act.t >= N.ringAt && B.ground) {
+      G.holdKind = 'give';
+      if (stepGive(rdt)) {
+        act.used = true;
+        G.holdKind = null;
+      }
+      hold = given();
+    }
+  } else if (act.down && !act.used && (k === 'dig' || k === 'install')) {
     act.t += rdt;
     const need = k === 'dig' ? N.digPeriod : N.install;
     if (act.t > N.ringAt) hold = act.t / need;
@@ -211,6 +288,7 @@ function updateAct(rdt: number): void {
       } else {
         act.used = true;
         G.holdKind = null;
+        told.t = 0;
         installPart();
         k = act.kind = findAct();
       }
@@ -219,7 +297,11 @@ function updateAct(rdt: number): void {
     if (act.down) act.t += rdt;
     G.holdKind = null;
   }
-  setAction(k ? LABEL[k] : '…', k === 'install' || k === 'build' || (k === 'bench' && bench.lit > 0), act.used ? 0 : Math.max(0, hold));
+  told.t -= rdt;
+  const here = !!k && (k !== 'dig' || act.find) && !(act.down && act.used) && !hand.down && view.t < 0;
+  if (told.t > 0) setNear(told.text, 0, false);
+  else setNear(here ? hereText(k!) : '', hold);
+  setAction(k ? LABEL[k] : '…', k === 'install' || k === 'build' || k === 'give' || (k === 'bench' && bench.lit > 0), act.used ? 0 : Math.max(0, hold));
 }
 function finishDig(): void {
   const fx = Math.sin(B.face), fz = Math.cos(B.face), hx = B.pos.x + fx * 0.8, hz = B.pos.z + fz * 0.8, gy = heightAt(hx, hz);
@@ -232,6 +314,7 @@ function finishDig(): void {
   const p = partNear(hx, hz, 2.4);
   if (p >= 0) {
     digPart(p, hx, hz);
+    Object.assign(told, { text: carriedName(), t: 2.6 }); // now it is known what it is
     snd.digDone(true);
     return;
   }
@@ -328,10 +411,14 @@ export function reset(): void {
   resetPrints();
   resetGuide();
   clearBits();
+  resetSight();
+  clearSand();
+  told.t = 0;
+  gaveAt = -9;
   clearSub();
   hideHint();
-  pour = pourRing = selfT = inRow = wides = autoN = aimT = 0;
-  autoAt = -99;
+  pour = selfT = inRow = wides = autoN = aimT = 0;
+  autoAt = rungAt = -99;
   view.t = -1;
   farShip(false);
   endGlance();
@@ -375,7 +462,7 @@ boltHooks.onStep = (x, z, yaw) => {
 export function updateLoop(dt: number, rdt: number): void {
   L.t += dt;
   if (!L.gift && !L.benchUp && L.digs === 0 && L.t > N.giveAfter) L.gift = true;
-  updateComb(dt, pour > 0 || G.benchLook);
+  updateComb(dt, pour > 0 || G.holdKind === 'give' || G.benchLook);
   updateDelivery(dt);
   updateFinds(dt);
   updateAct(rdt);
@@ -387,10 +474,12 @@ export function updateLoop(dt: number, rdt: number): void {
   updateBits(dt);
   updateShip(dt);
   thinOut();
-  updateSub(rdt);
+  updateSub(rdt, G.benchLook, hand.down);
+  setSand(rdt, L.bag, L.hand, cap(), L.bank, full());
   updateGuide(rdt);
   updateGlance(rdt);
   updateView(rdt);
+  stepSight(rdt);
   if (bench.open) L.benchT += dt;
   if (B.moveAmt < 0.12) L.stillT += dt;
   else if (full() && B.vel.x * B.pos.x + B.vel.z * B.pos.z < 0) L.homeT += dt;

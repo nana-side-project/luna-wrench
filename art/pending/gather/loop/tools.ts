@@ -229,6 +229,4 @@ export function lumpGeometry(): THREE.BufferGeometry {
 export const partMoundGeometry = (): THREE.BufferGeometry => merge([paint(new THREE.SphereGeometry(0.62, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.26, 1), SOIL), torn(0.3, 0.34, 0.03, CREAM, 5).rotateX(-0.6).rotateY(0.5).translate(0.12, 0.18, 0.12), rod(0.03, 0.3, STEEL, -0.18, 0.16, 0.05, 0.5, 0.6), box(0.1, 0.1, 0.1, ORANGE, -0.05, 0.16, 0.24, 0.4, 0.3)]);
 /** An upright torn piece of hull, taller than Bolt's shoulder: +z is its pale side. */
 export const scrapGeometry = (): THREE.BufferGeometry => merge([torn(0.62, 2.15, 0.05, '#e6dcc9', 31, '#1d1b1c').translate(0, 0.93, 0), box(0.5, 0.06, 0.012, ORANGE, 0.0, 1.45, 0.03), rod(0.025, 0.7, DARK, 0.2, 0.7, -0.05, 0.1, 0.3)]);
-/** The lamp on the hull: head towards +z, a black cage before the glass. */
-export const lampGeometry = (): THREE.BufferGeometry => merge([paint(new THREE.CylinderGeometry(0.225, 0.15, 0.3, 12, 1, false).rotateX(Math.PI / 2).translate(0, 0, 0), ORANGE), paint(new THREE.CylinderGeometry(0.235, 0.235, 0.07, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.17), DARK), ...[0, 1, 2].map((i) => box(0.46, 0.028, 0.02, BLACK, 0, 0, 0.215, 0, (i * Math.PI) / 3)), rod(0.03, 0.5, STEEL, 0, 0, -0.32, Math.PI / 2), box(0.12, 0.12, 0.12, DARK, 0, 0, -0.55)]);
 export { merge, rod, box, ring };

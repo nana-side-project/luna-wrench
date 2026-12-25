@@ -7,8 +7,7 @@ const src = new THREE.DataTexture(tex, SIZE, SIZE), map = new THREE.DataTexture(
 map.magFilter = map.minFilter = THREE.LinearFilter;
 map.generateMipmaps = false;
 map.needsUpdate = true;
-/** uPool: middle (x, z), radius, strength of Mira's light on the ground; uPoolDir: away from the ship (x, z), stretch, turn. */
-export const combUniforms = { uComb: { value: map }, uTeeth: { value: 1 }, uPool: { value: new THREE.Vector4(0, 0, 3.2, 0) }, uPoolDir: { value: new THREE.Vector4(1, 0, 1, 0) } };
+export const combUniforms = { uComb: { value: map }, uTeeth: { value: 1 } };
 
 const region = new THREE.Box2(), at = new THREE.Vector2();
 export const upload = { texels: 0, last: 0, count: 0 };
@@ -29,7 +28,7 @@ export function uploadComb(r: THREE.WebGLRenderer, dt: number): void {
 }
 
 export const COMB_PARS = `
-uniform sampler2D uComb; uniform float uTeeth; uniform vec4 uPool, uPoolDir;`;
+uniform sampler2D uComb; uniform float uTeeth;`;
 /** After the soil's detail (dn: slopes, dA: albedo factor) and before both are used. */
 export const COMB_FRAGMENT = `
   vec4 kT = vec4(0.);
@@ -64,21 +63,8 @@ export const COMB_FRAGMENT = `
       float kMore = smoothstep(.25, .6, uTeeth - kLay) * smoothstep(.7, 1., kT.a) * kC;
       dA *= 1. - kMore * mix(.18, .5 * smoothstep(.35, -.5, cos(kP)), kOk * (1. - kFar));
     }
-  }
-  // Mira's light: a round pool, six dark spokes from the lamp's cage, a dark rim. There is no air: no beam above it.
-  float kLamp = 0.;
-  if (uPool.w > .003) {
-    vec2 pD = vW.xz - uPool.xy, pE = vec2(dot(pD, uPoolDir.xy) / uPoolDir.z, dot(pD, vec2(-uPoolDir.y, uPoolDir.x))) / uPool.z;
-    float pR = length(pE);
-    if (pR < 1.35) {
-      float pW = .012 + fwidth(pR), pA = mod(atan(pE.y, pE.x) + uPoolDir.w, 1.0471976) - .5235988, pS = (1. - smoothstep(.040, .040 + pW * 2., pR * abs(sin(pA)))) * smoothstep(.10, .16, pR);
-      float pIn = 1. - smoothstep(.90 - pW, .90 + pW, pR), pRim = (1. - pIn) * (1. - smoothstep(1.06 - pW, 1.06 + pW, pR));
-      kLamp = pIn * (1. - pS) * uPool.w;
-      dA *= mix(1., mix(mix(.66, 1., smoothstep(1.1, 1.35, pR)), 1., pIn) * mix(1., .24, pRim) * mix(1., .26, pS * pIn), uPool.w);
-      dA = mix(dA, max(dA, .55), kLamp); // even iron soil answers to it
-    }
   }`;
-/** Dry iron glitter, and what the lamp adds. */
+/** Dry iron glitter. */
 export const COMB_GLINT = `
   totalEmissiveRadiance += diffuseColor.rgb * vec3(.021, .020, .019) * (1. - kDark); // light thrown back by the lit plain: shadows on pale soil are less black than iron sand
   float kIron = kDark * smoothstep(24., 7., far);
@@ -88,5 +74,4 @@ export const COMB_GLINT = `
     vec2 kS = floor(vW.xz / kZ), kF = fract(vW.xz / kZ) - .5;
     float kR = fract(sin(dot(kS, vec2(41.31, 289.17))) * 15731.743), kV = dot(normalize(cameraPosition - vW), vec3(sin(kR * 50.), 2.5, cos(kR * 50.)));
     totalEmissiveRadiance += vec3(.72, .86, 1.12) * kIron * step(.95, kR) * smoothstep(.42, .12, length(kF)) * pow(.5 + .5 * sin(kV * 15. + kR * 90.), 9.) * .85;
-  }
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .85, .62) * kLamp * 1.15;`;
+  }`;

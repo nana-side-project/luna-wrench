@@ -10,10 +10,13 @@ mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 mesh.frustumCulled = false;
 mesh.name = 'Bits';
 mesh.count = 0;
+// iron as it is, and grains that carry the ship's lamp light so that a stream shows against the dark
+const PLAIN = new THREE.Color(1, 1, 1), WARM = new THREE.Color('#ffc98a').multiplyScalar(26);
+mesh.setColorAt(0, PLAIN);
 scene.add(mesh);
 
 export type Goal = (out: THREE.Vector3) => void;
-interface Bit { t: number; dur: number; x: number; y: number; z: number; hop: number; side: number; s: number; r: number; goal: Goal; via: Goal | null; }
+interface Bit { t: number; dur: number; x: number; y: number; z: number; hop: number; side: number; s: number; r: number; goal: Goal; via: Goal | null; warm: boolean }
 const live: Bit[] = [];
 export const bitCount = (): number => live.length;
 export function clearBits(): void {
@@ -21,9 +24,9 @@ export function clearBits(): void {
   mesh.count = 0;
 }
 /** Send a bit from a place to a (moving) goal, by way of `via` if given. hop: how high it jumps first. */
-export function sendBit(x: number, y: number, z: number, goal: Goal, dur: number, hop: number, size: number, via: Goal | null = null): void {
+export function sendBit(x: number, y: number, z: number, goal: Goal, dur: number, hop: number, size: number, via: Goal | null = null, warm = false): void {
   if (live.length >= MAX) return;
-  live.push({ t: 0, dur, x, y, z, hop, side: Math.random() - 0.5, s: size * (0.7 + Math.random() * 0.6), r: Math.random() * 6, goal, via });
+  live.push({ t: 0, dur, x, y, z, hop, side: Math.random() - 0.5, s: size * (0.7 + Math.random() * 0.6), r: Math.random() * 6, goal, via, warm });
 }
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), sc = new THREE.Vector3();
 export function updateBits(dt: number): void {
@@ -58,6 +61,7 @@ export function updateBits(dt: number): void {
     }
     const s = o.s * Math.min(1, t * 8) * (t > 0.85 ? (1 - t) / 0.15 : 1);
     m.compose(p, q.setFromEuler(e.set(o.r + t * 5, o.r * 2 + t * 4, 0)), sc.set(s, s * 0.8, s));
+    mesh.setColorAt(n, o.warm ? WARM : PLAIN);
     mesh.setMatrixAt(n++, m);
   }
   mesh.count = n;
@@ -66,5 +70,8 @@ export function updateBits(dt: number): void {
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, n * 16);
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.clearUpdateRanges();
+    mesh.instanceColor!.addUpdateRange(0, n * 3);
+    mesh.instanceColor!.needsUpdate = true;
   }
 }

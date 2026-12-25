@@ -13,6 +13,7 @@
 <div id="stage">
   <canvas id="gl" aria-label="月面を歩くボルトの3Dシーン"></canvas>
   <div class="vig" aria-hidden="true"></div>
+  <div class="sight" id="sight"></div>
   <div class="hud">
     <div class="status box" id="status" role="button" tabindex="0" aria-label="一時停止と設定">
       <div class="id"><i></i>BOLT-7<span class="ico" aria-hidden="true">II</span></div>
@@ -20,11 +21,15 @@
     <div class="compass" id="compass" aria-hidden="true"><div class="mid"></div></div>
     <div class="goal box" id="goal">
       <h3 id="goalT">黒い砂を掘る</h3>
+      <p class="gl" id="goalL" hidden><span id="goalN"></span><b id="goalC"></b></p>
+      <div class="gb" id="goalB" hidden><s></s><i></i></div>
       <button id="mute" type="button">音 ON</button>
       <label class="vol" id="volRow"><span>音量</span><input id="vol" type="range" min="0" max="100" value="80" aria-label="音量"></label>
     </div>
-    <div class="num1" id="num" aria-live="off"></div>
-    <div class="bonus" id="bonus" hidden>＋30%</div>
+    <div class="sand" id="sand" aria-label="砂">
+      <div class="sr"><svg viewBox="0 0 24 24" role="img" aria-label="背中"><path d="M3 5h18v4H3z"/><path d="M5 10.5h14l-1.8 10H6.8z" class="o"/></svg><b id="sBag">0</b><span id="sCap">/ 40</span><em id="sNote">いっぱい</em><u><s id="sFill"></s></u></div>
+      <div class="sr ship" id="sShipRow"><svg viewBox="0 0 24 24" role="img" aria-label="ロケット"><path d="M12 1.5c4 3.5 5 8 4.5 13h-9C7 9.5 8 5 12 1.5z"/><path d="M6.5 11L3.5 17.5 7 16.5zM17.5 11l3 6.5-3.5-1zM10 16h4l-2 6z"/></svg><b id="sShip">0</b><span class="gn" id="sGain"></span></div>
+    </div>
     <div class="keys" id="keys" aria-hidden="true">
       <span>移動<kbd>WASD</kbd></span>
       <span>ジャンプ<kbd>SPACE</kbd></span>
@@ -43,9 +48,10 @@
     </div>
   </div>
   <div class="sub" id="sub" aria-live="polite"></div>
+  <button class="near" id="near" type="button" tabindex="-1"><kbd>E</kbd><span id="nearT"></span><u><s id="nearF"></s></u></button>
   <div class="hint" id="hint" hidden></div>
   <div class="bench" id="bench" hidden>
-    <div class="bhead"><b class="bank" id="bBank"></b><button type="button" id="bBurn" hidden>試し点火</button><button type="button" id="bClose">とじる</button></div>
+    <div class="bhead"><b class="bank" id="bBank"></b><span class="bbag" id="bBag"></span><button type="button" id="bBurn" hidden>試し点火</button><button type="button" id="bClose">とじる</button></div>
     <div class="tiles" id="bTiles"></div>
   </div>
   <div class="rotate" id="rotate" hidden aria-live="polite">
@@ -57,6 +63,7 @@
         <label class="vol"><span>音量</span><input id="vol2" type="range" min="0" max="100" value="80" aria-label="音量"></label>
         <button class="mb" id="mMute" type="button">音 ON</button>
         <button class="mb" id="mEye" type="button">視点を変える</button>
+        <button class="mb" id="mSaid" type="button">ミラのことば</button>
         <button class="mb" id="mHint" type="button">ヒント</button>
         <button class="mb" id="mTop" type="button">上から見る</button>
         <button class="mb" id="mLift" type="button">くまでを上げる</button>

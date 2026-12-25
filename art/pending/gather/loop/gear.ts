@@ -36,7 +36,7 @@ const pair = (g: THREE.BufferGeometry): THREE.InstancedMesh => {
 const shins = pair(new THREE.BufferGeometry()), shoes = pair(shoeGeometry());
 for (const m of [basketMesh, heap, lamps, lid, arm, wrist, rings, shins, shoes]) m.frustumCulled = false;
 
-let breathe = 0, kick = 0, armT = 9;
+let breathe = 0, kick = 0, armT = 9, tip = 0;
 const pop = Object.fromEntries(KEYS.map((k) => [k, 1])) as Record<LineKey, number>;
 const fits = (m: THREE.Mesh, n: number, make: (n: number) => THREE.BufferGeometry): void => {
   m.visible = n > 0;
@@ -80,6 +80,8 @@ export function swing(o: THREE.Vector3): THREE.Vector3 {
   armT = 0;
   return arm.localToWorld(o.set(0, 0.75, 0));
 }
+/** How far he has tipped it over (0..1). */
+export const tipped = (): number => tip;
 /** A load leaves the basket: it jumps. */
 export const kickBasket = (): void => void (kick = 1);
 export const breatheOut = (): void => void (breathe = 1.6);
@@ -93,17 +95,20 @@ export function updateGear(dt: number): void {
   kick = Math.max(0, kick - dt * 3.2);
   armT += dt;
   basketG.position.set(0, 0.02 + 0.2 * Math.sin(kick * Math.PI) * kick, -0.6 - dp / 2);
-  basketG.rotation.x = 0.5 * Math.sin(kick * Math.PI) * kick;
+  // while he hands in it leans over his shoulder, and shakes a little so that it runs
+  tip += ((G.holdKind === 'give' ? 1 : 0) - tip) * Math.min(1, dt * 11);
+  basketG.position.y += 0.34 * tip;
+  basketG.rotation.x = 0.5 * Math.sin(kick * Math.PI) * kick + tip * (0.6 + 0.05 * Math.sin(L.t * 34));
   basketG.scale.setScalar(jump('basket'));
   lid.position.set(0, h + 0.03, dp / 2);
-  lid.rotation.x = 0.12 + 1.5 * Math.sin(kick * Math.PI);
+  lid.rotation.x = 0.12 + 1.5 * Math.max(Math.sin(kick * Math.PI), tip);
   arm.position.set(-w / 2 - 0.1, h * 0.35 + 0.05, 0);
   // drawn back at rest, over in a tenth of a second, back in a second
   arm.rotation.x = armT < 0.1 ? -0.55 + (armT / 0.1) * 1.75 : 1.2 - 1.75 * Math.min(1, (armT - 0.1) / 0.8);
   arm.scale.setScalar(jump('auto'));
   wrist.scale.setScalar(jump('throw'));
   rings.scale.setScalar(jump('aim'));
-  heap.visible = L.bag > 0.5 && (lv < 4 || kick > 0); // under the lid nobody sees them
+  heap.visible = L.bag > 0.5 && (lv < 4 || kick > 0 || tip > 0.1); // under the lid nobody sees them
   heap.position.y = 0.04 + (h - 0.05) * Math.min(1, L.bag / C);
   heap.scale.set(w * 0.96, 0.16 * Math.min(1, L.bag / (C * 0.3)) + 0.01, dp * 0.94);
   const s = lampSize(lv), beat = full() ? 0.8 + 0.35 * Math.sin(L.t * 3.2) + breathe * 0.5 : 1;
@@ -128,7 +133,7 @@ export function updateGear(dt: number): void {
 }
 /** Nothing hangs on him while he lies there or is not drawn. */
 export const resetGear = (): void => {
-  kick = breathe = 0;
+  kick = breathe = tip = 0;
   armT = 9;
   lampPop.fill(0);
   wearAll();

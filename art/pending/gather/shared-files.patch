@@ -1,7 +1,7 @@
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/bolt-anim.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/bolt-anim.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/bolt-anim.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/bolt-anim.ts	2026-12-25 09:42:58.560275171 +0000
-@@ -53,6 +53,14 @@
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/actors/bolt-anim.ts loop3/proto/src/actors/bolt-anim.ts
+--- ../b-lhxa/src/actors/bolt-anim.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/actors/bolt-anim.ts	2026-12-25 10:12:32.826719884 +0000
+@@ -53,6 +53,16 @@
    reveal: boolean; // a part is floating up out of the hole
    look: { yaw: number; pitch: number } | null; // where to look (model space), or null for his own idea
    blink: boolean;
@@ -11,12 +11,14 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +  work: number | null;
 +  /** Hands on his hips, chest out. */
 +  proud: boolean;
++  /** Tipping the basket over his shoulder. */
++  give: boolean;
 +  /** Which of his two proud poses. */
 +  pose: number;
  }
  
  export interface Pose {
-@@ -94,7 +102,7 @@
+@@ -94,7 +104,7 @@
  /** Share of a stride each foot is on the ground, by speed: a walk above 0.5, a run with flight below. */
  export const duty = (v: number): number => 0.17 + 0.47 * Math.pow(1 - smooth(0.2, 7.8, v), 1.7);
  /** How far he travels over a planted foot (m). */
@@ -25,19 +27,19 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
  /** Strides per second. */
  export const cadence = (v: number): number => (v * duty(v)) / contact(v);
  
-@@ -162,7 +170,10 @@
+@@ -162,7 +172,10 @@
    onStep: ((x: number, z: number, yaw: number, side: number) => void) | null = null;
  
    private readonly heightAt: (x: number, z: number) => number;
 -  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0 };
-+  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0, throw: 0, work: 0, proud: 0 };
++  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0, throw: 0, work: 0, proud: 0, give: 0 };
 +  /** The right forearm is this much longer (loop: the throwing gear). */
 +  longArm = 0;
 +  private lastThrow = 0;
    private phase = 0;
    private moving = false;
    private wasGround = true;
-@@ -224,6 +235,10 @@
+@@ -224,6 +237,11 @@
      w.strike = damp(w.strike, st != null && st < 0.72 ? 1 : 0, st != null && st < 0.72 ? 30 : 8, dt);
      w.wrench = damp(w.wrench, i.weld || i.carry || i.reveal ? 1 : 0, i.weld || i.carry || i.reveal ? 18 : 10, dt);
      w.torch = damp(w.torch, i.weld ? 1 : 0, i.weld ? 20 : 9, dt);
@@ -45,10 +47,11 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +    w.throw = damp(w.throw, th != null && th < 0.46 ? 1 : 0, th != null && th < 0.46 ? 26 : 9, dt);
 +    w.work = damp(w.work, i.work != null ? 1 : 0, 16, dt);
 +    w.proud = damp(w.proud, i.proud ? 1 : 0, 11, dt);
++    w.give = damp(w.give, i.give ? 1 : 0, i.give ? 14 : 9, dt);
      // in the air: how close the ground is (s)
      const fall = i.ground ? 0 : (i.y - this.heightAt(i.x, i.z)) / Math.max(0.3, -i.vy);
      w.tuck = damp(w.tuck, !i.ground && i.vy < 1.7 && (i.vy > -0.4 || fall > 0.38) ? 1 : 0, 7, dt);
-@@ -282,7 +297,12 @@
+@@ -282,7 +300,12 @@
        hp = lerp(hp, -0.1 - th + 0.1 * back, sit) + mid * 0.35 * (1 - back);
      }
      const st0 = st != null ? st : 0, wind = w.strike * smooth(0, 0.3, st0) * (1 - smooth(0.34, 0.43, st0)), hit = w.strike * smooth(0.34, 0.43, st0);
@@ -62,11 +65,11 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      if (sit > 0) this.hipQ.setFromEuler(e1.set(lerp(hp * 0.6, hp, sit), legYaw * (1 - sit), e1.z * (1 - sit), 'YXZ'));
      this.hipP.set(hx, hy, hz);
      this.plantLegs(i, dt, sit);
-@@ -294,9 +314,10 @@
+@@ -294,9 +317,10 @@
      this.bodyP.set(0, BODY.y - HIPS.y, 0).applyQuaternion(this.hipQ).add(this.hipP);
      let bp = hp + w.run * 0.10 + this.lean.x * 0.45 + squash * 0.22 + stum * 0.42 + breath * 0.006 + this.dig * 0.30 - w.tuck * 0.02 + w.air * 0.08 - w.reach * 0.06;
      bp += (0.10 * hit - 0.10 * wind) * 1.4;
-+    bp += 0.22 * tf - 0.12 * tw + (0.10 + 0.07 * (i.work ?? 0)) * w.work - 0.17 * w.proud;
++    bp += 0.22 * tf - 0.12 * tw + (0.10 + 0.07 * (i.work ?? 0)) * w.work - 0.17 * w.proud + 0.46 * w.give;
      bp = lerp(bp, 0.02 + this.lean.x * 0.4 + squash * 0.1 + w.run * 0.05, w.carry * (1 - sit) * (1 - this.dig));
      bp = lerp(bp, 0.10, this.weld);
 -    let by = -legYaw * 0.75 + this.lean.yaw + 0.5 * wind - 0.42 * hit + 0.1 * this.dig;
@@ -74,7 +77,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      by = lerp(by, legYaw * 0.15, w.carry * (1 - this.weld));
      by = lerp(by, 0.16, this.weld);
      this.bodyQ.setFromEuler(e1.set(bp, by * (1 - sit), this.lean.z - sway * 0.015 - this.swayWalk(ph, d) * 0.03 * w.move + Math.sin(i.t * 17) * 0.05 * stum, 'YXZ'));
-@@ -419,6 +440,9 @@
+@@ -419,6 +443,9 @@
        hyaw = f.side * 0.2;
        rate = 4;
        tol = 0.06;
@@ -84,7 +87,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      } else if (i.weld || (i.strike != null && i.strike < 0.9)) hz = f.side * (i.weld ? 0.12 : -0.10);
  
      const other = this.feet[f.side > 0 ? 1 : 0];
-@@ -480,6 +504,11 @@
+@@ -480,6 +507,11 @@
      for (const f of this.feet) {
        this.ankle(f);
        if (!f.down) continue;
@@ -96,7 +99,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
        for (let n = 0; n < 9; n++) {
          const over = this.overreach(f);
          if (over <= 0) break;
-@@ -487,17 +516,29 @@
+@@ -487,17 +519,29 @@
          else {
            // roll onto the toes (or heel) before the hips give way
            const behind = f.mz < this.hipP.z + 0.03;
@@ -129,7 +132,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      if (sit < 0.5 && this.dig < 0.9) this.hipP.y -= this.drop;
      const J = this.joints;
      for (const f of this.feet) {
-@@ -522,7 +563,7 @@
+@@ -522,7 +566,7 @@
  
    private moveHead(i: BoltInput, dt: number, bp: number, by: number, sit: number, back: number, v: number, laz: number, lax: number): void {
      const h = this.head, w = this.w, E = this.eyes;
@@ -138,7 +141,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      let yaw = 0, pitch = 0;
      if (i.look && idle) {
        yaw = i.look.yaw * 0.8;
-@@ -538,6 +579,14 @@
+@@ -538,6 +582,15 @@
      }
      yaw += clamp(this.lean.yaw * 1.6, -0.4, 0.4);
      if (i.dig) pitch = 0.38;
@@ -150,10 +153,11 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +      yaw = 0;
 +      pitch = -0.14;
 +    }
++    if (i.give) (yaw = 0), (pitch = -0.3);
      if (i.reveal) pitch = -0.22;
      if (i.weld) {
        yaw = 0.05;
-@@ -546,7 +595,7 @@
+@@ -546,7 +599,7 @@
      if (i.carry && !i.weld) pitch += 0.05;
      if (!i.ground) pitch += i.vy > 0 ? -0.16 : 0.22;
      if (i.strike != null) pitch += 0.08;
@@ -162,19 +166,19 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      h.yaw = damp(h.yaw, yaw, idle ? 5 : 11, dt);
      h.pitch = damp(h.pitch, pitch, 8, dt);
      h.roll = damp(h.roll, roll, i.stumble > 0 ? 20 : 9, dt);
-@@ -569,9 +618,9 @@
+@@ -569,9 +622,9 @@
  
      // eyes
      const c = (i.t + 1.3 * Math.floor(i.t / 9)) % 4.3, blink = i.blink || i.lie > 0.9 ? 0.08 : smooth(0, 0.07, Math.abs(c - 4.1)) * 0.92 + 0.08;
 -    const busy = i.weld || i.dig || (i.strike != null && i.strike < 0.5);
-+    const busy = i.work != null || (i.throw != null && i.throw < 0.3) || i.weld || i.dig || (i.strike != null && i.strike < 0.5);
++    const busy = i.work != null || i.give || (i.throw != null && i.throw < 0.3) || i.weld || i.dig || (i.strike != null && i.strike < 0.5);
      E.focus = damp(E.focus, busy ? 1 : 0, 14, dt);
 -    E.happy = damp(E.happy, i.reveal || (i.carry && !i.weld && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
 +    E.happy = damp(E.happy, i.proud || i.reveal || (i.carry && !i.weld && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
      E.worry = damp(E.worry, i.tilt > 0 || i.stumble > 0 ? 1 : 0, 12, dt);
      this.wide = damp(this.wide, i.ground ? 1 : 1.12, 10, dt);
      E.open = this.wide * blink;
-@@ -653,6 +702,23 @@
+@@ -653,6 +706,25 @@
          const bx = m * m * 0.72 + 2 * m * e * 0.74 + e * e * 0.40, byy = m * m * 1.42 + 2 * m * e * 1.62 + e * e * 1.05, bz = m * m * -0.12 + 2 * m * e * 0.30 + e * e * 0.52;
          this.armTo(a, s, w.strike * smooth(0, 0.22, st), bx, byy + rec, bz - rec, 0.55 * m, lerp(-2.25, -0.08, e) - rec * 3, 0, 0, 0.05 + 0.12 * e, 1);
        }
@@ -190,6 +194,8 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +        if (n === 0) this.armTo(a, s, w.work, lerp(0.52, 0.22, k), lerp(1.42, 1.13, k), lerp(0.34, 0.60, k), 0.45 * (1 - k), lerp(-2.0, -0.75, k), 0, 0, 0.04, 1);
 +        else this.armTo(a, s, w.work, 0.20, 1.03, 0.60, 0.15, -1.3, -0.3, 0.2, 0.04, 0.3);
 +      }
++      // handing in: both hands behind him, on the rim of the basket he tips
++      this.armTo(a, s, w.give, 0.44, 1.12, -0.34, 0.75, -2.4, 0, 0.25, 0.1, n === 0 ? 1 : 0.4);
 +      if (w.proud > 0.001) {
 +        // hands on his hips, or the wrench held up
 +        if (i.pose && n === 0) this.armTo(a, s, w.proud * (1 - w.work), 0.62, 1.62, 0.16, 0.7, -2.7, 0, 0.25, 0.04, 1);
@@ -198,7 +204,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
        // weld: torch in the right hand, the left one steadies the part
        if (this.weld > 0.001) {
          const jit = 0.004 * Math.sin(i.t * 31), draw = Math.sin(i.t * 5.2) * 0.022;
-@@ -665,7 +731,7 @@
+@@ -665,7 +737,7 @@
        const ha = n === 0 ? J.HandL : J.HandR, fi = n === 0 ? J.FingersL : J.FingersR;
        const shrug = 0.045 * up * (1 - this.weld) + 0.02 * wind * (n === 0 ? 1 : 0);
        this.onBody(s * ARM_X, SHOULDER_Y + shrug, 0, v3);
@@ -207,9 +213,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
        twoBone(v3, a.t, UPPER, fore, a.hinge, -1, fo, arm, te.p);
        te.q.copy(fo.q);
        ha.p.copy(te.p);
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/bolt-anim.ts.orig /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/bolt-anim.ts.orig
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/bolt-anim.ts.orig	1970-01-01 00:00:00.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/bolt-anim.ts.orig	2026-12-25 07:57:37.017439195 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/actors/bolt-anim.ts.orig loop3/proto/src/actors/bolt-anim.ts.orig
+--- ../b-lhxa/src/actors/bolt-anim.ts.orig	1970-01-01 00:00:00.000000000 +0000
++++ loop3/proto/src/actors/bolt-anim.ts.orig	2026-12-25 10:05:52.385398296 +0000
 @@ -0,0 +1,764 @@
 +// BOLT-7's procedural animation: from the state of the game (speed, ground, what he is doing) to the pose of every joint.
 +// Pure maths, no scene and no DOM, so tests/unit/bolt-anim.test.ts can run it. All joints are given in model space:
@@ -975,9 +981,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +}
 +
 +const HOSE_NAMES = ['Hose1', 'Hose2', 'Hose3', 'Hose4'] as const;
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/bolt.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/bolt.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/bolt.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/bolt.ts	2026-12-25 07:57:37.017889119 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/actors/bolt.ts loop3/proto/src/actors/bolt.ts
+--- ../b-lhxa/src/actors/bolt.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/actors/bolt.ts	2026-12-25 10:12:32.826996529 +0000
 @@ -91,7 +91,7 @@
    skin.castShadow = skin.receiveShadow = true;
    for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
@@ -1015,25 +1021,26 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
  const input: BoltInput = {
    dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
 -  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false,
-+  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, throw: null, work: null, proud: false, pose: 0,
++  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, throw: null, work: null, proud: false, give: false, pose: 0,
  };
  bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
  
-@@ -378,6 +387,11 @@
+@@ -378,6 +387,12 @@
    I.reveal = !!c && !S.carry;
    I.look = t % 7 > 4.5 ? look : null;
    I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
 +  I.throw = B.throwT;
 +  I.work = B.work;
 +  I.proud = B.proud;
++  I.give = holdKind === 'give';
 +  I.pose = B.pose;
 +  if (B.proud || G.benchLook) I.look = look;
    A.update(I);
    for (const j of R.joints) {
      j.o.position.copy(j.pose.p);
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/controller.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/controller.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/actors/controller.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/actors/controller.ts	2026-12-25 06:08:53.106050340 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/actors/controller.ts loop3/proto/src/actors/controller.ts
+--- ../b-lhxa/src/actors/controller.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/actors/controller.ts	2026-12-25 10:12:32.827403168 +0000
 @@ -3,22 +3,22 @@
  // camera's auto-follow so the stick alone is enough.
  import { CAMERA, MOVE } from '../config/tuning';
@@ -1101,6 +1108,15 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    }
    const sp = Math.hypot(B.vel.x, B.vel.z);
    B.moveAmt = Math.min(1, sp / MOVE.run);
+@@ -69,7 +79,7 @@
+     cam.pitch += (CAMERA.pitchRest - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
+   }
+   if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
+-  if (holdKind === 'install') B.face = angLerp(B.face, Math.atan2(-B.pos.x, -B.pos.z), Math.min(1, MOVE.installTurn * dt));
++  if (holdKind === 'install' || holdKind === 'give') B.face = angLerp(B.face, Math.atan2(-B.pos.x, -B.pos.z), Math.min(1, MOVE.installTurn * dt));
+   const gh = heightAt(B.pos.x, B.pos.z);
+   const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && ctl && !holdKind && !S.waiting;
+   IN.jumpQueued = false;
 @@ -85,7 +95,7 @@
          OP.jumped = true;
          hideHint();
@@ -1119,9 +1135,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
        if (B.air > MOVE.stumbleAir && !S.carry) {
          B.stumble = 1;
          tone(300, 'triangle', 0.05, 0.12);
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/boot.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/boot.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/boot.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/boot.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/boot.ts loop3/proto/src/boot.ts
+--- ../b-lhxa/src/boot.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/boot.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,26 +0,0 @@
 -// Entry: load the models, then import the game. The game's modules build the world as they are imported, so
 -// nothing that touches a model may be imported here.
@@ -1149,9 +1165,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  }
 -}
 -void boot();
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/camera/rig.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/camera/rig.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/camera/rig.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/camera/rig.ts	2026-12-25 06:02:18.150018704 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/camera/rig.ts loop3/proto/src/camera/rig.ts
+--- ../b-lhxa/src/camera/rig.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/camera/rig.ts	2026-12-25 10:05:52.390477362 +0000
 @@ -1,5 +1,6 @@
  // The camera: third person (default), first person (F / 視点), the opening's pull-out from Bolt's eyes,
  // scripted cutscene shots, tweens of the camera state, the test-fire shake and the speed FOV kick.
@@ -1213,9 +1229,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    if (ignite.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake));
    sky.position.copy(camera.position);
    aimSunAt(B.pos.x, B.pos.y, B.pos.z);
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/chapters/common/lines.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/chapters/common/lines.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/chapters/common/lines.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/chapters/common/lines.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/chapters/common/lines.ts loop3/proto/src/chapters/common/lines.ts
+--- ../b-lhxa/src/chapters/common/lines.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/chapters/common/lines.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,34 +0,0 @@
 -// Lines shared by every chapter from chapter 2 on (chapter2.md 7.1-7.3). Content: systems never import this file;
 -// main.ts calls registerCommonLines() once and the systems keep what is registered.
@@ -1251,9 +1267,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  chapterText.checklistTitle = CHECKLIST_TITLE;
 -  chapterText.chapterNo = chapterNo;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/config/tuning.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/config/tuning.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/config/tuning.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/config/tuning.ts	2026-12-25 03:02:46.865805987 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/config/tuning.ts loop3/proto/src/config/tuning.ts
+--- ../b-lhxa/src/config/tuning.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/config/tuning.ts	2026-12-25 10:05:52.390515170 +0000
 @@ -122,7 +122,7 @@
    jumpBuffer: 0.2, // s, a jump pressed this long before landing still happens
    stumbleAir: 3.4, // s in the air before landing makes him stumble
@@ -1263,9 +1279,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    commsToastMs: 2000,
    dustStep: 0.05, // s between dust puffs while running
  } as const;
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/gfx-hooks.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/gfx-hooks.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/gfx-hooks.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/gfx-hooks.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/debug/gfx-hooks.ts loop3/proto/src/debug/gfx-hooks.ts
+--- ../b-lhxa/src/debug/gfx-hooks.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/debug/gfx-hooks.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,73 +0,0 @@
 -// __lw.gfx(): the cost of one whole frame, shadow pass included. Draws two frames to measure it.
 -// __lw.cam({ yaw, pitch, dist, fp, fpPitch, face, free }): place the game's camera at once (radians); free: { pos, look }
@@ -1340,9 +1356,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    };
 -  },
 -});
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/hooks.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/hooks.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/hooks.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/hooks.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/debug/hooks.ts loop3/proto/src/debug/hooks.ts
+--- ../b-lhxa/src/debug/hooks.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/debug/hooks.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,10 +0,0 @@
 -// Debug hooks for tests (window.__lw). Systems and content add their own hooks here instead of editing main.ts,
 -// so several modules can contribute without touching one shared file. main.ts merges them into window.__lw at boot;
@@ -1354,9 +1370,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  const w = (globalThis as unknown as { __lw?: Record<string, unknown> }).__lw;
 -  if (w) Object.assign(w, o);
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/index.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/index.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/index.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/index.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/debug/index.ts loop3/proto/src/debug/index.ts
+--- ../b-lhxa/src/debug/index.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/debug/index.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,6 +0,0 @@
 -// Debug entry imported once by main.ts. Each package adds one side-effect import line here for its hook module
 -// (a module that calls addHooks()), so main.ts does not need to change when hooks are added.
@@ -1364,9 +1380,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -import './ui-hooks'; // WP-B1: hintSpeed, devChapter, menu, ask, hints, saveDoc
 -import './world-hooks'; // WP-A1: tpLocal, map, local, temp, light, los, bake
 -import './gfx-hooks'; // gfx: triangles, draw calls, textures and the quality settings in use
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/map.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/map.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/map.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/map.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/debug/map.ts loop3/proto/src/debug/map.ts
+--- ../b-lhxa/src/debug/map.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/debug/map.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,269 +0,0 @@
 -// The debug world map (`__lw.map()`, docs/design/chapter2.md Appendix C): a top-down PNG of the ground with the
 -// things the chapter-2 tests talk about drawn over it, north up, 2 px per metre by default:
@@ -1637,9 +1653,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -export async function mapDataURL(o: MapOpts = {}): Promise<string> {
 -  return (await renderMap(o)).toDataURL('image/png');
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/ui-hooks.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/ui-hooks.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/ui-hooks.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/ui-hooks.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/debug/ui-hooks.ts loop3/proto/src/debug/ui-hooks.ts
+--- ../b-lhxa/src/debug/ui-hooks.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/debug/ui-hooks.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,199 +0,0 @@
 -// Debug hooks for chapter 2's framework (window.__lw; chapter2.md appendix C): __lw.hintSpeed(), and
 -// __lw.devChapter(), a stand-in chapter with three English test puzzles so the menu, the ask button, the checklist,
@@ -1840,9 +1856,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  },
 -  setJumpLabel: (t: string | null, pips?: number) => setJumpLabel(t, pips),
 -});
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/world-hooks.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/world-hooks.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/debug/world-hooks.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/debug/world-hooks.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/debug/world-hooks.ts loop3/proto/src/debug/world-hooks.ts
+--- ../b-lhxa/src/debug/world-hooks.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/debug/world-hooks.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,37 +0,0 @@
 -// Debug hooks for the chapter-2 world data (window.__lw; chapter2.md Appendix C): __lw.tpLocal(u, v) puts Bolt at a
 -// crater-local point, __lw.map() renders the debug map (a PNG data URL, src/debug/map.ts). Helpers for tests:
@@ -1881,9 +1897,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    return m && { version: m.version, tau: m.tau, bytes: m.bytes, heightHash: m.heightHash, boxes: m.boxes.map((b) => b.id) };
 -  },
 -});
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/fx/fire.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/fx/fire.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/fx/fire.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/fx/fire.ts	2026-12-25 07:26:10.970020517 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/fx/fire.ts loop3/proto/src/fx/fire.ts
+--- ../b-lhxa/src/fx/fire.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/fx/fire.ts	2026-12-25 10:05:52.390649190 +0000
 @@ -102,6 +102,7 @@
          vKey = mat3(viewMatrix) * uKey;
          vFire = mat3(viewMatrix) * normalize(to) / (1. + dot(to, to) * .05);
@@ -1892,9 +1908,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
          p.xy += position.xy * aP.w * vec2(1.5, .8);
          gl_Position = projectionMatrix * p;
        }`,
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/fx/frost.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/fx/frost.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/fx/frost.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/fx/frost.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/fx/frost.ts loop3/proto/src/fx/frost.ts
+--- ../b-lhxa/src/fx/frost.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/fx/frost.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,51 +0,0 @@
 -// Frost glints: tiny blue crystals that flash one after another on the ground of every permanent shadow.
 -import * as THREE from 'three';
@@ -1947,9 +1963,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -export function updateFrost(T: number): void {
 -  mat.uniforms.uT!.value = T;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/fx/ground-marks.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/fx/ground-marks.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/fx/ground-marks.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/fx/ground-marks.ts	2026-12-25 07:18:02.940119611 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/fx/ground-marks.ts loop3/proto/src/fx/ground-marks.ts
+--- ../b-lhxa/src/fx/ground-marks.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/fx/ground-marks.ts	2026-12-25 10:05:52.390682621 +0000
 @@ -19,13 +19,13 @@
  }
  
@@ -2030,9 +2046,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    holeMarks.i = (holeMarks.i + 1) % HOLE_N;
    holes.count = Math.min(HOLE_N, holes.count + 1);
  }
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/chapters.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/chapters.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/chapters.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/chapters.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/chapters.ts loop3/proto/src/game/chapters.ts
+--- ../b-lhxa/src/game/chapters.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/chapters.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,271 +0,0 @@
 -// Chapter registry (chapter 2 on). A chapter is { id, title, order, puzzles, begin(), resume(save) }; content
 -// registers chapters and their puzzles here, systems never import chapter content.
@@ -2305,9 +2321,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  for (const ch of chapters.values()) for (const p of ch.puzzles) unregisterHints(p.key);
 -  rebuildActive();
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/flow.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/flow.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/flow.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/flow.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/flow.ts loop3/proto/src/game/flow.ts
+--- ../b-lhxa/src/game/flow.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/flow.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,589 +0,0 @@
 -// The game's flow: chapter 1's puzzle registry and current part, the goal text, installing a part, the reward
 -// screen and its continue button, the end card (or, when a chapter 2 is registered, the hand-off to it), restarting,
@@ -2898,9 +2914,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    if (document.visibilityState === 'hidden') saveOnLeave();
 -  });
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/hints.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/hints.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/hints.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/hints.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/hints.ts loop3/proto/src/game/hints.ts
+--- ../b-lhxa/src/game/hints.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/hints.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,268 +0,0 @@
 -// Hint director (chapter2.md 7.1, 7.2, 9 #24). Pure logic, no DOM: the game wires its outputs (Mira's voice, the
 -// pin, the ask button's glow) through `hintOut`, and content registers the lines it speaks.
@@ -3170,9 +3186,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  entries.clear();
 -  Object.assign(hintState, { talks: 0, t: 0, lastAsk: -1e9, idle: 0, lastNudge: -1e9, nudgeIdx: 0 });
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/interact.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/interact.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/interact.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/interact.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/interact.ts loop3/proto/src/game/interact.ts
+--- ../b-lhxa/src/game/interact.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/interact.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,118 +0,0 @@
 -// What Bolt can do where he stands: talk to Mira at the rocket, dig anywhere (holding E), install a part at the
 -// rocket (holding E). Holds use real elapsed time so they last the same on slow devices.
@@ -3292,9 +3308,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  const lab = ov ? actText(ov) : !G.inter ? '…' : G.inter.type === 'talk' ? 'ミラの声' : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
 -  if (D.tAct.textContent !== lab) D.tAct.textContent = lab;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/puzzle.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/puzzle.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/puzzle.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/puzzle.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/puzzle.ts loop3/proto/src/game/puzzle.ts
+--- ../b-lhxa/src/game/puzzle.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/puzzle.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,139 +0,0 @@
 -// The interface every puzzle implements. Systems (interactions, flow, saving, hints, the widget slot) only talk to
 -// puzzles through it. Chapter 1's puzzles (a buried part to dig up and install) implement `Puzzle`; chapter 2 on
@@ -3435,9 +3451,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  /** after it is solved (or when a chapter restarts): tidy its scene objects */
 -  reset?(): void;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/save.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/save.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/save.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/save.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/save.ts loop3/proto/src/game/save.ts
+--- ../b-lhxa/src/game/save.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/save.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,476 +0,0 @@
 -// Save v2 (chapter2.md 7.3, 9 #25): one versioned JSON document in localStorage['lw-save-v2'].
 -// - The old chapter-1 save (lw-save-v1) is migrated on load and kept (never deleted by the migration). A chapter-1
@@ -3915,9 +3931,18 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    requestSave();
 -  }
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/state.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/state.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/state.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/state.ts	2026-12-25 06:02:18.146022923 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/state.ts loop3/proto/src/game/state.ts
+--- ../b-lhxa/src/game/state.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/state.ts	2026-12-25 10:12:32.827232569 +0000
+@@ -3,7 +3,7 @@
+ import { RM } from '../core/env';
+ 
+ export type Phase = 'cold' | 'op' | 'play' | 'cine' | 'reward' | 'end';
+-export type HoldKind = 'dig' | 'install';
++export type HoldKind = 'dig' | 'install' | 'give';
+ 
+ /** Progress through the chapter (the prototype's `S`). */
+ export interface GameState {
 @@ -64,7 +64,9 @@
    lock: boolean; // camera look is locked
    tween: { from: Record<string, number>; to: Record<string, number>; t0: number; dur: number } | null;
@@ -3951,9 +3976,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
  };
  
  export interface Interaction {
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/trail.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/trail.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/game/trail.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/game/trail.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/game/trail.ts loop3/proto/src/game/trail.ts
+--- ../b-lhxa/src/game/trail.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/game/trail.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,224 +0,0 @@
 -// Bolt's own trail (chapter2.md 9 #12, player-trail part): his path recorded every 2 m as int16 decimetre deltas,
 -// base64 in the save (about 4 bytes a point, ~20 KB a whole game), and a graph of the points (within 3 m linked)
@@ -4179,9 +4204,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  }
 -  return path.reverse();
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/input/controls.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/input/controls.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/input/controls.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/input/controls.ts	2026-12-25 07:59:10.015427013 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/input/controls.ts loop3/proto/src/input/controls.ts
+--- ../b-lhxa/src/input/controls.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/input/controls.ts	2026-12-25 10:05:52.390806381 +0000
 @@ -35,3 +35,7 @@
    down: (): boolean => false,
    up: (): void => {},
@@ -4190,10 +4215,10 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +const WALK = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 +/** He is being walked or turned: stick or keys. */
 +export const pushing = (): boolean => Math.hypot(joy.x, joy.y) > 0.3 || WALK.some((k) => keys.has(k));
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/input/input.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/input/input.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/input/input.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/input/input.ts	2026-12-25 07:57:07.903276033 +0000
-@@ -1,189 +1,186 @@
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/input/input.ts loop3/proto/src/input/input.ts
+--- ../b-lhxa/src/input/input.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/input/input.ts	2026-12-25 11:11:32.110357554 +0000
+@@ -1,189 +1,192 @@
 -// Input: keyboard, pointer drag to look, wheel zoom, the touch joystick and buttons, touch mode, and the
 -// portrait rotate notice (which pauses the game and the hint timers). From chapter 2's framework: Esc or a tap on
 -// the BOLT-7 status opens the pause menu, H asks Mira (chapter 2 on), Enter held skips a cinematic that allows it,
@@ -4236,7 +4261,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +import { L, act, endLook, letGo, lookDown, press, release, reset } from '../loop/game';
 +import { bench, closeBench } from '../loop/bench';
 +import { initMenu, menuKey } from '../loop/menu';
-+import { HINTS } from '../loop/guide';
++import { HINTS, words } from '../loop/guide';
 +import { throwCancel, throwPress, throwRelease } from '../loop/throw';
 +import { cancel } from '../loop/game';
 +import { IN, joy, keys, touch } from './controls';
@@ -4387,8 +4412,14 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 +    if (cam.fp) cam.fpPitch = 0.02;
 +    closeMenu();
 +  });
++  D.mSaid.addEventListener('click', () => {
++    D.mRecs.innerHTML = words.length ? '<h3>ミラのことば<small>新しい順</small></h3>' + words.slice(-7).reverse().map((w) => `<span class="said">${w}</span>`).join('') : '<h3>ミラのことば</h3><span class="said">まだ、何も聞いていない</span>';
++    D.mMain.hidden = true;
++    D.mRecs.hidden = false;
++    D.mRecs.scrollTop = 0;
++  });
 +  D.mHint.addEventListener('click', () => {
-+    D.mRecs.innerHTML = ['H1', 'H2', 'centre', 'H4', 'H6', 'H7', 'H8', 'H5'].map((k) => `<span style="grid-column:span 2">・${HINTS[k]!.text}</span>`).join('');
++    D.mRecs.innerHTML = ['H1', 'H2', 'beside', 'centre', 'H4', 'H6', 'H7', 'H8', 'H5'].map((k) => `<span style="grid-column:span 2">・${HINTS[k]!.text}</span>`).join('');
 +    D.mMain.hidden = true;
 +    D.mRecs.hidden = false;
 +  });
@@ -4500,7 +4531,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
        return;
      }
      if (k === ' ' && !e.repeat) IN.jumpBuf = MOVE.jumpBuffer;
-@@ -192,23 +189,23 @@
+@@ -192,23 +195,23 @@
    window.addEventListener('keyup', (e) => {
      const k = e.key.toLowerCase();
      keys.delete(k);
@@ -4534,7 +4565,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
      try {
        canvas.setPointerCapture(e.pointerId);
-@@ -217,42 +214,31 @@
+@@ -217,42 +220,31 @@
      }
    });
    canvas.addEventListener('pointermove', (e) => {
@@ -4589,7 +4620,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
      const l = Math.hypot(dx, dy);
      if (l > 1) {
        dx /= l;
-@@ -260,72 +246,77 @@
+@@ -260,72 +252,94 @@
      }
      joy.x = dx;
      joy.y = -dy;
@@ -4665,19 +4696,30 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    if (cam.fp) cam.fpPitch = 0.1;
 +  D.tThrow.addEventListener('pointermove', (e) => {
 +    if (e.pointerId === thr && !over(e, D.tThrow)) (thr = -1), throwCancel();
-+  });
+   });
 +  D.tThrow.addEventListener('pointerup', (e) => {
 +    if (e.pointerId !== thr) return;
 +    thr = -1;
 +    throwRelease();
-   });
++  });
 +  D.tThrow.addEventListener('pointercancel', () => ((thr = -1), throwCancel()));
    D.tAct.addEventListener('pointerdown', (e) => {
      e.preventDefault();
 -    if (S.phase === 'op') {
 -      OP.press = true;
 -      return;
--    }
++    press();
++  });
++  // the words over his head are a button too, on the phone and for the mouse
++  let word = -1;
++  D.near.addEventListener('pointerdown', (e) => {
++    e.preventDefault();
++    word = e.pointerId;
++    try {
++      D.near.setPointerCapture(e.pointerId);
++    } catch {
++      /* ignore */
+     }
 -    IN.actHeld = true;
 -    IN.eHeld = true;
 -    actPress();
@@ -4696,6 +4738,11 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  else (portraitMQ as MediaQueryList & { addListener: (f: () => void) => void }).addListener(checkRotate);
 +    press();
 +  });
++  const wordUp = (stop: () => void) => (e: PointerEvent): void => {
++    if (e.pointerId === word) (word = -1), stop();
++  };
++  D.near.addEventListener('pointerup', wordUp(release));
++  D.near.addEventListener('pointercancel', wordUp(cancel));
 +  D.tAct.addEventListener('pointerup', () => release());
 +  D.tAct.addEventListener('pointercancel', cancel);
 +  // a finger lifts and leaves in one: only the mouse may cancel by leaving, a finger when it has slid well off
@@ -4712,9 +4759,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    window.addEventListener('resize', checkRotate);
    checkRotate();
  }
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/main.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/main.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/main.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/main.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/main.ts loop3/proto/src/main.ts
+--- ../b-lhxa/src/main.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/main.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,346 +0,0 @@
 -// Bootstrap and frame loop. Builds the world, wires the UI, shows the cold screen (with 「つづきから」 when there is
 -// a save), and runs the prototype's frame() in the same order. window.__lw exposes the prototype's debug hooks.
@@ -5062,9 +5109,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    requestAnimationFrame(frame);
 -  });
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/assets.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/assets.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/assets.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/assets.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/assets.ts loop3/proto/src/pilot/assets.ts
+--- ../b-lhxa/src/pilot/assets.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/assets.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,181 +0,0 @@
 -// Loads the four .glb files and applies the material settings the art engineers asked for.
 -import * as THREE from 'three';
@@ -5247,9 +5294,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    if ('close' in img) img.close();
 -  }
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/audio.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/audio.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/audio.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/audio.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/audio.ts loop3/proto/src/pilot/audio.ts
+--- ../b-lhxa/src/pilot/audio.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/audio.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,447 +0,0 @@
 -// All pilot sound, synthesised with Web Audio (no samples). The Moon has no air, so everything is heard the way Bolt
 -// hears it: through his own body, in a small metal room. Noise-like layers are pre-rendered into short loops at start,
@@ -5698,9 +5745,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -export function isAudioOn(): boolean {
 -  return !!graph && !muted && graph.ctx.state === 'running';
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/bolt.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/bolt.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/bolt.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/bolt.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/bolt.ts loop3/proto/src/pilot/bolt.ts
+--- ../b-lhxa/src/pilot/bolt.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/bolt.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,86 +0,0 @@
 -// Bolt's welding pose: small damped least-squares solvers keep the torch tip on a moving target and his left hand under the torch.
 -import * as THREE from 'three';
@@ -5788,9 +5835,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    },
 -  };
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/camera.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/camera.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/camera.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/camera.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/camera.ts loop3/proto/src/pilot/camera.ts
+--- ../b-lhxa/src/pilot/camera.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/camera.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,59 +0,0 @@
 -// Fixed composition with a slow idle drift; dragging looks around a little and eases back on release.
 -import * as THREE from 'three';
@@ -5851,9 +5898,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    reset() { yaw = pitch = wantYaw = wantPitch = 0; id = -1; },
 -  };
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/casters.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/casters.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/casters.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/casters.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/casters.ts loop3/proto/src/pilot/casters.ts
+--- ../b-lhxa/src/pilot/casters.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/casters.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,104 +0,0 @@
 -// Keeps the shadow pass inside the triangle budget: each mesh casts with its largest parts only. The parts share the
 -// mesh's own buffers (the index is reordered once, biggest parts first), so there are no proxy models to maintain.
@@ -5959,9 +6006,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    rock.onAfterShadow = () => { rock.count = all; };
 -  }
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/hud.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/hud.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/hud.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/hud.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/hud.ts loop3/proto/src/pilot/hud.ts
+--- ../b-lhxa/src/pilot/hud.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/hud.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,56 +0,0 @@
 -// HUD bindings: the world-space marker, the sound button and the loading cover. The markup lives in pilot.html.
 -import * as THREE from 'three';
@@ -6019,9 +6066,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  });
 -  label();
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/layout.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/layout.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/layout.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/layout.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/layout.ts loop3/proto/src/pilot/layout.ts
+--- ../b-lhxa/src/pilot/layout.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/layout.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,64 +0,0 @@
 -// All composition numbers in one place. World space: metres, +Y up; the rocket stands on the origin.
 -import * as THREE from 'three';
@@ -6087,9 +6134,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  });
 -})();
 -export const FOREGROUND_ROCKS: LensRock[] = [...CORNER, ...ROW, [2, -4, 6.5, 0.17, 0.4], [1, -12, 6.8, 0.14, 0.4]];
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/main.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/main.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/main.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/main.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/main.ts loop3/proto/src/pilot/main.ts
+--- ../b-lhxa/src/pilot/main.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/main.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,182 +0,0 @@
 -// Entry of the visual quality pilot: one real-time scene, separate from the game (nothing here imports game modules).
 -import * as THREE from 'three';
@@ -6273,9 +6320,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  console.error(e);
 -  showError();
 -});
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/pilot.css /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/pilot.css
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/pilot.css	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/pilot.css	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/pilot.css loop3/proto/src/pilot/pilot.css
+--- ../b-lhxa/src/pilot/pilot.css	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/pilot.css	1970-01-01 00:00:00.000000000 +0000
 @@ -1,61 +0,0 @@
 -/* Pilot scene HUD. Colours and fonts repeat src/styles/main.css; the light, frameless layout follows the concept image. */
 -:root{
@@ -6338,9 +6385,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  .pl-mark{font-size:13px}.pl-mark i{width:22px;height:22px;margin-left:-11px}
 -}
 -@media (prefers-reduced-motion:reduce){.pl-load{transition:none}}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/post.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/post.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/post.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/post.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/post.ts loop3/proto/src/pilot/post.ts
+--- ../b-lhxa/src/pilot/post.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/post.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,143 +0,0 @@
 -// Post-processing: bloom, then one grading pass (sun glare, foreground softness, tone mapping, vignette, grain).
 -import * as THREE from 'three';
@@ -6485,9 +6532,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    },
 -  };
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/quality.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/quality.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/quality.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/quality.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/quality.ts loop3/proto/src/pilot/quality.ts
+--- ../b-lhxa/src/pilot/quality.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/quality.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,68 +0,0 @@
 -// Quality tier: touch devices get a lower pixel ratio, smaller textures and a cheaper bloom. `?tier=phone|tablet|pc` overrides it.
 -export interface Tier {
@@ -6557,9 +6604,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    return next;
 -  };
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/sky.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/sky.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/sky.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/sky.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/sky.ts loop3/proto/src/pilot/sky.ts
+--- ../b-lhxa/src/pilot/sky.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/sky.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,121 +0,0 @@
 -// Sky: a gradient dome with the HDR sun disc, a star field, and the Earth with its atmosphere.
 -import * as THREE from 'three';
@@ -6682,9 +6729,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  m.renderOrder = -8;
 -  return m;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/stage.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/stage.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/stage.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/stage.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/stage.ts loop3/proto/src/pilot/stage.ts
+--- ../b-lhxa/src/pilot/stage.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/stage.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,272 +0,0 @@
 -// Puts the assets in place, lights them, and lays the cables and the extra foreground rocks.
 -import * as THREE from 'three';
@@ -6958,9 +7005,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  }
 -  limitRocks(casters, new THREE.Vector3(-1.5, 0, 1.5), 13);
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/util.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/util.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/util.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/util.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/util.ts loop3/proto/src/pilot/util.ts
+--- ../b-lhxa/src/pilot/util.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/util.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,59 +0,0 @@
 -import * as THREE from 'three';
 -
@@ -7021,9 +7068,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    return top === -Infinity ? 0 : top;
 -  };
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/weld.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/weld.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/pilot/weld.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/pilot/weld.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/pilot/weld.ts loop3/proto/src/pilot/weld.ts
+--- ../b-lhxa/src/pilot/weld.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/pilot/weld.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,239 +0,0 @@
 -// The weld: burst schedule, flicker, sparks (ballistic on the GPU, lunar gravity, one bounce), glow, smoke and light.
 -import * as THREE from 'three';
@@ -7264,9 +7311,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  points.renderOrder = 3;
 -  return { points, update(t, pr) { m.uniforms.uT!.value = t; m.uniforms.uPR!.value = pr; } };
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/common.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/common.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/common.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/common.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/puzzles/common.ts loop3/proto/src/puzzles/common.ts
+--- ../b-lhxa/src/puzzles/common.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/puzzles/common.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,77 +0,0 @@
 -// Small pieces several puzzles share: the "it matches!" chime, the light column over an answer, part meshes.
 -import * as THREE from 'three';
@@ -7345,9 +7392,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  m.scale.setScalar(1);
 -  m.visible = false;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p1-photo.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p1-photo.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p1-photo.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p1-photo.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/puzzles/p1-photo.ts loop3/proto/src/puzzles/p1-photo.ts
+--- ../b-lhxa/src/puzzles/p1-photo.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/puzzles/p1-photo.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,210 +0,0 @@
 -// Puzzle 1: Mira's memory photo. She sends a broken photo of the rabbit rock; Bolt finds where it was taken
 -// (the photo clears as he gets warmer), and the fuel pump is buried there.
@@ -7559,9 +7606,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  },
 -  save: () => ({ pump: { ...PUMP_HOME } }),
 -};
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p2-signal.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p2-signal.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p2-signal.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p2-signal.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/puzzles/p2-signal.ts loop3/proto/src/puzzles/p2-signal.ts
+--- ../b-lhxa/src/puzzles/p2-signal.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/puzzles/p2-signal.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,151 +0,0 @@
 -// Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
 -// in the air (a jump) it arrives straight from the antenna at the bottom of the northern rille.
@@ -7714,9 +7761,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    G.mlv = 1;
 -  },
 -};
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p3-shadow.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p3-shadow.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p3-shadow.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p3-shadow.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/puzzles/p3-shadow.ts loop3/proto/src/puzzles/p3-shadow.ts
+--- ../b-lhxa/src/puzzles/p3-shadow.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/puzzles/p3-shadow.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,304 +0,0 @@
 -// Puzzle 3: the rabbit's shadow. Mira saw the navigation core fall at the tip of the long ear's shadow, when it
 -// pointed straight at Earth. Holding "wait" (Q) runs the lunar day until the shadow matches her memory.
@@ -8022,9 +8069,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    }
 -  },
 -};
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p4-words.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p4-words.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/puzzles/p4-words.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/puzzles/p4-words.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/puzzles/p4-words.ts loop3/proto/src/puzzles/p4-words.ts
+--- ../b-lhxa/src/puzzles/p4-words.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/puzzles/p4-words.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,201 +0,0 @@
 -// Puzzle 4: Mira's words. She remembers how the place felt, not how it looked: very cold, frost underfoot,
 -// and no Earth in the sky. Every permanent shadow is cold and frosty; only the one behind the wall rock hides Earth.
@@ -8227,9 +8274,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    if (S.matched) D.words.classList.add('done');
 -  },
 -};
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/render/memory-photo.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/render/memory-photo.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/render/memory-photo.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/render/memory-photo.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/render/memory-photo.ts loop3/proto/src/render/memory-photo.ts
+--- ../b-lhxa/src/render/memory-photo.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/render/memory-photo.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,80 +0,0 @@
 -// Mira's memory photos: a fixed 4:3 frame rendered through its own camera, and the amber "memory" look.
 -import * as THREE from 'three';
@@ -8311,9 +8358,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  photoCam.updateMatrixWorld();
 -  photoCam.matrixWorldInverse.copy(photoCam.matrixWorld).invert();
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/opening.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/opening.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/opening.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/opening.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/story/opening.ts loop3/proto/src/story/opening.ts
+--- ../b-lhxa/src/story/opening.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/story/opening.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,257 +0,0 @@
 -// The first three minutes: an alarm in the dark, the impact, Bolt opening his eyes, sitting up, the view leaving his
 -// eyes, the walk to the rocket (and the first jump), two whacks that bring the power back, Mira's first word,
@@ -8572,9 +8619,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  if (touch.mode) D.touch.hidden = false;
 -  D.canvas.focus();
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/sequencer.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/sequencer.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/sequencer.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/sequencer.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/story/sequencer.ts loop3/proto/src/story/sequencer.ts
+--- ../b-lhxa/src/story/sequencer.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/story/sequencer.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,334 +0,0 @@
 -// Cinematic sequencer (chapter2.md 2.1, 7.3, 9 #17): the opening's step()/OPSKIP generalised for every cinematic
 -// from chapter 2 on. A sequence is an async function of steps (shot, say, cue, play(until), tween, wait):
@@ -8910,9 +8957,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  renderGoal();
 -  return result;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/test-fire.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/test-fire.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/test-fire.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/test-fire.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/story/test-fire.ts loop3/proto/src/story/test-fire.ts
+--- ../b-lhxa/src/story/test-fire.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/story/test-fire.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,69 +0,0 @@
 -// The test fire after the igniter is installed: Bolt steps back, Mira counts down, the engine burns, the ground
 -// shakes, and Bolt hops for joy. Ends with S.phase = 'reward' (the caller shows the reward).
@@ -8983,9 +9030,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  OP.cineCam = null;
 -  S.phase = 'reward';
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/timing.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/timing.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/story/timing.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/story/timing.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/story/timing.ts loop3/proto/src/story/timing.ts
+--- ../b-lhxa/src/story/timing.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/story/timing.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,54 +0,0 @@
 -// Waits for scripted sequences (the opening, the chapter-2 sequencer). Every opening wait ends at once when the
 -// opening is skipped, and reduced motion shortens it. Waits count play time: they hold while the game is paused
@@ -9041,9 +9088,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    else setTimeout(chk, lim);
 -  });
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/ability.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/ability.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/ability.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/ability.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/ability.ts loop3/proto/src/ui/ability.ts
+--- ../b-lhxa/src/ui/ability.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/ability.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,71 +0,0 @@
 -// Ability card, chapter title and banner (chapter2.md R-4/R-6, R-11, T-1), in the game's visual language: the
 -// ability card is a centre panel with a cyan frame (3 s); the chapter title uses the opening title's display font,
@@ -9116,9 +9163,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  await pdelay(ms + 50, ms + 50);
 -  el.hidden = true;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/cards.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/cards.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/cards.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/cards.ts	2026-12-25 03:04:17.024521248 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/cards.ts loop3/proto/src/ui/cards.ts
+--- ../b-lhxa/src/ui/cards.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/cards.ts	2026-12-25 10:05:52.385653812 +0000
 @@ -1,171 +1,2 @@
 -// Cards over the view: Mira's memory photo (with noise and the first-person ghost overlay),
 -// the signal arc (puzzle 2) and the words card (puzzle 4).
@@ -9292,9 +9339,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  D.w2.classList.toggle('on', cold);
 -  D.w3.classList.toggle('on', hidden);
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/checklist.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/checklist.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/checklist.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/checklist.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/checklist.ts loop3/proto/src/ui/checklist.ts
+--- ../b-lhxa/src/ui/checklist.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/checklist.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,200 +0,0 @@
 -// The checklist card (やることカード, chapter2.md 3.8): top-left in the place and look of chapter 1's 「ミラの言葉」
 -// card. Rows are tappable (tap = ask Mira about that row's puzzle; on touch screens 44 px tall, or as tall as fits
@@ -9496,10 +9543,10 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  if (dom.card) dom.card.hidden = true;
 -  if (dom.tab) dom.tab.hidden = true;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/dom.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/dom.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/dom.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/dom.ts	2026-12-25 07:57:07.912590007 +0000
-@@ -1,73 +1,9 @@
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/dom.ts loop3/proto/src/ui/dom.ts
+--- ../b-lhxa/src/ui/dom.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/dom.ts	2026-12-25 11:11:32.109899961 +0000
+@@ -1,73 +1,11 @@
 -// Element references for every piece of UI in index.html. Looked up once when the module loads
 -// (module scripts run after the document is parsed).
  import { $ } from '../core/env';
@@ -9572,21 +9619,24 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  againOp: $<HTMLButtonElement>('#againOp'),
 -  again: $<HTMLButtonElement>('#again'),
 -  nogl: $('#nogl'),
-+  stage: $('#stage'), canvas: $<HTMLCanvasElement>('#gl'), status: $('#status'), compass: $('#compass'), goalT: $('#goalT'), mute: $<HTMLButtonElement>('#mute'),
-+  vol: $<HTMLInputElement>('#vol'), vol2: $<HTMLInputElement>('#vol2'), num: $('#num'), bonus: $('#bonus'), keys: $('#keys'), kActT: $('#kActT'), kActK: $('#kActK'), kThrowK: $('#kThrowK'),
++  stage: $('#stage'), canvas: $<HTMLCanvasElement>('#gl'), status: $('#status'), compass: $('#compass'), goal: $('#goal'), goalT: $('#goalT'), goalL: $('#goalL'), goalN: $('#goalN'), goalC: $('#goalC'), goalB: $('#goalB'),
++  sand: $('#sand'), sBag: $('#sBag'), sCap: $('#sCap'), sFill: $('#sFill'), sNote: $('#sNote'), sShipRow: $('#sShipRow'), sShip: $('#sShip'), sGain: $('#sGain'),
++  near: $('#near'), nearT: $('#nearT'), nearF: $('#nearF'), sight: $('#sight'), mute: $<HTMLButtonElement>('#mute'),
++  vol: $<HTMLInputElement>('#vol'), vol2: $<HTMLInputElement>('#vol2'), keys: $('#keys'), kActT: $('#kActT'), kActK: $('#kActK'), kThrowK: $('#kThrowK'),
 +  touch: $('#touch'), joy: $('#joy'), joyK: $('#joyK'), tThrow: $('#tThrow'), tJump: $('#tJump'), tAct: $('#tAct'), tFill: $('#tFill'), tActT: $('#tActT'),
-+  sub: $('#sub'), hint: $('#hint'), rotate: $('#rotate'), menu: $('#menu'), mMain: $('#mMain'), mRecs: $('#mRecs'), mEye: $('#mEye'), mHint: $('#mHint'), mMute: $('#mMute'), mTop: $('#mTop'), mLift: $('#mLift'), mRec: $('#mRec'), mAgain: $('#mAgain'), mClose: $('#mClose'),
-+  bench: $('#bench'), bBank: $('#bBank'), bBurn: $('#bBurn'), bClose: $('#bClose'), bTiles: $('#bTiles'),
++  sub: $('#sub'), hint: $('#hint'), rotate: $('#rotate'), menu: $('#menu'), mMain: $('#mMain'), mRecs: $('#mRecs'), mEye: $('#mEye'), mHint: $('#mHint'), mMute: $('#mMute'), mTop: $('#mTop'), mLift: $('#mLift'), mRec: $('#mRec'), mSaid: $('#mSaid'), mAgain: $('#mAgain'), mClose: $('#mClose'),
++  bench: $('#bench'), bBank: $('#bBank'), bBag: $('#bBag'), bBurn: $('#bBurn'), bClose: $('#bClose'), bTiles: $('#bTiles'),
 +  cold: $('#cold'), start: $<HTMLButtonElement>('#start'), nogl: $('#nogl'),
  };
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/hud.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/hud.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/hud.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/hud.ts	2026-12-25 07:57:07.910037331 +0000
-@@ -1,258 +1,158 @@
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/hud.ts loop3/proto/src/ui/hud.ts
+--- ../b-lhxa/src/ui/hud.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/hud.ts	2026-12-25 11:11:32.109553996 +0000
+@@ -1,258 +1,235 @@
 -// The thin in-world HUD: status box, mission goal (with chapter 2's 「？ ミラに聞く」 button), toasts, hints, cues, the
 -// action prompt with its hold ring, the action/jump button labels, the compass strip and the clock pill.
 -import { HOLD, HOLD_CH2, TOAST } from '../config/tuning';
-+// The thin HUD: goal line, the one number, compass, toasts, hints, Mira's subtitle, the action label and its hold bar.
++// The thin HUD: the next step and how far it is, the sand he has, compass, hints, Mira's subtitle, the words above Bolt's head,
++// the action label and its hold bar.
  import { azOf } from '../world/layout';
 -import { inShadow } from '../world/terrain';
 -import { lunarClock, sunEl, sunState } from '../world/sky';
@@ -9663,7 +9713,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  const cls = reduced() ? 'ch2-glow-still' : 'ch2-glow';
 -  el.classList.add(cls);
 -  window.setTimeout(() => el.classList.remove(cls), 1400);
- }
+-}
 -export const glowGoal = (): void => glowOnce(D.goal);
 -
 -/* ---------- 「？ ミラに聞く」 (chapter 2 on; hidden in chapter 1 and during cinematics) ---------- */
@@ -9729,7 +9779,7 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -/** Set (or clear with null) what the action button and the prompt offer. */
 -export function setAction(l: ActionLabel | null): void {
 -  action.cur = l;
--}
+ }
 -
 -const jump = { base: '' };
 -/** Relabel the jump button (「スラスター」 in the air, with `pips` charge dots); null goes back to 「ジャンプ」. */
@@ -9741,58 +9791,71 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  if ((D.tJump.dataset.pips || '') !== p) {
 -    if (p) D.tJump.dataset.pips = p;
 -    else delete D.tJump.dataset.pips;
-+export function setGoal(t: string): void {
-+  if (D.goalT.textContent === t) return;
-+  D.goalT.textContent = t;
-+  D.goalT.classList.remove('new');
-+  void D.goalT.offsetWidth;
-+  D.goalT.classList.add('new');
++/* ---------- the next step: what, how far, a thin bar ---------- */
++export interface Step {
++  what: string;
++  /** Under it, on the left. */
++  note?: string;
++  /** Under it, on the right. */
++  count?: string;
++  /** 0..1 done; less than 0: nothing to measure. */
++  share: number;
++  /** Reached as well once the sand on his back is handed in (0..1). */
++  soon?: number;
++  /** Everything is there: only the doing is left. */
++  met?: boolean;
++  /** The words under it say what to do now. */
++  hot?: boolean;
 +}
-+/* ---------- the one number: 「かご　あと 38」. It runs to its new value rather than jumping. ---------- */
-+const num = { shown: 0, want: 0, on: 0, text: '', name: '', ok: false, pop: false };
-+/** What the wish is called and still lacks. */
-+export function setWish(name: string, left: number, ok: boolean): void {
-+  if (name !== num.name) num.shown = left;
-+  Object.assign(num, { name, want: left, ok });
++export const digits = (n: number): string => Math.floor(n + 1e-3).toLocaleString('en-US');
++const goal = { what: '', line: '', bar: '' };
++export function setGoal(g: Step): void {
++  if (g.what !== goal.what) {
++    D.goalT.textContent = goal.what = g.what;
++    D.goalT.classList.remove('new');
++    void D.goalT.offsetWidth;
++    D.goalT.classList.add('new');
++  }
++  const line = `${g.note ?? ''}|${g.count ?? ''}|${!!g.met}|${!!g.hot}`;
++  if (line !== goal.line) {
++    goal.line = line;
++    D.goalN.textContent = g.note ?? '';
++    D.goalC.innerHTML = g.count ?? '';
++    D.goalL.hidden = !g.note && !g.count;
++    D.goal.classList.toggle('met', !!g.met);
++    D.goal.classList.toggle('do', !!g.hot);
++  }
++  const k = Math.min(1, Math.max(0, g.share)), bar = g.share < 0 ? '' : `${k.toFixed(3)}|${Math.min(1, Math.max(k, g.soon ?? 0)).toFixed(3)}`;
++  if (bar === goal.bar) return;
++  goal.bar = bar;
++  D.goalB.hidden = !bar;
++  const [a, b] = bar.split('|');
++  (D.goalB.children[0] as HTMLElement).style.transform = `scaleX(${b || 0})`;
++  (D.goalB.children[1] as HTMLElement).style.transform = `scaleX(${a || 0})`;
 +}
-+/** A load has just come in: show the number for a moment. */
-+export function popNumber(): void {
-+  num.on = 2;
-+  num.pop = true;
-+}
-+/** The centre throw's gain, beside the number for a moment. */
-+export function popBonus(): void {
-+  num.on = 2;
-+  D.bonus.hidden = false;
-+  D.bonus.classList.remove('on');
-+  void D.bonus.offsetWidth;
-+  D.bonus.classList.add('on');
-+}
-+export function updateNumber(dt: number, any: boolean): void {
-+  num.on = Math.max(0, num.on - dt);
-+  const d = num.want - num.shown;
-+  num.shown = Math.abs(d) < 0.6 ? num.want : num.shown + d * Math.min(1, dt * 9);
-+  const v = Math.max(0, Math.ceil(num.shown - 1e-3)), t = `<i>${num.name}</i>` + (num.ok && v <= 0 ? '<b>できる</b>' : `あと<b>${v.toLocaleString('en-US')}</b>`);
-+  if (t !== num.text) D.num.innerHTML = num.text = t;
-+  D.num.classList.toggle('on', any && num.on > 0);
-+  if (!num.pop) return;
-+  num.pop = false;
-+  D.num.classList.remove('pop');
-+  void D.num.offsetWidth;
-+  D.num.classList.add('pop');
-+}
-+/* ---------- Mira ---------- */
-+const sub = { t: 0 };
-+export function say(text: string, secs = 3.4): void {
-+  D.sub.textContent = text;
-+  D.sub.classList.add('on');
-+  sub.t = secs;
-+}
-+export const speaking = (): boolean => sub.t > -1.2;
-+export function updateSub(dt: number): void {
-+  if (sub.t > -2) {
-+    sub.t -= dt;
-+    if (sub.t <= 0) D.sub.classList.remove('on');
++/* ---------- the sand: on his back, and in the ship ---------- */
++const sand = { bank: 0, shown: '', bag: '', gain: 0, gainT: 0, text: '' };
++/** The ship's number as it stands on the screen: the next step counts with the same one. */
++export const bankShown = (): number => sand.bank;
++/** Every step: the basket out of what it can hold, the ball in his hand (it takes no room in there), what the ship holds. The
++ * ship's number runs to its value. */
++export function setSand(dt: number, bag: number, hand: number, cap: number, bank: number, full: boolean): void {
++  sand.bank += (bank - sand.bank) * Math.min(1, dt * 9);
++  if (Math.abs(bank - sand.bank) < 0.6) sand.bank = bank;
++  const s = digits(sand.bank), b = `${digits(bag)}|${digits(cap)}|${full}|${digits(hand)}`;
++  if (s !== sand.shown) D.sShip.textContent = sand.shown = s;
++  if (b !== sand.bag) {
++    sand.bag = b;
++    D.sBag.textContent = digits(bag);
++    D.sCap.textContent = '/ ' + digits(cap);
++    D.sand.classList.toggle('full', full);
++    D.sand.classList.toggle('hand', hand > 0);
++    D.sNote.textContent = hand > 0 ? `手に ${digits(Math.max(1, hand))}` : 'いっぱい';
++  }
++  D.sFill.style.transform = `scaleX(${Math.min(1, bag / cap).toFixed(3)})`;
++  if (sand.gainT > 0 && (sand.gainT -= dt) <= 0) {
++    sand.gain = 0;
++    D.sGain.classList.remove('on');
    }
  }
 -
@@ -9817,7 +9880,64 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    ring.hidden = ov.holdP == null;
 -    if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
 -    return;
--  }
++/** Grains have come in: beside the ship's number, adding up while more follow. centre: thrown on the very middle. */
++export function popGain(n: number, centre = false, fresh = true): void {
++  sand.gain = fresh ? n : sand.gain + n;
++  sand.gainT = centre ? 2.2 : 1.6;
++  const t = `＋${digits(Math.max(1, sand.gain))}` + (centre ? '<b><i>まんなか </i>＋30%</b>' : '');
++  if (t !== sand.text) D.sGain.innerHTML = sand.text = t;
++  D.sGain.classList.add('on');
++  if (!fresh) return;
++  D.sShipRow.classList.remove('pop');
++  void D.sShipRow.offsetWidth;
++  D.sShipRow.classList.add('pop');
++}
++export function clearSand(): void {
++  Object.assign(sand, { bank: 0, gain: 0, gainT: 0 });
++  D.sGain.classList.remove('on');
++}
++/* ---------- the words above his head: what he can do here ---------- */
++const near = { text: '', hold: '', tap: true };
++/** tap: it can be pressed (else it only says something). hold: how far a held press has come. */
++export function setNear(text: string, hold = 0, tap = true): void {
++  if (text !== near.text) {
++    if (text) D.nearT.textContent = text; // when it goes, the words stay while they fade
++    near.text = text;
++    D.near.classList.toggle('on', !!text);
++  }
++  if (text && tap !== near.tap) D.near.classList.toggle('told', !(near.tap = tap));
++  const h = Math.min(1, Math.max(0, hold)).toFixed(3);
++  if (h !== near.hold) D.nearF.style.transform = `scaleX(${(near.hold = h)})`;
++}
++export const nearText = (): string => near.text;
++/* ---------- Mira ---------- */
++const sub = { t: 0, secs: 0, held: false };
++/** Her name comes with the soft note, the words a moment after. */
++export function say(text: string, secs: number): void {
++  D.sub.innerHTML = '<i>ミラ</i><span></span>';
++  D.sub.lastElementChild!.textContent = text;
++  D.sub.classList.remove('on', 'high');
++  void D.sub.offsetWidth;
++  D.sub.classList.add('on');
++  sub.t = sub.secs = secs;
++}
++/** The picture turns to a place while she speaks: her words stand at the top, clear of Bolt, until they go. */
++export const sayHigh = (): void => D.sub.classList.add('high');
++/** A second sentence joins the one that stands there. */
++export function sayMore(text: string, secs: number): void {
++  if (sub.t <= 0) return say(text, secs);
++  D.sub.lastElementChild!.textContent += text;
++  sub.t = sub.secs = Math.max(sub.t, 0) + secs;
++}
++export const speaking = (): boolean => sub.t > -0.9;
++/** hide: the menu covers it, it waits and comes back. hold: his eyes are elsewhere for a moment, its time stands still. */
++export function updateSub(dt: number, hide: boolean, hold: boolean): void {
++  if (sub.t <= -1) return;
++  if (hide !== sub.held) {
++    sub.held = hide;
++    D.sub.classList.toggle('off', hide);
++    if (!hide && sub.t > 0) sub.t = Math.max(sub.t, sub.secs * 0.7); // half read is not read
+   }
 -  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind)) {
 -    const K = touch.mode ? '' : '<kbd>E</kbd> ';
 -    let txt: string;
@@ -9832,9 +9952,14 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    ring.hidden = !holdKind;
 -    if (holdKind) ring.style.setProperty('--p', Math.min(100, (holdT / HOLD[holdKind]) * 100) + '%');
 -  } else pr.hidden = true;
++  if (hide || (hold && sub.t > 0)) return;
++  sub.t -= dt;
++  if (sub.t <= 0) D.sub.classList.remove('on');
++}
 +export function clearSub(): void {
-+  sub.t = -2;
-+  D.sub.classList.remove('on');
++  sub.t = -1;
++  sub.held = false;
++  D.sub.classList.remove('on', 'off', 'high');
 +}
 +/* ---------- the two buttons (and their caps in the key list) ---------- */
 +let lab = '', key = '', thr = '';
@@ -9973,9 +10098,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  D.kWait.hidden = !on;
 -  D.clock.hidden = !on && S.p !== 3;
  }
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/menu.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/menu.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/menu.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/menu.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/menu.ts loop3/proto/src/ui/menu.ts
+--- ../b-lhxa/src/ui/menu.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/menu.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,164 +0,0 @@
 -// The pause and settings menu (chapter2.md 1, 7.2): opened by tapping the BOLT-7 status (top left) or with Esc.
 -// It pauses the game (game/state setPaused('menu')). Items, exactly: ヒントの早さ（すぐ／ふつう／なし）, 音,
@@ -10141,9 +10266,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  if (open) closeMenu();
 -  else openMenu();
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/mira-voice.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/mira-voice.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/mira-voice.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/mira-voice.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/mira-voice.ts loop3/proto/src/ui/mira-voice.ts
+--- ../b-lhxa/src/ui/mira-voice.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/mira-voice.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,155 +0,0 @@
 -// MiraVoice (chapter2.md 3.6, 9 #7): one queue for everything Mira (and Yui in flashbacks) says from chapter 2 on.
 -// - Priorities: story > wrong-attempt reply > hint (ask/automatic) > Mira's eye (gaze) > ambient.
@@ -10300,9 +10425,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  const i = Math.floor(r() * s.length), g = '▒ザ░ッ'[Math.floor(r() * 4)];
 -  return s.slice(0, i) + g + s.slice(i + 1);
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/overlays.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/overlays.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/overlays.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/overlays.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/overlays.ts loop3/proto/src/ui/overlays.ts
+--- ../b-lhxa/src/ui/overlays.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/overlays.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,68 +0,0 @@
 -// Full-screen overlays: the reward message after a repair, the end card, the rotate notice.
 -// The reward's waits count play time (they hold while the pause menu is open).
@@ -10372,9 +10497,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -export function showRotate(on: boolean): void {
 -  D.rotate.hidden = !on;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/text.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/text.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/text.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/text.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/text.ts loop3/proto/src/ui/text.ts
+--- ../b-lhxa/src/ui/text.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/text.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,150 +0,0 @@
 -// Mira's voice: text typed out a character at a time with a blip per character. Typing holds while the game is
 -// paused. From chapter 2 on, lines come through ui/mira-voice.ts (speakLine); Yui's lines are warm white.
@@ -10526,9 +10651,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -    stepC();
 -  });
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/widget.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/widget.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/ui/widget.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/ui/widget.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/ui/widget.ts loop3/proto/src/ui/widget.ts
+--- ../b-lhxa/src/ui/widget.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/ui/widget.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,201 +0,0 @@
 -// The widget slot (chapter2.md 1 promise 1, 3.8, 9 #15): exactly one puzzle widget under the compass (where chapter
 -// 1's signal arc and clock sit), with a small owner icon at its left. The owner is the puzzle the player is working
@@ -10731,9 +10856,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  shownWant = undefined;
 -  if (dom.root) dom.root.hidden = true;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/casters.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/casters.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/casters.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/casters.ts	2026-12-25 07:21:13.859389400 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/casters.ts loop3/proto/src/world/casters.ts
+--- ../b-lhxa/src/world/casters.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/casters.ts	2026-12-25 10:05:52.391113736 +0000
 @@ -5,25 +5,27 @@
  
  /**
@@ -10783,9 +10908,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  return [cast.length * 3, (cast.length + some.length) * 3];
 +  return [cast.length * 3, (cast.length + some.length) * 3, fewer * 3];
  }
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/props.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/props.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/props.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/props.ts	2026-12-25 07:21:13.855037819 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/props.ts loop3/proto/src/world/props.ts
+--- ../b-lhxa/src/world/props.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/props.ts	2026-12-25 10:05:52.391091657 +0000
 @@ -1,6 +1,7 @@
  // Static props: scattered rocks, the rabbit rock, the opening ridge, the base ruins, the puzzle-4 wall rock,
  // and the list of round colliders Bolt (and the camera) are pushed out of.
@@ -10861,9 +10986,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    scene.add(cable);
  }
  
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/rocket.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/rocket.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/rocket.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/rocket.ts	2026-12-25 06:28:02.794347550 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/rocket.ts loop3/proto/src/world/rocket.ts
+--- ../b-lhxa/src/world/rocket.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/rocket.ts	2026-12-25 10:05:52.391129595 +0000
 @@ -63,7 +63,7 @@
    lod.addLevel(far, FAR, 0.05);
    G.add(lod);
@@ -10894,9 +11019,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
    if (k > 0.3) {
      for (let i = 0; i < 5; i++) {
        const a = Math.random() * 6.28, v = 5 + Math.random() * 9;
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/temperature.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/temperature.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/temperature.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/temperature.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/temperature.ts loop3/proto/src/world/temperature.ts
+--- ../b-lhxa/src/world/temperature.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/temperature.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,102 +0,0 @@
 -// Ground temperature (docs/design/chapter2.md 2-5, 9 #14). One function for every place:
 -//   - a chapter-1 permanent shadow zone: -231 (the approved chapter-1 readout, "永久影");
@@ -11000,9 +11125,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -export function tempAt(x: number, z: number, tau: number = CH2.tau): number {
 -  return readTemp(x, z, tau, R).c;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/terrain/bake-data.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/terrain/bake-data.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/terrain/bake-data.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/terrain/bake-data.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/terrain/bake-data.ts loop3/proto/src/world/terrain/bake-data.ts
+--- ../b-lhxa/src/world/terrain/bake-data.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/terrain/bake-data.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,1342 +0,0 @@
 -// GENERATED by tools/bake-terrain.ts (`npm run bake`). Do not edit by hand: change the terrain, then re-bake.
 -import type { BakeMeta } from './bake-compute';
@@ -12346,9 +12471,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  '//8AADb/////////////////////////////////////AADLAAAAAA5Ijcrz/////////////////////wAAAAAAhv////8AAP//////////////////////',
 -  '/////////wAAAjF6v+//////////////////2QAAAAAAAAAAAACb//8AAAAqp/////////////////////////////8=',
 -].join('');
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/terrain/bake.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/terrain/bake.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/terrain/bake.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/terrain/bake.ts	1970-01-01 00:00:00.000000000 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/terrain/bake.ts loop3/proto/src/world/terrain/bake.ts
+--- ../b-lhxa/src/world/terrain/bake.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/terrain/bake.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,154 +0,0 @@
 -// Runtime side of the terrain light bake: loads the generated data (bake-data.ts, written by `npm run bake`) and
 -// samples it. The data module is imported lazily (its own chunk in the normal build, inlined in the single-file
@@ -12504,9 +12629,9 @@ diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-
 -  const near = a0 + (a1 - a0) * tk, far = b0 + (b1 - b0) * tk;
 -  return near + (far - near) * tr;
 -}
-diff -ruN -x loop -x '*.glb' -x audio /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/terrain/mesh-material.ts /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/terrain/mesh-material.ts
---- /tmp/claude-0/s/228763410572/scratchpad/b-36185b0-Y8Ck/src/world/terrain/mesh-material.ts	2026-12-25 03:19:35.000000000 +0000
-+++ /tmp/claude-0/s/228763410572/scratchpad/loop2/proto/src/world/terrain/mesh-material.ts	2026-12-25 03:01:33.511824437 +0000
+diff -ruN -x loop -x '*.glb' -x audio ../b-lhxa/src/world/terrain/mesh-material.ts loop3/proto/src/world/terrain/mesh-material.ts
+--- ../b-lhxa/src/world/terrain/mesh-material.ts	2026-12-25 03:19:35.000000000 +0000
++++ loop3/proto/src/world/terrain/mesh-material.ts	2026-12-25 10:05:52.391383846 +0000
 @@ -6,6 +6,7 @@
  import { shrinkTexture } from '../../render/shrink';
  import { tier } from '../../render/quality';

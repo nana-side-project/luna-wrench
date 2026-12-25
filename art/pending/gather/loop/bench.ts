@@ -127,6 +127,7 @@ export function openBench(): void {
   if (bench.open || !L.benchUp) return;
   bench.open = true;
   L.used = true;
+  L.opens++;
   if (OP.cineCam !== shot) (kept.yaw = cam.yaw), (kept.fp = cam.fp);
   ease();
   cam.fp = false;

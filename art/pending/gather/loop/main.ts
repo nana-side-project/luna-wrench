@@ -26,10 +26,11 @@ import { bench, benchFade, building, closeBench, openBench, waiting, working } f
 import { addLump, lumpAt } from './comb';
 import { upload, uploadComb } from './combtex';
 import { density, ringLeft } from './field';
-import { burn, carriedName, find, grab, mark, mayBurn, places, pool } from './finds';
+import { burn, burning, carriedName, find, grab, mark, mayBurn, places } from './finds';
 import { press as pressTile, tileOf } from './menu';
 import { bot, report, startBot, stepBot, stopBot, type Order, type Who } from './bot';
 import { panelSpots } from './ship';
+import { drawSight, sightMarks } from './sight';
 import { V as val, buyLine, cap, gate, offered, opened, price, retarget } from './state';
 import { KEYS, LINES, SIM, type LineKey } from './table';
 import { balls, hand, judge, lying, throwCancel, throwPress, throwRelease } from './throw';
@@ -59,6 +60,7 @@ function dress(): void {
   updateSky(G.T);
   updateRocketGlow(G.T);
   updateCompass();
+  drawSight();
 }
 if (!renderer) {
   D.nogl.hidden = false;
@@ -120,7 +122,7 @@ if (!renderer) {
     begin,
     /** Stop the frame loop's own time; step() and shot() then drive it. */
     freeze: (on: boolean) => void (p.hold = on),
-    state: () => ({ ...L, x: B.pos.x, z: B.pos.z, face: B.face, v: Math.hypot(B.vel.x, B.vel.z), rate: comb.rate, dens: comb.dens, comb: { x: comb.x, z: comb.z, up: comb.up }, find: { ...find, mark: mark() }, pool: { ...pool }, carry: S.carry, carried: carriedName(), outside: outside(), balance: balance(), bits: bitCount(), panelSpots, cpu, upload: { ...upload }, bot: bot.on, act: { ...act }, aimHand: { ...hand }, throwT: B.throwT, benchOpen: bench.open, lit: bench.lit, building: building(), queue: waiting(), working: working(), offered: KEYS.filter(offered), cap: cap() }),
+    state: () => ({ ...L, x: B.pos.x, z: B.pos.z, face: B.face, v: Math.hypot(B.vel.x, B.vel.z), rate: comb.rate, dens: comb.dens, comb: { x: comb.x, z: comb.z, up: comb.up }, find: { ...find, mark: mark() }, sight: sightMarks(), carry: S.carry, carried: carriedName(), outside: outside(), balance: balance(), bits: bitCount(), panelSpots, cpu, upload: { ...upload }, bot: bot.on, act: { ...act }, aimHand: { ...hand }, throwT: B.throwT, benchOpen: bench.open, lit: bench.lit, building: building(), queue: waiting(), working: working(), offered: KEYS.filter(offered), cap: cap() }),
     give: (n: number) => void ((L.bank += n), (L.delivered += n), retarget()),
     fill: (k = 1) => void (L.bag = cap() * k),
     /** Buy without the menu (paid from the bank). */
@@ -128,7 +130,7 @@ if (!renderer) {
     levels: () => ({ ...L.lv }),
     prices: () => KEYS.map((k) => ({ k, open: opened(k), price: price(k), gate: gate(k), lv: L.lv[k], of: LINES[k].cost.length })),
     wish: (k: LineKey) => void ((L.wish = k), (L.picked = true)),
-    glancing, fade: benchFade, setAll, burn, mayBurn, ringLeft, grab, val, lump: addLump, lumpAt,
+    glancing, fade: benchFade, setAll, burn, burning, mayBurn, ringLeft, grab, val, lump: addLump, lumpAt,
     /** Turn him so many degrees off the ship and tap the button. */
     throwAt: (deg = 0) => {
       B.face = Math.atan2(-B.pos.x, -B.pos.z) + (deg * Math.PI) / 180;

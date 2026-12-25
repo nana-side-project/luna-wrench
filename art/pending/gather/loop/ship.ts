@@ -111,7 +111,7 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40), new THREE.Me
 const ringGlow = halo('#ffa040', 5, 0);
 ring.frustumCulled = false;
 scene.add(ring, ringGlow);
-let ringK = 0;
+let ringK = 0, runK = 0;
 /** Where a ball from bearing (x, z) goes in. */
 export function portFrom(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
   const d = Math.hypot(x, z) || 1;
@@ -123,7 +123,11 @@ export function openPort(p: THREE.Vector3): void {
   ring.lookAt(p.x * 3, p.y, p.z * 3);
   ringGlow.position.copy(p);
 }
-
+/** While sand runs in: only a soft, steady light. Called every step. */
+export function lightPort(p: THREE.Vector3): void {
+  runK = 1;
+  ringGlow.position.copy(p);
+}
 
 /* ---------- lined up: a warm lamp in a black ring at the port ---------- */
 const uLamp = { uOn: { value: 0 }, uFull: { value: 0 } };
@@ -158,11 +162,13 @@ export function updateShip(dt: number): void {
   stepPanels(dt);
   holeMesh.visible = shut < spots.length || grow.length > 0; // every plate is in: nothing shows behind them
   ringK = Math.max(0, ringK - dt / 0.9);
-  ring.visible = ringGlow.visible = ringK > 0;
+  runK = Math.max(0, runK - dt / 0.35);
+  ring.visible = ringK > 0;
+  ringGlow.visible = ringK > 0 || runK > 0;
   if (ringK > 0) {
     const k = 1 - ringK;
     ring.scale.setScalar(0.8 + 1.8 * Math.sqrt(k));
     (ring.material as THREE.MeshBasicMaterial).opacity = ringK * ringK;
-    ringGlow.material.opacity = 0.7 * ringK * ringK;
   }
+  ringGlow.material.opacity = Math.max(0.7 * ringK * ringK, 0.3 * runK);
 }

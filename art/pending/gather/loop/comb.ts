@@ -108,7 +108,7 @@ export function updateComb(dt: number, busy: boolean): void {
     const s = (Math.random() - 0.5) * w;
     emit(dust, comb.x - comb.hz * s, combG.position.y + 0.05, comb.z + comb.hx * s, B.vel.x * 0.12, 0.25 + Math.random() * 0.3, B.vel.z * 0.12, 0.9 + Math.random() * 0.5, 0.6, 0.57, 0.53);
   }
-  if (comb.lumpT > N.lumpEvery && comb.up < 0.3 && moving && !S.carry && Math.hypot(comb.x, comb.z) > 9) {
+  if (comb.lumpT > N.lumpEvery && comb.up < 0.3 && moving && !S.carry && Math.hypot(comb.x, comb.z) > 9 && Math.hypot(comb.x - N.bench[0], comb.z - N.bench[1]) > 4) { // beside the bench it would take over the button
     comb.lumpT = 0;
     findLump();
   }
