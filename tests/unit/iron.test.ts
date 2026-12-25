@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FILINGS, P1 } from '../../src/config/tuning';
 import { FILING_LIFE, REPLY_EVERY, replyLevel, risen } from '../../src/fx/beats';
 import { IRON_HALF, OTHER_SCARS, PATCHES, PUMP_SCARS, STREAKS, ironAt, ironOld, mayBeIron } from '../../src/world/iron';
-import { P4, PHOTO_DIR, RABBIT, T2, VIEW, type GP } from '../../src/world/layout';
+import { P4, PHOTO_DIR, RABBIT, SHADOWZ, T2, VIEW, type GP } from '../../src/world/layout';
 
 const P3 = { x: -55.64, z: -33.87 };
 /** The most dark sand within r of a place, by a half-metre grid. */
@@ -28,6 +28,11 @@ describe('dark iron sand', () => {
   });
   it('does not lie beside an answer', () => {
     for (const p of [T2, P3, P4]) expect(most(p, 13)).toBeLessThan(0.05);
+  });
+  it('does not lie where it is cold and glitters, but for the hollow of the pump', () => {
+    SHADOWZ.forEach((z, i) => {
+      if (i !== 3) expect(most(z, z.r)).toBe(0);
+    });
   });
   it("leaves the line of puzzle 1's photo to the pump's own scars", () => {
     for (let al = 8; al < 45; al += 1) {

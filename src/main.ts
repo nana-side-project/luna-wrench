@@ -38,7 +38,7 @@ import { goLandscape, initInput, menuAllowed, releaseHeld, renderMute } from './
 import { D } from './ui/dom';
 import { drawRobotView } from './ui/robot-view';
 import { drawGhost, drawPhotoCard, drawSig, initCards, photo, refreshNoise } from './ui/cards';
-import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, updateCompass, updateHud } from './ui/hud';
+import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, stepHint, updateCompass, updateHud } from './ui/hud';
 import { placeHeadWords } from './ui/overhead';
 import { stepSight } from './ui/sight';
 import { updateView } from './ui/view';
@@ -243,6 +243,7 @@ if (!renderer) {
     updateMiraLights(rdt);
     updateMovies(rdt);
     updateHud();
+    stepHint(rdt);
     updateCompass();
     drawSig();
     updateView();

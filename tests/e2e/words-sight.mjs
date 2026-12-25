@@ -6,6 +6,9 @@
 //   answers; the rock of puzzle 3 gets one, a part nobody has found never does, the sign of a solved puzzle does
 // - the lamp's hint turns its head and throws no pool of light; only the very last hint marks the direction
 // - the words above his head: clear of him, also when he hops; the line under them fills while the button is held
+// - the last hint of every puzzle: looking straight at the place its circle is there, from near and far
+// - a menu as puzzle 2 begins, a hidden page and running through a match: the view and the hint clock wait
+// - a game left during the first words of a puzzle says the rest when it goes on
 // Needs a server at LW_URL (default http://localhost:4173/). LW_SHOTS=dir saves e2e-words-*.png.
 import path from 'node:path';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -161,7 +164,7 @@ try {
       for (const m of r.marks) {
         seen.add(m.id);
         if (m.a < 0.15) continue; // on its way out
-        if (r.bolt.there && gap(m, r.bolt) < -1) bad.add(`${m.id} on Bolt`);
+        if (r.bolt.there && Math.min(gap(m, r.bolt), gap(m, r.tip)) < -1) bad.add(`${m.id} on Bolt`);
         if (r.box && gap(m, r.box) < -1) bad.add(`${m.id} on the words above him`);
         for (const b of r.hud) if (Math.max(b.x0 - m.x, m.x - b.x1, b.y0 - m.y, m.y - b.y1) < 0) bad.add(`${m.id} in ${b.s}`);
       }
@@ -180,7 +183,7 @@ try {
   const part = await P.lw(() => window.__lw.p3().P3);
   await P.stand(part.x + 14, part.z, part.x, part.z);
   r = await look(16);
-  check(!r.seen.includes('lamp-way') && !r.seen.includes('lamp'), 'nothing marks the part nobody has found: ' + (r.seen.join() || 'no circle'));
+  check(!r.seen.some((id) => id !== 'rabbit'), 'nothing marks the part nobody has found: ' + (r.seen.join() || 'no circle'));
 
   // ---------- the lamp and the very last hint ----------
   await P.lw(() => {
@@ -208,6 +211,87 @@ try {
   r = await look(3);
   check(!r.bad.length, `carrying: a circle with 「ロケット」, on nothing ${r.bad.join()}`);
   await P.shot('ship-667');
+
+  // ---------- the last hint of each puzzle, looking straight at the place ----------
+  for (const [w, h] of [[667, 375], [844, 390]]) {
+    await P.page.setViewportSize({ width: w, height: h });
+    for (const [n, lv] of [[2, 5], [3, 3], [4, 4], [1, 4]]) {
+      await P.lw(([n, lv]) => {
+        const S = window.__lw.S();
+        if (n > 1) window.__lw[`startP${n}`]();
+        else Object.assign(S, { p: 1 });
+        Object.assign(S, { matched: n === 2, found: false, carry: false, waited: true, heard: true, hintLv: lv, t0: S.t0 + 1e7 });
+      }, [n, lv]);
+      await P.frames(2);
+      const g = await P.lw(() => window.__lw.lastHint()), L = Math.hypot(g.x, g.z), at = [[4, 8], [-4, 4.5]];
+      for (const d of [45, 20]) if (d < L - 7) at.push([g.x - (g.x / L) * d, g.z - (g.z / L) * d]);
+      const none = [], bad = new Set();
+      for (const [x, z] of at) {
+        await P.stand(x, z, g.x, g.z);
+        await P.until(() => window.__lw.sight().some((m) => m.id === 'lamp-way' && m.a > 0.9), null, 'the circle', 30000).catch(() => none.push(`${x.toFixed(0)},${z.toFixed(0)}`));
+        (await look(2)).bad.forEach((b) => bad.add(b));
+      }
+      check(!none.length && !bad.size, `${w}x${h}: puzzle ${n}'s last hint has its circle from ${at.length} places, on nothing ${[...none, ...bad].join(' ')}`);
+    }
+  }
+
+  // ---------- what must wait ----------
+  await P.page.setViewportSize({ width: 320, height: 180 });
+  const key = (k, down) => P.lw(([k, down]) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, code: 'Key' + k.toUpperCase(), bubbles: true })), [k, down]);
+  await P.lw(() => window.__lw.teleport(-5, 4));
+  await P.frames(1);
+  await P.lw(() => (window.__lw.startP2(), window.__lw.menu(true)));
+  await P.page.waitForTimeout(4000);
+  const turn = await P.lw(
+    () =>
+      new Promise((res) => {
+        const out = [], t0 = performance.now(), step = () => (out.push(window.__lw.lookAz()), performance.now() - t0 < 6500 ? requestAnimationFrame(step) : res(out));
+        window.__lw.menu(false);
+        step();
+      }),
+  );
+  const off = (a) => Math.abs(((a - 34 + 540) % 360) - 180);
+  check(off(turn[0]) < 3 && off(turn.at(-1)) > 60 && turn.every((a, i) => !i || off(a) >= off(turn[i - 1]) - 0.5), `the menu as puzzle 2 begins: then one calm turn (${turn[0].toFixed(0)} to ${turn.at(-1).toFixed(0)})`);
+  const slept = await P.lw(async () => {
+    const S = window.__lw.S(), set = (on) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const t0 = S.t0;
+    set(true);
+    await new Promise((r) => setTimeout(r, 3000));
+    set(false);
+    return S.t0 - t0;
+  });
+  check(slept > 2900 && slept < 4500, `three seconds behind another app count for no hint (${slept.toFixed(0)} ms taken off)`);
+  // he runs as the shadow matches: the view, which steers him, turns only once he stands
+  await P.lw(() => window.__lw.startP3());
+  const p3 = await P.lw(() => window.__lw.p3());
+  await P.stand(10, 12, 20 - p3.P3.x, 24 - p3.P3.z);
+  await P.lw((t) => window.__lw.setSun(t), p3.tau3 - 0.012);
+  await P.frames(3);
+  await key('q', true);
+  await P.until((t) => Math.abs(window.__lw.p3().tau - t) < 0.006, p3.tau3, 'the moment', 60000);
+  await key('q', false);
+  await P.until(() => window.__lw.S().matched, null, 'the shadow matches', 30000);
+  await key('w', true);
+  await P.until(() => window.__lw.bolt().v > 1, null, 'he runs', 20000);
+  const az0 = await P.lw(() => window.__lw.lookAz());
+  await P.page.waitForTimeout(3500);
+  const swung = Math.abs(((await P.lw(() => window.__lw.lookAz())) - az0 + 540) % 360 - 180);
+  await key('w', false);
+  check(swung < 12, `running through a match he keeps his way (the view turned ${swung.toFixed(0)} degrees)`);
+  await P.until((a) => Math.abs(((window.__lw.lookAz() - a + 540) % 360) - 180) > 20, az0, 'the view comes round to the screen that answers', 30000);
+  check(true, 'and when he stands it comes round');
+  // the first words of a puzzle, left in the middle
+  await P.lw(() => window.__lw.startP4());
+  await P.until(() => window.__lw.words()[0]?.startsWith('最後の部品は'), null, 'her first line of puzzle 4', 60000);
+  await P.page.reload({ waitUntil: 'load' });
+  await P.until(() => window.__lw && window.__lw.frames > 1, null, 'the game again');
+  await P.lw(() => document.querySelector('#continue').click());
+  await P.until(() => window.__lw.words()[0]?.startsWith('すごく寒くて') && window.__lw.words()[1]?.startsWith('どこに置いたか'), null, 'the rest of her first words', 120000);
+  check((await P.lw(() => window.__lw.words().filter((l) => l.startsWith('最後の部品は')).length)) === 1, 'a game left during her first words: she says the rest, and nothing twice');
   await P.ctx.close();
 
   // ---------- puzzle 1, and the words above his head, in a PC window and on a phone ----------
@@ -225,8 +309,9 @@ try {
       check((await Q.lw(() => window.__lw.lastHint())) !== null, 'the very last hint marks the way');
     }
     const clear = async (what) => {
-      const { box, bolt } = await Q.lw(() => window.__lw.headWords());
-      check(!!box && box.y1 <= bolt.y0 && box.y0 >= 0, `${w}x${h}: ${what} above his head (${box ? `y ${box.y0.toFixed(0)}-${box.y1.toFixed(0)}` : 'none'}, his head at ${bolt.y0.toFixed(0)})`);
+      const { box, bolt, tip } = await Q.lw(() => window.__lw.headWords()), out = await Q.lw(() => window.__lw.boltOut());
+      check(out.px < 4 && out.tall > 2, `${w}x${h}: his box holds all that is drawn of him (${out.px.toFixed(1)} px out, ${out.tall.toFixed(2)} m tall)`);
+      check(!!box && box.y1 <= Math.min(bolt.y0, tip.y0) && box.y0 >= 0, `${w}x${h}: ${what} above his head (${box ? `y ${box.y0.toFixed(0)}-${box.y1.toFixed(0)}` : 'none'}, his head at ${bolt.y0.toFixed(0)})`);
     };
     await quiet(Q);
     await Q.stand(1.6, 6.2, 0, 0);
@@ -247,14 +332,16 @@ try {
     await Q.lw(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', code: 'KeyE', bubbles: true })));
     // a hop: the words rise with him or wait, and never lie on him
     await Q.stand(1.6, 6.2, 0, 0);
-    let on = 0;
+    let on = 0, seen = 0;
     await Q.lw(() => window.__lw.hop());
     for (let i = 0; i < 6; i++) {
       await Q.frames(1);
-      const { box, bolt } = await Q.lw(() => window.__lw.headWords());
-      if (box && bolt.there && box.y1 > bolt.y0 && box.x0 < bolt.x1 && box.x1 > bolt.x0) on++;
+      const { box, bolt, tip } = await Q.lw(() => window.__lw.headWords());
+      if (box) seen++;
+      if (box && box.y1 > tip.y0 && box.x0 < tip.x1 && box.x1 > tip.x0) on++;
+      else if (box && bolt.there && box.y1 > bolt.y0 && box.x0 < bolt.x1 && box.x1 > bolt.x0) on++;
     }
-    check(!on, `${w}x${h}: in a hop the words never lie on him`);
+    check(!on && seen > 0, `${w}x${h}: in a hop the words never lie on him, and are there (${seen} of 6 frames)`);
     if (touch) {
       // solved: what he notices is framed as well, and the lamp has nothing more to point at
       const v = await Q.lw(() => window.__lw.view());
@@ -274,6 +361,14 @@ try {
       check(Math.abs(az - 34) < 3, `puzzle 2 begins with the ship in view (azimuth ${az.toFixed(0)})`);
       await Q.until(() => Math.abs(window.__lw.lookAz() - 330) < 1, null, 'the view comes round to the signal', 60000);
       check(true, 'and comes round to the signal');
+      // puzzle 4: the sparks where the igniter answers
+      await Q.until(() => !window.__lw.sightState().things.find((t) => t.id === 'noticed').shown, null, 'he has forgotten the pipe', 60000);
+      await Q.lw(() => window.__lw.startP4());
+      const p4 = await Q.lw(() => window.__lw.p4());
+      await Q.stand(p4.Z4.x, p4.Z4.z + 4, p4.P4.x, p4.P4.z);
+      await Q.until(() => window.__lw.sight().some((m) => m.id === 'noticed' && m.a > 0.9 && m.text === '火花'), null, 'the circle round the sparks', 90000);
+      check(true, 'puzzle 4 solved: the view comes aside, and the sparks get a circle');
+      await Q.shot('sparks-844');
     }
     await Q.ctx.close();
   }

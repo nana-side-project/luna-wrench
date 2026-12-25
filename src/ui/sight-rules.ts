@@ -45,6 +45,36 @@ export function stepLook(l: Look, dt: number, sees: boolean, holds: boolean, roo
 /** px radius of a thing of r m at a distance of z m; pxm: px of one metre seen from one metre. */
 export const circleSize = (r: number, z: number, pxm: number, h: number): number => Math.max(h > SIGHT.bigH ? SIGHT.minR.pc : SIGHT.minR.phone, (r * pxm) / Math.max(0.5, z) + SIGHT.pad);
 
+/**
+ * Where the circle of a direction stands when something is before it. Under a small panel at the top it comes down a
+ * little; where Bolt stands it goes straight over his head, and smaller if the room up to the top of the picture or to
+ * such a panel asks for it (not smaller than least); if the words above his head are there, over them, or beside them
+ * where that is too tight.
+ */
+export function slideUp(x: number, y: number, r: number, least: number, bolt: readonly Box[], words: Box | null, panels: readonly Box[] = []): { x: number; y: number; r: number } {
+  const R = r + SIGHT.slide, near = (b: Box, m: number): boolean => gapTo(x, y, b) < m;
+  /** The lowest edge of what stands above `under` there. */
+  const topOver = (under: number): number => Math.max(SIGHT.slideTop, ...panels.filter((b) => b.y1 < under && b.y1 - y < SIGHT.slideDown && x > b.x0 - r && x < b.x1 + r).map((b) => b.y1 + 3));
+  const fit = (under: number, gap: number): boolean => {
+    const top = topOver(under), s = Math.max(least, Math.min(r, (under - gap - top) / 2));
+    if (under - gap - 2 * s < top - 1) return false;
+    r = s;
+    y = Math.max(top + s, Math.min(y, under - gap - s));
+    return true;
+  };
+  const head = Math.min(1e9, ...bolt.filter((b) => x > b.x0 - R && x < b.x1 + R).map((b) => b.y0)), top = topOver(head);
+  const under = top > SIGHT.slideTop && y - r < top;
+  if (bolt.some((b) => near(b, R)) || (under && head < 1e9)) {
+    if (!fit(head, SIGHT.slide)) r = least;
+  } else if (under) y = top + r;
+  if (words && near(words, r + 3) && !fit(words.y0, 4)) {
+    r = least;
+    y = (words.y0 + words.y1) / 2;
+    x = x < (words.x0 + words.x1) / 2 ? words.x0 - r - 6 : words.x1 + r + 6;
+  }
+  return { x, y, r };
+}
+
 /** The sides a word may stand on: right, left, right and left a little lower (under a panel), above, below. */
 export type Side = 1 | 2 | 3 | 4 | 5 | 6;
 export function wordBox(s: Side, x: number, y: number, r: number, w: number, h: number): Box {

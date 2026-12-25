@@ -102,6 +102,12 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 @media (max-width:640px){#stage :is(.hint,.toast){--under:200px;padding-inline:16px}}
 #stage:has(#toast:not([hidden])) .hint{visibility:hidden}
 
+/* on a phone the panels are a thin shade over the picture, as large as their words */
+#stage.touchui{--panel:rgba(9,12,19,.45)}
+#stage.touchui .box:not(.clock){text-shadow:0 0 2px #05070d,0 1px 3px #05070d,0 0 6px #05070d;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+#stage.touchui .goal{width:auto;max-width:min(250px,44vw);min-height:44px}
+#stage.touchui .goal .lbl{display:none}
+
 /* touch controls */
 .touch{position:absolute;inset:0;pointer-events:none}
 #joy{position:absolute;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 40px);width:120px;height:120px;border-radius:50%;border:1px solid rgba(126,243,255,.35);background:rgba(9,12,19,.35);pointer-events:auto;touch-action:none}
@@ -109,6 +115,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .tbtns{position:absolute;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 40px);display:grid;grid-template-columns:auto auto;gap:10px;pointer-events:auto}
 .tb{width:64px;height:64px;border-radius:50%;background:rgba(9,12,19,.85);border:1px solid rgba(236,232,223,.35);font-size:12px;touch-action:none}
 .tb.act{border-color:var(--lamp);color:var(--lamp)}
+.tb.act.idle{opacity:.35;color:transparent}
 .tb.wide{grid-column:span 2;width:auto;height:40px;border-radius:20px}
 .tb.wait{border-color:var(--mira);color:var(--mira)}
 .tb.wait.pulse{animation:breathe 1.6s ease-in-out infinite}
@@ -250,8 +257,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .sig .pip{fill:#ffb35c;filter:drop-shadow(0 0 6px rgba(255,179,92,.9))}
 .sig.clear .arc{stroke:rgba(126,243,255,.7);stroke-dasharray:none}
 .sig.clear .pip{fill:#7ef3ff;filter:drop-shadow(0 0 9px rgba(126,243,255,1))}
-.sig-l{font-size:11.5px;color:#d5d9e2;text-shadow:0 0 2px #05070d,0 0 2px #05070d,0 1px 3px #05070d,0 0 6px #05070d;letter-spacing:.14em;margin-top:-4px}
-.sig.clear .sig-l{color:var(--bolt)}
+/* the word is the puzzle for whoever plays without sound: it must read on the white hull, too */
+.sig-l{font-weight:700;font-size:13px;color:#f0f2f7;letter-spacing:.14em;margin-top:-4px;text-shadow:1px 0 1px #03060e,-1px 0 1px #03060e,0 1px 1px #03060e,0 -1px 1px #03060e,0 0 3px #03060e,0 0 5px rgba(3,6,14,.8)}
+.sig.clear .sig-l{color:#b6f8ff}
 @media (max-width:640px){.sig{top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px);width:150px}}
 .clock.box{background:linear-gradient(90deg,transparent,rgba(5,7,13,.4) 18%,rgba(5,7,13,.4) 82%,transparent);border:0;clip-path:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 0 2px #05070d,0 1px 3px #05070d}
 .clock{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 58px);transform:translateX(-50%);padding:5px 12px;font-size:12px;color:var(--mira);white-space:nowrap;pointer-events:none}
@@ -330,11 +338,14 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .status .row{display:none}
   .goal p{display:none}
   .photo,#stage.touchui .photo{bottom:auto;top:calc(max(12px,env(safe-area-inset-top,0px)) + 50px);width:min(176px,24vw);transform-origin:left top}
+  #stage.touchui .status{width:167px}
+  /* the strip ends beside it: through the thin shade its letters would mix with the panel's */
+  #stage.touchui .compass{width:min(440px,calc(100vw - 382px))}
   .photo.big{width:min(calc((100vh - 110px)*4/3),calc(100vw - 32px))}
   #joy{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .tbtns{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .sub{bottom:30%}
-  .sig-l{margin-top:-24px} /* between the ends of the arc: below it is Bolt's head */
+  .sig-l{width:max-content;margin:-24px auto 0;position:relative;top:-84px} /* over the arc: below it are Bolt's head and the words above him */
   /* one text at a time: the hint comes back when her line has gone */
   #stage.touchui.sub-on .hint{visibility:hidden}
   /* between the memory card (wider than the stick) and the buttons, above the prompt, in at most two rows */
@@ -354,8 +365,8 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .status{pointer-events:auto;cursor:pointer}
 #stage.op .status{pointer-events:none}
 .status:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
-.status .id .ch2-pause-ico{display:none}
-#stage.ch2-on .status .id .ch2-pause-ico{display:inline;font-family:var(--f-mono);letter-spacing:.05em;border:1px solid var(--line-2);padding:0 5px;line-height:1.4}
+#stage.op .status .id .ch2-pause-ico{visibility:hidden}
+.status .id .ch2-pause-ico{font-family:var(--f-mono);letter-spacing:.05em;border:1px solid var(--line-2);padding:0 5px;line-height:1.4}
 /* 「？ ミラに聞く」 in the goal panel (44 px high on touch screens) */
 .ch2-ask{display:block;width:100%;margin-top:8px;min-height:34px;padding:4px 10px;pointer-events:auto;cursor:pointer;background:rgba(126,243,255,.08);border:1px solid rgba(126,243,255,.45);color:#7EF3FF;font-size:13px;letter-spacing:.06em}
 #stage.touchui .ch2-ask{min-height:44px}

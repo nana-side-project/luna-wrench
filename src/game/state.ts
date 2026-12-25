@@ -171,7 +171,7 @@ export function setPaused(reason: string, on: boolean): void {
     PAUSE.total += ms;
     // the puzzle clocks (chapter 1 hint ladders) and running camera moves skip the paused time
     S.t0 += ms;
-    if (OP.tween) OP.tween.t0 += ms;
+    if (OP.tween) OP.tween.t0 += Math.min(ms, performance.now() - OP.tween.t0); // one begun during the pause
     if (OP.pull) OP.pull.t0 += ms;
     if (OP.cineCam?.move) OP.cineCam.move.t0 += ms;
     if (OP.release) OP.release.t0 += ms;

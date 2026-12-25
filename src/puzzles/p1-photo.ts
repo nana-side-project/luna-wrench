@@ -130,11 +130,11 @@ function update(rdt: number): void {
       if (cam.fp && ghost.op > 0.2) {
         S.fHint = true;
         showHint('ロケットの記憶が、景色に重なって見える。ぴったり合う場所を探そう');
-        hideHintLater('重なって', H.hintMs);
+        hideHintLater(H.hintMs);
       } else if (!cam.fp) {
         S.fHint = true;
         showHint('写真のノイズが減ってきた。写真と同じ景色は、この近くだ');
-        hideHintLater('ノイズが減って', H.hintMs);
+        hideHintLater(H.hintMs);
       }
     }
     const el = (performance.now() - S.t0) / 1000;

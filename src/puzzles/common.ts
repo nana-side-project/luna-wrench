@@ -8,7 +8,7 @@ import { cue } from '../audio/sfx';
 import { B, turnBolt } from '../actors/bolt';
 import { tweenCam } from '../camera/rig';
 import { cam } from '../camera/state';
-import { reduced } from '../game/state';
+import { S, reduced } from '../game/state';
 import { IN } from '../input/controls';
 import { scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
@@ -50,10 +50,27 @@ export function tornPipe(): THREE.Mesh {
   return m;
 }
 
-/** "There it is": Bolt turns to it if he stands still, and the view comes round if it would miss it, or have it behind his back. */
-export function lookThere(p: GP): void {
+const there = { at: null as GP | null, t: 0 };
+/**
+ * "There it is": Bolt turns to it, and the view comes round if it would miss it, or have it behind his back. The stick
+ * steers by the view, so while he runs it waits until he stands (if that takes too long he has better things to do).
+ */
+export function lookThere(p: GP | null): void {
+  there.at = p;
+  there.t = 0;
+}
+/** Once a frame. */
+export function stepLookThere(rdt: number): void {
+  const p = there.at;
+  if (!p) return;
+  if (S.found || (there.t += rdt) > LOOK_THERE.wait) {
+    there.at = null;
+    return;
+  }
+  if (B.moveAmt >= 0.1) return;
+  there.at = null;
   const dx = p.x - B.pos.x, dz = p.z - B.pos.z, now = performance.now();
-  if (B.moveAmt < 0.1) turnBolt(Math.atan2(dx, dz));
+  turnBolt(Math.atan2(dx, dz));
   if (cam.fp || now - IN.camManualT < LOOK_THERE.hands) return;
   const want = Math.atan2(-dx, -dz), off = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
   const side = off < 0 ? -1 : 1, past = LOOK_THERE.past + LOOK_THERE.close / Math.max(1.8, Math.hypot(dx, dz));

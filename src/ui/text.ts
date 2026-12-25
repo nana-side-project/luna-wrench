@@ -14,7 +14,7 @@ import { D } from './dom';
 import { talkPrompt } from './hud';
 import { LineQueue, beatMs, readMs, type LinePlace, type Waiting } from './line-queue';
 import { crackleView, voice, type VoiceLine } from './mira-voice';
-import { keepWord } from './words';
+import { keepWord, words } from './words';
 
 /** Reward screen skip: a tap or key while its message types shows it all at once. */
 export const rwState = { skip: false, t0: 0 };
@@ -59,14 +59,14 @@ function openSub(who: Speaker, hesitate = false): void {
   if (speech.place !== 'near' && who !== 'ship') radioClick();
 }
 /** The subtitle is empty again. */
-function shutSub(): void {
+function shutSub(more = false): void {
   const el = D.sub;
   el.textContent = '';
   delete el.dataset.who;
   delete el.dataset.tag;
   delete el.dataset.range;
   delete el.dataset.rest;
-  D.stage.classList.remove('sub-on');
+  if (!more) D.stage.classList.remove('sub-on');
   if (S.phase !== 'reward') speechEnd();
 }
 /** A word that stands there without being typed (the countdown), until clearSub(). */
@@ -161,7 +161,7 @@ export function typingMs(text: string, speed: number): number {
  * line appears whole at once; it then stays as long as the typed line would have been on screen, so it can still be
  * read. Only the browser tests ask for the prototype's short cap in chapter 1 (__lw.fastText).
  */
-export function lingerMs(text: string, speed: number, beat = false, linger: number = beat ? TEXT.beat : TEXT.linger): number {
+function lingerMs(text: string, speed: number, beat = false, linger: number = beat ? TEXT.beat : TEXT.linger): number {
   const typing = typingMs(text, speed), all = (beat ? beatMs : readMs)(text.length), stay = Math.max(linger, all - typing);
   if (!reduced()) return stay;
   if (fastText.on && !SETTINGS.reducedMotion && !inLaterChapter()) return Math.min(stay, TEXT_CH2.ch1ReducedCap);
@@ -217,7 +217,7 @@ async function sayOne(text: string, speed: number, o: LineOpts): Promise<boolean
   if (mline.gen !== gen) return false; // cleared meanwhile (a skipped cinematic): another line may already stand there
   mline.gen++; // whatever of it still runs (its reading time was ended by a press) stops
   cur.stop = null;
-  shutSub();
+  shutSub(cur.mine && waiting.length > 0 && !mline.wait);
   mline.busy = false;
   mline.lastEnd = playNow();
   return true;
@@ -251,7 +251,10 @@ async function runLines(): Promise<void> {
     mline.busy = true; // more is coming
     if (said) await pdelay(TEXT.gap);
   }
-  if (cur.mine) cur.mine = mline.busy = false;
+  if (cur.mine) {
+    cur.mine = mline.busy = false;
+    D.stage.classList.remove('sub-on');
+  }
   loop.on = false;
 }
 
@@ -275,6 +278,12 @@ function ask(lines: string[], speed: number | undefined, o: LineOpts): Promise<v
 export const miraLine = (text: string, speed?: number, o: LineOpts = {}): Promise<void> => ask([text], speed, o);
 /** Several lines of hers in order, as miraLine(). */
 export const miraSay = (lines: string[], speed?: number, o: LineOpts = {}): Promise<void> => ask(lines, speed, o);
+
+/** A game that goes on: of these lines, those she had not said yet when it was left (「ミラのことば」 knows). */
+export function sayRest(lines: string[], speed?: number): void {
+  const said = words(), rest = lines.filter((l) => !said.includes(l));
+  if (rest.length) void miraSay(rest, speed);
+}
 
 /** She may answer something now without cutting short a line that nobody has read yet. */
 export const mayAnswer = (): boolean => !mline.busy || (!!cur.text && cur.wholeAt > 0 && playNow() - cur.wholeAt >= TEXT.heard);

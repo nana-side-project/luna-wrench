@@ -6,6 +6,7 @@ import { audioInit, cue } from '../audio/sfx';
 import { note } from '../audio/synth';
 import { dust, emit } from '../fx/particles';
 import { addHole } from '../fx/ground-marks';
+import { aimLamp } from '../world/lamp';
 import { heightAt } from '../world/terrain';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
@@ -69,6 +70,7 @@ function finishDig(): void {
     S.found = true;
     S.times[S.p - 1] = (performance.now() - S.t0) / 1000;
     PZ.onFound();
+    aimLamp(null); // found by himself or not: nothing is left to point at
     if (!P.m.visible) P.m.position.set(hx, gy + 0.05, hz);
     P.m.visible = true;
     P.gl.material.opacity = 0.8;
@@ -127,10 +129,14 @@ export function updateInteract(dt: number): void {
   updatePrompt(G.inter, G.holdKind, G.holdT, curPart().name);
   if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
+    D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
     return;
   }
   // chapter 2 on, the chapter's interactions name the button (「長押しで　拾う」, 「向ける」, 「…」)
   const ov = actionNow();
   const lab = ov ? actText(ov) : !G.inter ? '…' : G.inter.type === 'talk' ? `${rocketName()}の声` : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
-  if (D.tAct.textContent !== lab) D.tAct.textContent = lab;
+  if (D.tAct.textContent !== lab) {
+    D.tAct.textContent = lab;
+    D.tAct.classList.toggle('idle', lab === '…'); // on a phone it steps back while there is nothing to do
+  }
 }

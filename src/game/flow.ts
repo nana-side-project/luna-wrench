@@ -75,10 +75,12 @@ import {
 import { hasHints, hintState, resetHints } from './hints';
 import { greeting } from './names';
 import { speechReset } from '../story/speech';
+import { clearFilings } from '../fx/filings';
+import { lookThere, stepLookThere } from '../puzzles/common';
 import { resetWindows } from '../world/mira-lights';
 import { turnDish } from '../world/dish';
 import { encodeTrail, loadTrail, resetTrail } from './trail';
-import { G, OP, PAUSE, S, SETTINGS, fresh, isPaused, reduced, resetState, type GameState } from './state';
+import { G, OP, PAUSE, S, SETTINGS, fresh, isPaused, reduced, resetState, setPaused, type GameState } from './state';
 
 /** Every puzzle of the chapter, in order of play. New puzzles are added here. */
 export const PUZZLES: Puzzle[] = [p1, p2, p3, p4];
@@ -270,6 +272,7 @@ export function refreshChecklist(): void {
 export function updatePuzzle(rdt: number, now: number): void {
   if (!S.opened || S.done || seqState.movie) return; // behind a movie the puzzle stands still
   curPuzzle().update(rdt, now);
+  stepLookThere(rdt);
 }
 
 /** The part is in: (puzzle 4: the test fire), then the reward. */
@@ -442,6 +445,8 @@ export function resetGame(withOpening: boolean): void {
   speechReset();
   B.carryMesh = null;
   aimLamp(null, true);
+  lookThere(null);
+  clearFilings();
   D.sig.hidden = true;
   resetPrints();
   resetHoles();
@@ -654,5 +659,6 @@ export function initFlow(): void {
   window.addEventListener('pagehide', saveOnLeave);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveOnLeave();
+    setPaused('hidden', document.hidden && S.phase === 'play');
   });
 }

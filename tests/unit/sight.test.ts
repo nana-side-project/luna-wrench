@@ -1,7 +1,7 @@
 // The rules of Bolt's sight in play and of the words above his head (ui/sight-rules.ts).
 import { describe, expect, it } from 'vitest';
 import { SIGHT } from '../../src/config/tuning';
-import { circleSize, gapTo, meet, newLook, overHead, stepLook, wordBox, wordSide, type Box, type Look } from '../../src/ui/sight-rules';
+import { circleSize, gapTo, meet, newLook, overHead, slideUp, stepLook, wordBox, wordSide, type Box, type Look } from '../../src/ui/sight-rules';
 
 const DT = 0.05;
 interface See { sees?: boolean; holds?: boolean; room?: boolean; stays?: boolean }
@@ -96,5 +96,43 @@ describe('the words above his head', () => {
   it('rise with him when he hops, and wait when there is no room', () => {
     expect(overHead(120, 60, H, TALL)).toBe(120 - SIGHT.headGap - TALL);
     expect(overHead(80, 60, H, TALL)).toBeNull();
+  });
+});
+
+describe('the circle of a direction, with Bolt standing before it', () => {
+  const body: Box = { x0: 390, y0: 190, x1: 452, y1: 298 }, tip: Box = { x0: 404, y0: 178, x1: 416, y1: 193 }, bolt = [body, tip];
+  const on = (p: { x: number; y: number; r: number }, b: Box): boolean => gapTo(p.x, p.y, b) < p.r + 2;
+  it('stays where it is while it is clear of him', () => {
+    expect(slideUp(300, 170, 30, 13, bolt, null)).toEqual({ x: 300, y: 170, r: 30 });
+  });
+  it('slides up over his head from wherever it would touch him, and stays on the picture', () => {
+    for (let x = 340; x <= 500; x += 5)
+      for (let y = 60; y <= 290; y += 10) {
+        const p = slideUp(x, y, 40, 13, bolt, null);
+        expect(bolt.some((b) => on(p, b))).toBe(false);
+        expect(p.x).toBe(x);
+        expect(p.y - p.r).toBeGreaterThan(0);
+        expect(p.r).toBeGreaterThanOrEqual(13);
+      }
+  });
+  it('fits between his head and a panel over it', () => {
+    const clock: Box = { x0: 340, y0: 68, x1: 504, y1: 98 };
+    for (const y of [70, 95, 110, 140, 200]) {
+      const p = slideUp(422, y, 45, 13, bolt, null, [clock]);
+      expect(p.y - p.r).toBeGreaterThanOrEqual(98);
+      expect(bolt.some((b) => on(p, b))).toBe(false);
+      expect(p.r).toBeGreaterThan(25);
+    }
+  });
+  it('does not leave a large panel for a place far below it', () => {
+    const card: Box = { x0: 16, y0: 60, x1: 190, y1: 250 };
+    expect(slideUp(100, 130, 30, 13, bolt, null, [card])).toEqual({ x: 100, y: 130, r: 30 });
+  });
+  it('goes over the words above his head, or beside them where it is too tight', () => {
+    for (const y0 of [106, 60, 40]) {
+      const words: Box = { x0: 355, y0, x1: 489, y1: y0 + 28 }, p = slideUp(422, 170, 30, 13, bolt, words);
+      expect(gapTo(p.x, p.y, words)).toBeGreaterThanOrEqual(p.r);
+      expect(bolt.some((b) => on(p, b))).toBe(false);
+    }
   });
 });

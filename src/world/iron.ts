@@ -2,7 +2,7 @@
 // old iron meteorites left round patches long before, and what broke off in the crash bounced and left rows of scars.
 // Pure and always the same: the ground's shader (terrain/iron-map.ts) shows what ironAt() answers, and nothing else decides.
 import { mulberry32, noise2, smooth } from '../core/math';
-import { PHOTO_DIR, RABBIT, type GP } from './layout';
+import { PHOTO_DIR, RABBIT, SHADOWZ, type GP } from './layout';
 
 /** Streaks blown from under the engine: bearing (radians from +x towards +z) and length (m). They meet at the ship. */
 export const STREAKS: readonly (readonly [number, number])[] = [
@@ -111,7 +111,8 @@ export function ironLanding(x: number, z: number): number {
     const tongue = Math.max(0, Math.cos(a)) ** 2 * Math.max(0, noise2(a * 5 + s.x, s.z) - 0.35) * 1.5;
     e = Math.max(e, (1 + tongue - k) * s.w + r * 0.35 + f * 0.3);
   }
-  return soft(e, f);
+  const k = soft(e, f);
+  return k && k * clearOfCold(x, z);
 }
 /** 0..1: how much of the soil is iron from the old meteorites. */
 export function ironOld(x: number, z: number): number {
@@ -121,9 +122,19 @@ export function ironOld(x: number, z: number): number {
     const d = pr - Math.hypot(x - px, z - pz);
     if (d < -2.5) continue;
     const f = fine(x, z);
-    return soft(d + rag(x, z) * 2.6 + f * 0.6, f);
+    return soft(d + rag(x, z) * 2.6 + f * 0.6, f) * clearOfCold(x, z);
   }
   return 0;
+}
+/**
+ * The cold places stay clear of it: there the frost is what counts (puzzle 4), and dark sand must not look like its sign.
+ * Only the hollow of puzzle 1 keeps the pump's scars.
+ */
+const COLD = SHADOWZ.filter((_, i) => i !== 3);
+function clearOfCold(x: number, z: number): number {
+  let k = 1;
+  for (const c of COLD) k = Math.min(k, smooth(c.r + 1, c.r + 3, Math.hypot(x - c.x, z - c.z)));
+  return k;
 }
 /** Can there be any dark sand in this place's 8 m cell? */
 export const mayBeIron = (x: number, z: number): boolean => cellAt(x, z) !== null;

@@ -1,6 +1,6 @@
 // Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
 // in the air (a jump) it arrives straight from the antenna at the bottom of the northern rille.
-import { HINTS, P2, SIGNAL_INSIST } from '../config/tuning';
+import { HINTS, P2, SIGNAL_INSIST, TEXT } from '../config/tuning';
 import { hintEl } from '../game/hints';
 import { lerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
@@ -18,8 +18,10 @@ import { G, S, reduced, sig } from '../game/state';
 import type { Puzzle } from '../game/puzzle';
 import { IN, touch } from '../input/controls';
 import { D } from '../ui/dom';
+import { veilNow } from '../ui/movie-ui';
 import { hideHintLater, renderGoal, showHint } from '../ui/hud';
-import { miraLine } from '../ui/text';
+import { miraLine, sayRest } from '../ui/text';
+import { pdelay } from '../story/timing';
 import { buildAntenna, homePart, partGlow } from './common';
 
 export const ant = buildAntenna();
@@ -50,7 +52,7 @@ function update(rdt: number, now: number): void {
     renderGoal();
     cue('heard');
     showHint('跳んだ瞬間、信号がまっすぐ届いた！');
-    hideHintLater('跳んだ瞬間', H.jumpHintMs);
+    hideHintLater(H.jumpHintMs);
   }
   sig.beepT -= rdt;
   if (sig.beepT <= 0) {
@@ -99,20 +101,32 @@ function update(rdt: number, now: number): void {
   }
 }
 
-/** The ship has power again and calls its antenna: first the view is on her windows, then it comes round to where the answer is heard. */
-function callFirst(): void {
-  const to = { yaw: -rad(330), pitch: 0.18 }, C = P2.call, t0 = performance.now();
-  callOut();
+const calls = { n: 0 };
+/**
+ * The ship has power again and calls its antenna: first the view is on her windows, then it comes round to where the
+ * answer is heard. The call waits until the dark the movie closed into has gone. Resolves when she has called
+ * (false: the game has gone somewhere else meanwhile).
+ */
+async function callFirst(): Promise<boolean> {
+  const to = { yaw: -rad(330), pitch: 0.18 }, C = P2.call, t0 = performance.now(), from = B.pos.clone(), still = reduced();
   Object.assign(cam, to);
-  if (reduced()) return;
-  cam.yaw = Math.atan2(B.pos.x, B.pos.z) + C.aside;
-  cam.pitch = C.pitch;
-  setTimeout(() => {
+  if (!still) {
+    cam.yaw = Math.atan2(B.pos.x, B.pos.z) + C.aside;
+    cam.pitch = C.pitch;
+  }
+  const n = ++calls.n, here = (): boolean => n === calls.n && S.p === 2 && S.phase === 'play';
+  while (here() && veilNow() > C.clear) await pdelay(TEXT.busyPoll);
+  if (!here()) return false;
+  callOut();
+  if (!still) void pdelay(C.hold, C.hold).then(() => {
     // whoever has set off or looked round himself keeps his view
-    if (S.p === 2 && S.phase === 'play' && !cam.fp && B.moveAmt < 0.1 && IN.camManualT < t0) tweenCam({ yaw: cam.yaw + Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw)), pitch: to.pitch }, C.ms, undefined, true);
-  }, C.hold);
+    if (here() && !cam.fp && B.pos.distanceTo(from) < 0.3 && B.moveAmt < 0.1 && IN.camManualT < t0) tweenCam({ yaw: cam.yaw + Math.atan2(Math.sin(to.yaw - cam.yaw), Math.cos(to.yaw - cam.yaw)), pitch: to.pitch }, C.ms, undefined, true);
+  });
+  return true;
 }
 
+/** What she says as the search begins. */
+const CALLS = '……アンテナ……ヨンデル……';
 function start(): void {
   Object.assign(S, { p: 2, found: false, carry: false, matched: true, hintLv: 0, heard: false, echoHint: false, talkN: 0, t0: performance.now() });
   G.mlv = 1;
@@ -123,15 +137,18 @@ function start(): void {
   S.phase = 'play';
   cam.fp = false;
   cam.dist = 8;
-  callFirst();
   renderGoal();
   D.canvas.focus();
   const H = HINTS.p2;
-  setTimeout(() => void miraLine('……アンテナ……ヨンデル……', 130), H.introDelay);
-  setTimeout(() => {
-    showHint('ボルトのアンテナが、部品の信号を拾っている。信号の来る方へ行ってみよう');
-    hideHintLater('拾っている', H.introHintMs);
-  }, H.introHintDelay);
+  void callFirst().then((called) => {
+    if (!called) return;
+    void pdelay(H.introDelay, H.introDelay).then(() => void miraLine(CALLS, 130));
+    void pdelay(H.introHintDelay, H.introHintDelay).then(() => {
+      if (S.p !== 2 || S.heard || S.found) return;
+      showHint('ボルトのアンテナが、部品の信号を拾っている。信号の来る方へ行ってみよう');
+      hideHintLater(H.introHintMs);
+    });
+  });
 }
 
 export const p2: Puzzle = {
@@ -142,7 +159,7 @@ export const p2: Puzzle = {
   start,
   update,
   talk() {
-    void miraLine(S.found ? '……ハヤク……' : S.heard ? '……トンデ……キイテ……' : '……アンテナ……ヨンデル……');
+    void miraLine(S.found ? '……ハヤク……' : S.heard ? '……トンデ……キイテ……' : CALLS);
   },
   goal: () => ({ t: '通信アンテナを探す', p: S.heard ? '跳んで、信号の来る方向を確かめよう' : '信号の来る方へ行って、掘ってみよう' }),
   reward: {
@@ -165,5 +182,6 @@ export const p2: Puzzle = {
     D.photo.hidden = true;
     D.sig.hidden = S.done || S.found;
     G.mlv = 1;
+    if (!S.heard && !S.found && !S.done) sayRest([CALLS], 130);
   },
 };

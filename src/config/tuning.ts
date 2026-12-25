@@ -80,9 +80,10 @@ export const LIGHTS = {
   /**
    * The same eyes on something he has noticed (bolt.ts `notice`): a narrow light that arrives with `power` whatever the
    * distance, on a spot of radius `spot` (m). near / far: from where to where (m) he keeps an eye on it;
-   * `turn`: how far round (rad) he can look.
+   * `turn`: how far round (rad) he can look; inSun: its share where the sun shines on the thing. No light at all where the
+   * land stands between: it would fall on the rise before it.
    */
-  notice: { power: 12, spot: 1.5, near: 1, far: 30, turn: 1.35, ease: 3 },
+  notice: { power: 12, inSun: 0.25, spot: 1.5, near: 1, far: 30, turn: 1.35, ease: 3 },
   /**
    * the spark flash when Bolt's wrench hits metal. newDecay: the r187 light's decay, chosen so its fall-off follows
    * r128's (1 - d/7)^2 within about 25% from 1 to 4 m (with decay 2 it was 6x too bright at 0.5 m and half as bright at 3 m)
@@ -152,6 +153,9 @@ export const CAMERA = {
   fpLerp: 18, // first-person position smoothing
   cineLerp: 2.5, // cutscene camera smoothing
   groundClear: 0.6, // keep the camera this high over the ground
+  overRim: 0.3, // a rise between the camera and his chest: the camera goes up until its view passes this high over it ...
+  overRimMax: 4, // ... at most this much (m), then it comes nearer ...
+  overRimEase: 3, // ... gently (1/s)
   colliderPad: 0.7, // and this far outside big colliders (r >= 1.5)
   rocketClear: 3.65, // ... but this far from the rocket's axis, whose skirt is wider than its collider ...
   rocketClearFar: 5.6, // ... and this far when the rocket stands between Bolt and the camera
@@ -214,7 +218,12 @@ export const SIGHT = {
   bigH: 560, // screens higher than this are read from farther away
   minR: { phone: 13, pc: 17 },
   pad: 5,
-  tight: 0.7, // beside a panel it may draw in to this much of its size
+  tight: 0.7, // beside a panel it may draw in to this much of its size ...
+  tightStays: 0.5, // ... and one that stays to this much
+  slide: 12, // px between his head and the circle of a direction that has slid up over it ...
+  wayR: 0.12, // of the screen's height: the circle of a direction is no larger
+  slideTop: 34, // ... which stays this far from the top of the picture
+  slideDown: 50, // px it comes down at most to stand clear under a panel
   maxR: 0.3, // of the screen's height: a thing that large needs no circle
   hideR: 1.2, // m: rocks at least this wide hide what is behind them
   boxes: 0.6, // s between two looks at where the panels are
@@ -311,6 +320,7 @@ export const LOOK_THERE = {
   close: 0.6, // ... and more so, by this / its distance (m), close by: his sight needs room for a circle beside him ...
   ms: 1400, // ... gently
   hands: 1000, // ms since the player looked round himself: his view is left alone
+  wait: 6, // s it waits for him to stand still
 } as const;
 /** Grains of iron that stand up where he steps on dark sand (fx/filings.ts): seconds, metres. */
 export const FILINGS = { max: 60, perStep: 14, ring: [0.24, 0.72], size: 0.125, clear: 7, up: 0.28, stand: 0.45, down: 0.8, soundGap: 0.7 } as const;
@@ -319,7 +329,7 @@ export const SIGNAL_INSIST = 20000;
 export const P2 = {
   clearNear: 12, // within 12 m ...
   flyAir: 0.9, // ... or higher than 0.9 m the signal is clear
-  call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800 }, // the start: the view on the calling windows (rad), for this long (ms), then round to the signal
+  call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800, clear: 0.1 }, // the start: the view on the calling windows (rad), for this long (ms) once the dark is thinner than `clear`, then round to the signal
 } as const;
 export const P3 = {
   waitAccel: 0.045, // lunar day fraction per s^2 while holding "wait"

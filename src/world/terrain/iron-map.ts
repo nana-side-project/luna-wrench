@@ -8,7 +8,7 @@ import { IRON_HALF, ironLanding, ironOld, mayBeIron } from '../iron';
 const TEXEL = 0.25, SIZE = (2 * IRON_HALF) / TEXEL, BLOCK = 8 / TEXEL;
 
 /** The two shares of iron, 0..255, row by row from -x, -z. */
-export function ironTexels(): Uint8Array<ArrayBuffer> {
+function ironTexels(): Uint8Array<ArrayBuffer> {
   const d = new Uint8Array(SIZE * SIZE * 2);
   for (let bj = 0; bj < SIZE; bj += BLOCK)
     for (let bi = 0; bi < SIZE; bi += BLOCK) {

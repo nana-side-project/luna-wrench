@@ -12,6 +12,7 @@ import { FLASH, camera, flash, keyDir, scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { tier } from '../render/quality';
 import { COLLIDERS } from '../world/props';
+import { losHit, losTest } from '../game/los';
 import { heightAt, shadowAmt } from '../world/terrain';
 import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
@@ -133,9 +134,9 @@ const eyeLight = new THREE.SpotLight(col(EL.color), 0, EL.range, EL.angle, 1, EL
 scene.add(eyeLight, eyeLight.target);
 let eyeK = 1, eyeWant = 1, eyeCheck = 0;
 
-/** Does the ground or a big rock stand between him and the sun (the Earth at night)? Rough: it only sets the strength of a glow. */
-function inShade(): boolean {
-  const { x, y, z } = B.pos, flat = Math.hypot(keyDir.x, keyDir.z), rise = keyDir.y / flat, dx = keyDir.x / flat, dz = keyDir.z / flat;
+/** Does the ground or a big rock stand between a place on the ground and the sun (the Earth at night)? Rough: it only sets the strength of a glow. */
+function inShade({ x, y, z }: THREE.Vector3): boolean {
+  const flat = Math.hypot(keyDir.x, keyDir.z), rise = keyDir.y / flat, dx = keyDir.x / flat, dz = keyDir.z / flat;
   for (let d = 1.5; d < 80; d *= 1.35) if (heightAt(x + dx * d, z + dz * d) > y + 1.2 + rise * d) return true;
   for (const c of COLLIDERS) {
     if (c.r < 1.5) continue;
@@ -148,7 +149,12 @@ function updateEyeLight(dt: number): void {
   eyeCheck -= dt;
   if (eyeCheck <= 0) {
     eyeCheck = 0.3;
-    eyeWant = Math.max(inShade() ? EL.inShade : EL.inSun, shadowAmt(B.pos.x, B.pos.z), 1 - light.day);
+    eyeWant = Math.max(inShade(B.pos) ? EL.inShade : EL.inSun, shadowAmt(B.pos.x, B.pos.z), 1 - light.day);
+    if (notice.at) {
+      const p = eyeLight.position, q = notice.at;
+      sees.want = losTest(p.x, p.y, p.z, q.x, q.y, q.z, sees.hit, heightAt, 1, -0.15).clear ? 1 : 0;
+      sees.power = Math.max(inShade(q) ? 1 : NO.inSun, shadowAmt(q.x, q.z), 1 - light.day);
+    }
   }
   eyeK += (eyeWant - eyeK) * Math.min(1, dt * 3);
   bolt.head.updateWorldMatrix(true, false);
@@ -157,19 +163,23 @@ function updateEyeLight(dt: number): void {
   eyeLight.intensity = bolt.group.visible ? eyeMax * eyeK : 0;
   eyeLight.angle = EL.angle;
   eyeLight.distance = EL.range;
-  const k = notice.k;
-  if (!k) return;
+  // his eyes' light goes there only if nothing stands between; else he just turns his head
+  sees.k += (sees.want - sees.k) * Math.min(1, dt * 3);
+  const k = notice.k * sees.k;
+  if (k < 0.004) return;
   // from the glow before his feet to a narrow light on what he has noticed (in first person, too: it comes from his eyes)
   eyeLight.target.position.lerp(noticed, smooth(0, 0.5, k));
   const d = Math.max(1, eyeLight.position.distanceTo(noticed));
   eyeLight.angle = lerp(EL.angle, Math.atan(NO.spot / d), smooth(0, 0.5, k));
   eyeLight.distance = d * 1.5; // and not on what stands behind it
-  eyeLight.intensity = lerp(eyeLight.intensity, NO.power * d ** EL.newDecay, k * k);
+  eyeLight.intensity = lerp(eyeLight.intensity, NO.power * sees.power * d ** EL.newDecay, k * k);
 }
 /* ---------- something he has noticed: he keeps his head turned to it, and the light of his eyes lies on it ---------- */
 /** The point (world), or null. Set it as long as it holds; he looks when his hands are free and it is before him. */
 export const notice = { at: null as THREE.Vector3 | null, k: 0 };
 const NO = LIGHTS.notice, noticed = V(0, 0, 0);
+/** Whether the light of his eyes can reach it (want, eased: k), and how strong it is there. */
+const sees = { want: 0, k: 0, power: 1, hit: losHit() };
 /** The way he turns by himself when a scene asks for it (radians, or null). */
 let turnWant: number | null = null;
 /** Turn him on the spot to a heading; his own steps end it. */

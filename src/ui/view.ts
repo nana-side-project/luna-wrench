@@ -13,6 +13,10 @@ import type { Box } from './sight-rules';
 export const view = { w: 1, h: 1, pxm: 1 };
 /** Bolt on the screen, and whether he is on it at all (not through his own eyes). */
 export const boltBox: Box & { there: boolean } = { x0: 0, y0: 0, x1: 0, y1: 0, there: false };
+/** The thin antenna over his head. */
+export const tipBox: Box = { x0: 0, y0: 0, x1: 0, y1: 0 };
+/** What nothing may lie on. */
+export const boltBoxes: readonly Box[] = [boltBox, tipBox];
 
 const v = V(0, 0, 0), p = V(0, 0, 0);
 export interface Seen {
@@ -27,25 +31,34 @@ export function project(at: THREE.Vector3): Seen {
   return { x: view.w / 2 + v.x * k, y: view.h / 2 - v.y * k, z };
 }
 
-const CORNERS = [[-0.55, -0.85], [0.55, -0.85], [-0.55, 0.4], [0.55, 0.4]] as const;
+/** m, on his own axes (z: ahead of him): his body (with the wrench on his back), what he carries over it, and his antenna,
+ * which stands beside the middle of his head; tests/e2e/words-sight.mjs measures them on the model. */
+const CORNERS = [[-0.62, -0.72], [0.62, -0.72], [-0.62, 0.42], [0.62, 0.42]] as const;
+const TIP = [[0.13, -0.17], [0.37, -0.17], [0.13, 0.07], [0.37, 0.07]] as const;
+const TALL = { body: 2, tip: 2.3, carrying: 2.7 } as const;
+function boxOf(b: Box, corners: readonly (readonly [number, number])[], lo: number, hi: number): void {
+  const s = Math.sin(B.face), c = Math.cos(B.face);
+  b.x0 = b.y0 = 1e9;
+  b.x1 = b.y1 = -1e9;
+  if (cam.fp && !OP.cineCam) return;
+  for (const [x, z] of corners)
+    for (const y of [lo, hi]) {
+      const q = project(p.set(B.pos.x + x * c + z * s, B.pos.y + y, B.pos.z - x * s + z * c));
+      if (q.z < 0.3) continue;
+      b.x0 = Math.min(b.x0, q.x);
+      b.x1 = Math.max(b.x1, q.x);
+      b.y0 = Math.min(b.y0, q.y);
+      b.y1 = Math.max(b.y1, q.y);
+    }
+}
 /** Per frame, after the camera has moved. */
 export function updateView(): void {
   view.w = D.stage.clientWidth || 1;
   view.h = D.stage.clientHeight || 1;
   view.pxm = view.h / 2 / Math.tan((camera.fov * Math.PI) / 360);
   camera.updateMatrixWorld();
-  const b = boltBox, s = Math.sin(B.face), c = Math.cos(B.face), tall = S.carry || B.carryMesh ? 2.7 : 1.7;
-  b.x0 = b.y0 = 1e9;
-  b.x1 = b.y1 = -1e9;
-  if (!cam.fp || OP.cineCam)
-    for (const [x, z] of CORNERS)
-      for (const y of [0, tall]) {
-        const q = project(p.set(B.pos.x + x * c + z * s, B.pos.y + y, B.pos.z - x * s + z * c));
-        if (q.z < 0.3) continue;
-        b.x0 = Math.min(b.x0, q.x);
-        b.x1 = Math.max(b.x1, q.x);
-        b.y0 = Math.min(b.y0, q.y);
-        b.y1 = Math.max(b.y1, q.y);
-      }
+  const b = boltBox, tall = S.carry || B.carryMesh ? TALL.carrying : TALL.body;
+  boxOf(b, CORNERS, 0, tall);
+  boxOf(tipBox, TIP, TALL.body, Math.max(tall, TALL.tip));
   b.there = b.x1 > 0 && b.x0 < view.w && b.y1 > 0 && b.y0 < view.h;
 }

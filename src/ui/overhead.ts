@@ -4,7 +4,7 @@
 import { SIGHT } from '../config/tuning';
 import { D } from './dom';
 import { overHead, type Box } from './sight-rules';
-import { boltBox, view } from './view';
+import { boltBox, tipBox, view } from './view';
 
 /** Where the words stand now (null: there are none); Bolt's sight keeps clear of them. */
 export const headWords = { box: null as Box | null };
@@ -48,18 +48,19 @@ function put(p: Place, on: boolean): Box | null {
   const text = el.textContent || '';
   if (text !== p.text || !p.w) {
     p.text = text;
+    el.classList.add('over-head'); // its letters and margins are part of the size
     p.w = el.offsetWidth;
     p.h = el.offsetHeight;
   }
-  const b = boltBox, mid = view.w / 2, bx = (b.x0 + b.x1) / 2;
-  const high = b.there && overHead(b.y0, top.y, view.h, p.h) === null ? top.arc : top.y;
-  const want = b.there ? overHead(b.y0, high, view.h, p.h) : Math.max(top.y, view.h * SIGHT.headRest);
+  const b = boltBox, mid = view.w / 2, bx = (b.x0 + b.x1) / 2, head = Math.min(b.y0, tipBox.y0);
+  const high = b.there && overHead(head, top.y, view.h, p.h) === null ? Math.max(top.arc, Math.min(top.arc + 16, head - SIGHT.headGap - p.h)) : top.y; // inside the arc as low as he leaves room
+  const want = b.there ? overHead(head, high, view.h, p.h) : Math.max(top.y, view.h * SIGHT.headRest);
   // no room over him: beside him is as good
   const clear = !b.there || Math.abs(bx - mid) > (p.w + b.x1 - b.x0) / 2 + 8;
   if (want !== null) p.y = p.y ? p.y + (want - p.y) * 0.35 : want;
   else if (clear) p.y = Math.max(top.y, view.h * SIGHT.headRest);
   // easing never carries them onto him, or into what stands above
-  if (want !== null && b.there) p.y = Math.max(high, Math.min(p.y, Math.max(want, b.y0 - 2 - p.h)));
+  if (want !== null && b.there) p.y = Math.max(high, Math.min(p.y, Math.max(want, head - 2 - p.h)));
   const x = !b.there || Math.abs(bx - mid) < SIGHT.headSnap ? mid : Math.max(p.w / 2 + SIGHT.headSide, Math.min(view.w - p.w / 2 - SIGHT.headSide, bx));
   const room = want !== null || clear;
   if (room !== p.room) {
@@ -68,7 +69,6 @@ function put(p: Place, on: boolean): Box | null {
   }
   const x0 = (want === null && clear ? mid : x) - p.w / 2, t = `translate(${x0.toFixed(1)}px,${p.y.toFixed(1)}px)`;
   if (t !== p.t) el.style.transform = p.t = t;
-  el.classList.add('over-head');
   return room ? { x0, y0: p.y, x1: x0 + p.w, y1: p.y + p.h } : null;
 }
 

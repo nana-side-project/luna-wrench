@@ -19,11 +19,11 @@ const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0) };
 export function initSight(): void {
   sightThings.push(
     {
-      // what his eyes have just found (he turns his head to it as well): the pump's pipe in puzzle 1, in puzzle 3 the
-      // screen that answers. On a phone, where the goal is one line, this also says where to dig
+      // what his eyes have just found (he turns his head to it as well): the pump's pipe in puzzle 1, the screen that
+      // answers in puzzle 3, the sparks in puzzle 4. On a phone, where the goal is one line, this also says where to dig
       id: 'noticed',
-      name: () => (S.p === 1 ? 'ポンプの管' : '返事をした部品'),
-      at: () => ((S.p === 1 || S.p === 3) && !S.found && !inLaterChapter() ? notice.at : null),
+      name: () => (S.p === 1 ? 'ポンプの管' : S.p === 3 ? '返事をした部品' : '火花'),
+      at: () => (S.p !== 2 && !S.found && !inLaterChapter() ? notice.at : null),
       r: 0.6,
       near: 1.8,
       far: 999,
@@ -34,7 +34,7 @@ export function initSight(): void {
       name: () => 'ライトの先',
       at: () => {
         const p = lastHintAt();
-        return p && v.sign.set(p.x, heightAt(p.x, p.z) + (p === RABBIT ? 6 : 1.5), p.z);
+        return p && v.sign.set(p.x, heightAt(p.x, p.z) + (p === RABBIT ? 6 : 4), p.z);
       },
       r: 5,
       near: 16,

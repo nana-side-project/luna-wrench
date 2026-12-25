@@ -28,7 +28,7 @@ import { IN, keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { photo, resetPhotoState, setPhoto, showPhoto } from '../ui/cards';
 import { hideHint, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
-import { miraLine, miraSay } from '../ui/text';
+import { miraLine, miraSay, sayRest } from '../ui/text';
 import { buildCore, homePart, lookThere, matchChime, partGlow } from './common';
 
 // lunar time of day: TAU 0..1 is one cycle (sky.ts sunAt). Holding "wait" runs it forward.
@@ -159,6 +159,8 @@ export function tauToMoment(): number {
   return d;
 }
 
+/** What she says as the search begins. */
+const OPENING = ['次の部品は、ナビコア。帰り道を覚えている部品よ。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'];
 function start(): void {
   Object.assign(S, { p: 3, found: false, carry: false, matched: false, hintLv: 0, talkN: 0, waited: false, wHint: false, waiting: false, t0: performance.now() });
   G.mlv = 2;
@@ -185,7 +187,7 @@ function start(): void {
   renderGoal();
   D.canvas.focus();
   setTimeout(
-    () => void miraSay(['次の部品は、ナビコア。帰り道を覚えている部品よ。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'], 70),
+    () => void miraSay(OPENING, 70),
     HINTS.p3.introDelay,
   );
 }
@@ -351,6 +353,7 @@ export const p3: Puzzle = {
     showWaitUI(!S.done && !S.matched && !S.found && !S.carry);
     captureShadowMemory();
     setMemoryTitle();
+    if (!S.matched && !S.found && !S.done) sayRest(OPENING, 70);
     if (S.matched) {
       if (S.p === 3 && !S.found) wakeCore();
       photo.reveal = 1;
