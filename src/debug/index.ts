@@ -8,3 +8,4 @@ import './robot-view-hooks';
 import './gfx-hooks'; // gfx: triangles, draw calls, textures and the quality settings in use
 import './sight-hooks'; // sight, headWords, words, lampAt, lastHint
 import './ground-hooks'; // the dark sand and the signs of puzzles 1 to 3: iron, filings, scars, pipe, reply, noticed
+import './gather-hooks'; // the gathering time: gather, toGather, askMira, giveIron, scoop, dug

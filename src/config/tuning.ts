@@ -176,6 +176,30 @@ export const CAMERA = {
 
 /* ---------- holds and reveals (real seconds) ---------- */
 export const HOLD = { dig: 0.45, install: 0.8 } as const;
+/** Dark iron sand (game/iron.ts, world/iron-dug.ts). cap and scoop are his bare hands and back: the tools raise them through `kit`. */
+export const IRON = {
+  cap: 40, // grains his back holds
+  scoop: 4, // grains one scoop of dark sand gives
+  layers: 3, // scoops until a place is empty (7 at most: three bits in the save)
+  reach: 0.6, // m round the hand
+  dark: 0.5, // ironAt() from which the sand counts as dark: what is seen is what is there
+  giveR: 6.5, // m from the ship: he can hand it in, as near as he hears her ...
+  giveKeep: 8.4, // ... and once begun it runs on as far as this
+  pourSecs: 1, // s for a hand-in, whatever the amount, ...
+  pourLead: 0.15, // ... of which he tips it for so long before the first grain runs, ...
+  pourRush: 2, // ... then faster and faster (0: evenly)
+  teach: 3, // the first scoops say 「掘る」 over his head
+  saveEvery: 10, // s between two writes while he digs
+} as const;
+/** The time between two puzzles (game/gather.ts). */
+export const GATHER = {
+  askAfter: 0.8, // s after it begins in which a press meant for the button before is no question
+  aside: 0.5, // rad the first view looks past the streak before him
+  dark: 0.35, light: 0.9, // s: the picture dips into the dark as she begins to tell of the next part, and comes back
+  quiet: 60, // s without digging or handing in: the ship calls once, without words
+  hintHold: 120, // s the hint clock of one puzzle may stand still for gathering, in all
+  hintGrace: 1.5, // s it goes on standing still after a scoop
+} as const;
 export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it
 
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */

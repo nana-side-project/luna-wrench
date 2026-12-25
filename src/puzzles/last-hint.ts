@@ -14,7 +14,7 @@ const LATE: Readonly<Record<number, { lamp: number; last: number; to: GP }>> = {
   4: { lamp: 4, last: 4, to: P4 },
 };
 /** Puzzle 2 has nothing to match; in the others the place itself gives a sign once it is matched, and the lamp goes back to rest. */
-const searching = (): boolean => S.opened && !S.done && !inLaterChapter() && !S.found && !S.carry && (S.p === 2 || !S.matched);
+const searching = (): boolean => S.opened && !S.done && !S.gather && !inLaterChapter() && !S.found && !S.carry && (S.p === 2 || !S.matched);
 const from = (k: 'lamp' | 'last'): GP | null => {
   const l = LATE[S.p];
   return l && searching() && S.hintLv >= l[k] ? l.to : null;

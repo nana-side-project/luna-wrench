@@ -1,0 +1,10 @@
+/* the gathering of iron: the amounts (ui/amounts.ts) */
+.iron-line{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 88px);display:flex;align-items:baseline;gap:6px;padding:1px 14px;font-size:12.5px;line-height:1.5;color:#c3cad6;white-space:nowrap;text-shadow:0 0 2px #05070d,0 1px 3px #05070d;background:linear-gradient(90deg,rgba(5,7,13,.6),rgba(5,7,13,.25))}
+.iron-line b{font-weight:400;font-size:14px;color:var(--ink)}
+.iron-line b+span{margin-left:8px}
+.iron-line.full b:first-of-type{color:var(--mira)}
+#stage.touchui.iron-on .photo{margin-top:22px}
+@media (max-height:500px) and (min-width:641px){
+  .iron-line{top:calc(max(12px,env(safe-area-inset-top,0px)) + 46px)}
+  #stage.iron-on .photo{margin-top:22px}
+}

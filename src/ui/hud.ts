@@ -1,6 +1,6 @@
 // The thin in-world HUD: status box, mission goal (with chapter 2's 「？ ミラに聞く」 button), toasts, hints, cues, the
 // action prompt with its hold ring, the action/jump button labels, the compass strip and the clock pill.
-import { HOLD, HOLD_CH2, TOAST } from '../config/tuning';
+import { HOLD_CH2, IRON, TOAST } from '../config/tuning';
 import { azOf } from '../world/layout';
 import { inShadow } from '../world/terrain';
 import { lunarClock, sunEl, sunState } from '../world/sky';
@@ -10,6 +10,7 @@ import { camera } from '../render/renderer';
 import { V } from '../core/three-helpers';
 import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../game/state';
 import { rocketName } from '../game/names';
+import { iron } from '../game/iron';
 import { touch } from '../input/controls';
 import { D } from './dom';
 import { readMs } from './line-queue';
@@ -185,12 +186,14 @@ export function setJumpLabel(text: string | null, pips = 0): void {
 }
 
 /* ---------- action prompt + hold ring ---------- */
+/** The words for the gathering time, which game/gather.ts has from content. */
+export const promptText = { ask: (): string => '', give: (): string => '' };
 /** What Bolt can do here is only to listen to her. */
 export const talkPrompt = (): boolean => {
   const ov = actionNow();
-  return ov ? ov.verb === 'talk' : G.inter?.type === 'talk';
+  return ov ? ov.verb === 'talk' : G.inter?.type === 'talk' || G.inter?.type === 'ask';
 };
-export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | null, holdT: number, partName: string): void {
+export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | null, holdP: number, partName: string): void {
   const pr = D.prompt, ring = D.ring;
   const ov = actionNow();
   // while a line is on the screen she cannot be asked again: the subtitle has the place of 「…の声を聞く」
@@ -216,10 +219,12 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
     return;
   }
-  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind)) {
+  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && iron.scoops < IRON.teach))) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
+    else if (inter.type === 'ask') txt = `${K}${promptText.ask()}`;
+    else if (inter.type === 'give') txt = `${K}長押し　${promptText.give()}`;
     else if (inter.type === 'install') txt = `${K}長押し　${partName}を取り付ける`;
     else txt = inter.near ? `${K}長押し　ここを掘る` : `${K}長押し　掘る`;
     if (D.promptT.dataset.t !== txt) {
@@ -228,7 +233,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     }
     pr.hidden = false;
     ring.hidden = !holdKind;
-    if (holdKind) ring.style.setProperty('--p', Math.min(100, (holdT / HOLD[holdKind]) * 100) + '%');
+    if (holdKind) ring.style.setProperty('--p', Math.min(100, holdP * 100) + '%');
   } else pr.hidden = true;
 }
 

@@ -495,7 +495,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
 
   // antenna tip: in puzzle 2 it shows the signal (cyan clear, amber muffled); otherwise a slow red blink, and Mira's voice.
   // The two signal colours are deep, so that they do not wash out to white in the tone mapping.
-  if (S.p === 2 && !S.found && S.opened) {
+  if (S.p === 2 && !S.gather && !S.found && S.opened) {
     const c2 = sig.clear ? TIP.cyan : TIP.amber;
     R.tipMat.color.copy(c2).multiplyScalar(1 + sig.flash);
     R.tipGlow.material.color.copy(c2);

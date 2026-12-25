@@ -27,7 +27,8 @@ import { moveBolt } from './actors/controller';
 import { cam } from './camera/state';
 import { applyTurnSpeed, updateCamera } from './camera/rig';
 import { G, OP, S, SETTINGS, isPaused, playNow, reduced, sig } from './game/state';
-import { PUZZLES, continueGame, hintTarget, initFlow, talkCount, updatePuzzle } from './game/flow';
+import { PUZZLES, continueGame, hintTarget, initFlow, startPuzzle, talkCount, updatePuzzle } from './game/flow';
+import { stepGather } from './game/gather';
 import { talkHooks, updateInteract } from './game/interact';
 import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, setSafePredicate, tickSave, type SaveLive } from './game/save';
 import { abilities, activePuzzles, chapterRecords, currentChapter, inLaterChapter, tickChapter } from './game/chapters';
@@ -56,11 +57,13 @@ import { firstListen } from './story/first-word';
 import { initMovies, updateMovies } from './story/movies';
 import { updateSpeech } from './story/speech';
 import { registerCommonLines } from './chapters/common/lines';
+import { registerGatherText } from './chapters/ch1/gather-text';
+import { initGatherFeel, stepGatherFeel } from './fx/gather-feel';
+import { updateAmounts } from './ui/amounts';
 import { finishOpening, primeOpening, runOpening } from './story/opening';
 import { PUMP_HOME, capturePhoto } from './puzzles/p1-photo';
-import { p2 } from './puzzles/p2-signal';
-import { MEM3, P3, TAU3, captureShadowMemory, p3, p3State, shadowTip } from './puzzles/p3-shadow';
-import { earthHidden, p4 } from './puzzles/p4-words';
+import { MEM3, P3, TAU3, captureShadowMemory, p3State, shadowTip } from './puzzles/p3-shadow';
+import { earthHidden } from './puzzles/p4-words';
 import { hooks } from './debug/hooks';
 import './debug';
 
@@ -77,6 +80,7 @@ D.stage.classList.toggle('ch2-rm', SETTINGS.reducedMotion);
 /** Chapter 2's framework: register the shared lines and wire the hint director, voice queue, widget, menu. */
 function initFramework(): void {
   registerCommonLines();
+  registerGatherText();
   setSafePredicate(makeSlopeSafe(heightAt));
   initWidget();
   initChecklist();
@@ -125,7 +129,7 @@ function records(): RecordRow[] {
   const out: RecordRow[] = [];
   if (S.opened)
     PUZZLES.forEach((p, i) => {
-      if (i + 1 <= S.p && p.title) out.push({ label: p.title, secs: S.times[i] || 0, done: S.done || i + 1 < S.p });
+      if (i + 1 <= S.p - (S.gather ? 1 : 0) && p.title) out.push({ label: p.title, secs: S.times[i] || 0, done: S.done || i + 1 < S.p });
     });
   return out.concat(chapterRecords());
 }
@@ -151,6 +155,7 @@ if (!renderer) {
   talkHooks.stage = firstListen;
   initMovies();
   initSight();
+  initGatherFeel();
   onAudioStart(startMusic);
   initInput();
   initFramework();
@@ -195,6 +200,8 @@ if (!renderer) {
     updateCamera(dt);
     updateInteract(rdt);
     updatePuzzle(rdt, now);
+    stepGather(rdt);
+    stepGatherFeel(rdt);
     // chapter 2 on: the chapter, hints, the widget slot and the save clock
     const later = inLaterChapter();
     if (later !== ch2On) {
@@ -243,6 +250,7 @@ if (!renderer) {
     updateMiraLights(rdt);
     updateMovies(rdt);
     updateHud();
+    updateAmounts();
     stepHint(rdt);
     updateCompass();
     drawSig();
@@ -333,7 +341,7 @@ if (!renderer) {
     frames: 0,
     maxStep: 0.25, // longest real time one frame may count for (s); gallery.mjs lowers it to catch short poses
     op: () => OP,
-    startP4: () => p4.start(),
+    startP4: () => startPuzzle(4),
     p4: () => ({ P4, Z4: { x: Z4.x, z: Z4.z, r: Z4.r }, WALL_C, hid: earthHidden(B.pos.x, B.pos.z), words: [...document.querySelectorAll('#words li')].map((l) => l.classList.contains('on')) }),
     zones: () => SHADOWZ.map((z) => ({ x: z.x, z: z.z, r: z.r })),
     ignite: () => ({ ...ignite }),
@@ -346,7 +354,7 @@ if (!renderer) {
     memURL: () => photo.color!.toDataURL('image/png'),
     p3: () => ({ tau: sunState.tau, tau3: TAU3, P3, el: sunEl(), waitK: G.waitK, snap: !!p3State.snap }),
     setSun: (t: number) => setSun(t),
-    startP3: () => p3.start(),
+    startP3: () => startPuzzle(3),
     shadowTip: (t: number) => shadowTip(sunAt(t)),
     rabbit: () => RABBIT,
     pumpAt: () => ({ ...PUMP_HOME }),
@@ -356,7 +364,7 @@ if (!renderer) {
       B.pos.y = heightAt(B.pos.x, B.pos.z) + 1.6;
     },
     t2: () => T2,
-    startP2: () => p2.start(),
+    startP2: () => startPuzzle(2),
     sig: () => sig,
     S: () => S,
     teleport: (x: number, z: number) => {

@@ -3,13 +3,14 @@ import type * as THREE from 'three';
 import { RM } from '../core/env';
 
 export type Phase = 'cold' | 'op' | 'play' | 'cine' | 'reward' | 'end';
-export type HoldKind = 'dig' | 'install';
+export type HoldKind = 'dig' | 'install' | 'give';
 
 /** Progress through the chapter (the prototype's `S`). */
 export interface GameState {
   phase: Phase;
   opened: boolean; // the opening has finished (or was skipped)
   p: number; // current puzzle, 1..4
+  gather: boolean; // the time between two puzzles (game/gather.ts): p counts the next one already, which has not begun
   matched: boolean; // the puzzle's clue is solved; the part can be dug out
   found: boolean; // the part is dug up
   carry: boolean; // Bolt is carrying it
@@ -27,12 +28,15 @@ export interface GameState {
   waited: boolean; // puzzle 3: has held "wait" at least once
   wHint: boolean;
   waiting: boolean; // puzzle 3: time is running forward this frame
+  held: number; // s the clock of this puzzle's hints stood still while he gathered, ...
+  heldM: number; // ... and how much of it after the match
 }
 
 export const fresh = (): GameState => ({
   phase: 'cold',
   opened: false,
   p: 1,
+  gather: false,
   matched: false,
   found: false,
   carry: false,
@@ -50,6 +54,8 @@ export const fresh = (): GameState => ({
   waited: false,
   wHint: false,
   waiting: false,
+  held: 0,
+  heldM: 0,
 });
 
 export const S: GameState = fresh();
@@ -113,8 +119,11 @@ export const G = {
 };
 
 export interface Interaction {
-  type: 'talk' | 'install' | 'dig';
+  /** give: hand in the sand on his back; ask: ask Mira about the next part (it ends the gathering time) */
+  type: 'talk' | 'install' | 'dig' | 'give' | 'ask';
   near?: boolean;
+  /** dig: dark sand that gives iron lies before him */
+  iron?: boolean;
 }
 
 /** Puzzle 2 signal reading; Bolt's antenna tip shows it. */
