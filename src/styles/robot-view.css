@@ -1,0 +1,14 @@
+/* Bolt's sight (ui/robot-view.ts): one canvas for its few lines, and a faint scan texture under them.
+   In front of the lids (15, earlier in the page), behind the flash, the subtitles, the cue and the skip button. */
+.rv{position:absolute;inset:0;z-index:15;pointer-events:none}
+.rv canvas,.rv-scan{position:absolute;inset:0;width:100%;height:100%}
+.rv-scan{opacity:0;background:
+  radial-gradient(120% 120% at 50% 50%,transparent 62%,rgba(3,10,22,.5) 100%),
+  repeating-linear-gradient(0deg,rgba(126,243,255,.028) 0 1px,transparent 1px 3px)}
+/* his eyes open in the robot view, not as human lids */
+#stage.rv-eyes #lids{visibility:hidden}
+/* the lens is moved frame by frame */
+#gl.rv-lens{transition:opacity .8s ease}
+/* read by robot-view.ts: the notch */
+.rv-safe{position:absolute;visibility:hidden;width:0;height:0;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}

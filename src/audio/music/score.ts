@@ -61,8 +61,10 @@ export interface Press {
   end: number;
 }
 
-/** Seconds a damped note needs to disappear; long, as with a half pedal. */
-export const DAMP = 0.9;
+/** Seconds a damped note needs to disappear: soft, but soon out of the new harmony's way. */
+export const DAMP = 0.65;
+/** Seconds the old harmony still rings into the new one before its dampers fall: about one rolled chord (legato pedal). */
+const LEGATO = 0.17;
 /** A note struck this shortly before the pedal lifts is held by its finger into the new harmony. */
 const HELD = 0.9;
 export const MAX_VOICES = 10;
@@ -85,7 +87,7 @@ export function perform(score: Score, rnd: () => number, tempo = 0.97 + 0.08 * r
     const at = Math.max(0, n.at * tempo + 0.014 * swing());
     const near = score.lifts[n.span], lift = near !== undefined && near - n.at < HELD ? score.lifts[n.span + 1] : near;
     const natural = at + ring(n.midi);
-    return { at, midi: n.midi, vel: Math.min(1, n.vel * touch * (1 + 0.06 * swing())), end: lift === undefined ? natural : Math.min(natural, lift * tempo + 0.25 + DAMP) };
+    return { at, midi: n.midi, vel: Math.min(1, n.vel * touch * (1 + 0.06 * swing())), end: lift === undefined ? natural : Math.min(natural, lift * tempo + LEGATO + DAMP) };
   });
   out.sort((a, b) => a.at - b.at);
   for (let i = 0; i < out.length; i++) {

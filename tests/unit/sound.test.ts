@@ -94,6 +94,15 @@ describe('voices', () => {
       }
     expect(maxStep(renderCrackle(mulberry32(2)))).toBeLessThan(0.5);
   });
+  it("one syllable has nearly gone when the next is sung, at Mira's pace of that level", () => {
+    // whole she types a character every 60 ms and sings every second one (SPACING in sfx.ts); before that, 130 ms or more
+    for (const [level, next] of [[0, 0.13], [1, 0.13], [2, 0.12], [3, 0.12]])
+      for (const vowel of ['a', 'i', 'u', 'e', 'o', 'n'] as Vowel[]) {
+        const d = renderSyllable({ voice: 'mira', level, vowel, onset: 'open', hz: 330, bend: 1 }, mulberry32(9));
+        const energy = (x: Float32Array): number => x.reduce((m, v) => m + v * v, 0), i = Math.round(next * SR);
+        expect(energy(d.subarray(i)) / energy(d), `${level} ${vowel}`).toBeLessThan(0.05);
+      }
+  });
 });
 
 describe('mixer curves', () => {
@@ -109,9 +118,19 @@ describe('mixer curves', () => {
   });
   it('the room fades to nothing at its end', () => {
     const d = new Float32Array(SR * 4);
-    roomSlice(d, 0, d.length, SR, mulberry32(1), { a: 0, b: 0, lo: 0 });
+    roomSlice(d, 0, d.length, SR, mulberry32(1), { a: 0, b: 0, lo: 0, haze: 0 });
     const peak = d.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
     expect(Math.abs(d[d.length - 1])).toBeLessThan(peak * 1e-4);
     expect(d.every(Number.isFinite)).toBe(true);
+  });
+  it('the room answers after a clean moment and is 60 dB down in 2.2 to 2.8 s, not later', () => {
+    const d = new Float32Array(Math.round(SR * 2.8));
+    roomSlice(d, 0, d.length, SR, mulberry32(1), { a: 0, b: 0, lo: 0, haze: 0 });
+    expect(d.subarray(0, Math.floor(SR * 0.018)).every((x) => x === 0)).toBe(true);
+    const level = (t: number): number => 10 * Math.log10(d.subarray(SR * (t - 0.1), SR * (t + 0.1)).reduce((m, x) => m + x * x, 0));
+    // the late slope, where the filter has stopped closing: the lows, which last longest
+    const slope = (level(1.8) - level(0.9)) / 0.9;
+    expect(-60 / slope).toBeGreaterThan(2.2);
+    expect(-60 / slope).toBeLessThan(2.8);
   });
 });

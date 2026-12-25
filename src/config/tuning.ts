@@ -226,10 +226,10 @@ export const OPENING = {
   peek: 800,
   peekGap: 380,
   lidsOpen: 250,
-  afterEyes: 2800,
+  afterEyes: 3500, // time for Bolt's self-check (ui/robot-view-timing.ts)
   sitUp: 3200,
   afterSitUp: 3500,
-  tilt: 1500,
+  tilt: 2200, // he recognises the rocket
   pullOut: 4000,
   afterPull: 4600,
   walkHint: 4, // m walked before the walk hint goes

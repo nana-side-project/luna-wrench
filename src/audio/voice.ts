@@ -12,7 +12,7 @@ export interface VoiceSpec {
   /** Formants are multiplied by this: a smaller throat is higher. */
   size: number;
   breath: number;
-  /** Seconds a syllable lasts. */
+  /** Seconds a syllable lasts, about: 0.72 to 0.92 of it by level, so that one has nearly gone when the next is sung. */
   len: number;
 }
 const D4 = 293.66, E4 = 329.63, FS4 = 369.99, A4 = 440, B4 = 493.88, D5 = 587.33;
@@ -91,7 +91,7 @@ const RMS = 0.3;
 
 export function renderSyllable(s: Syllable, r: Rnd): Float32Array {
   const V = VOICES[s.voice], L = Math.max(0, Math.min(3, s.level)), long = s.bend !== 1;
-  const dur = V.len * (long ? 1.7 : 1) * [0.72, 0.85, 0.95, 1.1][L], n = Math.round(dur * SR), d = new Float32Array(n + Math.round(0.01 * SR));
+  const dur = V.len * (long ? 1.7 : 1) * [0.72, 0.82, 0.86, 0.92][L], n = Math.round(dur * SR), d = new Float32Array(n + Math.round(0.01 * SR));
   const top = [1500, 1900, 2500, 2800][L], bottom = [420, 330, 0, 0][L], H = Math.max(1, Math.floor(top / (s.hz * Math.max(1, s.bend))));
   const F = FORMANTS[s.vowel];
   const gainAt = (f: number, k: number): number => {

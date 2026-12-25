@@ -325,7 +325,9 @@ function urgently(jobs: Generator<void>): void {
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);
 
 /* ---------- playing ---------- */
-const WET = { dry: 0.05, near: 0.14, voice: 0.18, mid: 0.4, far: 0.8 };
+const WET = { dry: 0.04, near: 0.11, voice: 0.15, mid: 0.33, far: 0.7 };
+/** Made up in the sound itself for what a smaller share of room takes away, so that a cue keeps its loudness. */
+const FILL = { dry: 1, near: 1.04, voice: 1, mid: 1.12, far: 1.4 };
 type Wet = keyof typeof WET;
 type Bus = 'world' | 'ui' | 'voice';
 /** One gain per bus and wetness, made once, that feeds the dry input and the shared room. */
@@ -335,6 +337,7 @@ function lane(ctx: BaseAudioContext, bus: Bus, wet: Wet): GainNode {
   let g = lanes.get(k);
   if (!g) {
     g = ctx.createGain();
+    g.gain.value = FILL[wet];
     g.connect((bus === 'world' ? worldIn() : bus === 'ui' ? cueIn() : voiceIn())!);
     const s = ctx.createGain();
     s.gain.value = WET[wet];
@@ -440,7 +443,7 @@ export function countdown(last: boolean): void {
 }
 
 /* ---------- the voices ---------- */
-const VOICE_LEVEL = [0.122, 0.1, 0.087, 0.09];
+const VOICE_LEVEL = [0.127, 0.107, 0.093, 0.105];
 const lines: Record<VoiceName, Prosody> = { mira: newProsody(), yui: newProsody() };
 /** How much of the last syllable must have passed before the next: fast typing murmurs, it does not rattle. */
 const SPACING = 0.088;

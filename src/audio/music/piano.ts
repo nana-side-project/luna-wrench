@@ -6,9 +6,9 @@ const FIRST = 33, STEP = 4;
 /** Decoded at the files' own rate: about 14 MB for the whole piano instead of 21 MB at 48 kHz. */
 const RATE = 32000;
 /** Level of a full touch (1.0) before the mixer. */
-const LEVEL = 0.415;
-/** Share sent to the long dark room. */
-const ROOM = 0.6;
+const LEVEL = 0.455;
+/** Share sent to the dark room. */
+const ROOM = 0.55;
 
 interface Sample {
   buffer: AudioBuffer;

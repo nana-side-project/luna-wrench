@@ -480,6 +480,11 @@ export class BoltAnim {
     for (const f of this.feet) {
       this.ankle(f);
       if (!f.down) continue;
+      if (!this.moving) {
+        // a boot he stands on stays flat and still: his breathing would roll it up and let it fall back all the time
+        need = Math.max(need, this.overreach(f));
+        continue;
+      }
       for (let n = 0; n < 9; n++) {
         const over = this.overreach(f);
         if (over <= 0) break;
@@ -487,17 +492,29 @@ export class BoltAnim {
         else {
           // roll onto the toes (or heel) before the hips give way
           const behind = f.mz < this.hipP.z + 0.03;
-          if (behind ? f.pitch > 1.05 : f.pitch < -0.3) {
+          if (behind ? f.pitch >= 1.05 : f.pitch <= -0.3) {
             need = Math.max(need, over);
             break;
           }
-          f.pitch += behind ? 0.09 : -0.05;
+          const from = f.pitch;
+          f.pitch = behind ? Math.min(1.05, from + 0.09) : Math.max(-0.3, from - 0.05);
+          this.ankle(f);
+          if (this.overreach(f) > 0) continue;
+          // no further than it must: a whole step too much falls back and is taken again, and the boot trembles in a slow walk
+          let lo = from, hi = f.pitch;
+          for (let m = 0; m < 5; m++) {
+            f.pitch = (lo + hi) / 2;
+            this.ankle(f);
+            if (this.overreach(f) > 0) lo = f.pitch;
+            else hi = f.pitch;
+          }
+          f.pitch = hi;
           this.ankle(f);
         }
       }
     }
     need = Math.min(need, 0.2);
-    this.drop = need > this.drop ? need : damp(this.drop, need, 14, dt);
+    this.drop = this.moving && need > this.drop ? need : damp(this.drop, need, this.moving ? 14 : 22, dt); // he settles gently when he stops
     if (sit < 0.5 && this.dig < 0.9) this.hipP.y -= this.drop;
     const J = this.joints;
     for (const f of this.feet) {
