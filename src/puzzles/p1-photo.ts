@@ -1,10 +1,11 @@
 // Puzzle 1: Mira's memory photo. She sends a broken photo of the rabbit rock; Bolt finds where it was taken
 // (the photo clears as he gets warmer), and the fuel pump is buried there.
-import { HINTS, P1 } from '../config/tuning';
+import { HINTS, P1, SIGNAL_INSIST } from '../config/tuning';
 import { hintEl } from '../game/hints';
 import { lerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
-import { noiseBurst, tone } from '../audio/sfx';
+import { signalDue } from '../audio/follow';
+import { cue, photoPing } from '../audio/sfx';
 import { aimSunAt, camera, getRenderer } from '../render/renderer';
 import { amberize, grab43, photoCam, placePhotoCam } from '../render/memory-photo';
 import { ED2, RABBIT, VIEW, azOf, dirAzEl, type GP } from '../world/layout';
@@ -88,8 +89,8 @@ function update(rdt: number, now: number): void {
     pingT -= rdt;
     if (pingT <= 0) {
       pingT = lerp(2.6, 0.8, photo.clarity);
-      tone(240 + 560 * photo.clarity, 'sine', 0.022, 0.2);
-      noiseBurst(1600, 0.045 * (1 - photo.clarity), 0.16);
+      const level = signalDue(photo.pulse > 0 || performance.now() - S.t0 < SIGNAL_INSIST);
+      if (level) photoPing(photo.clarity, level);
     }
     if (!S.fHint && fit.eff < H.ghostHintEff) {
       if (cam.fp && ghost.op > 0.2) {
@@ -108,7 +109,7 @@ function update(rdt: number, now: number): void {
       S.hintLv = 1;
       S.hints++;
       photo.pulse = H.pulseSecs;
-      tone(990, 'sine', 0.04, 0.2);
+      cue('pulse');
     }
     if (S.hintLv < 2 && hel > H.rabbitEars) {
       S.hintLv = 2;

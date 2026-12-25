@@ -2,7 +2,7 @@
 // and no Earth in the sky. Every permanent shadow is cold and frosty; only the one behind the wall rock hides Earth.
 import { HINTS, P4 as T } from '../config/tuning';
 import { smooth } from '../core/math';
-import { tone } from '../audio/sfx';
+import { cue } from '../audio/sfx';
 import { ED2, EP2, P4, SHADOWZ, WALL_C, WALL_HALF, Z4 } from '../world/layout';
 import { heightAt, inShadow } from '../world/terrain';
 import { aimLamp } from '../world/lamp';
@@ -96,10 +96,7 @@ function update(rdt: number, now: number): void {
     if (st.sparkT <= 0) {
       st.sparkT = T.sparkEvery;
       const d = Math.hypot(B.pos.x - P4.x, B.pos.z - P4.z), v = 1 - smooth(4, T.sparkHear, d), gy = heightAt(P4.x, P4.z);
-      if (v > 0) {
-        tone(2400, 'square', 0.05 * v, 0.03);
-        setTimeout(() => tone(1800, 'square', 0.04 * v, 0.03), 70);
-      }
+      if (v > 0) cue('igniter', { level: v });
       for (let i = 0; i < 16; i++) emit(sparks, P4.x, gy + 0.15, P4.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2.4, (Math.random() - 0.5) * 2, 0.8 + Math.random() * 0.8, 1.6, 1.1, 0.5);
       ignGlint.material.opacity = 1;
     }

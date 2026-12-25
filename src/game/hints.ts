@@ -72,7 +72,7 @@ export function inPlay(phase: string, hidden: boolean, seqId: string | null, seq
 export const canAsk = (): boolean => hintCfg.enabled && (hintCfg.target() != null || hintCfg.hasFallback());
 
 /** Counters and clocks. talks = asked + automatic (shown only as 「ミラと話した回数」). */
-export const hintState = { talks: 0, t: 0, lastAsk: -1e9, idle: 0, lastNudge: -1e9, nudgeIdx: 0 };
+export const hintState = { talks: 0, t: 0, lastAsk: -1e9, idle: 0, inputs: 0, lastNudge: -1e9, nudgeIdx: 0 };
 
 const entries = new Map<string, Entry>();
 const words = { sectors: ['', '', '', '', '', '', '', ''], near: '' };
@@ -176,6 +176,7 @@ export function progressEvent(key: string): void {
 /** Input from the player (keys, pointer, stick): the idle-nudge timer starts again. */
 export function noteInput(): void {
   hintState.idle = 0;
+  hintState.inputs++;
 }
 
 /* ---------- speaking a step ---------- */

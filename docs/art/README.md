@@ -169,15 +169,16 @@ Two full equirectangular maps (longitude -180..180): land and sea, and a grey cl
 ## Effects (`src/fx/`)
 
 - `flare.ts` draws the hot glow wherever the `flash` light is lit; set the light's position and intensity and the glow follows.
+- `weld.ts` draws the welding while a part is fitted: it takes over `bolt.arc` and `flash` (its last writer each frame), so the light is steady and swells instead of flickering. The warm veil ignores depth, because the part usually hides the torch tip from the game's camera.
 - `fire.ts` draws the test fire: jet, fire thrown outward along the ground, dust sheet. `ignite` and the flame light in `world/rocket.ts` drive it.
 - Dig holes cannot cut the ground mesh: the pit is flat, with the normals and darkness of a bowl; the bank and the clods are real geometry.
 - Marks take their colour from `albedo()` in `world/terrain.ts`. If the ground's colour changes there, they follow.
 
 ## Sound (`src/audio/`)
 
-- `ambience.ts` holds the master chain and the layers that run all the time; `sfx.ts` holds the cues. Cues skip the limiter, so their levels stay as tuned; the final soft clip never passes 0.95.
-- `follow.ts` drives `setServo`, `setWeld` and `sparkBurst` from Bolt's state every frame. Nothing else should call `setServo` or `setWeld` every frame, or the two would fight.
-- Balance: `LEVEL` in `ambience.ts`.
+- Rules, signal path, cues and music: `docs/ARCHITECTURE.md`, "Sound". Levels of the cues are in the `CUES` table and `VOICE_LEVEL` of `sfx.ts`, the piano's in `LEVEL` of `music/piano.ts`.
+- `follow.ts` calls `setWeld` every frame from the arc that `fx/weld.ts` draws. Nothing else should, or the two would fight.
+- The piano notes are rebuilt with `art/audio/piano.py`; see its header and `CREDITS.md`.
 
 ## Game: rocket and parts (`game_rocket.py`, `game_parts.py`, `lib_game.py`)
 
@@ -214,6 +215,8 @@ In the game:
 - Loose stones take their colour from the soil they lie on, and rocks get the light the sunlit soil throws back (`rockMaterial`). Under a high sun the smallest are lit almost as the soil is. Without this they turn nearly black.
 - Things that lie on the ground beyond 130 m take their height from `groundAt()` (mesh.ts), the drawn surface, never from `heightAt`; `seat()` in `clutter.ts` does this for stones.
 - Steep land out of reach is textured from the side with `rockBroken`; slopes that turn away from the sun lose its light softly, or single grains flash in the shade. `broad.ts` does the same for the wall rock seen from afar.
+- Walls too narrow for that (banks a few metres thick) are found by the drawn slope instead: `vSlope` in `mesh.ts`, used only beyond 80 m from the rocket.
+- Stones and heaps follow the ground as it is drawn at that moment (`lift()` in `props.ts`): far cells are metres wide and cut off crests. A stone whose shadow would skip a shaded slope and land on the lit ground beyond does not cast (`shadowHolds()`), because the land itself casts none.
 - Painted models (Bolt, rocket hull, base, tools) are darkened by `PAINT` in `config/tuning.ts`, or white paint clips and glows in the low sun.
 - `banks.ts` (pure, tested): soil banked against the rabbit rock and the wall rock, and their colliders. A bank may rise no more than 5 cm where Bolt can stand.
 - `clutter.ts` (pure, tested): small stones without colliders round boulders, craters, rilles, landmarks and the engine. `CLEAR` and `LINES` list what must stay free; add new dig places or walks there.

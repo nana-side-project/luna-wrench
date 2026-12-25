@@ -1,13 +1,14 @@
-// All sound is synthesised with Web Audio: blips for Mira's voice, tones, noise bursts, and the opening's sounds.
-// The layers that run all the time (hum, motors, arc) and the master chain are in ambience.ts.
-import { cueOut, radioOut, setAmbienceMuted, startAmbience } from './ambience';
+// The game's sounds by name: cue('found'), blip() for the voices, and the few that last (welding, the opening's rumble,
+// the test fire). The instruments are in synth.ts and voice.ts; here is what each moment plays, how loud, and into which
+// input of mixer.ts. Owns the AudioContext and the mute choice (localStorage 'lw-muted').
+import { mulberry32 } from '../core/math';
+import { cueIn, reverbIn, setMixerMuted, startMixer, voiceIn, worldIn } from './mixer';
+import { sayAgain, unsaid } from './repeat';
+import { SCALE, SR, bedLoop, bell, blank, drop, dustPuff, finish, fizzLoop, glide, gourd, mode, murmur, note, puff, snap, wood, type Rnd } from './synth';
+import { VOICES, isSilent, newProsody, nextDegree, renderCrackle, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
 
-/** Audio context, a shared white-noise buffer, and the player's mute choice (kept in localStorage 'lw-muted'). */
-export const audio = {
-  ctx: null as AudioContext | null,
-  noise: null as AudioBuffer | null,
-  muted: false,
-};
+/** Audio context and the player's mute choice. */
+export const audio = { ctx: null as AudioContext | null, muted: false };
 const MUTE_KEY = 'lw-muted';
 try {
   audio.muted = localStorage.getItem(MUTE_KEY) === '1';
@@ -15,20 +16,32 @@ try {
   /* storage blocked */
 }
 
+/** Running in an offline check, where the state never reads 'running' while cues are placed. */
+let offline = false;
+const starters: ((ctx: AudioContext) => void)[] = [];
+/** Run cb when the context exists (at the first tap, or now): how the music starts. */
+export function onAudioStart(cb: (ctx: AudioContext) => void): void {
+  if (audio.ctx) cb(audio.ctx);
+  else starters.push(cb);
+}
+
+/** Start everything on a context. audioInit() does this; the offline checks call it with an OfflineAudioContext. */
+export function startAudioOn(ctx: BaseAudioContext): void {
+  if (audio.ctx) return;
+  audio.ctx = ctx as AudioContext;
+  offline = typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
+  startMixer(ctx);
+  starters.splice(0).forEach((cb) => cb(ctx as AudioContext));
+}
+
 /** Create or resume the audio context. Call from a user gesture. */
 export function audioInit(): void {
   try {
-    if (!audio.ctx) {
-      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const AC = new Ctor();
-      audio.ctx = AC;
-      audio.noise = AC.createBuffer(1, AC.sampleRate * 0.15, AC.sampleRate);
-      const d = audio.noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    if (!audio.muted && audio.ctx.state !== 'running') void audio.ctx.resume().catch(() => undefined);
-    setAmbienceMuted(audio.muted);
-    startAmbience(audio.ctx);
+    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = audio.ctx ?? new Ctor();
+    if (!audio.muted && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+    setMixerMuted(audio.muted);
+    startAudioOn(ctx);
   } catch {
     audio.ctx = null;
   }
@@ -46,209 +59,577 @@ export function toggleMute(): boolean {
   return audio.muted;
 }
 
-/** The context and noise buffer when sound may play, else null. */
-function live(): { AC: AudioContext; noise: AudioBuffer } | null {
-  if (!audio.ctx || audio.muted || !audio.noise) return null;
-  return { AC: audio.ctx, noise: audio.noise };
+/** The context when a sound may play now. Short sounds are dropped while it sleeps, or they would all burst out when it wakes. */
+function live(must = false): AudioContext | null {
+  const c = audio.ctx;
+  if (!c || audio.muted || !worldIn()) return null;
+  if (offline) return c;
+  // a hidden page has put it to sleep for longer: nothing may queue up then, not even a scene
+  return !document.hidden && (must || c.state === 'running') ? c : null;
 }
 
-export function noiseBurst(freq: number, gain: number, dur: number, to?: AudioNode): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = L.noise;
-  f.type = 'bandpass';
-  f.frequency.value = freq;
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(to ?? cueOut(AC));
-  s.start(t);
-  s.stop(t + dur);
+/* ---------- the cues ---------- */
+interface Def {
+  /** Peak level, linear, at the default volume. */
+  level: number;
+  /** Share sent to the shared room. */
+  wet?: 'near' | 'mid' | 'far';
+  /** Variants rendered; one is picked at random each time, never the same twice running. */
+  n?: number;
+  /** Random detuning, cents each way (untuned sounds take more). */
+  vary?: number;
+  /** Heard in the pause menu too. */
+  ui?: boolean;
+  /** Part of a scene: also queued while the context is still waking up. */
+  must?: boolean;
+  /** r: chance, hz: for cues that carry a pitch, i: which variant. Long ones are generators that pause between parts, so that no single moment of idle work is long. */
+  make: (r: Rnd, hz: number, i: number) => Made;
 }
+type Made = Float32Array | Generator<void, Float32Array>;
+/** Render into a fresh buffer of the given length and bring it to a peak of 1. */
+const into = (seconds: number, f: (d: Float32Array) => void): Float32Array => {
+  const d = blank(seconds);
+  f(d);
+  return finish(d);
+};
+const jit = (r: Rnd, k: number): number => 1 + (r() * 2 - 1) * k;
+/** The knock inside a footstep, by variant. */
+const stepNote = (i: number): number => note(['F#3', 'A3', 'B3'][i % 3]);
 
-export function tone(freq: number, type: OscillatorType, gain: number, dur: number, to?: AudioNode): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type;
-  o.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(to ?? cueOut(AC));
-  o.start(t);
-  o.stop(t + dur + 0.02);
-}
+const CUES = {
+  /* --- walking: dust, with a trace of a hollow knock inside it. Left and right differ in the dust only; the knock's note
+     changes from step to step, or hours of walking would play a tune. --- */
+  stepL: { level: 0.054, n: 6, vary: 90, make: (r, _hz, i) => into(0.3, (d) => (dustPuff(d, 0, r, 1, 620 * jit(r, 0.15)), gourd(d, 0.012, stepNote(i), 0.28 * jit(r, 0.3), r, 0.037))) },
+  stepR: { level: 0.052, n: 6, vary: 90, make: (r, _hz, i) => into(0.3, (d) => (dustPuff(d, 0, r, 1, 560 * jit(r, 0.15)), gourd(d, 0.012, stepNote(i), 0.28 * jit(r, 0.3), r, 0.037))) },
+  /** Frost: finer, with a faint glassy crumb. */
+  stepFrost: { level: 0.05, n: 6, vary: 90, make: (r, _hz, i) => into(0.35, (d) => {
+    dustPuff(d, 0, r, 0.8, 900, 0.03);
+    for (let i = 0; i < 4; i++) drop(d, 0.01 + 0.06 * r(), note(['A5', 'B5', 'D6', 'E6'][i]) * jit(r, 0.01), 0.16 + 0.16 * r(), 0.014);
+    gourd(d, 0.01, stepNote(i), 0.24, r, 0.03);
+  }) },
+  /** Beside the rocket the ground is thin over its feet: a warmer, longer note. */
+  stepMetal: { level: 0.048, n: 6, vary: 25, make: (r, _hz, i) => into(0.45, (d) => (dustPuff(d, 0, r, 0.9, 540), mode(d, 0.008, note(i % 2 ? 'F#3' : 'A3'), 0.07, 0.4, 0.008), mode(d, 0.008, note(i % 2 ? 'D4' : 'E4') * 1.004, 0.05, 0.22, 0.008))) },
+  jump: { level: 0.075, n: 3, vary: 25, make: (r) => into(0.4, (d) => (glide(d, 0, note('D4') * 0.86, note('A4'), 0.055, 0.07, 1, 0.012, 0.1), dustPuff(d, 0, r, 0.45, 500, 0.05))) },
+  land: { level: 0.085, n: 3, vary: 30, make: (r) => into(0.6, (d) => (dustPuff(d, 0, r, 1, 420, 0.075), gourd(d, 0.006, note('D4'), 0.6, r, 0.07), mode(d, 0.006, note('D3'), 0.09, 0.4))) },
+  stumble: { level: 0.06, n: 2, vary: 20, make: (r) => into(0.7, (d) => (wood(d, 0, note('F#4'), 0.9, r, 0.06), wood(d, 0.13, note('D4'), 1, r, 0.07), gourd(d, 0.27, note('A3') * jit(r, 0.01), 0.6, r))) },
 
-/**
- * One character of Mira's voice. `mlv` is her voice level (0..3): a square-wave chirp at first,
- * then sawtooth, then a softer, lower triangle once she speaks in sentences. Static (ザ, ッ) crackles until level 1.
- */
-export function blip(ch: string, mlv: number): void {
-  if ('…、。 　？'.includes(ch)) return;
-  const L = live();
-  if (!L) return;
-  const radio = radioOut(L.AC, mlv);
-  if ('ザッ'.includes(ch) && mlv < 1) {
-    noiseBurst(1800, 0.05, 0.08, radio);
+  /* --- Bolt himself --- */
+  /** Head on one side: "hm?" */
+  huh: { level: 0.045, n: 2, vary: 25, make: () => into(0.42, (d) => (murmur(d, 0, note('D4'), 0.13, 1.03, 0.8), murmur(d, 0.15, note('E4'), 0.24, 1.33, 1))) },
+  /** Something reached him: a single small "oh". */
+  oh: { level: 0.042, n: 2, vary: 25, make: () => into(0.32, (d) => murmur(d, 0, note('F#4'), 0.26, 1.19, 1)) },
+  murmur: { level: 0.03, n: 5, vary: 40, make: (r) => into(0.3, (d) => {
+    const hz = note(['A3', 'B3', 'D4', 'E4'][Math.floor(r() * 4)]);
+    murmur(d, 0, hz, 0.1 + 0.05 * r(), jit(r, 0.12), 1);
+    if (r() < 0.5) murmur(d, 0.13, hz * 1.122, 0.1, jit(r, 0.1), 0.7);
+  }) },
+  eyesOpen: { level: 0.05, wet: 'mid', must: true, make: (r) => into(1.2, (d) => (bell(d, 0, note('E4'), 1, 0.25), puff(d, 0, r, 200, 700, 0.15, 0.1, 0.1, 0.18))) },
+  getUp: { level: 0.055, must: true, make: (r) => into(1.2, (d) => {
+    puff(d, 0, r, 150, 600, 0.12, 0.12, 0.13, 0.6);
+    gourd(d, 0.05, note('A3'), 0.5, r, 0.06);
+    gourd(d, 0.27, note('D4'), 0.6, r, 0.06);
+    murmur(d, 0.42, note('D4'), 0.26, 1.12, 0.7);
+  }) },
+
+  /* --- digging: two scoops in one hold, a wooden tick for each --- */
+  scoop: { level: 0.065, n: 4, vary: 60, make: (r) => into(0.3, (d) => (puff(d, 0, r, 250, 850 * jit(r, 0.15), 0.045, 0.02, 0.035, 1), dustPuff(d, 0.1, r, 0.5, 450))) },
+  digTick: { level: 0.042, make: (r, hz) => into(0.3, (d) => wood(d, 0, hz, 1, r, 0.045)) },
+  dug: { level: 0.065, n: 3, vary: 40, make: (r) => into(0.8, (d) => (puff(d, 0, r, 160, 650, 0.03, 0.05, 0.1, 1), gourd(d, 0.02, note('D4'), 0.45, r, 0.07), dustPuff(d, 0.2, r, 0.3, 700, 0.06))) },
+  /** Nothing here: two falling knocks on wood, no reproach. */
+  digNothing: { level: 0.06, n: 2, vary: 10, make: (r) => into(0.6, (d) => (wood(d, 0, note('D5'), 0.9, r, 0.06), wood(d, 0.15, note('A4'), 1, r, 0.08))) },
+  /** Not here, but near: two rising drops that stay open. */
+  digNear: { level: 0.06, wet: 'mid', make: (r) => into(1, (d) => (wood(d, 0, note('A4'), 0.8, r, 0.09), bell(d, 0.15, note('B4'), 0.9, 0.22))) },
+  found: { level: 0.07, wet: 'mid', make: (r) => into(2, (d) => (wood(d, 0, note('E5'), 0.8, r, 0.12), bell(d, 0, note('E5'), 0.6, 0.3), wood(d, 0.14, note('A5'), 0.8, r, 0.12), bell(d, 0.14, note('A5'), 0.8, 0.42), bell(d, 0.14, note('A4'), 0.4, 0.4))) },
+
+  /* --- puzzles --- */
+  /** A clue clicks into place. */
+  match: { level: 0.08, wet: 'mid', make: (r) => into(2, (d) => (wood(d, 0, note('D5'), 0.7, r, 0.04), bell(d, 0.06, note('F#5'), 0.8, 0.3), bell(d, 0.2, note('B5'), 0.8, 0.42), bell(d, 0.2, note('B4'), 0.4, 0.4))) },
+  /** Puzzle 1, how clear the photo is: pitch and purity rise together (see photoPing). */
+  ping: { level: 0.032, wet: 'mid', make: (_r, hz) => into(0.9, (d) => bell(d, 0, hz, 1, 0.13)) },
+  pingNoise: { level: 0.028, n: 3, vary: 60, make: (r) => into(0.3, (d) => puff(d, 0, r, 300, 850, 0.02, 0.05, 0.03, 1)) },
+  /** The photo comes clear for a moment. */
+  pulse: { level: 0.05, wet: 'mid', make: () => into(1.4, (d) => (bell(d, 0, note('B5'), 1, 0.28), bell(d, 0, note('B4'), 0.5, 0.25))) },
+  /** Puzzle 2, in the air: the signal comes straight. */
+  heard: { level: 0.06, wet: 'mid', make: () => into(1.6, (d) => (bell(d, 0, note('A5'), 0.9, 0.25), bell(d, 0.15, note('E6'), 0.6, 0.35), bell(d, 0.15, note('E5'), 0.6, 0.35))) },
+  sigClear: { level: 0.085, wet: 'near', make: (_r, hz) => into(0.6, (d) => (drop(d, 0, hz, 1, 0.075), bell(d, 0.01, hz, 0.35, 0.09))) },
+  /** The echo off the rock: the same drop behind a wall, with breath round it. */
+  sigDull: { level: 0.045, wet: 'mid', n: 3, vary: 15, make: (r) => into(0.8, (d) => (mode(d, 0, note('B3'), 0.1, 0.6, 0.03), mode(d, 0, note('B4'), 0.08, 0.8, 0.03), puff(d, 0, r, 250, 950, 0.03, 0.05, 0.07, 0.6))) },
+  /** Puzzle 3: time starts to run, runs, and stands on the right moment. */
+  waitStart: { level: 0.045, make: (r) => into(1.1, (d) => (puff(d, 0, r, 180, 650, 0.18, 0.05, 0.12, 0.8), murmur(d, 0.05, note('A3'), 0.3, 0.94, 0.45))) },
+  waitTick: { level: 0.038, make: (r, hz) => into(0.25, (d) => wood(d, 0, hz, 1, r, 0.035)) },
+  letGo: { level: 0.062, wet: 'mid', make: () => into(1.6, (d) => (bell(d, 0, note('A5'), 0.9, 0.28), bell(d, 0.12, note('D6'), 0.7, 0.35), bell(d, 0.12, note('D5'), 0.5, 0.35))) },
+  /** Puzzle 4: the igniter answers, "ka-chi", dry wood. */
+  igniter: { level: 0.08, wet: 'near', n: 2, vary: 10, make: (r) => into(0.4, (d) => (wood(d, 0, note('B5'), 1, r, 0.016), wood(d, 0.07, note('F#5'), 0.85, r, 0.022))) },
+
+  /* --- things --- */
+  /** The wrench on the rocket's side: "tonk", wood in front, metal far behind. */
+  tonk: { level: 0.12, wet: 'mid', n: 2, vary: 12, make: (r) => into(1.4, (d) => {
+    wood(d, 0, note('D4'), 1, r, 0.13);
+    mode(d, 0, note('A4') * 1.003, 0.2, 0.4, 0.006);
+    mode(d, 0, note('E5') * 0.997, 0.16, 0.25, 0.007);
+    mode(d, 0, note('D3'), 0.16, 0.5, 0.007);
+  }) },
+  spark: { level: 0.028, n: 4, vary: 80, make: (r) => into(0.4, (d) => {
+    for (let i = 0; i < 12; i++) drop(d, 0.26 * r() * r(), 700 + 1300 * r(), 0.3 + 0.6 * r(), 0.006 + 0.012 * r());
+  }) },
+  lamp: { level: 0.06, must: true, make: (r) => into(0.9, (d) => (gourd(d, 0, note('A3'), 1, r, 0.06), puff(d, 0.03, r, 200, 700, 0.08, 0.05, 0.1, 0.4), mode(d, 0.03, note('A4'), 0.15, 0.2, 0.05))) },
+
+  /* --- the opening and the test fire --- */
+  /** The alarm, through Bolt's chest: five times two muffled bells. */
+  alarm: { level: 0.08, wet: 'near', must: true, *make() {
+    const d = blank(3.2);
+    for (let i = 0; i < 5; i++) {
+      yield;
+      for (const [t, n] of [[0, 'A4'], [0.21, 'E4']] as const) {
+        const at = i * 0.52 + t, hz = note(n);
+        mode(d, at, hz, 0.085, 1, 0.016);
+        mode(d, at, hz * 2, 0.05, 0.22, 0.016);
+        mode(d, at, hz / 2, 0.07, 0.35, 0.02);
+      }
+    }
+    return finish(d);
+  } },
+  /** The crash: a deep soft blow, the hull rings low, then small things settle in the dark. */
+  crash: { level: 0.23, wet: 'far', must: true, *make(r) {
+    const d = blank(4.2);
+    glide(d, 0, 170, 62, 0.07, 0.3, 0.68, 0.006, 0.45);
+    puff(d, 0, r, 110, 520, 0.008, 0.04, 0.3, 0.9);
+    yield;
+    mode(d, 0.01, note('D3'), 0.55, 0.42, 0.01);
+    mode(d, 0.01, note('A3') * 1.004, 0.45, 0.44, 0.012);
+    mode(d, 0.01, note('E4') * 0.996, 0.3, 0.24, 0.012);
+    yield;
+    puff(d, 0.25, r, 160, 700, 0.3, 0.3, 0.5, 0.1);
+    yield;
+    for (let i = 0; i < 11; i++) {
+      const u = r();
+      gourd(d, 0.45 + 2.4 * u * u, SCALE[Math.floor(r() * 9)], 0.2 * (1.15 - u) * (0.4 + 0.6 * r()), r, 0.04);
+    }
+    yield;
+    return finish(d);
+  } },
+  /** Power comes back: warmth swells while small round notes climb. */
+  powerOn: { level: 0.07, wet: 'mid', must: true, make: (r) => into(2.4, (d) => {
+    ['D4', 'E4', 'F#4', 'A4', 'D5'].forEach((n, i) => (wood(d, i * 0.17, note(n), 0.45 + i * 0.08, r, 0.1), drop(d, i * 0.17, note(n), 0.3, 0.05)));
+    mode(d, 0, note('D3'), 0.5, 0.5, 0.6);
+    mode(d, 0, note('A3'), 0.55, 0.5, 0.7);
+    bell(d, 0.7, note('D5'), 0.5, 0.4);
+  }) },
+  /** The photo arrives: two crooked little drops in crumbs of static. */
+  photo: { level: 0.05, wet: 'near', must: true, make: (r) => into(0.7, (d) => {
+    drop(d, 0, note('A5') * 0.99, 0.9, 0.035);
+    drop(d, 0.12, note('D6') * 1.006, 0.8, 0.045);
+    for (let i = 0; i < 9; i++) puff(d, 0.3 * r(), r, 350, 1200, 0.004, 0, 0.005, 0.2 + 0.25 * r());
+  }) },
+  count: { level: 0.075, wet: 'mid', must: true, make: (r, hz) => into(1.2, (d) => (wood(d, 0, hz, 1, r, 0.14), mode(d, 0, hz / 2, 0.2, 0.6, 0.01), mode(d, 0, note('D3'), 0.18, 0.5, 0.012))) },
+  /** Bolt hops for joy. */
+  joy: { level: 0.062, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (wood(d, 0, note('A4'), 0.9, r, 0.08), drop(d, 0, note('A4'), 0.5), wood(d, 0.13, note('D5'), 1, r, 0.1), bell(d, 0.13, note('D5'), 0.7, 0.3), murmur(d, 0.3, note('A4'), 0.2, 1.33, 0.45))) },
+
+  /* --- interface --- */
+  /** One neutral tap for buttons and sliders. */
+  tick: { level: 0.045, ui: true, vary: 8, make: (r) => into(0.35, (d) => wood(d, 0, note('A4'), 1, r, 0.05)) },
+} satisfies Record<string, Def>;
+export type CueName = keyof typeof CUES;
+const DEFS: Record<CueName, Def> = CUES;
+export const CUE_NAMES = Object.keys(CUES) as CueName[];
+
+/* ---------- rendering ahead of time ---------- */
+/** Finished sounds by key. Bounded: the notes and variants are few (all of them together about 3 MB). */
+const bank = new Map<string, Float32Array | AudioBuffer>();
+let seedN = 1;
+type Make = (r: Rnd) => Made;
+const keyOf = (name: string, i: number, hz: number): string => name + i + '|' + Math.round(hz);
+/** Render one sound, pausing where its maker pauses; stops if somebody needed it meanwhile and finished it. */
+function* job(key: string, make: Make): Generator<void> {
+  if (bank.has(key)) return;
+  const g = make(mulberry32(7919 * seedN++));
+  if (g instanceof Float32Array) {
+    bank.set(key, g);
     return;
   }
-  tone((mlv >= 2 ? 430 : 520) + ((ch.charCodeAt(0) * 37) % 9) * 26, mlv === 0 ? 'square' : mlv === 1 ? 'sawtooth' : 'triangle', mlv >= 2 ? 0.07 : 0.035, 0.065, radio);
-}
-
-/** Puzzle 2 signal beep: clear (sine, rising with nearness) or muffled (triangle through a low-pass, with hiss). Panned toward the source. */
-export function sigBeep(pan: number, clear: boolean, prox: number): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
-  const pn = typeof AC.createStereoPanner === 'function' ? AC.createStereoPanner() : null;
-  o.type = clear ? 'sine' : 'triangle';
-  o.frequency.value = clear ? 820 + prox * 360 : 500;
-  f.type = 'lowpass';
-  f.frequency.value = clear ? 7000 : 650;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(clear ? 0.07 : 0.04, t + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + (clear ? 0.2 : 0.34));
-  o.connect(f).connect(g);
-  if (pn) {
-    pn.pan.value = pan;
-    g.connect(pn).connect(cueOut(AC));
-  } else g.connect(cueOut(AC));
-  o.start(t);
-  o.stop(t + 0.4);
-  if (!clear) {
-    const s2 = AC.createBufferSource(), f2 = AC.createBiquadFilter(), g2 = AC.createGain();
-    s2.buffer = L.noise;
-    f2.type = 'bandpass';
-    f2.frequency.value = 900;
-    g2.gain.setValueAtTime(0.03, t);
-    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-    s2.connect(f2).connect(g2);
-    if (pn) g2.connect(pn);
-    else g2.connect(cueOut(AC));
-    s2.start(t);
-    s2.stop(t + 0.26);
+  for (;;) {
+    const x = g.next();
+    if (bank.has(key)) return;
+    if (x.done) {
+      bank.set(key, x.value);
+      return;
+    }
+    yield;
   }
 }
+function bufferOf(ctx: BaseAudioContext, key: string, make: Make): AudioBuffer {
+  if (!bank.has(key)) for (const _ of job(key, make)); // not made yet: at once
+  const b = bank.get(key)!;
+  if (!(b instanceof Float32Array)) return b;
+  const a = ctx.createBuffer(1, b.length, SR);
+  a.getChannelData(0).set(b);
+  bank.set(key, a);
+  return a;
+}
+/** One finished sound as numbers, for the tests. */
+export function renderCue(name: CueName, seed = 1, hz = 440, variant = 0): Float32Array {
+  const g = DEFS[name].make(mulberry32(seed), hz, variant);
+  if (g instanceof Float32Array) return g;
+  for (;;) {
+    const x = g.next();
+    if (x.done) return x.value;
+  }
+}
+const bed: Make = (r) => bedLoop(2.4, r), fizz: Make = (r) => fizzLoop(2.4, r);
 
-/** The test-fire roar: filtered noise that swells, holds and dies, over a low hum. */
-export function roar(dur: number): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = L.noise;
-  s.loop = true;
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(160, t);
-  f.frequency.exponentialRampToValueAtTime(950, t + 0.4);
-  f.frequency.exponentialRampToValueAtTime(380, t + dur);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.42, t + 0.3);
-  g.gain.setValueAtTime(0.42, t + dur - 0.5);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.7);
-  s.connect(f).connect(g).connect(cueOut(AC));
-  s.start(t);
-  s.stop(t + dur + 0.8);
-  tone(46, 'sine', 0.3, dur);
+/** Everything the game will want, in the order it will want it, in small bites. */
+function* plan(): Generator<void> {
+  const cueJobs = function* (name: CueName, hz = 0): Generator<void> {
+    const D = DEFS[name];
+    for (let i = 0; i < (D.n ?? 1); i++) {
+      yield* job(keyOf(name, i, hz), (r) => D.make(r, hz, i));
+      yield;
+    }
+  };
+  yield* cueJobs('alarm');
+  yield* cueJobs('crash');
+  yield* job('bed', bed);
+  yield;
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count'].includes(n)) yield* cueJobs(n);
+  for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
+  for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
+  yield* job('fizz', fizz);
+}
+/** Work for idle time, the most urgent first. It also runs before the first tap, while the title waits. */
+const todo: Generator<void>[] = [plan()];
+let idling = true;
+/** Do it a few ms at once. */
+function prerender(): void {
+  const idle = (cb: (left: () => number) => void): void => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback((d) => cb(() => d.timeRemaining()), { timeout: 500 });
+    else setTimeout(() => cb(() => 0), 60);
+  };
+  const go = (left: () => number): void => {
+    do {
+      const jobs = todo[0];
+      if (!jobs) {
+        idling = false;
+        return;
+      }
+      if (jobs.next().done) todo.splice(todo.indexOf(jobs), 1);
+    } while (left() > 12);
+    idle(go);
+  };
+  idling = true;
+  idle(go);
+}
+function urgently(jobs: Generator<void>): void {
+  todo.unshift(jobs);
+  if (!idling) prerender();
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);
+
+/* ---------- playing ---------- */
+const WET = { dry: 0.05, near: 0.14, voice: 0.18, mid: 0.4, far: 0.8 };
+type Wet = keyof typeof WET;
+type Bus = 'world' | 'ui' | 'voice';
+/** One gain per bus and wetness, made once, that feeds the dry input and the shared room. */
+const lanes = new Map<string, GainNode>();
+function lane(ctx: BaseAudioContext, bus: Bus, wet: Wet): GainNode {
+  const k = bus + wet;
+  let g = lanes.get(k);
+  if (!g) {
+    g = ctx.createGain();
+    g.connect((bus === 'world' ? worldIn() : bus === 'ui' ? cueIn() : voiceIn())!);
+    const s = ctx.createGain();
+    s.gain.value = WET[wet];
+    g.connect(s).connect(reverbIn(bus === 'world' ? 'world' : 'sfx')!);
+    lanes.set(k, g);
+  }
+  return g;
 }
 
-/* ---------- the opening ---------- */
-let rumbleNode: { s: AudioBufferSourceNode; g: GainNode } | null = null;
-
-/** Five two-tone alarm beeps. */
-export function alarm(): void {
-  for (let i = 0; i < 5; i++)
-    setTimeout(() => {
-      tone(880, 'square', 0.045, 0.17);
-      setTimeout(() => tone(660, 'square', 0.045, 0.17), 210);
-    }, i * 520);
+/** One-shots sounding now; beyond the limit new ones are dropped (nobody hears the sixteenth). */
+let sounding = 0;
+const MAX = 14;
+interface Shot {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
+function shoot(ctx: BaseAudioContext, b: AudioBuffer, to: AudioNode, level: number, rate: number, pan: number, at: number, loop = false): Shot {
+  const src = ctx.createBufferSource(), gain = ctx.createGain();
+  src.buffer = b;
+  src.loop = loop;
+  src.playbackRate.value = rate;
+  gain.gain.value = level;
+  src.connect(gain);
+  let last: AudioNode = gain;
+  if (pan && typeof ctx.createStereoPanner === 'function') {
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    last = gain.connect(p);
+  }
+  last.connect(to);
+  sounding++;
+  src.onended = () => {
+    sounding--;
+    last.disconnect();
+  };
+  src.start(ctx.currentTime + at);
+  return { src, gain };
 }
 
-/** A low rumble that grows over dur seconds until impact() cuts it. */
+export interface CueOpts {
+  /** 0..1, on top of the cue's own level. */
+  level?: number;
+  /** -1 left .. 1 right. */
+  pan?: number;
+  /** For pitched cues: Hz, from the shared scale. */
+  hz?: number;
+  /** Seconds from now. */
+  at?: number;
+}
+/** Parts of a scene sounding now (the crash, the alarm...): hush() can stop them. */
+const staged = new Set<Shot>();
+function stage(s: Shot): void {
+  const done = s.src.onended;
+  staged.add(s);
+  s.src.onended = (e) => {
+    staged.delete(s);
+    done?.call(s.src, e);
+  };
+}
+const lastPick = new Map<string, number>();
+/** Play a named sound. */
+export function cue(name: CueName, o: CueOpts = {}): void {
+  const D = DEFS[name], ctx = live(D.must);
+  if (!ctx || (sounding >= MAX && !D.must)) return;
+  const n = D.n ?? 1, hz = o.hz ?? 0;
+  let i = Math.floor(Math.random() * n);
+  if (n > 1 && i === lastPick.get(name)) i = (i + 1) % n;
+  lastPick.set(name, i);
+  const b = bufferOf(ctx, keyOf(name, i, hz), (r) => D.make(r, hz, i));
+  const rate = 2 ** (((D.vary ?? 5) * (Math.random() * 2 - 1)) / 1200), lev = D.level * (o.level ?? 1) * (D.n ? 0.85 + 0.3 * Math.random() : 1);
+  const s = shoot(ctx, b, lane(ctx, D.ui ? 'ui' : 'world', D.wet ?? 'dry'), lev, rate, o.pan ?? 0, o.at ?? 0);
+  if (D.must) stage(s);
+}
+
+/* ---------- puzzle sounds that carry a value ---------- */
+const saidPing = unsaid(), saidSignal = unsaid();
+const clock = (): number => audio.ctx?.currentTime ?? 0;
+/** Puzzle 1: the clearer the photo (0..1), the higher and purer. A note that repeats fades back; a new one is heard in full. */
+export function photoPing(clarity: number, most = 1): void {
+  const hz = snap(240 + 560 * clarity), level = Math.min(most, sayAgain(saidPing, hz, clock(), 0.35));
+  cue('ping', { hz, level });
+  if (clarity < 0.95) cue('pingNoise', { level: (1 - clarity) * level });
+}
+const SIGNAL = ['D5', 'E5', 'F#5', 'A5', 'B5', 'D6'].map(note);
+/**
+ * Puzzle 2 signal: a clear drop, higher with nearness (0..1), or the muffled echo. Panned toward the source. Softer the nearer
+ * (there it is high and fast) and with every repeat, until the kind, the note or the direction changes. `from` is the pan
+ * without the echo's wavering; `most` limits the level.
+ */
+export function sigBeep(pan: number, clear: boolean, prox: number, from = pan, most = 1): void {
+  const hz = clear ? SIGNAL[Math.max(0, Math.min(5, Math.round(prox * 5)))] : 0;
+  const level = Math.min(most, sayAgain(saidSignal, hz, clock(), clear ? 0.6 : 0.35, from, 3));
+  if (clear) cue('sigClear', { pan, hz, level: level * (1 - 0.4 * prox) });
+  else cue('sigDull', { pan, level });
+}
+/** Puzzle 3, while time runs: the tick follows the sun's height (degrees). */
+export function waitTick(el: number): void {
+  cue('waitTick', { hz: snap(440 + Math.max(0, el) * 11) });
+}
+/** The test fire's countdown; the last number is higher. */
+export function countdown(last: boolean): void {
+  cue('count', { hz: note(last ? 'D5' : 'A4') });
+}
+
+/* ---------- the voices ---------- */
+const VOICE_LEVEL = [0.122, 0.1, 0.087, 0.09];
+const lines: Record<VoiceName, Prosody> = { mira: newProsody(), yui: newProsody() };
+/** How much of the last syllable must have passed before the next: fast typing murmurs, it does not rattle. */
+const SPACING = 0.088;
+/** Mira's levels whose syllables are kept: how she speaks now, and how she will after the part in Bolt's hands. */
+let voiceNow = -1, voiceNext = -1;
+const pitchOf = (V: { range: readonly number[] }, deg: number): number => V.range[deg < 2 ? 0 : deg < 4 ? 2 : 3];
+const syllableKey = (who: VoiceName, L: number, vowel: Vowel, onset: Onset, base: number, ending: string, take: number): string => `v${who}${L}${vowel}${onset}${Math.round(base)}${ending}${take}`;
+/** Broken levels sound a little different each time. */
+const takes = (L: number): number => (L < 2 ? 2 : 1);
+/** All her plain syllables of a level; stops when that level is no longer wanted. The few sentence endings are made when needed. */
+function* voiceJobs(L: number): Generator<void> {
+  const V = VOICES.mira;
+  for (let take = 0; take < takes(L); take++)
+    for (const deg of [2, 4, 0])
+      for (const vowel of ['a', 'i', 'u', 'e', 'o', 'n'] as const)
+        for (const onset of ['open', 'tap', 'breath'] as const) {
+          if (L !== voiceNow && L !== voiceNext) return;
+          const hz = pitchOf(V, deg);
+          yield* job(syllableKey('mira', L, vowel, onset, hz, '', take), (r) => renderSyllable({ voice: 'mira', level: L, vowel, onset, hz, bend: 1 }, r));
+          yield;
+        }
+}
+/** Which voice levels to have ready (made in idle time); the others are forgotten. Safe to call every frame. */
+export function prepareVoice(now: number, next = now): void {
+  if (now === voiceNow && next === voiceNext) return;
+  const had = [voiceNow, voiceNext];
+  voiceNow = now;
+  voiceNext = next;
+  for (const k of bank.keys()) if (k.startsWith('vmira') && !k.startsWith('vmira' + now) && !k.startsWith('vmira' + next)) bank.delete(k);
+  for (const L of new Set([next, now])) if (!had.includes(L)) urgently(voiceJobs(L));
+}
+
+/** When a syllable last sounded (context time). */
+let sang = -9;
+/** Her voice is heard now, or was a moment ago: what the music makes room for. The dots and pauses of a line are silent. */
+export const voiceSounding = (): boolean => !!audio.ctx && audio.ctx.currentTime - sang < 0.6;
+
+/**
+ * One typed character. `mlv` is Mira's voice level (0..3). `next` (optional) is the character that follows: with it the last
+ * syllable itself falls at 。 and rises at ？; without it a small tail does.
+ */
+export function blip(ch: string, mlv: number, who: VoiceName = 'mira', next = ''): void {
+  const ctx = live();
+  if (!ctx) return;
+  const V = VOICES[who], p = lines[who], now = ctx.currentTime, L = who === 'mira' ? Math.max(0, Math.min(3, Math.floor(mlv))) : 3;
+  const to = lane(ctx, 'voice', 'voice'), level = VOICE_LEVEL[L];
+  if (L < 1 && 'ザッ'.includes(ch)) {
+    shoot(ctx, bufferOf(ctx, 'crackle' + Math.floor(Math.random() * 4), renderCrackle), to, 0.04, 0.9 + 0.2 * Math.random(), 0, 0);
+    return;
+  }
+  if (who === 'mira' && L !== voiceNow) prepareVoice(L);
+  const q = (c: string): boolean => c === '？' || c === '?', stop = (c: string): boolean => c === '。' || c === '！';
+  const tail = (stop(ch) || q(ch)) && now - p.heard < 0.35;
+  if (isSilent(ch) && !tail) return;
+  if (!tail && now - p.last < SPACING) return;
+  const ending = q(tail ? ch : next) ? 'rise' : stop(tail ? ch : next) ? 'fall' : '';
+  const [vowel, onset] = tail ? (['n', 'open'] as const) : syllableOf(ch);
+  // two rendered pitches cover the range; the playback rate does the rest, within a few semitones
+  const deg = nextDegree(p, now, V.range.length, ending, Math.random), hz = V.range[deg], base = pitchOf(V, deg);
+  const bend = ending === 'rise' ? 1.26 : ending === 'fall' ? 0.84 : 1, take = Math.floor(Math.random() * takes(L));
+  const b = bufferOf(ctx, syllableKey(who, L, vowel, onset, base, ending, take), (r) => renderSyllable({ voice: who, level: L, vowel, onset, hz: base, bend }, r));
+  const soft = (tail ? 0.6 : 1) * (now - p.heard < 0.12 ? 0.62 + 0.38 * Math.random() : 0.85 + 0.15 * Math.random());
+  shoot(ctx, b, to, level * soft, (hz / base) * 2 ** ((Math.random() * 24 - 12) / 1200), 0, 0);
+  sang = now;
+  if (!tail && ending === '') p.heard = now;
+  else p.heard = -9; // the ending has been sung
+  if (L === 0 && Math.random() < 0.3) shoot(ctx, bufferOf(ctx, 'crackle' + Math.floor(Math.random() * 4), renderCrackle), to, 0.012, 1, 0, 0.03);
+}
+
+/* ---------- sounds that last ---------- */
+interface Held extends Shot {
+  /** The low-pass over it, when it has one. */
+  tone: AudioParam | null;
+  end: (fade: number) => void;
+}
+function hold(ctx: BaseAudioContext, key: string, make: Make, wet: Wet, lowpass = 0): Held {
+  const to = lane(ctx, 'world', wet);
+  let into: AudioNode = to, f: BiquadFilterNode | null = null;
+  if (lowpass) {
+    f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 0.4;
+    f.frequency.value = lowpass;
+    f.connect(to);
+    into = f;
+  }
+  const s = shoot(ctx, bufferOf(ctx, key, make), into, 0, 1, 0, 0, true), done = s.src.onended;
+  s.src.onended = (e) => {
+    done?.call(s.src, e);
+    f?.disconnect();
+  };
+  return {
+    ...s, tone: f ? f.frequency : null,
+    end(fade) {
+      const t = ctx.currentTime;
+      s.gain.gain.cancelScheduledValues(t);
+      s.gain.gain.setTargetAtTime(0, t, fade / 5);
+      s.src.stop(t + fade * 1.6);
+    },
+  };
+}
+
+let weld: Held | null = null, weldK = -1;
+/** The torch: 0 is off (nothing runs), 1 at full. Safe to call every frame. */
+export function setWeld(k: number): void {
+  if (k <= 0) {
+    weld?.end(0.18);
+    weld = null;
+    weldK = -1;
+    return;
+  }
+  const ctx = live();
+  if (!ctx) return;
+  if (!weld) weld = hold(ctx, 'fizz', fizz, 'near');
+  if (Math.abs(k - weldK) < 0.08) return;
+  weldK = k;
+  weld.gain.gain.setTargetAtTime(0.05 * (0.55 + 0.45 * k), ctx.currentTime, 0.05);
+}
+
+let rumbling: Held | null = null;
+/** The ground comes nearer: grows over dur seconds until impact() cuts it. */
 export function rumble(dur: number): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = L.noise;
-  s.loop = true;
-  f.type = 'lowpass';
-  f.frequency.value = 140;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.35, t + dur);
-  s.connect(f).connect(g).connect(cueOut(AC));
-  s.start(t);
-  rumbleNode = { s, g };
+  const ctx = live(true);
+  if (!ctx) return;
+  rumbling?.end(0.25);
+  rumbling = hold(ctx, 'bed', bed, 'near', 260);
+  const t = ctx.currentTime, g = rumbling.gain.gain;
+  g.setValueAtTime(0.0001, t);
+  g.linearRampToValueAtTime(0.02, t + 0.25);
+  g.exponentialRampToValueAtTime(0.2, t + dur);
+  rumbling.tone!.setValueAtTime(260, t);
+  rumbling.tone!.linearRampToValueAtTime(520, t + dur);
 }
-
+/** Stop what a scene left sounding (the opening was skipped, the game starts anew). */
+export function hush(): void {
+  const t = audio.ctx?.currentTime ?? 0;
+  for (const s of staged) {
+    s.gain.gain.cancelScheduledValues(t);
+    s.gain.gain.setTargetAtTime(0, t, 0.05);
+    s.src.stop(t + 0.35);
+  }
+  rumbling?.end(0.25);
+  rumbling = null;
+}
 /** The crash. */
 export function impact(): void {
-  if (rumbleNode) {
-    try {
-      rumbleNode.s.stop();
-    } catch {
-      /* already stopped */
-    }
-    rumbleNode = null;
-  }
-  noiseBurst(90, 0.7, 1.8);
-  noiseBurst(500, 0.3, 0.7);
-  tone(52, 'sine', 0.35, 1.4);
+  rumbling?.end(0.05);
+  rumbling = null;
+  cue('crash');
 }
 
-/** Power coming back: a rising sawtooth. */
-export function powerOn(): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
-  o.type = 'sawtooth';
-  o.frequency.setValueAtTime(90, t);
-  o.frequency.exponentialRampToValueAtTime(520, t + 0.9);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.04, t + 0.1);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-  o.connect(g).connect(cueOut(AC));
-  o.start(t);
-  o.stop(t + 1.2);
-}
-
-/** A soft ten-second chord when Bolt first sees the Earth. */
-export function pad(): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime;
-  [220, 277.18, 329.63, 493.88, 659.25].forEach((f, i) => {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = i < 3 ? 'triangle' : 'sine';
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(i < 3 ? 0.03 : 0.016, t + 2.2);
-    g.gain.setValueAtTime(i < 3 ? 0.03 : 0.016, t + 6);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 10);
-    o.connect(g).connect(cueOut(AC));
+/** The test fire: a deep breath of fire that swells, holds and dies, over a low fifth (D and A) that is felt more than heard. */
+export function roar(dur: number): void {
+  const ctx = live(true);
+  if (!ctx) return;
+  const h = hold(ctx, 'bed', bed, 'mid', 160), t = ctx.currentTime, g = h.gain.gain, f = h.tone!;
+  g.setValueAtTime(0.0001, t);
+  g.exponentialRampToValueAtTime(0.15, t + 0.45);
+  g.setTargetAtTime(0.115, t + 0.6, 1.2);
+  g.setTargetAtTime(0, t + dur - 0.4, 0.45);
+  f.setValueAtTime(160, t);
+  f.exponentialRampToValueAtTime(620, t + 0.5);
+  f.setTargetAtTime(330, t + 0.8, 1.3);
+  h.src.stop(t + dur + 2.6);
+  for (const [n, a] of [['D3', 0.036], ['A3', 0.02]] as const) {
+    const o = ctx.createOscillator(), v = ctx.createGain();
+    o.frequency.value = note(n);
+    v.gain.setValueAtTime(0, t);
+    v.gain.linearRampToValueAtTime(a, t + 0.8);
+    v.gain.setTargetAtTime(0, t + dur - 0.5, 0.5);
+    o.connect(v).connect(lane(ctx, 'world', 'mid'));
+    o.onended = () => v.disconnect();
     o.start(t);
-    o.stop(t + 10.2);
-  });
+    o.stop(t + dur + 2.6);
+  }
 }
 
-export function chime(i: number): void {
-  tone([880, 1046.5, 1318.5, 1174.7][i % 4], 'sine', 0.05, 0.6);
-}
-
-/** Air rushing past as the camera pulls out of Bolt's eyes. */
+/** The view drawing back out of Bolt's eyes: one long quiet breath. */
 export function swoosh(dur: number): void {
-  const L = live();
-  if (!L) return;
-  const { AC } = L, t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = L.noise;
-  s.loop = true;
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(260, t);
-  f.frequency.exponentialRampToValueAtTime(1100, t + dur * 0.55);
-  f.frequency.exponentialRampToValueAtTime(320, t + dur);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.05, t + dur * 0.5);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(cueOut(AC));
-  s.start(t);
-  s.stop(t + dur + 0.05);
+  const ctx = live(true);
+  if (!ctx) return;
+  const h = hold(ctx, 'bed', bed, 'mid', 240);
+  stage(h);
+  const t = ctx.currentTime, g = h.gain.gain, f = h.tone!;
+  g.setValueAtTime(0, t);
+  g.linearRampToValueAtTime(0.045, t + dur * 0.45);
+  g.linearRampToValueAtTime(0, t + dur);
+  f.setValueAtTime(240, t);
+  f.exponentialRampToValueAtTime(850, t + dur * 0.5);
+  f.exponentialRampToValueAtTime(260, t + dur);
+  h.src.stop(t + dur + 0.05);
 }

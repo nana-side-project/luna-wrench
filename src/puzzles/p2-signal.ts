@@ -1,10 +1,11 @@
 // Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
 // in the air (a jump) it arrives straight from the antenna at the bottom of the northern rille.
-import { HINTS, P2 } from '../config/tuning';
+import { HINTS, P2, SIGNAL_INSIST } from '../config/tuning';
 import { hintEl } from '../game/hints';
 import { lerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
-import { sigBeep, tone } from '../audio/sfx';
+import { signalDue } from '../audio/follow';
+import { cue, sigBeep } from '../audio/sfx';
 import { camera } from '../render/renderer';
 import { RABBIT, T2, azOf } from '../world/layout';
 import { heightAt } from '../world/terrain';
@@ -36,7 +37,8 @@ function update(rdt: number, now: number): void {
   const src = clear ? T2 : RABBIT;
   camera.getWorldDirection(tmpDir);
   const face = azOf(tmpDir.x, tmpDir.z);
-  let rel = ((azOf(src.x - B.pos.x, src.z - B.pos.z) - face + 540) % 360) - 180;
+  const dir = ((azOf(src.x - B.pos.x, src.z - B.pos.z) - face + 540) % 360) - 180;
+  let rel = dir;
   if (!clear && !reduced()) rel += Math.sin(now / 110) * 6 + (Math.random() - 0.5) * 9;
   sig.clear = clear;
   sig.rel = rel;
@@ -44,8 +46,7 @@ function update(rdt: number, now: number): void {
   if (fly && dT >= P2.clearNear && !S.heard) {
     S.heard = true;
     renderGoal();
-    tone(1320, 'sine', 0.05, 0.3);
-    setTimeout(() => tone(1760, 'sine', 0.04, 0.4), 150);
+    cue('heard');
     showHint('跳んだ瞬間、信号がまっすぐ届いた！');
     hideHintLater('跳んだ瞬間', H.jumpHintMs);
   }
@@ -53,7 +54,9 @@ function update(rdt: number, now: number): void {
   if (sig.beepT <= 0) {
     const prox = 1 - smooth(8, 100, dT);
     sig.beepT = clear ? lerp(1.3, 0.3, prox) : 1.15;
-    sigBeep(Math.max(-1, Math.min(1, Math.sin(rad(rel)))), clear, prox);
+    // it never steps back while it is new, or while a hint about it is on screen
+    const level = signalDue(performance.now() - S.t0 < SIGNAL_INSIST || (!D.hint.hidden && (D.hint.textContent || '').includes('信号')));
+    if (level) sigBeep(Math.sin(rad(rel)), clear, prox, Math.sin(rad(dir)), level);
     sig.flash = 1;
   }
   sig.flash = Math.max(0, sig.flash - rdt * 3);

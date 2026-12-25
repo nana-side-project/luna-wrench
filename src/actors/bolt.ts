@@ -5,7 +5,7 @@ import { lerp } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, col, glowSprite, legacyLightFactor, linHex } from '../core/three-helpers';
 import { CARRY, LIGHTS, PAINT } from '../config/tuning';
-import { noiseBurst, tone } from '../audio/sfx';
+import { cue } from '../audio/sfx';
 import { emit, sparks } from '../fx/particles';
 import { light } from '../render/lighting';
 import { FLASH, camera, flash, keyDir, scene } from '../render/renderer';
@@ -298,15 +298,13 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
 /* ---------- per frame ---------- */
 let burst = 0, sparkT = 0;
 
-/** The wrench meets metal: sparks, flash and a clang. */
+/** The wrench meets metal: sparks, flash and a warm tonk. */
 function hit(): void {
   bolt.tipMarker.getWorldPosition(tmpV);
   spray(tmpV, 30, 2.6, 1);
   flash.position.copy(tmpV);
   flash.intensity = FLASH.strike;
-  noiseBurst(2600, 0.09, 0.09);
-  tone(1250, 'square', 0.04, 0.08);
-  tone(620, 'square', 0.03, 0.12);
+  cue('tonk');
 }
 
 /** The welding arc: a flickering point of light and bursts of sparks. audio/follow.ts turns `flash` into sound. */

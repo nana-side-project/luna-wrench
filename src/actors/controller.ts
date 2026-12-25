@@ -3,7 +3,8 @@
 // camera's auto-follow so the stick alone is enough.
 import { CAMERA, MOVE } from '../config/tuning';
 import { angLerp } from '../core/math';
-import { noiseBurst, tone } from '../audio/sfx';
+import { landSound } from '../audio/follow';
+import { cue } from '../audio/sfx';
 import { emit, dust } from '../fx/particles';
 import { heightAt } from '../world/terrain';
 import { COLLIDERS } from '../world/props';
@@ -85,7 +86,7 @@ export function moveBolt(dt: number): void {
         OP.jumped = true;
         hideHint();
       }
-      tone(180, 'sine', 0.06, 0.18);
+      cue('jump', { level: S.carry ? 0.7 : 1 });
       for (let i = 0; i < 14; i++) {
         const an = Math.random() * 6.28, v = 0.4 + Math.random() * 1;
         emit(dust, B.pos.x, gh + 0.05, B.pos.z, Math.cos(an) * v, 0.3 + Math.random() * 0.8, Math.sin(an) * v, 1.6 + Math.random(), 0.78, 0.74, 0.68);
@@ -100,11 +101,10 @@ export function moveBolt(dt: number): void {
       B.pos.y = gh;
       B.ground = true;
       B.vy = 0;
-      noiseBurst(140, 0.08, 0.2);
+      landSound(impact);
       if (B.air > MOVE.stumbleAir && !S.carry) {
         B.stumble = 1;
-        tone(300, 'triangle', 0.05, 0.12);
-        setTimeout(() => tone(240, 'triangle', 0.05, 0.14), 120);
+        cue('stumble', { at: 0.12 });
       }
       for (let i = 0; i < Math.min(40, 8 + impact * 10); i++) {
         const an = Math.random() * 6.28, v = 0.5 + Math.random() * impact * 0.6;

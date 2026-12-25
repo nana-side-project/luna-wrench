@@ -4,7 +4,7 @@ import { LIGHTS } from '../config/tuning';
 import { RM } from '../core/env';
 import { getModel, getNode } from '../core/models';
 import { V, col, legacyLightFactor } from '../core/three-helpers';
-import { noiseBurst } from '../audio/sfx';
+import { cue } from '../audio/sfx';
 import { scene } from '../render/renderer';
 import { limitCasters } from './casters';
 import { halo } from './halo';
@@ -69,5 +69,5 @@ export function aimLamp(on: GP | null): void {
     if (k < 1) requestAnimationFrame(stepA);
   };
   stepA();
-  if (on) noiseBurst(300, 0.08, 0.3);
+  if (on) cue('lamp');
 }

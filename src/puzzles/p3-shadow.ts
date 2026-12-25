@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HINTS, P3 as T } from '../config/tuning';
 import { smooth } from '../core/math';
 import { V, glowSprite } from '../core/three-helpers';
-import { noiseBurst, tone } from '../audio/sfx';
+import { cue, waitTick } from '../audio/sfx';
 import { getRenderer, scene, setShadowReach, sun } from '../render/renderer';
 import { amberize, grab43, photoCam } from '../render/memory-photo';
 import { RABBIT, SUN_DIR, azOf, type GP } from '../world/layout';
@@ -195,7 +195,7 @@ function update(rdt: number, now: number): void {
       S.waited = true;
       hideHint();
       D.tWait.classList.remove('pulse');
-      noiseBurst(500, 0.05, 0.5);
+      cue('waitStart');
     }
     st.waitV = Math.min(T.waitMax, st.waitV + rdt * T.waitAccel);
     const d0 = tauToMoment(), ad = Math.abs(d0);
@@ -205,15 +205,14 @@ function update(rdt: number, now: number): void {
     const d1 = tauToMoment();
     if (Math.abs(d1) < T.cueZone && !st.passCue) {
       st.passCue = true;
-      tone(1180, 'sine', 0.05, 0.35);
-      setTimeout(() => tone(1570, 'sine', 0.04, 0.4), 120);
+      cue('letGo');
       toast('記憶と同じ影だ！　手をはなして', 'good', 1600);
     }
     if (Math.abs(d1) > T.slowZone) st.passCue = false;
     st.waitTick -= rdt;
     if (st.waitTick <= 0) {
       st.waitTick = 0.24;
-      tone(260 + Math.max(0, sunEl()) * 9, 'sine', 0.014, 0.07);
+      waitTick(sunEl());
     }
   } else {
     if (st.waitV > 0 && Math.abs(tauToMoment()) < T.cueZone) st.snap = { from: sunState.tau, d: tauToMoment(), t0: now };

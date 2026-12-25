@@ -6,7 +6,8 @@ import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { rad } from '../core/math';
-import { alarm, impact, noiseBurst, pad, powerOn, rumble, tone } from '../audio/sfx';
+import { cue, hush, impact, rumble } from '../audio/sfx';
+import { cueMusic, hushMusic } from '../audio/music';
 import { col } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
 import { LAMP } from '../world/lamp';
@@ -57,7 +58,7 @@ export async function runOpening(): Promise<void> {
   D.skip.hidden = false;
   try {
     await step(opWait(O.start));
-    alarm();
+    cue('alarm');
     await step(say('ケイコク……ケイコク……', 85, 350));
     rumble(3.4);
     await step(say('ショウトツ マデ……ザザッ……3、2……', 80, 250));
@@ -81,7 +82,7 @@ export async function runOpening(): Promise<void> {
     hideCue();
     D.canvas.classList.add('blur');
     D.lids.classList.add('peek');
-    tone(330, 'sine', 0.03, 0.4);
+    cue('eyesOpen');
     await step(opWait(O.peek));
     D.lids.classList.remove('peek');
     await step(opWait(O.peekGap));
@@ -91,8 +92,7 @@ export async function runOpening(): Promise<void> {
     await step(opWait(O.afterEyes));
     // sit up: still in Bolt's eyes, the gaze comes down from the stars to the horizon
     B.lieTarget = 0;
-    noiseBurst(300, 0.08, 0.4);
-    tone(260, 'sine', 0.025, 0.5);
+    cue('getUp');
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * 6.28, v = 0.3 + Math.random() * 1.2;
       emit(dust, B.pos.x + Math.cos(a) * 0.5, B.pos.y + 0.3, B.pos.z + Math.sin(a) * 0.5, Math.cos(a) * v, 0.4 + Math.random() * 1.2, Math.sin(a) * v, 2 + Math.random() * 1.5, 0.78, 0.74, 0.68);
@@ -101,8 +101,7 @@ export async function runOpening(): Promise<void> {
     await step(opWait(O.afterSitUp));
     // the rocket's beacon, far off: Bolt tilts his head
     B.tilt = 1.2;
-    tone(620, 'sine', 0.03, 0.12);
-    setTimeout(() => tone(760, 'sine', 0.03, 0.14), 140);
+    cue('huh');
     await step(opWait(O.tilt));
     // leave his eyes: the view rises out of his head and pulls back until we see him
     pullOut(O.pullOut);
@@ -139,7 +138,7 @@ export async function runOpening(): Promise<void> {
     hideHint();
     strike();
     await step(opWait(O.strikeHit));
-    powerOn();
+    cue('powerOn');
     rocket.hatchMat.color.copy(col('#ffb35c'));
     rocket.hatchGlow.visible = true;
     await step(opWait(O.hatchOn));
@@ -149,7 +148,7 @@ export async function runOpening(): Promise<void> {
     LAMP.spot.intensity = LAMP.restIntensity;
     LAMP.lens.color.copy(col('#fff2d8'));
     LAMP.glow.visible = true;
-    noiseBurst(200, 0.1, 0.25);
+    cue('lamp');
     await step(opWait(O.lampOn));
     applyPower(1);
     OP.actLabel = '…';
@@ -158,7 +157,7 @@ export async function runOpening(): Promise<void> {
     await step(say('……ボ……ル……ト？', 150, 500));
     B.tilt = 1.6;
     B.blinkT = 0.7;
-    tone(700, 'sine', 0.03, 0.1);
+    cue('oh');
     await step(opWait(O.afterFirstWord));
     await step(say('……ウシロ……ミテ……', 140, 600));
     D.sub.textContent = '';
@@ -169,8 +168,9 @@ export async function runOpening(): Promise<void> {
     const earthFace = Math.atan2(ED2.x, ED2.z);
     OP.tween = { from: { yaw: cam.yaw, fpPitch: 0 }, to: { yaw: rad(345), fpPitch: 0.15 }, t0: performance.now(), dur: RM ? 400 : O.earthTurn };
     B.face = earthFace;
-    pad();
+    cueMusic('earth');
     await step(opWait(O.afterTurn));
+    cueMusic('title');
     D.title.classList.add('show');
     await step(opWait(O.title));
     D.title.classList.remove('show');
@@ -191,8 +191,7 @@ export async function runOpening(): Promise<void> {
     D.sub.textContent = '';
     // Mira sends the one thing she can: a broken photo
     flicker();
-    tone(1200, 'square', 0.03, 0.06);
-    setTimeout(() => tone(1500, 'square', 0.03, 0.06), 120);
+    cue('photo');
     await step(opWait(O.photoDelay));
     D.stage.classList.remove('op');
     showPhoto(true);
@@ -217,6 +216,10 @@ export async function runOpening(): Promise<void> {
 export function finishOpening(skipped: boolean): void {
   if (S.opened) return;
   opCtl.skip = true;
+  if (skipped) {
+    hush();
+    hushMusic();
+  }
   S.opened = true;
   D.stage.classList.remove('op');
   D.skip.hidden = true;

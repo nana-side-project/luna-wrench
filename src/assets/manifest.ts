@@ -16,6 +16,22 @@ import groundMacroNrmUrl from './textures/ground_macro_nrm.jpg?url';
 import regolithFineUrl from './textures/regolith_fine.jpg?url';
 import regolithMidUrl from './textures/regolith_mid.jpg?url';
 import rockBrokenUrl from './textures/rock_broken.jpg?url';
+import p33Url from './audio/piano/p33.mp3?url';
+import p37Url from './audio/piano/p37.mp3?url';
+import p41Url from './audio/piano/p41.mp3?url';
+import p45Url from './audio/piano/p45.mp3?url';
+import p49Url from './audio/piano/p49.mp3?url';
+import p53Url from './audio/piano/p53.mp3?url';
+import p57Url from './audio/piano/p57.mp3?url';
+import p61Url from './audio/piano/p61.mp3?url';
+import p65Url from './audio/piano/p65.mp3?url';
+import p69Url from './audio/piano/p69.mp3?url';
+import p73Url from './audio/piano/p73.mp3?url';
+import p77Url from './audio/piano/p77.mp3?url';
+import p81Url from './audio/piano/p81.mp3?url';
+import p85Url from './audio/piano/p85.mp3?url';
+import p89Url from './audio/piano/p89.mp3?url';
+import p93Url from './audio/piano/p93.mp3?url';
 
 export const MODELS = {
   rim: rimUrl,
@@ -36,4 +52,24 @@ export const TEXTURES = {
   rockBroken: rockBrokenUrl,
   earth: earthUrl,
   earthClouds: earthCloudsUrl,
+} as const satisfies Record<string, string>;
+
+/** Notes of the piano by MIDI number (art/audio/piano.py). Loaded by src/audio/music/piano.ts after the first tap, not at start. */
+export const AUDIO = {
+  p33: p33Url,
+  p37: p37Url,
+  p41: p41Url,
+  p45: p45Url,
+  p49: p49Url,
+  p53: p53Url,
+  p57: p57Url,
+  p61: p61Url,
+  p65: p65Url,
+  p69: p69Url,
+  p73: p73Url,
+  p77: p77Url,
+  p81: p81Url,
+  p85: p85Url,
+  p89: p89Url,
+  p93: p93Url,
 } as const satisfies Record<string, string>;

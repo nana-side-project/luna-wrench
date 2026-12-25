@@ -1,10 +1,11 @@
 // The test fire after the igniter is installed: Bolt steps back, Mira counts down, the engine burns, the ground
-// shakes, and Bolt hops for joy. Ends with S.phase = 'reward' (the caller shows the reward).
+// shakes, and Bolt hops for joy. It stands still while the page is hidden. Ends with S.phase = 'reward' (the caller shows the reward).
 import { TEST_FIRE as T } from '../config/tuning';
-import { RM, delay } from '../core/env';
+import { RM } from '../core/env';
 import { rad } from '../core/math';
 import { V } from '../core/three-helpers';
-import { roar, tone } from '../audio/sfx';
+import { cueMusic } from '../audio/music';
+import { countdown, cue, roar } from '../audio/sfx';
 import { azOf } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { ignite } from '../world/rocket';
@@ -14,6 +15,7 @@ import { OP, S } from '../game/state';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
 import { miraSay } from '../ui/text';
+import { seenDelay } from './timing';
 
 export async function igniteCine(): Promise<void> {
   S.phase = 'cine';
@@ -31,12 +33,14 @@ export async function igniteCine(): Promise<void> {
   OP.snap = true;
   const ca = a + rad(T.camAngle), r0 = heightAt(0, 0);
   OP.cineCam = { pos: V(Math.sin(ca) * T.camDist, r0 + 3.2, Math.cos(ca) * T.camDist), look: V(0, r0 + 2.6, 0) };
-  await delay(T.before);
+  await seenDelay(T.before);
   await miraSay(['イグナイター、接続。', '……点火テスト、いくよ。'], 60);
+  await seenDelay(0); // her lines may have run out behind another app: the countdown waits until it is seen
+  cueMusic('fire'); // the low strings under the countdown; the motif opens with the flame and comes home with the hop
   for (const n of ['3', '2', '1']) {
     D.sub.textContent = n + '……';
-    tone(n === '1' ? 880 : 660, 'square', 0.04, 0.14);
-    await delay(T.count);
+    countdown(n === '1');
+    await seenDelay(T.count);
   }
   D.sub.textContent = '';
   ignite.on = true;
@@ -52,18 +56,17 @@ export async function igniteCine(): Promise<void> {
       fl.style.opacity = '0';
     }, 180);
   }
-  await delay(T.burn);
+  await seenDelay(T.burn);
   ignite.on = false;
   ignite.off = 1.1;
-  await delay(T.sputter);
+  await seenDelay(T.sputter);
   // a hop for joy
   B.vy = 2.2;
   B.ground = false;
   B.air = 0;
-  tone(880, 'triangle', 0.06, 0.2);
-  setTimeout(() => tone(1175, 'triangle', 0.06, 0.3), 130);
+  cue('joy');
   await miraSay(['……動いた。', '動いたよ、ボルト！'], 60);
-  await delay(T.after);
+  await seenDelay(T.after);
   OP.cineCam = null;
   S.phase = 'reward';
 }

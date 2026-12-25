@@ -7,14 +7,15 @@ A 3D lunar repair adventure. The robot BOLT-7 crash-landed on the Moon and repai
 - TypeScript (strict) + three.js 0.187 + Vite. No game engine.
 - `npm run dev` — local dev server. `npm run build` — typecheck + production build to `dist/`.
 - `npm run build:single` — one self-contained HTML file in `dist-single/` (used for private playable previews).
-- `npm run typecheck`, `npm test` (vitest, pure logic in `tests/unit`), `npm run e2e` (Playwright scripts in `tests/e2e`: run-all, p3-wait-lock, mobile, then the real-speed opening; `e2e:core`, `e2e:p3-wait-lock`, `e2e:mobile`, `e2e:opening` run one; each needs a server at `LW_URL`, default http://localhost:4173/, and when agents run in parallel each should use its own port and `--outDir`).
+- `npm run typecheck`, `npm test` (vitest, pure logic in `tests/unit`), `npm run e2e` (Playwright scripts in `tests/e2e`: run-all, p3-wait-lock, mobile, ch2-ui, volume, then the real-speed opening; `e2e:core`, `e2e:p3-wait-lock`, `e2e:mobile`, `e2e:volume`, `e2e:opening` run one; each needs a server at `LW_URL`, default http://localhost:4173/, and when agents run in parallel each should use its own port and `--outDir`).
 - Playwright: use the global install (`/opt/node22/lib/node_modules/playwright`) with Chromium from `/opt/pw-browsers` and the flags `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`. Software GL runs at about 1 frame per second, so drive tests through the `window.__lw` debug hooks (teleport, look, startP2…) and `reducedMotion: 'reduce'` instead of real input where possible.
 
 - `npm run gallery` with `LW_URL` and `LW_SHOTS=<folder>` photographs every important view of chapter 1 on a PC and a phone. Look at them after changing anything visual. `npm run art` rebuilds models and ground textures (Blender 4.2; see `docs/art/README.md`).
+- `npm run audio:check <folder>` renders scripted scenes through the real audio code to WAV and MP3 and prints loudness, peaks and silence. Run it after changing any sound; the rules are in `docs/ARCHITECTURE.md`, "Sound".
 
 ## Where things are
 
-- `reference/prototype-v13.html` — the single-file prototype the owner played and approved. It is the source of truth for feel, timings, layout and story beats of the opening and chapter 1, but no longer for the look and sound: those follow the approved pilot (`pilot.html`, `src/pilot/`; do not change it, do not import from it).
+- `reference/prototype-v13.html` — the single-file prototype the owner played and approved. It is the source of truth for feel, timings, layout and story beats of the opening and chapter 1, but no longer for the look, which follows the approved pilot (`pilot.html`, `src/pilot/`; do not change it, do not import from it), nor for the sound (`docs/ARCHITECTURE.md`, "Sound"): silence as the ground, a sparse soft piano, small round sounds, nothing loud or sharp.
 - `docs/ARCHITECTURE.md` — module map and conventions. `docs/design/` — the game design (story, chapters, the 20 puzzle patterns, cinematics plan).
 
 ## Rules the owner has set (do not change without being asked)

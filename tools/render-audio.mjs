@@ -1,0 +1,232 @@
+// Renders scripted scenes through the real audio code (mixer, cues, voice, piano and its scheduler) into WAV and MP3, and
+// measures them against the loudness targets of docs/ARCHITECTURE.md, "Sound". Nobody has to play the game for it.
+//   node tools/render-audio.mjs <out folder> [scene,scene]      (LW_PORT, default 4610; needs ffmpeg and Playwright)
+// The scenes are timed like the game (config/tuning.ts gives the numbers); positions and choices are made up.
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { createServer } from 'vite';
+
+const PW = process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs';
+const { chromium } = await import(PW);
+const run = promisify(execFile);
+const out = path.resolve(process.argv[2] || 'audio-check'), only = process.argv[3]?.split(',');
+const port = Number(process.env.LW_PORT) || 4610, root = path.resolve(import.meta.dirname, '..');
+fs.mkdirSync(out, { recursive: true });
+
+/** Runs in the page: one scene as an OfflineAudioContext. */
+async function render(name) {
+  let seed = 11;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  Date.now = () => 1700000000005;
+  const at = (p) => import('/src/' + p + '.ts');
+  const [sfx, mix, music, { note }, { TEXT, OPENING: O, TEST_FIRE: F, HOLD, REWARD_PACE: R }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'config/tuning'].map(at));
+  const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
+  let end = 0;
+  const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
+  const set = (t, o) => on(t, () => Object.assign(st, o));
+  /** ui/text.ts, in time only. Returns when the line has gone. */
+  const type = (t, text, speed, lv, el = TEXT.ellipsis, pa = TEXT.pause) => {
+    set(t, { speaking: true });
+    [...text].forEach((ch, i) => {
+      on(t, () => sfx.blip(ch, lv, 'mira', text[i + 1]), i ? '' : text);
+      t += (speed / 1000) * (ch === '…' ? el : '、。'.includes(ch) ? pa : 1);
+    });
+    set(t, { speaking: false });
+    return t;
+  };
+  const say = (t, text, speed, lv) => type(t, text, speed, lv) + TEXT.linger / 1000;
+  const opSay = (t, text, speed, hold) => type(t, text, speed, 0, TEXT.sayEllipsis, TEXT.sayPause) + hold / 1000;
+  let foot = 0;
+  const walk = (a, b, ground, every = 0.31) => {
+    set(a, { moving: true });
+    for (let t = a + 0.1; t < b; t += every * (0.96 + 0.08 * Math.random())) {
+      const l = foot++ % 2;
+      on(t, () => sfx.cue(ground || (l ? 'stepL' : 'stepR'), { pan: l ? -0.1 : 0.1 }));
+    }
+    set(b, { moving: false });
+  };
+  const jump = (t) => (on(t, () => sfx.cue('jump'), 'jump'), on(t + 1.3, () => sfx.cue('land', { level: 0.8 })));
+  const dig = (t, then) => {
+    on(t, () => (sfx.cue('scoop'), sfx.cue('digTick', { hz: note('A4'), at: 0.06 })), 'dig');
+    on(t + HOLD.dig / 2, () => (sfx.cue('scoop'), sfx.cue('digTick', { hz: note('D5'), at: 0.06 })));
+    on(t + HOLD.dig, () => (sfx.cue('dug'), then()));
+  };
+  const found = () => (sfx.cue('found', { at: 0.12 }), music.cueMusic('found'));
+  const install = (t, n) => {
+    for (let i = 0; i < 16; i++) on(t + (i * HOLD.install) / 16, () => sfx.setWeld(0.8 + 0.1 * Math.sin(i)), i ? '' : 'install');
+    on(t + HOLD.install, () => (sfx.setWeld(0), Object.assign(st, { phase: 'opening', carrying: false, place: 'rocket' }), music.cueMusic('installed', n)));
+    return t + HOLD.install;
+  };
+  const reward = (t, lines, speed, lv) => {
+    t += R.before / 1000;
+    for (const l of lines) t = type(t, l, speed, lv) + R.between / 1000;
+    on(t, () => ((st.phase = 'reward'), music.cueMusic('reward')), 'reward');
+    return t;
+  };
+  let still = null;
+
+  if (name === 'chapter1') {
+    walk(1, 9);
+    set(3, { place: 'plain' });
+    jump(10);
+    walk(11.5, 22);
+    for (let t = 4, c = 0; t < 40; t += 2.2) on(t, () => sfx.photoPing((c = Math.min(0.95, c + 0.05))));
+    walk(24, 30);
+    dig(31, () => sfx.cue('digNothing', { at: 0.1 }));
+    say(32, '……チガウ……', 140, 0);
+    walk(36, 42);
+    set(38, { place: 'cold' });
+    walk(42, 45, 'stepFrost');
+    on(46, () => (sfx.cue('match'), music.cueMusic('match')), 'match');
+    say(46.45, '……ココ！', 150, 0);
+    set(51, { place: 'plain' });
+    walk(51, 58);
+    dig(59, () => (found(), (st.carrying = true)));
+    say(59.75, '……ソレ……！', 150, 0);
+    walk(66, 82, '', 0.36);
+    walk(82, 84, 'stepMetal', 0.36);
+    const t1 = reward(install(85, 1), ['……ミ……ラ。', 'ワタシ……ミラ。'], 140, 0);
+    const t2 = t1 + 14; // reads, then 続ける
+    set(t2, { phase: 'play' });
+    say(t2 + 0.4, '……アンテナ……ヨンデル……', 130, 1);
+    walk(t2 + 6, t2 + 20);
+    set(t2 + 8, { place: 'plain' });
+    for (let t = t2 + 1; t < t2 + 26; t += 1.15) on(t, () => sfx.sigBeep(0.7, false, 0));
+    jump(t2 + 14);
+    for (let i = 0; i < 3; i++) on(t2 + 14.3 + i * 0.4, () => sfx.sigBeep(-0.4, true, 0.3 + 0.2 * i));
+    on(t2 + 14.35, () => sfx.cue('heard'));
+    still = t2 + 27; // from here Bolt stands and looks: only the piano, and silence
+    end = 180;
+  } else if (name === 'opening') {
+    st.phase = 'opening';
+    let t = O.start / 1000;
+    on(t, () => sfx.cue('alarm'), 'alarm');
+    t = opSay(t, 'ケイコク……ケイコク……', 85, 350);
+    on(t, () => sfx.rumble(3.4), 'rumble');
+    t = opSay(t, 'ショウトツ マデ……ザザッ……3、2……', 80, 250);
+    on(t, () => sfx.impact(), 'crash');
+    t += O.afterImpact / 1000 + 2;
+    on(t, () => sfx.cue('eyesOpen'), 'eyes');
+    t += (O.peek + O.peekGap + O.lidsOpen + O.afterEyes) / 1000;
+    on(t, () => sfx.cue('getUp'), 'gets up');
+    t += O.afterSitUp / 1000;
+    on(t, () => sfx.cue('huh'));
+    t += O.tilt / 1000;
+    on(t, () => sfx.swoosh(O.pullOut / 1000), 'pull-out');
+    t += O.afterPull / 1000;
+    walk(t, t + 10);
+    jump(t + 5);
+    t += 11;
+    for (let i = 0; i < 2; i++) on(t + i * 2.5, () => sfx.cue('tonk'), 'whack');
+    t += 2.5 + O.strikeHit / 1000;
+    on(t, () => sfx.cue('powerOn'), 'power');
+    t += (O.hatchOn + O.portOn) / 1000;
+    on(t, () => sfx.cue('lamp'));
+    t += (O.lampOn + O.afterPower) / 1000;
+    t = opSay(t, '……ボ……ル……ト？', 150, 500);
+    on(t, () => sfx.cue('oh'));
+    t = opSay(t + O.afterFirstWord / 1000, '……ウシロ……ミテ……', 140, 600);
+    on(t, () => music.cueMusic('earth'), 'Earth');
+    t += O.afterTurn / 1000;
+    on(t, () => music.cueMusic('title'), 'title');
+    t = opSay(t + (O.title + O.afterTitle + O.dip + O.dipHold + O.afterDip) / 1000, '……カエ……リタイ', 160, 900);
+    on(t, () => sfx.cue('photo'), 'photo');
+    t = opSay(t + (O.photoDelay + O.afterPhoto) / 1000, '……ポンプ……ココ……ドコ？', 150, 700);
+    set(t + (O.afterLook + O.end) / 1000, { phase: 'play' });
+    end += 22;
+  } else {
+    let t = install(1, 4) + F.before / 1000;
+    for (const l of ['イグナイター、接続。', '……点火テスト、いくよ。']) t = say(t, l, 60, 3);
+    on(t, () => music.cueMusic('fire'), 'countdown');
+    for (let i = 0; i < 3; i++) on(t + (i * F.count) / 1000, () => sfx.countdown(i === 2));
+    t += (3 * F.count) / 1000;
+    on(t, () => sfx.roar(F.roar), 'fire');
+    t += (F.burn + F.sputter) / 1000;
+    on(t, () => sfx.cue('joy'), 'joy');
+    for (const l of ['……動いた。', '動いたよ、ボルト！']) t = say(t, l, 60, 3);
+    reward(t + F.after / 1000, ['エンジンが、目を覚ました。', 'ボルト。わたし、まだ全部は思い出せない。', 'でも……あなたと一緒なら、きっと帰れる。'], 60, 3);
+    end += 20;
+  }
+
+  const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(end * sr), sr);
+  // music.ts waits for a running context; while this one stands at a mark it reads 'suspended'
+  Object.defineProperty(ctx, 'state', { get: () => 'running' });
+  const real = OfflineAudioContext.prototype.decodeAudioData;
+  let left = 16, ready;
+  const loaded = new Promise((r) => (ready = r));
+  OfflineAudioContext.prototype.decodeAudioData = async function (b) {
+    const x = await real.call(this, b);
+    if (!--left) setTimeout(ready, 50);
+    return x;
+  };
+  sfx.onAudioStart(music.startMusic);
+  sfx.startAudioOn(ctx);
+  await Promise.all([mix.roomReady, loaded]);
+  // as main.ts does every frame: the music's clock and the dip under Mira's voice
+  const DT = 0.05;
+  for (let t = DT; t < end; t += DT) ev.push([t, () => (mix.duck(sfx.voiceSounding()), music.updateMusic(DT, st))]);
+  const by = new Map();
+  for (const [t, f] of ev) {
+    const q = (Math.max(1, Math.round((t * sr) / 128)) * 128) / sr;
+    if (q < end) by.set(q, [...(by.get(q) || []), f]);
+  }
+  for (const [t, fs] of by) void ctx.suspend(t).then(() => (fs.forEach((f) => f()), ctx.resume()));
+  const b = await ctx.startRendering(), L = b.getChannelData(0), Rr = b.getChannelData(1), pcm = new Float32Array(L.length * 2);
+  for (let i = 0; i < L.length; i++) (pcm[2 * i] = L[i]), (pcm[2 * i + 1] = Rr[i]);
+  const u = new Uint8Array(pcm.buffer);
+  let s = '';
+  for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
+  return { marks, still, pcm: btoa(s) };
+}
+
+const server = await createServer({ root, configFile: false, base: '/', cacheDir: path.join(os.tmpdir(), 'lw-render-audio'), logLevel: 'error', server: { port, strictPort: true, hmr: false, watch: null } });
+await server.listen();
+const browser = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium' });
+
+async function scene(name) {
+  const ctx = await browser.newContext(), page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log(name, 'ERROR', e.message));
+  await page.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title>' }));
+  await page.goto(`http://localhost:${port}/blank.html`);
+  const r = await page.evaluate(render, name);
+  await ctx.close();
+  const f32 = Buffer.from(r.pcm, 'base64'), raw = path.join(out, name + '.f32');
+  fs.writeFileSync(raw, f32);
+  const src = ['-hide_banner', '-nostats', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', raw];
+  const [{ stderr }] = await Promise.all([
+    run('ffmpeg', [...src, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { maxBuffer: 1e8 }),
+    run('ffmpeg', [...src, '-c:a', 'pcm_s24le', path.join(out, name + '.wav')]),
+    run('ffmpeg', [...src, '-c:a', 'libmp3lame', '-q:a', '2', path.join(out, name + '.mp3')]),
+  ]);
+  fs.unlinkSync(raw);
+  const lines = [...stderr.matchAll(/t:\s*([\d.]+).*?M:\s*(\S+)\s+S:\s*(\S+)/g)].map((m) => m.slice(1).map((v) => Math.max(-120, Number(v) || -120))); // silence reads 'nan'
+  const x = new Float32Array(f32.buffer, f32.byteOffset, f32.length / 4), n = x.length / 2;
+  let zero = 0, zeroAfter = 0, step = 0, longest = 0, runLen = 0;
+  for (let i = 0; i < n; i++) {
+    const z = !x[2 * i] && !x[2 * i + 1];
+    zero += +z;
+    if (r.still && i > r.still * 48000) zeroAfter += +z;
+    runLen = z ? runLen + 1 : 0;
+    longest = Math.max(longest, runLen);
+    if (i) step = Math.max(step, Math.abs(x[2 * i] - x[2 * i - 2]));
+  }
+  const top = lines.reduce((a, l) => (l[2] > a[2] ? l : a), [0, 0, -99]);
+  const hush = lines.filter((l) => l[1] < -60).length / lines.length;
+  const pc = (v) => (100 * v).toFixed(0) + ' %';
+  console.log(`\n${name}: ${(n / 48000).toFixed(0)} s, loudest short-term ${top[2]} LUFS at ${top[0].toFixed(1)} s, true peak ${stderr.match(/Peak:\s*(-?[\d.]+)/g)?.pop()?.slice(5).trim()} dBFS, integrated ${stderr.match(/I:\s*(-?[\d.]+)/g)?.pop()?.slice(2).trim()} LUFS`);
+  console.log(`  exact digital silence ${pc(zero / n)} of the time, longest ${(longest / 48000).toFixed(1)} s, inaudible (under -60 LUFS) ${pc(hush)}${r.still ? `; while Bolt stands (from ${r.still.toFixed(0)} s) ${pc(zeroAfter / (n - r.still * 48000))}` : ''}; largest sample step ${step.toFixed(4)}`);
+  // each mark: the loudest moment before the next one
+  r.marks.sort((a, b) => a[0] - b[0]).forEach(([t, m], i) => {
+    const to = Math.min(r.marks[i + 1]?.[0] ?? 1e9, t + 14), w = lines.filter((l) => l[0] >= t && l[0] < to);
+    if (w.length) console.log(`  ${t.toFixed(1).padStart(6)} s  M ${Math.max(...w.map((l) => l[1])).toFixed(1).padStart(6)}  S ${Math.max(...w.map((l) => l[2])).toFixed(1).padStart(6)}  ${m}`);
+  });
+}
+try {
+  for (const n of ['chapter1', 'opening', 'testfire']) if (!only || only.includes(n)) await scene(n);
+} finally {
+  await browser.close();
+  await server.close();
+}

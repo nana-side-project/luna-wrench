@@ -103,6 +103,7 @@ function clipGeometry(from: number, to: number): { g: THREE.BufferGeometry; star
 
 // the same arithmetic as ClipField.vertexHeight()
 const CLIP_PARS = `
+varying vec3 vSlope;
 uniform highp sampler2DArray uHeights;
 uniform ivec2 uCentre[LW_LEVELS];
 uniform vec2 uFocus;
@@ -124,7 +125,19 @@ const CLIP_VERTEX = `
     if (max(cD.x, cD.y) < float(LW_N) / 4. - .5) cH -= 1.5 * cC;
   }
   cH -= LW_DIP * max(0., length(cP) - float(LW_EDGE));
-  vec3 transformed = vec3(cP.x, cH, cP.y);`;
+  vec3 transformed = vec3(cP.x, cH, cP.y);
+  // out by the cliffs, for the rock faces (mesh-material.ts): the drawn slope towards the steeper side, so that the foot
+  // and the lip count as face, and how far the point stands above its lowest neighbour (0 at the foot)
+  vSlope = vec3(0.);
+  if (dot(cP, cP) > 6400.) {
+    int sL = max(cL, 4);
+    float sC = LW_CELL0 * exp2(float(sL));
+    ivec2 sG = ivec2(floor(cP / sC + .5)), sA = uCentre[sL] - LW_N / 2, sB = uCentre[sL] + LW_N / 2;
+    float s0 = clipH(sG, sL);
+    vec2 up = vec2(clipH(ivec2(min(sG.x + 1, sB.x), sG.y), sL), clipH(ivec2(sG.x, min(sG.y + 1, sB.y)), sL)) - s0;
+    vec2 dn = s0 - vec2(clipH(ivec2(max(sG.x - 1, sA.x), sG.y), sL), clipH(ivec2(sG.x, max(sG.y - 1, sA.y)), sL));
+    vSlope = vec3(mix(dn, up, step(abs(dn), abs(up))) / sC, max(max(dn.x, dn.y), max(-up.x, -up.y)));
+  }`;
 
 let rimData: { src: THREE.Mesh; pos: Float32Array } | null = null;
 /** The rim's model and its vertices in metres, settled under the plain. */

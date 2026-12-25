@@ -102,16 +102,26 @@ def wall_blocks(tri):
 
 def rabbit_plinth():
     """What the rabbit's slab lies on: a broken pedestal that fills the undercut from the soil to the lip. It ends where Bolt's body ends (colliders + 0.5)."""
-    rng, out = np.random.default_rng(42), [box((0, -1.2, 0), (10.6, 3.4, 5.4)), box((0, -1.2, 0), (6.6, 3.4, 7.0))]
+    rng, out = np.random.default_rng(42), [box((0, -1.2, 0), (8.6, 3.4, 4.0)), box((0, -1.2, 0), (5.0, 3.4, 5.6))]  # the core: its corners stay inside
     # colliders in props.ts: r 3.4 in the middle, r 2.0 at x = +-3.7
-    t = np.arange(0, 9, .02)
-    reach = lambda a: max(np.max(np.where(np.hypot(t * np.cos(a) - cx, t * np.sin(a)) < r, t, 0)) for cx, r in ((0, 3.4), (3.7, 2.0), (-3.7, 2.0))) + 0.46
-    n = 17
-    for i in range(n):
-        a = 2 * np.pi * (i + rng.uniform(-.18, .18)) / n
-        d, w, top = 2.4, rng.uniform(1.7, 2.6), rng.uniform(.45, .75)
-        r = reach(a) - rng.uniform(.0, .28)
-        out.append(box((np.cos(a) * (r - d / 2), top - 1.9, np.sin(a) * (r - d / 2)), (d, 3.8, w), (rng.uniform(-4, 4), -np.degrees(a) + rng.uniform(-12, 12), rng.uniform(-1, 5))))
+    t, az = np.arange(0, 9, .02), np.linspace(0, 2 * np.pi, 721)
+    reach = np.array([max(np.max(np.where(np.hypot(t * np.cos(a) - cx, t * np.sin(a)) < r, t, 0)) for cx, r in ((0, 3.4), (3.7, 2.0), (-3.7, 2.0))) + 0.46 for a in az])
+    x, z = reach * np.cos(az), reach * np.sin(az)
+    run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(z)))])
+    # two courses of blocks side by side along that outline, no gaps between them; their faces lean back towards the lip
+    for n, inset, tops, lean in ((19, .0, (.10, .40), (8, 16)), (17, .34, (.62, .86), (4, 11))):
+        for i in range(n):
+            u = (i + .5 * (n == 17) + rng.uniform(-.16, .16)) / n * run[-1] % run[-1]
+            px, pz = np.interp(u, run, x), np.interp(u, run, z)
+            qx, qz = (np.interp((u + .5) % run[-1], run, q) - np.interp((u - .5) % run[-1], run, q) for q in (x, z))
+            a = np.arctan2(-qx, qz)  # outwards
+            d, h, w = 2.4, 3.0, run[-1] / n * rng.uniform(1.25, 1.65)
+            b = box((-d / 2, -h / 2, 0), (d, h, w), (rng.uniform(-3, 3), 0, 0))
+            k = np.tan(np.radians(rng.uniform(*lean)))
+            b[:, 0] -= k * np.maximum(b[:, 1] + 1.2, 0) + inset + rng.uniform(0, .16)  # 1.2 m below its top it stands furthest out
+            b[:, 1] += rng.uniform(*tops) + b[:, 2] * np.tan(np.radians(rng.uniform(-7, 7)))
+            a += np.radians(rng.uniform(-8, 8))
+            out.append(np.stack([px + b[:, 0] * np.cos(a) - b[:, 2] * np.sin(a), b[:, 1], pz + b[:, 0] * np.sin(a) + b[:, 2] * np.cos(a)], 1))
     return out
 
 
@@ -131,7 +141,7 @@ def rabbit_lip():
         a = 2 * np.pi * (i + rng.uniform(-.15, .15)) / n
         x, z = 6.55 * np.cos(a), 3.75 * np.sin(a)
         yaw = np.degrees(np.arctan2(3.75 * np.cos(a), -6.55 * np.sin(a)))  # along the rim
-        out.append(box((x * .84, rng.uniform(.0, .16), z * .80), (rng.uniform(1.9, 2.7), rng.uniform(1.0, 1.3), 1.5), (rng.uniform(-6, 6), -yaw + rng.uniform(-7, 7), rng.uniform(-5, 5))))
+        out.append(box((x * .86, rng.uniform(-.02, .12), z * .83), (rng.uniform(2.1, 2.8), rng.uniform(1.1, 1.35), 1.5), (rng.uniform(-6, 6), -yaw + rng.uniform(-7, 7), rng.uniform(-5, 5))))
     return out
 
 
@@ -257,6 +267,8 @@ def broken_rock(o, p, n, name, k):
         d = np.sqrt(((p - p[i]) ** 2).sum(1)) / rp
         h += rp * (-.34 * np.clip(1 - d * d, 0, 1) + .05 * np.exp(-((d - 1.1) / .25) ** 2))
     h = np.clip(h, -.34, .20)
+    if name == 'Rabbit':  # deep notches would leave the thin lip in rags and icicles
+        h = np.where(p[:, 2] < 1.9, np.clip(h, -.13, .12), h)
     top = n[:, 2] > .5
     h = np.where(top, np.clip(h, -.08, .08), h)  # the skyline is part of the puzzles
     p = p + n * h[:, None]

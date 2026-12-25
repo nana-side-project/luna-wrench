@@ -30,7 +30,6 @@
       <h3 id="goalT">ミラの記憶の場所へ</h3>
       <p id="goalP">写真と同じ景色を探そう</p>
       <button id="ask" class="ch2-ask" type="button" hidden>？ ミラに聞く</button>
-      <button id="mute" type="button">音 ON</button>
     </div>
     <div class="photo box" id="photo" hidden role="button" tabindex="0" aria-label="ミラの記憶の写真。押すと大きく表示する">
       <canvas id="photoC"></canvas>
@@ -50,6 +49,7 @@
       <span id="kWait" hidden>時間を進める（長押し）<kbd>Q</kbd></span>
       <span>視点の切り替え<kbd>F</kbd></span>
       <span>見回す<kbd>ドラッグ</kbd><kbd>←→</kbd></span>
+      <span>音を消す・出す<kbd>M</kbd></span>
     </div>
     <div class="toast box" id="toast" hidden></div>
   </div>
@@ -103,6 +103,10 @@
       <dl class="stats"><dt>1問目（写真）</dt><dd id="stT1">0:00</dd><dt>2問目（信号音）</dt><dd id="stT2">0:00</dd><dt>3問目（影）</dt><dd id="stT3">0:00</dd><dt>4問目（言葉）</dt><dd id="stT4">0:00</dd><dt>ミラのヒント</dt><dd id="stHints">0回</dd></dl>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="againOp" type="button">オープニングから遊ぶ</button><button class="btn ghost" id="again" type="button">1問目から遊ぶ</button></div>
     </div>
+  </div>
+  <div class="lw-vol" id="vol" role="group" aria-label="音">
+    <button id="mute" type="button" aria-label="音を消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M3.5 9.5h3.7L12 5.4v13.2l-4.8-4.1H3.5z"/><path class="w1" d="M15 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="wx" d="M15.4 9.6l4.8 4.8M20.2 9.6l-4.8 4.8"/></svg></button>
+    <div class="lw-slider" data-ch="master"><input type="range" min="0" max="100" step="5" aria-label="全体の音量"><span class="lw-track" aria-hidden="true"><i></i></span></div>
   </div>
   <p id="nogl" hidden>このブラウザでは3D表示を開けませんでした。WebGLが有効なブラウザで開いてください。</p>
 </div>

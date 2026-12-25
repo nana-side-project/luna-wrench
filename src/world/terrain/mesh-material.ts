@@ -97,7 +97,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         #endif
         vW = (modelMatrix * vWp).xyz; ${kind === 'rim' ? 'vRim = uv; vHorizon = aHorizon;' : kind === 'mound' ? 'vFoot = smoothstep(.95, .3, length(position.xz));' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : ''}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}`)
       .replace('#include <map_fragment>', `
         vec2 mUv = ${kind === 'rim' ? 'vRim' : `vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5`};
         vec3 mN = texture2D(uMacroN, mUv).xyz;
@@ -110,6 +110,10 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         ${kind === 'rim' ? 'float mB = 4.;' : `float mOut = smoothstep(${(WALK_EDGE - 4).toFixed(1)}, ${(WALK_EDGE + 5).toFixed(1)}, length(vW.xz)), mB = 4.6; // drawnHeight smooths the land out there too`}
         vec2 mL = texture2D(uMacroN, mUv, mB).xy * 2. - 1.;
         ${kind === 'rim' ? '' : 'mN.xy = mix(mN.xy, texture2D(uMacroN, mUv, 4.5).xy, mOut);'}
+        ${kind === 'rim' ? '' : `// a wall narrower than that mean is lost in it: there the drawn surface itself says where the face is
+        vec3 mF = normalize(cross(dFdx(vW), dFdy(vW)));
+        float mG = smoothstep(.75, 1.35, length(vSlope.xy)) * smoothstep(.985, .90, abs(mF.y)) * smoothstep(0., .5, vSlope.z + (dL.z + dM.z - 1.) * .6);
+        mL = mix(mL, -vSlope.xy / sqrt(1. + dot(vSlope.xy, vSlope.xy)), mG);`}
         float mLy = sqrt(max(.02, 1. - dot(mL, mL)));
         float mW = smoothstep(.84, .70, mLy + (dL.z - .5) * .25) * ${kind === 'rim' ? '1.' : 'smoothstep(80., 125., length(vW.xz))'};
         vec3 dW = vec3(0.), dV = dW;
@@ -122,10 +126,10 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
           float bY = vW.y / 5.2 + (dW.z - .5) * .9 + sin(mU * .021) * .8, bF = fract(bY);
           bed = smoothstep(.0, .16, bF) - smoothstep(.62, 1., bF); // each bed juts out at its top
           vec2 rk = (dW.xy * 1.2 + dV.xy - 1.1) * 1.7 / (1. + far * far / 9e4);
-          mN = mix(mN, vec3(mL * .5 + .5, .82), mW);
-          dn = mix(dn, side * (.55 * bed - .28) + along * rk.x + side * rk.y, mW);
+          mN = mix(mN, vec3(mL * .5 + .5, ${kind === 'rim' ? '.82' : 'mix(.82, texture2D(uMacroN, mUv, 3.).z, mG)'}), mW);
+          dn = mix(dn, side * (.55 * bed - .28) + along * rk.x + side * rk.y, mW)${kind === 'rim' ? '' : ' * (1. - .35 * mG)'};
           dA = mix(dA, dW.z * dV.z * 4. * mix(.62, 1.06, bed), mW);
-          soil = mix(soil, soilColor(uMacro, mUv, 5.5), mW);
+          soil = mix(soil, soilColor(uMacro, mUv, ${kind === 'rim' ? '5.5' : '5.5 - 2.5 * mG'}), mW);
         }` : ''}
         ${kind === 'plain' ? `// a slope the sun only grazes: every grain would throw a long streak, and grains on its far side a lone spark
         float graze = 0.;

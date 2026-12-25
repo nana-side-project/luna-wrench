@@ -4,7 +4,7 @@ The game started as one 1,840-line HTML file (`reference/prototype-v13.html`). T
 
 ## Principles
 
-- **Same game, new structure, new look.** The port keeps every tuned number, line of dialogue, timing and layout rule of the prototype. Differences in behaviour are bugs unless they are listed under "Deliberate changes" below. The prototype is no longer the reference for how things look or sound: that is the approved pilot (`pilot.html`, `src/pilot/`), from which the game never imports.
+- **Same game, new structure, new look.** The port keeps every tuned number, line of dialogue, timing and layout rule of the prototype. Differences in behaviour are bugs unless they are listed under "Deliberate changes" below. The prototype is no longer the reference for how things look (that is the approved pilot, `pilot.html` and `src/pilot/`, from which the game never imports) or sound (see "Sound").
 - **Systems vs content.** Systems (rendering, terrain, player, camera, input, audio, UI, saving) know nothing about specific puzzles. Content (chapters, puzzles, cinematics, dialogue) plugs into systems through small interfaces.
 - **One shared game context.** Mutable game state lives in a few exported objects (`state.ts`), never in reassigned module-level `let`s that other modules import. Resetting state mutates in place (`Object.assign`).
 - **Japanese text lives with the content that speaks it**, never in systems.
@@ -20,8 +20,8 @@ The game started as one 1,840-line HTML file (`reference/prototype-v13.html`). T
 | `actors/` | `bolt.ts` (robot model, `B` state, animateBolt, eyes, `boltHooks`), `bolt-anim.ts` (BoltAnim: gait, IK, poses; pure, tested), `controller.ts` (moveBolt: movement, jump buffer, collisions, auto camera follow) | Bolt, moveBolt, animateBolt |
 | `camera/` | `rig.ts` (`cam` state, updateCamera: third person, first person, opening pull-out, cutscene camera, tweens, shake, FOV kick) | updateCamera, pullOut |
 | `fx/` | `particles.ts` (dust, sparks, emit, stepPool), `flare.ts` (glow at the flash light, motes), `fire.ts` (the test fire's jet, flames and dust sheet), `ground-marks.ts` (footprints, dig holes), `frost.ts` | particles, footprints, holes, frost |
-| `audio/` | `sfx.ts` (AudioContext, tone, noiseBurst, blip, alarm, rumble, impact, powerOn, pad, chime, swoosh, roar, sigBeep, mute), `ambience.ts` (master chain, body hum, pad, servo, arc, radio filter), `follow.ts` (drives them from Bolt's state) | audio section and opening sounds |
-| `ui/` | `dom.ts` (element refs), `text.ts` (typeInto, sub line, miraLine, miraSay, say), `hud.ts` (status, goal, toast, hint, cue, prompt, compass, clock pill), `cards.ts` (photo card, ghost overlay, signal arc, words card), `overlays.ts` (reward, end, rotate notice) | text & HUD, compass, cards, overlays |
+| `audio/` | `sfx.ts` (AudioContext, mute, named cues `cue('found')`, `blip` for the voices, rumble / impact / roar / swoosh, welding, `hush`), `synth.ts` and `voice.ts` (instruments and syllables, pure), `mixer.ts`, `volume.ts` (slider positions), `follow.ts` (Bolt's steps, murmurs, torch), `repeat.ts` (repeating signals), `scene.ts` (tells the music where Bolt is, when, and who speaks), `music.ts` and `music/` (the piano): see "Sound" | audio section and opening sounds |
+| `ui/` | `dom.ts` (element refs), `text.ts` (typeInto, sub line, miraLine, miraSay, say), `hud.ts` (status, goal, toast, hint, cue, prompt, compass, clock pill), `cards.ts` (photo card, ghost overlay, signal arc, words card), `overlays.ts` (reward, end, rotate notice), `volume.ts` (speaker button and volume sliders) | text & HUD, compass, cards, overlays |
 | `input/` | `input.ts` (keys, pointer drag look, wheel, joystick, touch buttons, touch mode, rotate pause) | input section, rotate |
 | `game/` | `state.ts` (`S`, `OP`, Mira voice level, puzzle-shared flags), `interact.ts` (findInteract, holds, dig, carry, install, talk), `flow.ts` (puzzle registry, current part, rewards, reset, end screen), `save.ts` (autosave/restore) | state, interactions, reward/end, resetGame, hot-reload snapshot |
 | `puzzles/` | one file per puzzle: `p1-photo.ts`, `p2-signal.ts`, `p3-shadow.ts`, `p4-words.ts`; each exports its part, start, update, talk lines and reward | puzzle sections |
@@ -77,17 +77,50 @@ New chapters add puzzles to the registry in `game/flow.ts`; systems never import
 - Budget for a chapter-1 frame on a phone: 300k triangles including the shadow pass, 120 draw calls, one shadow-casting light, textures up to 2048. `__lw.gfx()` measures a frame, `__lw.meshes()` lists the largest meshes.
 - `LW_URL=... LW_SHOTS=<folder> npm run gallery` plays chapter 1 through the debug hooks and photographs every important view on a PC and on a phone (about 7 minutes for both; add `pc` or `phone` and shot names to take fewer), with the cost of each in `<mode>.json`. Run it after any change to the look.
 
+## Sound
+
+Rules (the owner asked for silence as the ground, a calm piano, round sounds, something to play before sleep):
+
+- Nothing sounds all the time; with no cue and no phrase the output is exact digital zero.
+- Every pitched cue is in D major pentatonic at A4 = 440, so it blends with the piano whatever is playing. No raw square or saw, no attack under 4 ms, hardly anything above 2.5 kHz, nothing essential only below 200 Hz.
+- Loudness at the default volume (short-term LUFS): music -32 to -26, Mira about -30, steps and small cues below -32, the crash and the test fire at most -20, true peak under -6 dBFS. `npm run audio:check <folder>` renders a walk through chapter 1, the opening and the test fire through the real code and prints these numbers.
+
+**Signal path** (`mixer.ts`, drawn at its top): music, world, cue and voice inputs, one shared dark reverb (one impulse cut into four convolvers, so that handing it over never blocks for long), music / sfx / master volume, a limiter that normally does nothing. The world input closes while the game is paused; music and interface sounds go on, so the sliders can be judged. The context sleeps when muted or hidden and wakes on the next touch (iOS). Volume and mute are per device (`lw-volume`, `lw-muted`).
+
+**Cues** are entries of the `CUES` table in `sfx.ts`, rendered in idle time to 24 kHz buffers from `synth.ts`. **Voices**: one sung vowel per kana (`voice.ts`); `blip(ch, level, who, next)` needs the next character for the melody at the end of a sentence. Mira's levels 0-3 go from broken to whole; `prepareVoice()` (called by `follow.ts`) makes the syllables of her present and next level in idle time; `yui` is ready for chapter 2.
+
+**Music** (`music/`): `phrases.ts` is the composition as text (notation in `score.ts`), `scheduler.ts` decides when a phrase rises out of the silence (seeded, pure), `piano.ts` plays sixteen recorded notes, `where.ts` turns positions and the sun into place and time. `scene.ts` runs every frame, also in the pause menu. It ducks the music 5 dB while Mira's voice is heard (`voiceSounding()`, not during her silent dots), and no phrase starts while her line stands. In the opening, in cutscenes and while a reward is typed the music plays only composed cues, `cueMusic(name)`; a cue fades out whatever plays, so fire at most one per moment:
+
+| Cue | Moment | Called from |
+| --- | --- | --- |
+| `earth`, then `title` | Bolt turns to the Earth; the title card. The title's chord grows out of the first | `story/opening.ts` |
+| `match` | a clue fits; the piano answers the chime | `puzzles/common.ts` matchChime |
+| `found` | a part is dug up; after the two notes of `cue('found')` | `game/interact.ts` |
+| `installed` 1-4 | a part goes in | `game/flow.ts` finishInstall |
+| `reward` 1-4 | Mira has said her lines: her motif, one note longer with every part | `game/flow.ts` reward |
+| `fire` | from the countdown; opens with the flame, comes home with Bolt's hop | `story/test-fire.ts` |
+| `reward` | Mira's lines are said and what came back is shown | `game/flow.ts` reward |
+| `end` | the end card | `game/flow.ts` endCard |
+
+`hushMusic()` and `hush()` stop everything on an opening skip and a restart.
+
+**Repeating puzzle signals** (puzzle 1's ping, puzzle 2's beep) must inform without becoming a metronome (`repeat.ts`, pure). The same note from the same side is softer each time (`sayAgain`); a new note, direction or kind is heard in full. After 6 s in which Bolt, the view and the controls have rested, only a soft reminder sounds every 5-6 s (`signalDue()` in `follow.ts`); the next step, hop, turn or key brings the signal back. It does not step back during a puzzle's first 20 s (`SIGNAL_INSIST`) or while a hint about it is on screen. What answers a player (digging, the signal, the waiting tick) must stay audible above 450 Hz: a phone speaker has nothing below.
+
+**Hidden page:** nothing starts while the page is hidden (`live()` in `sfx.ts`), or it would all sound at once on return; the test fire stands still meanwhile (`seenDelay` in `story/timing.ts`).
+
 ## Models and textures
 
 - `assets/manifest.ts` lists what chapter 1 needs; `boot.ts` loads all of it before `main.ts` is imported, so `getModel`, `getTexture` and `getNode` (`core/models.ts`) are synchronous everywhere else.
 - The single-file build inlines every file as a data URL. Loading must therefore never use `fetch` on `data:` or `blob:` URLs, and there is no KTX2, Draco or meshopt.
-- `src/assets/` must stay under 10 MB and `dist-single/index.html` under 16,000,000 bytes. Everything in it is generated by `art/build.mjs` and `art/game_earth.py`; sources and licences are in `docs/art/CREDITS.md`.
+- The models and textures in `src/assets/` must stay under 10 MB, the sounds under 800 KB, and `dist-single/index.html` under 15,900,000 bytes. Everything in it is generated by `art/build.mjs`, `art/game_earth.py` and `art/audio/piano.py`; sources and licences are in `docs/art/CREDITS.md`.
 
 ## Deliberate changes from the prototype
 
 - The page is a normal web app (`index.html` + modules), not an artifact fragment.
 - Saving: progress autosaves to `localStorage` (`lw-save-v1`) after each repair, at each puzzle start, at the end card and on leaving the page (the prototype only kept state across hot reloads). With a save, the cold screen offers 「▶　つづきから」 and 「はじめから」 instead of the single 「▶　はじめる」. A save made between a repair and its 「続ける」 shows that reward again on continue.
-- Look and sound: chapter 1's visuals and its synthesised sound follow the approved pilot, not the prototype (models, ground, light, grading, bloom, Bolt's movement, ambience). Unchanged are the ground's height, places, colliders, the Earth and the sun's path, the rabbit rock's outline and what the wall rock hides, and all timings.
+- Look: chapter 1's visuals follow the approved pilot, not the prototype (models, ground, light, grading, bloom, Bolt's movement). Unchanged are the ground's height, places, colliders, the Earth and the sun's path, the rabbit rock's outline and what the wall rock hides, and all timings.
+- Sound: made anew (see "Sound"); neither the prototype's nor the pilot's. The motor whine, the pad and the beeps are gone; what the sounds tell in puzzles is the same, except that the two repeating signals soften while they repeat themselves and step back to a soft reminder while the player rests.
+- Volume: a speaker button and a slider on the PC screen (M mutes), sliders for the whole, music and effects in the pause menu.
 - Footprints: one print where each boot is planted (`boltHooks.onStep`), instead of a pair at fixed distances.
 - Repairs show: each installed part stays visible on the rocket (`setRepaired` in `world/rocket.ts`, called by `game/flow.ts` on install, reset and restore).
 - Puzzle 3: `S.waiting` is cleared once the shadow has matched or the core is found (and on puzzle 4's start). In the prototype, holding Q (or 「待つ」) through the match or the dig left it true for good, so Bolt could no longer move or jump (a soft lock); `tests/e2e/p3-wait-lock.mjs` covers it.

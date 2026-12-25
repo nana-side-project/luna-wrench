@@ -1,12 +1,14 @@
 // The pause and settings menu (chapter2.md 1, 7.2): opened by tapping the BOLT-7 status (top left) or with Esc.
-// It pauses the game (game/state setPaused('menu')). Items, exactly: ヒントの早さ（すぐ／ふつう／なし）, 音,
+// It pauses the game (game/state setPaused('menu')). Items: ヒントの早さ（すぐ／ふつう／なし）, 音 with the three
+// volume sliders (全体の音量, 音楽, 効果音: ui/volume.ts),
 // 画面を回す速さ, 動きを減らす, きろく (each puzzle's time and 「ミラと話した回数」; the word ヒント never appears
 // there). When storage is blocked it says 「この端末では、続きを保存できません」. Works with touch and keys; the panel
 // sits in the middle, clear of the joystick and the buttons.
 import { CAM_SPEEDS } from '../config/tuning';
-import { audio, toggleMute } from '../audio/sfx';
+import { audio } from '../audio/sfx';
 import { SETTINGS, setPaused, type HintSpeed } from '../game/state';
 import { saveStatus } from '../game/save';
+import { bindSliders, onSoundChange, setSound, volumeRowsHTML } from './volume';
 
 export interface RecordRow {
   label: string;
@@ -53,6 +55,7 @@ export function initMenu(): void {
   <div class="ch2-menu-rows">
     <div class="ch2-mrow"><span>ヒントの早さ</span>${seg('hint', [['soon', 'すぐ'], ['normal', 'ふつう'], ['off', 'なし']])}</div>
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
+    ${volumeRowsHTML()}
     <div class="ch2-mrow"><span>画面を回す速さ</span>${seg('cam', CAM_SPEEDS.map((v, i) => [String(v), ['ゆっくり', 'ふつう', 'はやい'][i] || String(v)] as [string, string]))}</div>
     <div class="ch2-mrow"><span>動きを減らす</span>${seg('rm', [['on', 'ON'], ['off', 'OFF']])}</div>
     <div class="ch2-mrow"><span>きろく</span><button type="button" class="ch2-mbtn" data-act="rec">見る</button></div>
@@ -67,9 +70,13 @@ export function initMenu(): void {
   dom.rec = root.querySelector('.ch2-menu-rec');
   dom.recList = root.querySelector('.ch2-rec-list');
   dom.nosave = root.querySelector('.ch2-nosave');
+  let downOn: EventTarget | null = null;
   root.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t === root) return closeMenu(); // a tap outside the panel resumes
+    if (t === root) {
+      if (downOn === root) closeMenu(); // a tap outside the panel resumes (not a slider drag that ends there)
+      return;
+    }
     const b = t.closest('button') as HTMLButtonElement | null;
     if (!b) return;
     const act = b.dataset.act;
@@ -81,13 +88,18 @@ export function initMenu(): void {
     applySetting(g.dataset.k || '', b.dataset.v);
   });
   // the pointer and keys stay in the menu while it is open
-  root.addEventListener('pointerdown', (e) => e.stopPropagation());
+  root.addEventListener('pointerdown', (e) => {
+    downOn = e.target;
+    e.stopPropagation();
+  });
+  bindSliders(root);
+  onSoundChange(render);
 }
 
 function applySetting(k: string, v: string): void {
   if (k === 'hint') SETTINGS.hintSpeed = v as HintSpeed;
   else if (k === 'sound') {
-    if ((v === 'off') !== audio.muted) toggleMute();
+    setSound(v === 'on');
     menuHooks.renderMute();
   } else if (k === 'cam') SETTINGS.camSpeed = Number(v) || 1;
   else if (k === 'rm') {
@@ -138,6 +150,16 @@ function showRecords(on: boolean): void {
 }
 
 export const menuOpen = (): boolean => open;
+
+/** Tab while the menu is open: it goes round inside the panel, never to what lies behind. */
+export function menuTab(e: KeyboardEvent): void {
+  if (!dom.root) return;
+  const all = [...dom.root.querySelectorAll<HTMLElement>('button, input')].filter((el) => el.offsetParent !== null);
+  const i = all.indexOf(document.activeElement as HTMLElement), next = e.shiftKey ? i - 1 : i + 1;
+  if (i >= 0 && next >= 0 && next < all.length) return; // the browser's own step stays inside
+  e.preventDefault();
+  all[e.shiftKey ? all.length - 1 : 0]?.focus();
+}
 
 export function openMenu(): void {
   if (open || !dom.root || !menuHooks.canOpen()) return;

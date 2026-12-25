@@ -1,11 +1,12 @@
 // The hot glow at the wrench tip: a small white core, a halo and uneven rays on one quad. It follows the flash light
-// (render/renderer.ts `flash`), so whoever sets the light gets the glow as well. Also the motes in the sunlight.
+// (render/renderer.ts `flash`), so whoever sets the light gets the glow as well; while Bolt welds, it stands on the arc (weld.ts). Also the motes in the sunlight.
 import * as THREE from 'three';
 import { RM } from '../core/env';
 import { mulberry32 } from '../core/math';
 import { light } from '../render/lighting';
 import { tier } from '../render/quality';
 import { FLASH, flash, scene } from '../render/renderer';
+import { arc, updateWeld } from './weld';
 
 const flareMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -64,12 +65,17 @@ const motesMat = new THREE.ShaderMaterial({
   scene.add(motes);
 }
 
+const uP = flareMat.uniforms.uP!;
+let last = 0;
 /** Per-frame (T = game time in seconds). */
 export function updateGlow(T: number): void {
-  const k = Math.min(1, flash.intensity / FLASH.strike);
+  const welding = updateWeld(T, Math.min(0.05, Math.max(0, T - last)));
+  last = T;
+  const k = welding ? arc.level : Math.min(1, flash.intensity / FLASH.strike);
+  uP.value = welding ? arc.at : flash.position;
   flare.visible = k > 0.01;
   flareMat.uniforms.uI!.value = RM ? 0.5 * k : k;
-  flareMat.uniforms.uSeed!.value = RM ? 0 : Math.floor(T * 18) % 97;
+  flareMat.uniforms.uSeed!.value = RM ? 0 : Math.floor(T * (welding ? 11 : 18)) % 97;
   motesMat.uniforms.uT!.value = T;
   (motesMat.uniforms.uLight!.value as THREE.Color).setRGB(1, 0.72, 0.42).multiplyScalar(0.2 * light.day * (0.35 + 0.65 * light.warm));
 }

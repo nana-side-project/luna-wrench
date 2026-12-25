@@ -205,6 +205,8 @@ export const P1 = {
   revealSecs: 0.8, // the photo turns from amber to colour
   ghostMax: 0.62, // first-person ghost overlay opacity at full clarity
 } as const;
+/** Puzzles 1 and 2: for this long (ms) after the start the repeating signal never steps back, even if Bolt stands still. */
+export const SIGNAL_INSIST = 20000;
 export const P2 = { clearNear: 12, flyAir: 0.9 } as const; // within 12 m, or higher than 0.9 m, the signal is clear
 export const P3 = {
   waitAccel: 0.045, // lunar day fraction per s^2 while holding "wait"

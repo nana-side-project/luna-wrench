@@ -2,17 +2,17 @@
 import * as THREE from 'three';
 import { getModel, getNode } from '../core/models';
 import { beamTex, col, glowSprite } from '../core/three-helpers';
-import { noiseBurst, tone } from '../audio/sfx';
+import { cueMusic } from '../audio/music';
+import { cue } from '../audio/sfx';
 import { scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { halo, litDisplay } from '../world/halo';
 import { heightAt } from '../world/terrain';
 
-/** The sound when a clue clicks into place. */
+/** The sound when a clue clicks into place; the piano answers it. */
 export function matchChime(): void {
-  noiseBurst(3200, 0.12, 0.06);
-  setTimeout(() => tone(1320, 'triangle', 0.06, 0.25), 60);
-  setTimeout(() => tone(1760, 'sine', 0.05, 0.45), 200);
+  cue('match');
+  cueMusic('match');
 }
 
 /** A soft column of light over a spot, so it can be found from far off. Shares one geometry. */

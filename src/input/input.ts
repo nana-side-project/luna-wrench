@@ -1,9 +1,10 @@
 // Input: keyboard, pointer drag to look, wheel zoom, the touch joystick and buttons, touch mode, and the
 // portrait rotate notice (which pauses the game and the hint timers). From chapter 2's framework: Esc or a tap on
 // the BOLT-7 status opens the pause menu, H asks Mira (chapter 2 on), Enter held skips a cinematic that allows it,
-// the drag-look speed follows 「画面を回す速さ」, and every input resets the idle-nudge timer.
+// the drag-look speed follows 「画面を回す速さ」, and every input resets the idle-nudge timer. M turns the sound off and on
+// (the sound controls themselves are ui/volume.ts).
 import { CAMERA, MOVE } from '../config/tuning';
-import { audio, audioInit, toggleMute } from '../audio/sfx';
+import { audioInit } from '../audio/sfx';
 import { cam } from '../camera/state';
 import { OP, S, SETTINGS, setPaused } from '../game/state';
 import { actDown, actUp } from '../game/interact';
@@ -12,9 +13,10 @@ import { inLaterChapter } from '../game/chapters';
 import { skipHold } from '../story/sequencer';
 import { D } from '../ui/dom';
 import { action, actionNow } from '../ui/hud';
-import { closeMenu, menuOpen, openMenu } from '../ui/menu';
+import { closeMenu, menuOpen, menuTab, openMenu } from '../ui/menu';
 import { rwSkipOK, showRotate } from '../ui/overlays';
 import { rwState } from '../ui/text';
+import { initVolume, renderVolume, switchSound, volumeKey } from '../ui/volume';
 import { IN, actHooks, joy, keys, touch } from './controls';
 
 /**
@@ -37,9 +39,8 @@ function actRelease(): void {
 
 const MOVE_KEYS = [' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 
-export function renderMute(): void {
-  D.mute.textContent = audio.muted ? '音 OFF' : '音 ON';
-}
+/** Draw the sound controls from the current state (main.ts and the pause menu call this). */
+export const renderMute = renderVolume;
 
 function showTouch(): void {
   touch.mode = true;
@@ -107,10 +108,7 @@ export function menuAllowed(): boolean {
 
 export function initInput(): void {
   const canvas = D.canvas;
-  D.mute.addEventListener('click', () => {
-    toggleMute();
-    renderMute();
-  });
+  initVolume();
   // the BOLT-7 status opens the pause menu (not during the opening: its taps open Bolt's eyes)
   const statusOpen = (e: Event): void => {
     if (S.phase === 'op' || !menuAllowed()) return;
@@ -129,12 +127,19 @@ export function initInput(): void {
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     noteInput();
+    // the sound button or slider, reached with Tab (Esc closes the menu wherever the focus is)
+    if (!(menuOpen() && k === 'escape') && volumeKey(e)) return;
+    // M: sound off / on, any time after the start
+    if (k === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey && S.phase !== 'cold') {
+      if (!e.repeat) switchSound();
+      return;
+    }
     if (menuOpen()) {
       if (k === 'escape' && !e.repeat) {
         e.preventDefault();
         closeMenu();
-      }
-      return; // the menu's own buttons take Enter / Space / Tab
+      } else if (k === 'tab') menuTab(e);
+      return; // the menu's own buttons take Enter / Space
     }
     if (k === 'escape' && !e.repeat && S.phase !== 'play' && menuAllowed()) {
       e.preventDefault();

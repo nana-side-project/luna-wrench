@@ -1,7 +1,9 @@
 // What Bolt can do where he stands: talk to Mira at the rocket, dig anywhere (holding E), install a part at the
 // rocket (holding E). Holds use real elapsed time so they last the same on slow devices.
 import { HOLD } from '../config/tuning';
-import { audioInit, noiseBurst, tone } from '../audio/sfx';
+import { cueMusic } from '../audio/music';
+import { audioInit, cue } from '../audio/sfx';
+import { note } from '../audio/synth';
 import { dust, emit } from '../fx/particles';
 import { addHole } from '../fx/ground-marks';
 import { heightAt } from '../world/terrain';
@@ -49,7 +51,7 @@ function talkMira(): void {
 function finishDig(): void {
   const PZ = curPuzzle(), P = curPart(), fx = Math.sin(B.face), fz = Math.cos(B.face), hx = B.pos.x + fx * 0.8, hz = B.pos.z + fz * 0.8, gy = heightAt(hx, hz);
   addHole(hx, hz);
-  noiseBurst(420, 0.12, 0.35);
+  cue('dug');
   for (let i = 0; i < 34; i++) {
     const a = Math.random() * 6.28, v = 0.5 + Math.random() * 1.6;
     emit(dust, hx, gy + 0.1, hz, Math.cos(a) * v, 0.9 + Math.random() * 2, Math.sin(a) * v, 1.8 + Math.random() * 1.4, 0.75, 0.72, 0.66);
@@ -64,24 +66,31 @@ function finishDig(): void {
     P.gl.material.opacity = 0.8;
     B.carryMesh = { m: P.m, gl: P.gl, t: 0, from: P.m.position.clone() };
     toast(`${P.name}を見つけた！　ロケットまで運ぼう`, 'good', 3200);
-    tone(660, 'triangle', 0.08, 0.25);
-    setTimeout(() => tone(880, 'triangle', 0.08, 0.35), 140);
+    cue('found', { at: 0.12 });
+    cueMusic('found');
     renderGoal();
     const [line, speed] = PZ.foundLine;
     setTimeout(() => void miraLine(line, speed), 300);
   } else if (d < P.near) {
     PZ.onDigNear?.();
     B.tilt = 0.8;
-    tone(520, 'sine', 0.03, 0.12);
+    cue('digNear', { at: 0.1 });
     toast('ここじゃない。でも、近い気がする', '', 2000);
     void miraLine('……チカイ……');
   } else {
     B.tilt = 0.9;
-    tone(260, 'triangle', 0.035, 0.14);
-    setTimeout(() => tone(200, 'triangle', 0.035, 0.16), 110);
+    cue('digNothing', { at: 0.1 });
     toast(NOTHING[G.farDigs % NOTHING.length], '', 1800);
     G.farDigs++;
     PZ.onDigFar?.(G.farDigs);
+  }
+}
+
+/** Two scoops in one hold, each with a wooden tick, the second higher: progress from u0 to u1 (0..1). */
+function digSound(u0: number, u1: number): void {
+  if (u0 === 0 || (u0 < 0.5 && u1 >= 0.5)) {
+    cue('scoop');
+    cue('digTick', { hz: note(u0 === 0 ? 'A4' : 'D5'), at: 0.06 });
   }
 }
 
@@ -93,9 +102,9 @@ export function updateInteract(dt: number): void {
   if (IN.eHeld && !G.holdKind && inter && inter.type !== 'talk' && S.phase === 'play' && (inter.type !== 'dig' || B.ground)) G.holdKind = inter.type;
   if (G.holdKind === 'install' && cam.fp) cam.fp = false;
   if (G.holdKind) {
+    const need = HOLD[G.holdKind], u0 = G.holdT / need;
     G.holdT += dt;
-    const need = HOLD[G.holdKind];
-    if (G.holdKind === 'dig' && Math.random() < dt * 14) tone(900 + Math.random() * 400, 'sine', 0.015, 0.04);
+    if (G.holdKind === 'dig') digSound(u0, G.holdT / need);
     if (G.holdT >= need) {
       const k = G.holdKind;
       G.holdKind = null;

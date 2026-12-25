@@ -9,6 +9,7 @@ import { heightAt, shadowAmt } from '../world/terrain';
 interface Particle {
   l: number; // life left (s)
   m: number; // full life
+  g: number; // the ground under it when last asked
 }
 export interface Pool {
   n: number;
@@ -31,7 +32,7 @@ function pool(n: number, make: (pos: THREE.BufferAttribute, vel: THREE.BufferAtt
   obj.frustumCulled = false;
   obj.visible = false;
   scene.add(obj);
-  return { n, pos, vel, col, attrs: [...attrs], obj, data: Array.from({ length: n }, () => ({ l: 0, m: 1 })), cur: 0, alive: 0 };
+  return { n, pos, vel, col, attrs: [...attrs], obj, data: Array.from({ length: n }, () => ({ l: 0, m: 1, g: 0 })), cur: 0, alive: 0 };
 }
 
 /* ---------- dust ---------- */
@@ -114,6 +115,7 @@ export function emit(pool: Pool, x: number, y: number, z: number, vx: number, vy
   const i = pool.cur, d = pool.data[i]!;
   pool.cur = (i + 1) % pool.n;
   d.l = d.m = life;
+  d.g = 1e9;
   pool.pos[i * 3] = x;
   pool.pos[i * 3 + 1] = y;
   pool.pos[i * 3 + 2] = z;
@@ -145,7 +147,8 @@ export function stepPool(pool: Pool, dt: number, lively: boolean): void {
     pos[k]! += vel[k]! * dt;
     pos[k + 1]! += vel[k + 1]! * dt;
     pos[k + 2]! += vel[k + 2]! * dt;
-    const gh = heightAt(pos[k]!, pos[k + 2]!) + 0.02;
+    if (pos[k + 1]! > d.g + 0.5) continue; // well above it: no need to ask again
+    const gh = (d.g = heightAt(pos[k]!, pos[k + 2]!)) + 0.02;
     if (pos[k + 1]! < gh) {
       pos[k + 1] = gh;
       vel[k + 1]! *= up;

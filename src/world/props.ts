@@ -8,13 +8,14 @@ import { PAINT } from '../config/tuning';
 import { addBroadNormals } from './broad';
 import { limitCasters } from './casters';
 import { tier } from '../render/quality';
-import { scene } from '../render/renderer';
+import { keyDir, scene } from '../render/renderer';
 import { shrinkTexture, shrinkTextures } from '../render/shrink';
 import { MOUND, RABBIT_BANKS, RABBIT_COLLIDERS, WALL_BANKS, WALL_COLLIDERS, bankAt, bankMatrix, type Bank } from './banks';
 import { clutter, seat } from './clutter';
 import { BASES, EP2, RABBIT, RIDGE_C, ROCKF, VIEW, WALL_C, addG, type GP } from './layout';
 import { heightAt, shadowAmt } from './terrain';
-import { beforeRender, groundAt, inView } from './terrain/mesh';
+import { beforeRender, groundAt, inView, plain } from './terrain/mesh';
+import { WALK_EDGE } from './terrain/mesh-clip';
 import { dusty, rockMaterial, soilMaterial } from './terrain/mesh-material';
 
 /** A round obstacle. With h, Bolt can jump over it once he is more than h above its ground. */
@@ -38,6 +39,8 @@ class RockSet {
   readonly mesh: THREE.InstancedMesh;
   private readonly rock: THREE.InstancedBufferAttribute;
   n = 0;
+  /** How many from the front cast; -1: all. */
+  cast = -1;
   constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, shadows: boolean) {
     const g = geo.clone();
     this.rock = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
@@ -49,14 +52,22 @@ class RockSet {
     this.mesh.castShadow = shadows;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+    let all = 0;
+    this.mesh.onBeforeShadow = () => {
+      all = this.mesh.count;
+      if (this.cast >= 0) this.mesh.count = this.cast;
+    };
+    this.mesh.onAfterShadow = () => (this.mesh.count = all);
     scene.add(this.mesh);
   }
-  /** Copy instance i of a store to the end of this set, f times its size. */
-  push(m: Float32Array, d: Float32Array, i: number, f = 1): void {
+  /** Copy instance i of a store to the end of this set, f times its size and `up` metres higher. */
+  push(m: Float32Array, d: Float32Array, i: number, f = 1, up = 0): void {
     if (this.n >= this.max) return;
     const a = this.mesh.instanceMatrix.array as Float32Array, b = this.rock.array as Float32Array, k = this.n++;
     for (let j = 0; j < 16; j++) a[k * 16 + j] = j < 12 ? m[i * 16 + j] * f : m[i * 16 + j];
+    a[k * 16 + 13] += up;
     for (let j = 0; j < 4; j++) b[k * 4 + j] = d[i * 4 + j];
+    b[k * 4] += up;
   }
   flush(): void {
     this.mesh.count = this.n;
@@ -77,6 +88,27 @@ function heap(b: Bank): void {
   heaps.x.push(b.x);
   heaps.z.push(b.z);
 }
+/**
+ * How far the ground as drawn at this moment lies above `own`, the height a thing at x, z was placed at. From some 40 m
+ * on the plain's cells are 2 m and more wide and cut off every crest: without this, stones there hang in the sky.
+ */
+function lift(x: number, z: number, own: number): number {
+  const f = plain!, r2 = x * x + z * z;
+  if ((x - f.fx) ** 2 + (z - f.fz) ** 2 < 64 || r2 > 140 * 140 || f.levelAt(x, z) < 0) return 0;
+  const d = f.surface(x, z) - own;
+  return r2 < WALK_EDGE * WALK_EDGE ? d : Math.min(0, d); // further out the rim may lie on top of the plain
+}
+/**
+ * Does the shadow of a stone of size s at x, z lie at its foot? The land casts none, so on a crater's rim a stone's shadow
+ * would skip the shaded slope below it and fall on the sunlit floor beyond, a dark smudge without a cause.
+ */
+function shadowHolds(x: number, z: number, s: number): boolean {
+  const flat = Math.hypot(keyDir.x, keyDir.z);
+  if (keyDir.y < 0.02 || flat < 0.1) return true;
+  const f = plain!, ux = -keyDir.x / flat, uz = -keyDir.z / flat, fall = keyDir.y / flat, top = f.surface(x, z) + s;
+  for (let d = 0.8; d < 14; d *= 1.5) if (f.levelAt(x + ux * d, z + uz * d) >= 0 && top - fall * d - f.surface(x + ux * d, z + uz * d) > s * 1.5 + 0.12) return false;
+  return true;
+}
 const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rockSrc, name).geometry;
 
 {
@@ -96,11 +128,12 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
     list.push({ x, z, s: 0.08 + Math.pow(rng(), 5) * 0.9 });
     n++;
   }
-  const placed = list.length, extra = clutter(list), SHAPES = 3, total = placed + extra.length, mats = new Float32Array(total * 16), data = new Float32Array(total * 4);
+  const placed = list.length, extra = clutter(list), SHAPES = 3, total = placed + extra.length, mats = new Float32Array(total * 16), data = new Float32Array(total * 4), own = new Float32Array(total);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V(1, 1, 1), ps = V(0, 0, 0);
   list.forEach((r, i) => {
     sc.set(r.s * (0.8 + rng() * 0.5), r.s * (0.6 + rng() * 0.4), r.s * (0.8 + rng() * 0.5));
     const lies = seat(groundAt, r.x, r.z), gy = lies ?? 0;
+    own[i] = groundAt(r.x, r.z);
     ps.set(r.x, gy - r.s * 0.22, r.z);
     e.set(rng() * 6, rng() * 6, rng() * 6);
     q.setFromEuler(e);
@@ -117,6 +150,7 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
     sc.set(r.s * (0.85 + h(0) * 0.35), r.s * (0.6 + h(1) * 0.3), r.s * (0.85 + h(2) * 0.35));
     e.set(h(3) * 0.9 - 0.45, h(4) * 6.3, h(5) * 0.9 - 0.45);
     m.compose(ps.set(r.x, gy + r.s * 0.12, r.z), q.setFromEuler(e), sc).toArray(mats, i * 16);
+    own[i] = gy;
     data.set([gy, r.s, 0.9 + 0.16 * h(6), shadowAmt(r.x, r.z)], i * 4);
     list.push(r);
   });
@@ -131,27 +165,48 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
   far.push(new RockSet(rockGeo('Rock_3'), rockMat, 260, true));
   quiet.push(new RockSet(rockGeo('Rock_3'), rockMat, 700, false));
 
-  // refilled when the camera has moved or turned a little; what is behind it stays only while it can cast a shadow into view
+  // whether each stone may cast (shadowHolds), asked once per direction of the key light
+  const castFor = new Int16Array(total), castOk = new Uint8Array(total), sunAt = V(0, 0, 0), aside = new Int32Array(90);
+  let sunNo = 0;
+  // refilled when the camera has moved or turned a little, or the light has; what is behind it stays only while it can cast a shadow into view
   let lx = 1e9, lz = 1e9, ldx = 0, ldz = 0;
   beforeRender((cam, fx, fz) => {
     const E = cam.matrixWorld.elements, dx = -E[8], dz = -E[10];
-    if ((E[12] - lx) ** 2 + (E[14] - lz) ** 2 < 1 && dx * ldx + dz * ldz > 0.995 * Math.sqrt((dx * dx + dz * dz) * (ldx * ldx + ldz * ldz))) return;
+    const sunMoved = sunAt.dot(keyDir) < 0.9993; // 2 degrees
+    if (!sunMoved && (E[12] - lx) ** 2 + (E[14] - lz) ** 2 < 1 && dx * ldx + dz * ldz > 0.995 * Math.sqrt((dx * dx + dz * dz) * (ldx * ldx + ldz * ldz))) return;
+    if (sunMoved) {
+      sunAt.copy(keyDir);
+      sunNo = (sunNo % 32000) + 1;
+    }
     lx = E[12];
     lz = E[14];
     ldx = dx;
     ldz = dz;
+    let still = 0;
     for (let i = 0; i < total; i++) {
       const { x, z, s } = list[i];
       if (!s) continue;
-      const own = i < placed, d2 = (x - lx) ** 2 + (z - lz) ** 2, reach = own ? 60 + s * 260 : 14 + s * 320 * tier.density;
+      const big = i < placed, d2 = (x - lx) ** 2 + (z - lz) ** 2, reach = big ? 60 + s * 260 : 14 + s * 320 * tier.density;
       if (d2 > reach * reach) continue;
       const f2 = (x - fx) ** 2 + (z - fz) ** 2, seen = inView(x, z, 3 + s);
-      const castIn = own ? s > 0.1 && f2 < 30 * 30 : s > 0.09 && f2 < 15 * 15 && (seen || f2 < 25);
+      let castIn = big ? s > 0.1 && f2 < 30 * 30 : s > 0.09 && f2 < 15 * 15 && (seen || f2 < 25);
       if (!castIn && !seen) continue;
-      const near = own ? 5 + s * 16 : s > 0.1 ? 1.5 + s * 8 : 0, k = i % SHAPES;
-      if (d2 < near * near) full[k].push(mats, data, i);
-      else (castIn ? far : quiet)[own || s > 0.13 ? k : SHAPES].push(mats, data, i);
+      const near = big ? 5 + s * 16 : s > 0.1 ? 1.5 + s * 8 : 0, k = i % SHAPES, up = lift(x, z, own[i]);
+      if (castIn) {
+        if (castFor[i] !== sunNo) {
+          castFor[i] = sunNo;
+          castOk[i] = shadowHolds(x, z, s) ? 1 : 0;
+        }
+        castIn = !!castOk[i];
+      }
+      if (d2 < near * near) {
+        if (castIn) full[k].push(mats, data, i, 1, up);
+        else if (still < aside.length) aside[still++] = i;
+      }
+      else (castIn ? far : quiet)[big || s > 0.13 ? k : SHAPES].push(mats, data, i, 1, up);
     }
+    for (const r of full) r.cast = r.n;
+    for (let j = 0; j < still; j++) full[aside[j] % SHAPES].push(mats, data, aside[j], 1, lift(list[aside[j]].x, list[aside[j]].z, own[aside[j]]));
     for (const r of full) r.flush();
     for (const r of far) r.flush();
     for (const r of quiet) r.flush();
@@ -376,6 +431,7 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
       const w = heaps.mats[i * 16] ** 2 + heaps.mats[i * 16 + 1] ** 2 + heaps.mats[i * 16 + 2] ** 2, reach = 40 + 30 * Math.sqrt(w);
       if ((heaps.x[i] - lx) ** 2 + (heaps.z[i] - lz) ** 2 > reach * reach || !inView(heaps.x[i], heaps.z[i], 4)) continue;
       for (let j = 0; j < 16; j++) out[k * 16 + j] = heaps.mats[i * 16 + j];
+      out[k * 16 + 13] += lift(heaps.x[i], heaps.z[i], heaps.mats[i * 16 + 13] + 0.02);
       k++;
     }
     mounds.count = k;

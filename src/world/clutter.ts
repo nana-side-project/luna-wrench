@@ -4,6 +4,7 @@
 import { mulberry32, rad } from '../core/math';
 import { RABBIT_COLLIDERS, WALL_COLLIDERS } from './banks';
 import type { HeightFn } from '../game/los';
+import { heightAt } from './terrain';
 import { WALK_EDGE } from './terrain/mesh-clip';
 import { BASES, CRATERS, EP2, OPENING_START, P4, RABBIT, RIDGE_C, RILLES, SKIP_START, T2, VIEW, W, WALL_C, addG, type GP } from './layout';
 
@@ -118,6 +119,12 @@ export function clutter(rocks: readonly Stone[]): Stone[] {
   for (let i = 0; i < 44; i++) {
     const g = addG(RIDGE_C, EP2, (rng() * 2 - 1) * 5.9), v = (rng() < 0.5 ? -1 : 1) * (0.95 + 1.0 * rng() ** 1.6);
     out.push({ x: g.x - EP2.z * v, z: g.z + EP2.x * v, s: 0.05 + 0.13 * rng() ** 1.6 });
+  }
+  // debris at the foot of the long bank south of the ruins, most of it round the west end, which stood there like a cut board
+  for (let i = 0; i < 90; i++) {
+    const a = rng() * TAU, d = 1.6 + 3 * rng() ** 1.4, end = i % 3 > 0;
+    const x = end ? -31.8 + Math.cos(a) * d : -31 + 34 * rng() ** 1.4, z = end ? 118.3 + Math.sin(a) * d * 0.9 : 115.9 - 1.3 * rng() ** 2;
+    if (Math.hypot(heightAt(x + 0.3, z) - heightAt(x - 0.3, z), heightAt(x, z + 0.3) - heightAt(x, z - 0.3)) < 0.2) out.push({ x, z, s: 0.08 + 0.22 * rng() ** 1.6 }); // not on the face itself
   }
   return out;
 }

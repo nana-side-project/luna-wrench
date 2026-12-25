@@ -172,6 +172,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #gl.dip{opacity:0}
 .flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 56%,rgba(255,150,70,.55),rgba(110,36,8,.22) 42%,rgba(0,0,0,0) 72%);opacity:0;pointer-events:none;z-index:16}
 .sub{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:17;width:max-content;max-width:calc(100vw - 32px);text-align:center;font-family:var(--f-voice);color:var(--mira);font-size:clamp(18px,3vw,26px);line-height:1.5;text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95),0 0 9px rgba(8,10,18,.8),0 0 16px rgba(255,179,92,.4);pointer-events:none}
+/* touch: only the free space between the joystick and the buttons */
+#stage.touchui .sub{left:calc(max(20px,env(safe-area-inset-left,0px)) + 128px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);width:auto;max-width:none;transform:none;text-wrap:balance;word-break:auto-phrase}
+#stage.touchui .sub:not(:empty)::after{content:attr(data-rest);visibility:hidden}
 .cue{position:absolute;left:50%;top:56%;transform:translateX(-50%);z-index:17;font-size:15px;letter-spacing:.08em;color:var(--ink);pointer-events:none;animation:breathe 2.2s ease-in-out infinite;white-space:nowrap}
 .cue kbd,.hint kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;margin-right:4px;background:rgba(0,0,0,.35)}
 @keyframes breathe{50%{opacity:.35}}
@@ -239,7 +242,34 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .photo:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #ghost{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .45s ease;mix-blend-mode:screen}
 
-#mute{position:absolute;right:10px;top:8px;pointer-events:auto;background:transparent;border:1px solid var(--line-2);color:var(--muted);font-size:11px;padding:1px 8px;cursor:pointer}
+/* the sound controls: a speaker button and the slider for the whole volume, on the goal panel's first line. They are
+   not inside the HUD, so they also show in the opening and over the reward screen (not on the black start screen) */
+.lw-vol{position:absolute;z-index:21;right:calc(max(16px,env(safe-area-inset-right,0px)) + 12px);top:calc(max(12px,env(safe-area-inset-top,0px)) + 7px);display:flex;align-items:center;gap:4px;transition:opacity .6s ease}
+#cold:not([hidden]) ~ .lw-vol{display:none}
+#stage.op .lw-vol{opacity:.5}
+#stage.op .lw-vol:is(:hover,:focus-within){opacity:1}
+#mute{display:grid;place-items:center;width:26px;height:26px;padding:0;background:transparent;border:0;color:#b9bdc9;cursor:pointer}
+#mute svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#mute .sp{fill:currentColor}
+#mute:hover{color:var(--bolt)}
+#mute .wx,#mute[data-level="x"] :is(.w1,.w2){display:none}
+#mute[data-level="x"]{color:var(--mira)}
+#mute[data-level="x"] .wx{display:inline}
+#mute[data-level="1"] .w2{opacity:.25}
+/* a slider: a native range (keys, screen readers) under a drawn track; the pointer is handled in ui/volume.ts */
+.lw-slider{position:relative;width:84px;height:26px;padding:0 6px;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+.lw-slider input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.lw-track{position:absolute;left:6px;right:6px;top:50%;height:3px;margin-top:-1.5px;pointer-events:none;background:linear-gradient(90deg,var(--bolt) calc(var(--v,.8)*100%),rgba(236,232,223,.2) 0)}
+.lw-track i{position:absolute;left:calc(var(--v,.8)*100%);top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--ink)}
+.lw-slider.off .lw-track{opacity:.4}
+.lw-slider input:focus-visible ~ .lw-track{outline:2px solid var(--lamp);outline-offset:6px}
+@media (max-width:560px){#vol .lw-slider{display:none}}
+/* touch screens: only the button, 44 px; the sliders are in the pause menu */
+#stage.touchui #vol .lw-slider{display:none}
+#stage.touchui .lw-vol{right:max(16px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px))}
+#stage.touchui #end:not([hidden]) ~ .lw-vol{display:none}
+#stage.touchui #mute{width:44px;height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stage.touchui #mute svg{width:22px;height:22px}
 .goal h3{padding-right:56px}
 .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 120px)}
 @media (max-width:640px){
@@ -269,6 +299,8 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .tbtns{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px)}
   .sub{bottom:30%}
+  /* between the memory card (wider than the stick) and the buttons, above the prompt, in at most two rows */
+  #stage.touchui .sub{left:calc(max(16px,env(safe-area-inset-left,0px)) + min(176px,24vw) + 8px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);bottom:max(30%,calc(max(12px,env(safe-area-inset-bottom,0px)) + 110px));font-size:clamp(16px,calc(3.4vw - 6.7px),23px)}
   #end .card{padding:14px 20px;max-height:calc(100vh - 24px);overflow-y:auto}
   #end .earthball{display:none}
   #end h2{font-size:22px!important;margin-top:0}
@@ -327,6 +359,12 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .ch2-menu-tag{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;color:var(--bolt)}
 .ch2-menu-rows{display:grid;gap:6px}
 .ch2-mrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;font-size:13px}
+/* the volume rows: the finger may still scroll the panel up and down from a slider */
+.lw-vrow{display:grid;grid-template-columns:68px minmax(0,1fr) 24px;align-items:center;gap:8px;font-size:13px}
+.lw-vrow .lw-slider{width:auto;height:40px;touch-action:pan-y}
+.lw-vrow .lw-track{left:10px;right:10px;height:4px;margin-top:-2px}
+.lw-vrow .lw-track i{width:18px;height:18px;margin:-9px 0 0 -9px}
+.lw-vrow .num{text-align:right;color:var(--muted)}
 .ch2-seg{display:inline-flex;border:1px solid var(--line-2)}
 .ch2-seg button,.ch2-mbtn{min-height:36px;padding:0 10px;background:transparent;border:0;color:var(--muted);font-size:12.5px;cursor:pointer}
 .ch2-seg button+button{border-left:1px solid var(--line-2)}
@@ -337,6 +375,24 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .ch2-menu-rec .stats dd{font-size:14px}
 .ch2-nosave{margin:0;font-size:11.5px;color:var(--muted)}
 .ch2-menu-close{justify-self:center;min-height:44px}
+/* short screens: 「つづける」 sits beside the title and stays there if the rows have to scroll */
+@media (max-height:500px){
+  .ch2-menu{padding-block:max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-bottom,0px))}
+  .ch2-menu-panel,#stage.touchui .ch2-menu-panel{grid-template-columns:minmax(0,1fr) auto;max-height:100%;padding-block:0 8px;gap:4px 10px}
+  .ch2-menu-panel>*{grid-column:1/-1}
+  .ch2-menu-head,.ch2-menu-close{position:sticky;top:0;z-index:1;grid-row:1;background:var(--solid)}
+  .ch2-menu-head{grid-column:1;align-items:center;align-self:stretch}
+  .ch2-menu-close{grid-column:2;margin-block:6px 2px;padding-block:0;background:var(--mira)}
+  .ch2-menu-rows{gap:3px 22px;grid-template-columns:minmax(0,1fr) auto}
+  .ch2-menu-rows>*{grid-column:1/-1}
+  .ch2-menu-rows>:nth-last-child(2){grid-column:1}
+  .ch2-menu-rows>:last-child{grid-column:2}
+}
+@media (max-height:500px) and (max-width:760px){
+  .ch2-menu-rows{column-gap:12px}
+  .ch2-menu .ch2-mrow{column-gap:6px}
+  .ch2-menu :is(.ch2-seg button,.ch2-mbtn){padding-inline:7px}
+}
 /* hold 1 s to skip a cinematic (top right, under the goal panel) */
 .ch2-skip{position:absolute;z-index:18;right:max(16px,env(safe-area-inset-right,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 132px);display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;
   background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);color:var(--ink);font-size:12px;cursor:pointer;touch-action:none}

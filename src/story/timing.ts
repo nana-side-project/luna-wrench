@@ -35,6 +35,35 @@ export async function step(p: Promise<unknown>): Promise<void> {
   if (opCtl.skip) throw OPSKIP;
 }
 
+/** Wait ms (at most 60 with reduced motion) of time in which the page is seen: a scene stands still behind another app or a call. */
+export function seenDelay(ms: number): Promise<void> {
+  let left = reduced() ? Math.min(ms, 60) : ms;
+  return new Promise((res) => {
+    const run = (): void => {
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', run, { once: true });
+        return;
+      }
+      const t0 = performance.now();
+      const stop = (): void => {
+        document.removeEventListener('visibilitychange', onHide);
+        clearTimeout(timer);
+      };
+      const onHide = (): void => {
+        left = Math.max(0, left - (performance.now() - t0));
+        stop();
+        run();
+      };
+      const timer = setTimeout(() => {
+        stop();
+        res();
+      }, left);
+      document.addEventListener('visibilitychange', onHide);
+    };
+    run();
+  });
+}
+
 /**
  * Wait ms of play time (timer-based, so it also runs in a background tab like core/env's delay): it holds while the
  * game is paused, and with reduced motion it lasts at most 60 ms (the same rule as delay()).

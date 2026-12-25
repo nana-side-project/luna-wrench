@@ -15,6 +15,7 @@ export const D = {
   compass: $('#compass'),
   goalT: $('#goalT'),
   goalP: $('#goalP'),
+  vol: $('#vol'),
   mute: $<HTMLButtonElement>('#mute'),
   photo: $('#photo'),
   photoC: $<HTMLCanvasElement>('#photoC'),

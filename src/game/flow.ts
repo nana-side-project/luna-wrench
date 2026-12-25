@@ -21,7 +21,8 @@ import { fadeFromDark } from '../ui/ability';
 import { resetChecklist, setChecklist, type ChecklistRow } from '../ui/checklist';
 import { resetVoice, sayStory } from '../ui/mira-voice';
 import { resetWidget, widgetOwner } from '../ui/widget';
-import { audio } from '../audio/sfx';
+import { cueMusic, hushMusic } from '../audio/music';
+import { audio, hush } from '../audio/sfx';
 import { touch } from '../input/controls';
 import { opCtl, pdelay } from '../story/timing';
 import { primeOpening } from '../story/opening';
@@ -272,14 +273,23 @@ export function finishInstall(): void {
   }
   setRepaired(S.p); // the part now shows on the ship (the test fire needs the igniter in place)
   autosave();
+  cueMusic('installed', S.p);
   const P = curPuzzle();
   if (P.install) void P.install().then(() => reward());
   else void reward();
 }
 
-export function reward(): Promise<void> {
+/** Mira's lines first; when she has said them and what came back stands there, the piano takes over. */
+export async function reward(): Promise<void> {
   S.phase = 'reward';
-  return showReward(curPuzzle().reward);
+  await showReward(curPuzzle().reward);
+  if (S.phase === 'reward') cueMusic('reward', S.p); // Mira's motif, one note longer with every part
+}
+
+/** The chapter's end card, with her lullaby. */
+function endCard(): void {
+  showEnd(S);
+  cueMusic('end');
 }
 
 /** "続ける" on the reward screen: the next puzzle, then chapter 2 if one is registered, else the end card. */
@@ -302,7 +312,7 @@ function onContinue(): void {
   D.sig.hidden = true;
   D.clock.hidden = true;
   D.words.hidden = true;
-  showEnd(S);
+  endCard();
   autosave();
 }
 
@@ -373,6 +383,8 @@ function resetLater(): void {
 /** Start the chapter again, from the opening or straight from puzzle 1. */
 export function resetGame(withOpening: boolean): void {
   D.end.hidden = true;
+  hush();
+  hushMusic();
   clearSave();
   resetLater();
   resetState();
@@ -471,7 +483,7 @@ export function restoreGame(data: SaveData): void {
     P.gl.material.opacity = 0.35;
     B.carryMesh = { m: P.m, gl: P.gl, t: 9, from: V(0, 0, 0) };
   }
-  if (S.done) showEnd(S);
+  if (S.done) endCard();
   renderGoal();
   B.pos.y = heightAt(B.pos.x, B.pos.z);
   camera.position.set(B.pos.x - 2, B.pos.y + 3, B.pos.z + 8);

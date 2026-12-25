@@ -3,9 +3,11 @@
 // Chapter 2's framework is wired here too: save v2, the pause menu, the hint director, Mira's voice queue, the
 // widget slot, the checklist and the cinematic sequencer (each runs only where it applies; chapter 1 is unchanged).
 import { ASK_NEAR_ROCKET, RENDER } from './config/tuning';
-import { audioInit } from './audio/sfx';
-import { setAmbiencePaused } from './audio/ambience';
-import { followBolt } from './audio/follow';
+import { audioInit, cue, onAudioStart } from './audio/sfx';
+import { setMixerPaused } from './audio/mixer';
+import { followBolt, stepSound } from './audio/follow';
+import { sampleMusic, startMusic } from './audio/music';
+import { followScene } from './audio/scene';
 import { governFrame, renderFrame, warmUp } from './render/post';
 import { camera, fadeFlash, initRenderer, resize, scene } from './render/renderer';
 import { RABBIT, RIDGE_C, SHADOWZ, T2, VIEW, WALL_C, Z4, P4 } from './world/layout';
@@ -38,6 +40,7 @@ import { mline, speakLine } from './ui/text';
 import { sayLine, tickVoice, voice, voiceOut } from './ui/mira-voice';
 import { initWidget, layoutWidget, tapOwner, updateWidget, widgetHooks } from './ui/widget';
 import { checklistHooks, initChecklist, setLeftOwner } from './ui/checklist';
+import { volumeHooks } from './ui/volume';
 import { initMenu, menuHooks, type RecordRow } from './ui/menu';
 import { seqState, skipLayoutDirty, tickSequencer } from './story/sequencer';
 import { registerCommonLines } from './chapters/common/lines';
@@ -101,6 +104,8 @@ function initFramework(): void {
   menuHooks.onOpen = releaseHeld;
   menuHooks.onClose = () => D.canvas.focus();
   menuHooks.renderMute = renderMute;
+  // letting go of a volume slider answers with a small sound of that channel
+  volumeHooks.sample = (ch) => (ch === 'music' ? sampleMusic() : cue('tick'));
 }
 
 /** きろく: chapter 1's puzzles reached so far (times of the solved ones), then later chapters'. */
@@ -125,7 +130,11 @@ if (!renderer) {
   initCards();
   initOverlays();
   initFlow();
-  boltHooks.onStep = addPrint;
+  boltHooks.onStep = (x, z, yaw, side) => {
+    addPrint(x, z, yaw);
+    stepSound(x, z, side);
+  };
+  onAudioStart(startMusic);
   initInput();
   initFramework();
   new ResizeObserver(() => resize(D.stage)).observe(D.stage);
@@ -135,7 +144,7 @@ if (!renderer) {
   let last = performance.now(), cardT = 0, pausedT = 0, ch2On = false;
   const live: SaveLive = { playing: false, grounded: true, x: 0, z: 0, face: 0 };
   const frame = (now: number): void => {
-    setAmbiencePaused(!!IN.rotPaused || isPaused());
+    setMixerPaused(!!IN.rotPaused || isPaused());
     if (IN.rotPaused) {
       last = now;
       requestAnimationFrame(frame);
@@ -144,7 +153,8 @@ if (!renderer) {
     const ms = now - last, rdt = Math.min(lw.maxStep, ms / 1000), dt = Math.min(0.05, rdt);
     last = now;
     if (isPaused()) {
-      // the pause menu: no game logic; the picture is redrawn now and then (a resize clears the canvas)
+      // the pause menu: no game logic, but the piano plays on; the picture is redrawn now and then (a resize clears the canvas)
+      followScene(ms / 1000);
       pausedT += rdt;
       if (pausedT >= 0.5) {
         pausedT = 0;
@@ -203,7 +213,8 @@ if (!renderer) {
     updateFire(rdt);
     stepPool(dust, dt, false);
     stepPool(sparks, dt, true);
-    followBolt(dt);
+    followBolt(dt, rdt);
+    followScene(ms / 1000);
     fadeFlash(dt);
     updateFrost(T);
     updateGlow(T);
