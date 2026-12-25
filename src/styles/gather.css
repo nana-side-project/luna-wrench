@@ -7,4 +7,7 @@
 @media (max-height:500px) and (min-width:641px){
   .iron-line{top:calc(max(12px,env(safe-area-inset-top,0px)) + 46px)}
   #stage.iron-on .photo{margin-top:22px}
+  /* as much smaller as it hangs lower: it must not reach the stick */
+  #stage.iron-on .photo:not(.big){width:min(148px,calc(24vw - 28px))}
+  #stage.iron-on .photo.big{width:min(calc((100vh - 132px)*4/3),calc(100vw - 32px))}
 }

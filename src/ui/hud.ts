@@ -219,7 +219,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
     return;
   }
-  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && iron.scoops < IRON.teach))) {
+  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && S.gather && iron.scoops < IRON.teach))) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;

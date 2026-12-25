@@ -188,7 +188,7 @@ export const IRON = {
   pourSecs: 1, // s for a hand-in, whatever the amount, ...
   pourLead: 0.15, // ... of which he tips it for so long before the first grain runs, ...
   pourRush: 2, // ... then faster and faster (0: evenly)
-  teach: 3, // the first scoops say 「掘る」 over his head
+  teach: 3, // the first scoops say 「掘る」 over his head (between puzzles only: in a puzzle it would look like a clue)
   saveEvery: 10, // s between two writes while he digs
 } as const;
 /** The time between two puzzles (game/gather.ts). */
