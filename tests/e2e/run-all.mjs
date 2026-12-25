@@ -47,9 +47,31 @@ async function step(name, fn) {
   log('  ok', name);
 }
 
-/** With reduced motion a subtitle shows for only ~60 ms, so keep a log of every line Mira says. */
+/**
+ * With reduced motion and fastText (players get time to read; the tests do not need it) a subtitle shows for only
+ * ~60 ms, so keep a log of every line Mira says. Also every sight of her name while she has not said it herself: any
+ * visible text or name tag with ミラ or MIRA in puzzle 1, until the reward's second line.
+ */
 const watchSubs = () =>
   page.evaluate(() => {
+    window.__lw.fastText(true);
+    window.__named = [];
+    window.__tags = [];
+    const look = () => {
+      requestAnimationFrame(look);
+      const S = window.__lw.S(), tag = document.querySelector('#rwTag').textContent, lines = [...document.querySelectorAll('#rwLines p')].map((p) => p.textContent);
+      if (S.phase === 'reward') {
+        const t = tag + '|' + lines.join('/');
+        if (window.__tags.at(-1) !== t) window.__tags.push(t);
+      }
+      if (S.p !== 1 || S.phase === 'cold' || lines[1]) return;
+      const walk = document.createTreeWalker(document.querySelector('#stage') || document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = walk.nextNode()); )
+        if (/ミラ|MIRA/.test(n.data) && !/STYLE|SCRIPT/.test(n.parentElement.tagName) && n.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) window.__named.push(n.data.trim());
+      const d = document.querySelector('#sub').dataset.tag;
+      if (d && /ミラ|MIRA/.test(d)) window.__named.push('tag ' + d);
+    };
+    look();
     window.__subLog = [];
     new MutationObserver(() => {
       const t = document.querySelector('#sub').textContent;
@@ -102,12 +124,21 @@ async function install() {
 }
 
 /** Wait for the reward's continue button, check the reward text, and press it. */
-async function rewardContinue(expectTitle) {
+async function rewardContinue(expectTitle, during) {
+  if (during) await during();
   await until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, null, 'reward continue button', SLOW);
   const title = await page.textContent('#rwTitle');
   if (!title.includes(expectTitle)) throw new Error(`reward title "${title}" lacks "${expectTitle}"`);
   log('  reward:', title);
   await page.click('#rwNext');
+  await skipMovie();
+}
+/** A short movie may follow the reward (tests/e2e/movies.mjs plays them): hold it away. */
+async function skipMovie() {
+  if (!(await page.evaluate(() => window.__lw.movie().id))) return;
+  await page.keyboard.down('Enter');
+  await until(() => !window.__lw.movie().id, null, 'the movie skipped', SLOW);
+  await page.keyboard.up('Enter');
 }
 
 try {
@@ -130,6 +161,54 @@ try {
     if (await page.isHidden('#photo')) throw new Error('memory photo card not shown');
   });
 
+  const noName = async () => {
+    const seen = await page.evaluate(() => [...new Set(window.__named)]);
+    if (seen.length) throw new Error('her name is seen before she says it: ' + JSON.stringify(seen));
+  };
+  await step('puzzle 1: the first talk shows the rocket, once', async () => {
+    if (!(await page.textContent('#goalT')).includes('ロケットの記憶の場所へ')) throw new Error('goal: ' + (await page.textContent('#goalT')));
+    if ((await page.textContent('#pTitle')) !== 'ロケットの記憶 #1') throw new Error('photo title: ' + (await page.textContent('#pTitle')));
+    const talk = async () => {
+      await teleport(1.6, -6.2);
+      await until(() => !document.querySelector('#prompt').hidden && document.querySelector('#promptT').textContent.includes('ロケットの声を聞く'), null, 'talk prompt');
+      await page.keyboard.press('e');
+    };
+    await talk();
+    await until(() => !!window.__lw.op().cineCam, null, 'the shot of the rocket');
+    if ((await S()).phase !== 'play') throw new Error('the shot must not leave the play phase');
+    await until(() => window.__subLog.some((t) => t.includes('ポンプ')), null, 'her line in the shot');
+    // the page is closed in the middle of it
+    await reloadAndContinue();
+    const s = await S();
+    if (s.p !== 1 || !(await page.isHidden('#reward'))) throw new Error('puzzle 1 does not simply go on after closing the page in the shot');
+    await talk();
+    await until(() => window.__subLog.length > 0, null, 'a second talk');
+    if (await page.evaluate(() => !!window.__lw.op().cineCam)) throw new Error('the shot came twice');
+    await noName();
+  });
+  await step('the compass shows the rocket at its edge while it speaks behind the camera', async () => {
+    await teleport(20, -60);
+    await page.evaluate(() => {
+      window.__lw.fastText(false);
+      window.__lw.cam({ yaw: -(Math.atan2(-20, 60) + 2.4), fp: false });
+    });
+    const mark = () =>
+      page.evaluate(() => {
+        const e = document.querySelector('#compass .rk'), r = e.getBoundingClientRect(), c = document.querySelector('#compass').getBoundingClientRect(), g = document.querySelector('#goal').getBoundingClientRect(), b = document.querySelector('#status').getBoundingClientRect();
+        return { shown: r.width > 0, text: e.textContent, inside: r.left >= Math.max(c.left, b.right) && r.right <= Math.min(c.right, g.left), op: Number(getComputedStyle(e.parentElement).opacity) };
+      });
+    await until(() => !document.querySelector('#sub').dataset.who, null, 'quiet');
+    await until(() => document.querySelector('#compass .rk').getBoundingClientRect().width === 0, null, 'the mark out of view while she is quiet');
+    await page.evaluate(() => window.__lw.sayNow('……ウサギ……ミミ……'));
+    await until(() => document.querySelector('#sub').dataset.range === 'far', null, 'a line over the radio');
+    await until(() => Number(getComputedStyle(document.querySelector('#compass .rk').parentElement).opacity) > 0.9 && document.querySelector('#compass .rk').getBoundingClientRect().width > 0, null, 'the mark at the edge');
+    const m = await mark();
+    log('  ', JSON.stringify(m));
+    if (!m.shown || !m.inside || !/[◀▶]/.test(m.text)) throw new Error('the mark: ' + JSON.stringify(m));
+    await page.evaluate(() => window.__lw.fastText(true));
+    await until(() => !document.querySelector('#sub').dataset.who, null, 'the line has gone');
+  });
+
   await step('puzzle 1: stand where the photo was taken', async () => {
     const v = await page.evaluate(() => window.__lw.view());
     await teleport(v.x, v.z);
@@ -143,6 +222,10 @@ try {
     await digUp();
     await install();
     await rewardContinue('ミラが自分の名前を思い出した');
+    await noName();
+    const tags = await page.evaluate(() => window.__tags);
+    log('  name tag and lines:', JSON.stringify(tags));
+    if (!tags[0].startsWith('ROCKET|') || !tags.at(-1).startsWith('MIRA|') || tags.some((t) => t.startsWith('MIRA|') && !t.includes('ワタシ……ミラ。'))) throw new Error('the reward tag goes ROCKET -> MIRA with her name');
     await until(() => window.__lw.S().p === 2 && window.__lw.S().phase === 'play', null, 'puzzle 2 started');
     if (await page.isHidden('#sig')) throw new Error('signal arc not shown in puzzle 2');
   });
@@ -265,7 +348,31 @@ try {
     if (!(await page.isHidden('#end'))) throw new Error('end card still visible');
     if (await page.isHidden('#photo')) throw new Error('photo card not shown after restart');
     const goal = await page.textContent('#goalT');
-    if (!goal.includes('ミラの記憶の場所へ')) throw new Error('goal after restart: ' + goal);
+    if (!goal.includes('ロケットの記憶の場所へ')) throw new Error('goal after restart: ' + goal);
+  });
+
+  await step('the reward of puzzle 1 tapped through (no reduced motion)', async () => {
+    // reload without the system's setting: the lines are typed
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await reloadAndContinue();
+    const v = await page.evaluate(() => window.__lw.view());
+    await teleport(v.x, v.z);
+    await until(() => window.__lw.S().matched, null, 'photo matched');
+    const p = await page.evaluate(() => window.__lw.pumpAt());
+    await teleport(p.x, p.z);
+    await digUp();
+    await install();
+    await rewardContinue('ミラが自分の名前を思い出した', async () => {
+      await until(() => document.querySelector('#rwLines').textContent.length > 1, null, 'the first line types');
+      if ((await page.textContent('#rwTag')) !== 'ROCKET') throw new Error('tag while the first line types');
+      const at = Date.now();
+      while (!(await page.isVisible('#rwNext')) && Date.now() - at < 60000) {
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(150);
+      }
+      if ((await page.textContent('#rwTag')) !== 'MIRA') throw new Error('tag after a tap');
+    });
+    await noName();
   });
 
   checkErrors();

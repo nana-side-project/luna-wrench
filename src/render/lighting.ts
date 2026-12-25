@@ -14,6 +14,8 @@ export const light = {
   warm: 1, // 1 gold, low sun .. 0 white, high sun
   high: 0, // 0 low sun or night .. 1 the sun at its highest
   exposure: RENDER.exposure as number,
+  /** A scene holds the whole picture back (1 = not at all), so that one light in it is seen: world/mira-lights.ts dimWorld() */
+  hold: 1,
   /** What unlit effects (dust) are lit by, linear. */
   dust: new THREE.Color(),
 };

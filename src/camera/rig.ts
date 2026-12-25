@@ -1,6 +1,7 @@
 // The camera: third person (default), first person (F / 視点), the opening's pull-out from Bolt's eyes,
 // scripted cutscene shots, tweens of the camera state, the test-fire shake and the speed FOV kick.
 import { CAMERA } from '../config/tuning';
+import type * as THREE from 'three';
 import { RM } from '../core/env';
 import { angLerp, lerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
@@ -12,7 +13,7 @@ import { sky } from '../world/sky';
 import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
 import { ghost } from '../ui/cards';
-import { G, OP, SETTINGS } from '../game/state';
+import { G, OP, SETTINGS, reduced } from '../game/state';
 import { cam } from './state';
 
 export { cam };
@@ -53,6 +54,79 @@ export function tweenCam(to: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch'
   OP.tween = { from: f, to: to as Record<string, number>, t0: performance.now(), dur };
 }
 
+/**
+ * A scripted shot reached in a true ease of `dur` ms (0 = a cut; reduced motion always cuts), round the rocket and not
+ * through it: angle, distance and height each go their own way. Ends when OP.cineCam is cleared.
+ */
+export function cineShot(pos: THREE.Vector3, look: THREE.Vector3, dur: number): NonNullable<typeof OP.cineCam> {
+  if (reduced()) dur = 0;
+  const from = camera.position.clone(), d = camera.getWorldDirection(V(0, 0, 0)).multiplyScalar(from.distanceTo(look));
+  OP.cineCam = { pos, look, move: { t0: performance.now(), dur, from, fromLook: from.clone().add(d) } };
+  return OP.cineCam;
+}
+
+/**
+ * Leave a scripted shot for the camera behind Bolt in a true ease of `dur` ms, round him and never through him (0, or
+ * reduced motion: a cut). Turn `cam` to where it shall look first.
+ */
+export function releaseCine(dur: number): void {
+  OP.cineCam = null;
+  if (reduced() || dur <= 0 || cam.fp) {
+    OP.snap = true;
+    return;
+  }
+  const d = camera.getWorldDirection(V(0, 0, 0));
+  OP.release = { t0: performance.now(), dur, from: camera.position.clone(), yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y) };
+}
+const turn = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+/** The way back of releaseCine(): from where the shot stood to `want`, looking from there more and more at `at`. */
+function stepRelease(w: NonNullable<typeof OP.release>, want: THREE.Vector3, at: THREE.Vector3): void {
+  const u = Math.min(1, (performance.now() - w.t0) / w.dur), k = u * u * (3 - 2 * u);
+  if (u >= 1) OP.release = null;
+  const ax = w.from.x - at.x, az = w.from.z - at.z, bx = want.x - at.x, bz = want.z - at.z;
+  const a = turn(Math.atan2(ax, az), Math.atan2(bx, bz), k), r = lerp(Math.hypot(ax, az), Math.hypot(bx, bz), k), p = camera.position;
+  p.set(at.x + Math.sin(a) * r, lerp(w.from.y, want.y, k), at.z + Math.cos(a) * r);
+  clear(p);
+  tmpV.copy(at).sub(p).normalize();
+  const yaw = turn(w.yaw, Math.atan2(tmpV.x, tmpV.z), k), pitch = lerp(w.pitch, Math.asin(tmpV.y), k);
+  camera.lookAt(p.x + Math.sin(yaw) * Math.cos(pitch), p.y + Math.sin(pitch), p.z + Math.cos(yaw) * Math.cos(pitch));
+}
+/** Out of the big things that stand about, and off the ground. */
+function clear(p: THREE.Vector3): void {
+  for (const c of COLLIDERS) {
+    if (c.r < 1.5) continue;
+    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 1e-3, m = clearOf(c, dx, dz, d);
+    if (d < m) {
+      p.x = c.x + (dx / d) * m;
+      p.z = c.z + (dz / d) * m;
+    }
+  }
+  p.y = Math.max(p.y, heightAt(p.x, p.z) + CAMERA.groundClear);
+}
+
+/** The shorter way round the rocket from one point to another (radians). */
+export const roundRocket = (a: THREE.Vector3, b: THREE.Vector3): number => {
+  const d = Math.atan2(b.x, b.z) - Math.atan2(a.x, a.z);
+  return Math.atan2(Math.sin(d), Math.cos(d));
+};
+
+function stepCine(c: NonNullable<typeof OP.cineCam>, dt: number): void {
+  const m = c.move;
+  if (!m) {
+    camera.position.lerp(c.pos, Math.min(1, CAMERA.cineLerp * dt));
+    camera.lookAt(c.look);
+    return;
+  }
+  const u = m.dur > 0 ? Math.min(1, (performance.now() - m.t0) / m.dur) : 1, k = u * u * (3 - 2 * u);
+  if (k >= 1) camera.position.copy(c.pos);
+  else {
+    const a = Math.atan2(m.from.x, m.from.z) + roundRocket(m.from, c.pos) * k, r = lerp(Math.hypot(m.from.x, m.from.z), Math.hypot(c.pos.x, c.pos.z), k);
+    camera.position.set(Math.sin(a) * r, lerp(m.from.y, c.pos.y, k), Math.cos(a) * r);
+    camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + CAMERA.groundClear);
+  }
+  camera.lookAt(tmpV.copy(m.fromLook).lerp(c.look, k));
+}
+
 export function updateCamera(dt: number): void {
   const target = tmpV2.set(B.pos.x, B.pos.y + CAMERA.targetHeight, B.pos.z);
   if (OP.tween) {
@@ -67,9 +141,9 @@ export function updateCamera(dt: number): void {
     camera.fov += (fovW - camera.fov) * Math.min(1, CAMERA.fovLerp * dt);
     camera.updateProjectionMatrix();
   }
+  if (OP.cineCam || cam.fp) OP.release = null;
   if (OP.cineCam) {
-    camera.position.lerp(OP.cineCam.pos, Math.min(1, CAMERA.cineLerp * dt));
-    camera.lookAt(OP.cineCam.look);
+    stepCine(OP.cineCam, dt);
   } else if (OP.pull) {
     // a curve from Bolt's eye, up over his head (so he is out of frame when he appears), back to the third-person spot
     const w = OP.pull, k = Math.min(1, (performance.now() - w.t0) / w.dur), u = k * k * k * (k * (k * 6 - 15) + 10);
@@ -111,19 +185,15 @@ export function updateCamera(dt: number): void {
     const pt = cam.pitch + CAMERA.waitPitch * G.waitK;
     const off = V(Math.sin(cam.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(cam.yaw) * Math.cos(pt)).multiplyScalar(cam.dist + CAMERA.waitPull * G.waitK);
     const want = target.clone().add(off);
-    for (const c of COLLIDERS) {
-      if (c.r < 1.5) continue;
-      const dx = want.x - c.x, dz = want.z - c.z, d = Math.hypot(dx, dz) || 1e-3, m = clearOf(c, dx, dz, d);
-      if (d < m) {
-        want.x = c.x + (dx / d) * m;
-        want.z = c.z + (dz / d) * m;
-      }
+    clear(want);
+    const at = tmpV.set(target.x, target.y + CAMERA.lookAbove, target.z);
+    if (OP.snap) OP.release = null;
+    if (OP.release) stepRelease(OP.release, want, at.clone());
+    else {
+      camera.position.lerp(want, OP.snap ? 1 : Math.min(1, CAMERA.lerp * dt));
+      camera.lookAt(at);
     }
-    const gh = heightAt(want.x, want.z) + CAMERA.groundClear;
-    if (want.y < gh) want.y = gh;
-    camera.position.lerp(want, OP.snap ? 1 : Math.min(1, CAMERA.lerp * dt));
     OP.snap = false;
-    camera.lookAt(target.x, target.y + CAMERA.lookAbove, target.z);
   }
   if (ignite.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake));
   sky.position.copy(camera.position);

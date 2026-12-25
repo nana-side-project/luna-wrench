@@ -139,6 +139,7 @@ export function aimSunAt(x: number, y: number, z: number): void {
 }
 
 /** Long shadows (puzzle 3) need a wider shadow box. */
+export const shadowReachWide = (): boolean => reach === SHADOW.reachWide;
 export function setShadowReach(wide: boolean): void {
   reach = wide ? SHADOW.reachWide : SHADOW.reach;
   aimSunAt(sun.target.position.x, sun.target.position.y, sun.target.position.z);

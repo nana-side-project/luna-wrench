@@ -194,6 +194,14 @@ These build `src/assets/models/rocket.glb` (HOMEWARD-7, complete from every side
 - The full build of `game_rocket.py` takes long without a GPU; `-- res=1024 spp=1 out=/tmp/x` gives a trial in about a minute.
 - Set `tmp=` on the full build and keep that folder: `maps=` with the same path rebuilds the `.glb` from its maps in under a minute, for changes after the bake (`thin`, `far_copy`, JPEG quality).
 
+## Game: cabin (`game_cabin.py`, `src/world/cabin.ts`)
+
+The inside of the ship, for the movies: a round room of 3 m, one painted material, about 38 000 triangles. It is a later pack (`docs/ARCHITECTURE.md`, "Models and textures").
+
+- Nodes the code relies on are tested in `tests/unit/cabin.test.ts`: the marks `Bolt_*`, `Grip_*`, `Porthole`; `Lamp_00` to `Lamp_11` (the order of the ring); the things that differ between then and now (`Straps_On`, `Harness_On` / `Harness_Off`, `Scuff`, ...), shown by name with `showProps()`.
+- Then: twelve lamps, amber picture, black bars. Now: few lamps, the game's own colours. No blue sky anywhere.
+- The set has one shadow-casting light. It stands where the brightest lamps are, or slides to what matters (`aimKey`).
+
 ## Game: ground, rim and landmarks (`game_ground.py`, `game_landmarks.py`, `game_props.py`, `lib_rim.py`)
 
 `heightAt` and `albedo` stay the only source of the walkable ground. `game_ground.py` reads them through `tools/ground-data.mjs` (needs node) and writes:

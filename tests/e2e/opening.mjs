@@ -75,6 +75,12 @@ const installRecorder = () =>
     watch('#hint', (e) => (e.hidden ? 'hidden' : 'shown:' + e.textContent), deep);
     watch('#photo', (e) => (e.hidden ? 'hidden' : 'shown'), attr);
     watch('#sub', (e) => e.textContent, { childList: true, subtree: true, characterData: true });
+    // every step of the subtitle: whose it is, its name tag, the rocket's lit windows, and when the view went to the ship
+    window.__said = [];
+    new MutationObserver(() => {
+      const el = q('#sub'), m = window.__lw.mira?.();
+      window.__said.push({ t: performance.now(), text: el.textContent, who: el.dataset.who, tag: el.dataset.tag, lit: m?.litIdx.length });
+    }).observe(q('#sub'), { childList: true, subtree: true, characterData: true });
     // while 「ポンプ」 is being said, is the photo card on screen?
     new MutationObserver(() => {
       if (q('#sub').textContent.includes('ポンプ') && !window.__pumpPhoto) {
@@ -95,6 +101,7 @@ const installRecorder = () =>
         add('frame', `long frame ${(gap / 1000).toFixed(2)} s`);
       }
       const lw = window.__lw, O = lw.op(), S = lw.S(), b = lw.bolt();
+      if (O.cineCam && !window.__shotAt) window.__shotAt = now;
       const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel });
       if (s !== prev) add('state', (prev = s));
       requestAnimationFrame(poll);
@@ -163,7 +170,7 @@ try {
   await until(() => document.querySelector('#hint').textContent.includes('もう一回'), null, 'second whack prompt');
   await page.keyboard.press('e');
   log('two whacks');
-  await until(() => document.querySelector('#title').classList.contains('show'), null, 'title shown');
+  await until(() => window.__tl.some((e) => e.k === '#title' && /\bshow\b/.test(e.v)), null, 'title shown'); // from the recorder: with reduced motion it is up for less than a second
   log('title shown');
   if (!RM) {
     await page.waitForTimeout(1500);
@@ -192,6 +199,21 @@ try {
   const pp = await page.evaluate(() => window.__pumpPhoto);
   log('photo card during 「ポンプ」:', JSON.stringify(pp));
   check(pp && !pp.hidden && pp.w > 0 && pp.h > 0 && pp.display !== 'none', 'photo card visible during 「ポンプ」');
+  if (!REF) {
+    // who speaks: the ship's alarm has no name; Mira's first word lights a window with each syllable
+    const said = (await page.evaluate(() => window.__said)).filter((e) => e.text), at = (t) => said.find((e) => e.text.includes(t));
+    const LINES = ['ケイコク……ケイコク……', 'ショウトツ マデ……ザザッ……3、2……', '……ボ……ル……ト？', '……ウシロ……ミテ……', '……カエ……リタイ', '……ポンプ……ココ……ドコ？'];
+    check(LINES.every((l) => said.some((e) => e.text === l)), 'every line of the opening is typed in full, and #sub holds nothing but the line');
+    check(said[0].who === 'ship' && !said.some((e) => e.who === 'ship' && e.tag), `the alarm is the ship's voice, without a name tag (${JSON.stringify(said[0])})`);
+    check(at('ト？').tag === 'ロケット' && at('……ト').lit === 3 && (RM || (at('ボ').lit === 1 && at('ル').lit === 2)), `ボ, ル, ト light three windows under the tag 「ロケット」 (${at('ボ').lit}, ${at('ル')?.lit}, ${at('ト').lit})`);
+    const wait = (at('ボ').t - (await page.evaluate(() => window.__shotAt))) / 1000;
+    // 2.6 s by the clock at most (tests/unit/mira-lights.test.ts), two typed dots, and up to two frames for each of five waits
+    const frame = (await page.evaluate(() => (performance.now() - window.__tl[0].t) / window.__frames.n)) / 1000, most = 3.1 + 10 * frame;
+    log(`from power-on to 「ボ」 ${wait.toFixed(2)} s (at most ${most.toFixed(2)} s at ${(1 / frame).toFixed(1)} fps)`);
+    if (!RM) check(wait < most, 'the first word does not keep the player waiting');
+    const w = await page.evaluate(() => ({ cine: window.__lw.op().cineCam, ...window.__lw.mira() }));
+    check(!w.cine && w.override === null && w.litIdx.join() === '0,4,8' && w.metRocket, `afterwards three windows round the ship (${JSON.stringify(w)})`);
+  }
   const s = await page.evaluate(() => ({ phase: window.__lw.S().phase, fp: window.__lw.bolt().fp, p: window.__lw.S().p }));
   check(s.phase === 'play' && s.fp === false && s.p === 1, `play phase, third person, puzzle 1 (${JSON.stringify(s)})`);
   check(!(await page.isHidden('#photo')), 'photo card stays after the opening');

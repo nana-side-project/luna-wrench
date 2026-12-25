@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeUp, roomSlice, softClip } from '../../src/audio/mixer';
 import { CUE_NAMES, renderCue } from '../../src/audio/sfx';
 import { SCALE, SR, bedLoop, fizzLoop, note, snap } from '../../src/audio/synth';
-import { VOICES, isSilent, newProsody, nextDegree, renderCrackle, renderSyllable, syllableOf, type Vowel } from '../../src/audio/voice';
+import { VOICES, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Vowel } from '../../src/audio/voice';
 import { mulberry32 } from '../../src/core/math';
 
 /** Share of the energy above hz (a naive DFT over windows would do; two one-pole high-passes are enough for a bound). */
@@ -93,6 +93,23 @@ describe('voices', () => {
         expect(d.length / SR).toBeLessThan(0.25);
       }
     expect(maxStep(renderCrackle(mulberry32(2)))).toBeLessThan(0.5);
+  });
+});
+
+describe('the ship before she woke', () => {
+  it('is her throat on one note, without melody or endings', () => {
+    const V = VOICES.ship, r = mulberry32(7), p = newProsody();
+    expect([V.size, V.breath, V.len]).toEqual([VOICES.mira.size, VOICES.mira.breath, VOICES.mira.len]);
+    for (let i = 0; i < 200; i++) expect(nextDegree(p, i * (i % 7 ? 0.1 : 1), V.range.length, (['', 'fall', 'rise'] as const)[i % 3], r)).toBe(0);
+    for (const c of '。！？ト、…') expect(bendOf(endingAt('ship', c))).toBe(1);
+    expect([bendOf(endingAt('mira', '。')) < 1, bendOf(endingAt('mira', '？')) > 1]).toEqual([true, true]);
+  });
+  it('the radio opens softly: 40 ms, no edge', () => {
+    const d = renderRadioClick(mulberry32(5));
+    expect(d.length / SR).toBeCloseTo(0.04, 3);
+    expect(maxStep(d)).toBeLessThan(0.5);
+    expect(Math.abs(d[0])).toBeLessThan(0.01);
+    expect(Math.abs(d[d.length - 1])).toBeLessThan(0.01);
   });
 });
 

@@ -178,12 +178,64 @@ export const TEXT = {
   sayEllipsis: 1.4,
   sayPause: 3,
   busyPoll: 120, // ms between checks while waiting for a line to finish
+  half: 700, // a line too long for two rows is shown in two parts: ms the first part stays
 } as const;
+
+/* ---------- Mira's light: the ship's twelve windows follow her voice (story/speech.ts, world/mira-lights.ts) ---------- */
+export const MIRA_LIGHT = {
+  // the signal
+  attack: 0.12, // s from dark to full
+  release: 0.35,
+  fade: 0.6, // s to dark after a line
+  tickHold: 0.18, // s a character keeps the light up
+  rest: 0.35, // level in the pauses of a line
+  riseGap: 0.5, // s between two swings up: never more than two in a second
+  steady: 0.8, // reduced motion: one level for the whole line
+  far: 25, // m from the ship: her voice comes over the radio
+  nearAgain: 23,
+  edgeBand: 10, // m inside MOVE.commsRadius where the radio crackles
+  // the windows (times a lit pane's colour; above 1 it blooms)
+  silent: 1.4,
+  speak: [2.6, 6.4], // at level 0, and what level 1 adds
+  glowSilent: 0.5,
+  glowSpeak: [1, 3.4],
+  paneIn: 0.5, // s a newly lit window takes
+  paneStep: 0.12, // s between one new window and the next
+  late: 0.4, // s the hesitating window joins after the others
+  band: { from: 18, full: 35, size: 6, gain: 6, rest: 0.1, level: 0.8, few: 0.9, toCamera: 1.5 }, // the halo that stands for the ring far away (m); few: its share with hardly a window lit
+  ground: 0.1, // the amber sheet on the soil at level 1
+} as const;
+/** The camera and the lights at Mira's first word (story/first-word.ts). Metres, ms. */
+export const FIRST_WORD = {
+  back: 4.6, // behind Bolt, away from the ship
+  side: 3, // to the viewer's left of him
+  up: 0.8,
+  clear: 0.6,
+  lookUp: 5.2, // on the ship
+  lookSide: -1.9, // so that the subtitle has room between the stick and Bolt
+  hold: 0.45, // the picture is held back to this while the ship speaks: her white hull would outshine the windows
+  holdBack: 1, // s to the usual brightness afterwards
+  ease: 900,
+  easeMost: 1200, // when the view has to swing round a long way
+  swellUp: 400,
+  swellDown: 600,
+  dark: 400,
+  charFade: 200, // each window with its character
+  floor: 0.5, // the windows never sink under this light level between her words here
+  breathe: 600, // up, and down again, after the word
+  reducedOn: 800,
+  listenLine: 600, // the same shot for players who skipped the opening: her line begins
+  listenMost: 7000, // it stays until the line has gone, at most this long
+  leave: 700, // from the shot back behind Bolt
+} as const;
+/** The ring drawn where the wrench hits (for players without sound): px, s. */
+export const KNOCK = { from: 12, to: 64, secs: 0.5, opacity: 0.7, stillSecs: 0.4, bold: 1.8 } as const; // bold: that much longer in the cabin, on its light wall
 
 /* ---------- the reward screen (ui/overlays.ts) ---------- */
 export const REWARD_PACE = {
   before: 600, // ms before the first line
   between: 700, // ms after each line
+  dark: 900, // ms the screen takes from the open picture to its usual dark (main.css .reward)
   skipGuardMs: 1500, // a tap in the first moment does not skip (so a stray press can't eat the message)
 } as const;
 
@@ -240,15 +292,14 @@ export const OPENING = {
   hatchOn: 300,
   portOn: 350,
   lampOn: 300,
-  afterPower: 1300,
   afterFirstWord: 1500,
   earthTurn: 2600,
+  earthPitch: 0.28, // the gaze at its end: the Earth stands between the rim and the title
   afterTurn: 3000,
   title: 5600,
   afterTitle: 1500,
   dip: 900,
   dipHold: 250,
-  riseTween: 2600,
   afterDip: 1300,
   photoDelay: 500,
   afterPhoto: 1000,
@@ -325,8 +376,8 @@ export const HOLD_CH2 = { pickup: 0.45, place: 0.8 } as const;
 
 /**
  * Text tempo from chapter 2 on: Mira 60 ms per character, Yui 75 ms (her line colour is warm white). With reduced
- * motion a line shows whole and stays its typing time + TEXT.linger; chapter 1 under the OS setting alone keeps the
- * prototype's delay() cap (ch1ReducedCap ms).
+ * motion a line shows whole and stays its typing time + TEXT.linger, in every chapter. Only the browser tests ask for the
+ * prototype's short cap in chapter 1 (ch1ReducedCap ms; __lw.fastText).
  */
 export const TEXT_CH2 = { mira: 60, yui: 75, ch1ReducedCap: 60 } as const;
 
@@ -360,6 +411,23 @@ export const WIDGET_OWNER = { tapHold: 60, hysteresis: 8, minSwitch: 5 } as cons
 
 /** Cinematic sequencer (9 #17): hold 1 s to skip; first viewing only after 3 s where allowed; reduced motion caps waits. */
 export const SEQ = { skipHold: 1, firstSkipAfter: 3, reducedWait: 60 } as const;
+
+/* ---------- later packs and the short movies (core/packs.ts, story/movies) ---------- */
+/**
+ * startAfter: s of play before the first later pack is fetched. retry: s before each new try after a failure. stepGap: s
+ * between two steps of getting it ready, taken while Bolt stands still or after stepPatience s. late: ms a movie holds the
+ * dark for a pack that is not there yet, before it tells itself in words. stalled: s after which a server that does not
+ * answer counts as a failure.
+ */
+export const PACK = { startAfter: 6, retry: [4, 15, 60], stepGap: 0.4, stepPatience: 5, late: 4000, stalled: 45 } as const;
+/** bars: height of a memory's upper black bar, share of the picture (the lower one is higher, main.css: the words stand in it). recap: s the line for those who skipped stays over the goal. */
+export const MOVIE = {
+  bars: 0.09, recap: 16, musicFade: 2.5,
+  /** the cabin's own lights: a lit lamp's colour, the glow it keeps when off (linear), and how Mira's voice lifts it */
+  lampOn: [4.6, 2.7, 1.05], lampOff: [0.035, 0.022, 0.012], speak: 0.22,
+  shake: 0.9, // s a knock is felt
+  dip: [0.3, 0.3], // and the lamps sink by this share, for so many s
+} as const;
 
 /** Pause menu: 画面を回す速さ choices (1 = the approved look sensitivity and auto-follow rate). */
 export const CAM_SPEEDS = [0.6, 1, 1.5] as const;

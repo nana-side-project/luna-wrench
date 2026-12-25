@@ -33,7 +33,7 @@ let failed = false;
 try {
   await page.goto(URL, { waitUntil: 'load', timeout: SLOW });
   await until(() => window.__lw && window.__lw.frames > 1, null, 'game running');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => (localStorage.clear(), window.__lw.fastText(true)));
   await page.click('#start');
   await until(() => !document.querySelector('#skip').hidden, null, 'skip button');
   await page.click('#skip');

@@ -19,6 +19,7 @@ import type { Puzzle, SaveData } from '../game/puzzle';
 import { D } from '../ui/dom';
 import { ghost, photo, resetPhotoState, setPhoto } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint } from '../ui/hud';
+import { shipView } from '../story/first-word';
 import { miraLine } from '../ui/text';
 import { buildPump, glint, homePart, lightBeam, matchChime, partGlow } from './common';
 
@@ -95,7 +96,7 @@ function update(rdt: number, now: number): void {
     if (!S.fHint && fit.eff < H.ghostHintEff) {
       if (cam.fp && ghost.op > 0.2) {
         S.fHint = true;
-        showHint('ミラの記憶が、景色に重なって見える。ぴったり合う場所を探そう');
+        showHint('ロケットの記憶が、景色に重なって見える。ぴったり合う場所を探そう');
         hideHintLater('重なって', H.hintMs);
       } else if (!cam.fp) {
         S.fHint = true;
@@ -151,6 +152,12 @@ function onMatch(fromDig: boolean): void {
   setTimeout(() => void miraLine('……ココ！', 150), 450);
 }
 
+/** She says her name: the ship is seen saying it. */
+const shipBehind = (): (() => void) => {
+  const leave = shipView(false);
+  return () => leave(0);
+};
+
 export const p1: Puzzle = {
   id: 1,
   key: 'c1-photo',
@@ -174,8 +181,8 @@ export const p1: Puzzle = {
     else line = '……ハヤク……';
     void miraLine(line);
   },
-  goal: () => (S.matched ? { t: '燃料ポンプを掘り出す', p: '光っている場所を掘ろう' } : { t: 'ミラの記憶の場所へ', p: '写真と同じ景色を探して、掘ってみよう' }),
-  reward: { lines: ['……ミ……ラ。', 'ワタシ……ミラ。'], speed: 140, title: 'ミラが自分の名前を思い出した', up: 'ミラの言葉　1語 → 3語　／　ボルトのアンテナが信号を拾えるようになった', next: '続ける' },
+  goal: () => (S.matched ? { t: '燃料ポンプを掘り出す', p: '光っている場所を掘ろう' } : { t: 'ロケットの記憶の場所へ', p: '写真と同じ景色を探して、掘ってみよう' }),
+  reward: { lines: ['……ミ……ラ。', 'ワタシ……ミラ。'], speed: 140, tag: 'ROCKET', tagAfter: 2, view: shipBehind, title: 'ミラが自分の名前を思い出した', up: 'ミラの言葉　1語 → 3語　／　ボルトのアンテナが信号を拾えるようになった', next: '続ける' },
   onFound() {
     if (!S.matched) onMatch(true);
     pumpGlint.material.opacity = 0;
@@ -189,7 +196,8 @@ export const p1: Puzzle = {
   },
   reset() {
     resetPhotoState(0.4);
-    D.pTitle.textContent = 'ミラの記憶 #1';
+    D.pTitle.textContent = 'ロケットの記憶 #1';
+    D.photo.setAttribute('aria-label', 'ロケットの記憶の写真。押すと大きく表示する');
     capturePhoto();
     D.photo.classList.remove('done', 'big');
     setPumpSpot(PUMP_BASE.x, PUMP_BASE.z);

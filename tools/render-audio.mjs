@@ -22,23 +22,23 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { TEXT, OPENING: O, TEST_FIRE: F, HOLD, REWARD_PACE: R }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'config/tuning'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, HOLD, REWARD_PACE: R, MOVIE: MV }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
   const set = (t, o) => on(t, () => Object.assign(st, o));
   /** ui/text.ts, in time only. Returns when the line has gone. */
-  const type = (t, text, speed, lv, el = TEXT.ellipsis, pa = TEXT.pause) => {
+  const type = (t, text, speed, lv, el = TEXT.ellipsis, pa = TEXT.pause, who = 'mira') => {
     set(t, { speaking: true });
     [...text].forEach((ch, i) => {
-      on(t, () => sfx.blip(ch, lv, 'mira', text[i + 1]), i ? '' : text);
+      on(t, () => sfx.blip(ch, lv, who, text[i + 1]), i ? '' : text);
       t += (speed / 1000) * (ch === '…' ? el : '、。'.includes(ch) ? pa : 1);
     });
     set(t, { speaking: false });
     return t;
   };
   const say = (t, text, speed, lv) => type(t, text, speed, lv) + TEXT.linger / 1000;
-  const opSay = (t, text, speed, hold) => type(t, text, speed, 0, TEXT.sayEllipsis, TEXT.sayPause) + hold / 1000;
+  const opSay = (t, text, speed, hold, who) => type(t, text, speed, 0, TEXT.sayEllipsis, TEXT.sayPause, who) + hold / 1000;
   let foot = 0;
   const walk = (a, b, ground, every = 0.31) => {
     set(a, { moving: true });
@@ -104,9 +104,9 @@ async function render(name) {
     st.phase = 'opening';
     let t = O.start / 1000;
     on(t, () => sfx.cue('alarm'), 'alarm');
-    t = opSay(t, 'ケイコク……ケイコク……', 85, 350);
+    t = opSay(t, 'ケイコク……ケイコク……', 85, 350, 'ship');
     on(t, () => sfx.rumble(3.4), 'rumble');
-    t = opSay(t, 'ショウトツ マデ……ザザッ……3、2……', 80, 250);
+    t = opSay(t, 'ショウトツ マデ……ザザッ……3、2……', 80, 250, 'ship');
     on(t, () => sfx.impact(), 'crash');
     t += O.afterImpact / 1000 + 2;
     on(t, () => sfx.cue('eyesOpen'), 'eyes');
@@ -125,7 +125,7 @@ async function render(name) {
     on(t, () => sfx.cue('powerOn'), 'power');
     t += (O.hatchOn + O.portOn) / 1000;
     on(t, () => sfx.cue('lamp'));
-    t += (O.lampOn + O.afterPower) / 1000;
+    t += (O.lampOn + W.ease + W.swellUp + W.swellDown + W.dark) / 1000;
     t = opSay(t, '……ボ……ル……ト？', 150, 500);
     on(t, () => sfx.cue('oh'));
     t = opSay(t + O.afterFirstWord / 1000, '……ウシロ……ミテ……', 140, 600);
@@ -137,6 +137,36 @@ async function render(name) {
     t = opSay(t + (O.photoDelay + O.afterPhoto) / 1000, '……ポンプ……ココ……ドコ？', 150, 700);
     set(t + (O.afterLook + O.end) / 1000, { phase: 'play' });
     end += 22;
+  } else if (name === 'radio') {
+    // the same lines beside the ship, out on the plain (the small speaker, with its click) and at the edge of the reach
+    let t = 2;
+    for (const [lv, text, speed] of [[0, '……ウサギ……ミミ……', 140], [2, '落ちる前に、上から見たの。', 60], [3, '寒い……足元も、きらきらしてる。', 60]])
+      for (const place of ['near', 'far', 'edge']) {
+        on(t, () => ((speech.place = place), place === 'near' || sfx.radioClick()), `${place}, voice ${lv}`);
+        t = say(t + 0.02, text, speed, lv) + 2.5;
+      }
+    st.place = 'cold';
+    end += 6;
+  } else if (name === 'movies') {
+    // the two short movies one after the other (story/movies), in time only
+    st.phase = 'opening';
+    let t = 1;
+    on(t, () => music.hushMusic(MV.musicFade));
+    ['A4', 'D5', 'F#5'].forEach((n, i) => on(t + 2 + i * 0.95, () => sfx.cue('lampOn', { hz: note(n) }), `A: lamp ${i + 4}`));
+    say(t + 6.3, '……ダイジ……ナ、ハコ。', 140, 0);
+    t += 16;
+    on(t, () => sfx.lampChord(2.6), 'B: twelve lamps');
+    say(t + 2, 'ボルト。あと3日で、ユイに会えるね。', 90, 3);
+    t += 10;
+    on(t, () => sfx.cue('hullKnock'), 'B: knock');
+    say(t + 2.3, 'ボルト。つかまって。', 80, 3);
+    t += 6;
+    for (let i = 0; i < 12; i++) on(t + 1 + (i * 7.6) / 11, () => sfx.lampChordLeft(11 - i), i % 5 ? '' : `B: ${11 - i} lamps left`);
+    t += 11;
+    on(t, () => sfx.cue('buckle'), 'B: buckle');
+    t = say(t + 5.5, '帰り道、だったのね。……わたしたち。', 100, 2);
+    say(t + 0.8, '……ユイ。……だれ、だったかしら。', 110, 2);
+    end += 3;
   } else {
     let t = install(1, 4) + F.before / 1000;
     for (const l of ['イグナイター、接続。', '……点火テスト、いくよ。']) t = say(t, l, 60, 3);
@@ -225,7 +255,7 @@ async function scene(name) {
   });
 }
 try {
-  for (const n of ['chapter1', 'opening', 'testfire']) if (!only || only.includes(n)) await scene(n);
+  for (const n of ['chapter1', 'opening', 'radio', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
 } finally {
   await browser.close();
   await server.close();

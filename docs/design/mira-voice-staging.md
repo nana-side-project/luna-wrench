@@ -1,6 +1,6 @@
 # Build spec: the rocket is the one speaking (story.md, section 4)
 
-Goal: at Mira's first word, a first-time phone player sees that the ROCKET spoke, and from then on always knows who is speaking and from where, with sound off too. No new models, no new assets, no puzzle changes. Checked against the code of commit 51ef2b4. Nothing here has been run; sizes on screen are calculated and must be confirmed in screenshots.
+Goal: at Mira's first word, a first-time phone player sees that the ROCKET spoke, and from then on always knows who is speaking and from where, with sound off too. No new models, no new assets, no puzzle changes. Checked against the code of commit 51ef2b4. The sizes in sections 1 to 11 are calculated; section 12 says what the pictures corrected and what was built.
 
 Owner decision 5 (story.md, section 10) covers the chapter 1 changes. Parts marked [later] belong to later chapters: leave the hook, do not build them now.
 
@@ -224,3 +224,50 @@ Test hook: `__lw.mira()` returns `{ who, level, far, edge, lit, litIdx, tag, ove
 **Pictures** (`npm run gallery`, add `first-word`, `talk-near`, `talk-far`, on PC and phone): look for the acceptance rule in 3.2, windows readable in full sun, and text not covering Bolt.
 
 **With people**: show the opening with sound off to two or three people who do not know the game, then ask 「いま、だれが話した？」. Expected answer: the rocket.
+
+## 12. As built: what the pictures corrected
+
+Everything above that is not marked [later] is built. Where this section differs from the sections above, this section is right. The numbers are `MIRA_LIGHT`, `FIRST_WORD` and `KNOCK` in `src/config/tuning.ts`.
+
+**Windows (section 2).** With the calculated colours and brightness the windows could not be seen: the hull behind them is white, sunlit, and the grading pulls bright warm colours together until they are about twice as bright as the hull.
+
+| | Calculated | Built |
+|---|---|---|
+| Colour of pane / glow | `#FFC27A` for both | `#FFA64D` / `#FF8A2E` |
+| Lit, silent: pane / glow | 0.5 / 0.10 | 1.4 / 0.5 |
+| Speaking: pane | 1.0 + 1.6 * level | 2.6 + 6.4 * level |
+| Speaking: glow | 0.25 + 0.55 * level | 1 + 3.4 * level |
+| Glow quad | 0.95 x 1.05 m, texture of `halo()` | 1.3 x 1.5 m, its own flatter texture, so that the light lies on the hull |
+| Halo for distance | `#FFB35C`, 4.5 m, times lit count / 12 | `#FF9A40`, 6 m with a bright heart, six times as strong, from 18 m and full at 35 m (it keeps its size on the screen beyond that); three windows give 0.93 of it, not 0.25 |
+
+`halo.ts` exports nothing new. The arithmetic is in `src/world/mira-panes.ts`, so that the tests run without three.js.
+
+**The first word (3.2).**
+- Even so the sunlit hull outshone the windows. The picture is therefore held back to 0.45 of its brightness while the ship speaks (the panes are not), and comes back in 1 s. This was chosen over the cut to a close shot: the whole ship stays in view, and nothing jumps.
+- Camera 3 m to the left instead of 2, look-at 1.9 m to the left instead of 0.3 to the right: the subtitle then stands between the stick and Bolt and covers neither.
+- The three windows never sink under level 0.5 between her words in this shot.
+- When Bolt comes from the far side of the ship the camera goes round it, in up to 1.2 s. The first character still comes at most 2.6 s after the power.
+- Acceptance, on 844 x 390 at 「ト」: the glowing patch is about 80 x 40 px, 105 x 70 with its faint edge, and has the brightest pixels of the ship (253 of 255; the rest of her at most 195). Azimuths 330, 0, 15, 45 and 60: nothing hides the windows, so no mirrored shot.
+
+**The ship again.** After the title the first look was Bolt from the front, and her two lines seemed to be his. They now stand under the shot of the first word, and the view then eases to the rabbit rock. The reward of puzzle 1 shows the same shot behind her lines (the screen darkened by a third, the HUD away) and darkens for the title. The shot for those who skipped the opening (3.3) ends when the line has gone, at most after 7 s, and eases back.
+
+**Tag.** While she is unnamed it is `#FFE3BC` at full strength, 14 px in the shots of the ship, and the band there is darker (0.62). On the reward screen it has the porthole too.
+
+**Antenna (5).** Its glow is about a third of the calculated one: it was the brightest thing in the picture and made Bolt the speaker.
+
+**Subtitle (4).**
+- On a phone the hint and the prompt are out of sight while a line stands and come back afterwards, so every line stands low. A line of two rows does not fit beside them without covering them or Bolt, and the action button says the same as the prompt. While a button is held, its ring stays, above the line. The time of a hint that goes away by itself does not run out meanwhile.
+- On a phone in play a low line stands 8 px above the margin, not 44 (that room is for the skip button of the opening), so that two rows and the tag stay under Bolt's feet.
+- 「…の声を聞く」 also gives way to the line it calls up, so that this line can stand low.
+- On a PC, a prompt that appears while a low line stands is drawn above the line.
+- `data-rest` (the room for the part not yet typed) is now used on every screen, so the band has its full width from the start.
+
+**Compass (5).** The strip fades out at its ends and on phones lies partly under the panels, so the mark stops 62 px from the end, or beside the panel. Small labels under it give way. It is lit as long as the subtitle stands, not only while characters sound.
+
+**Sound (6).** The far lane is made up by 1.15 after the filter; `npm run audio:check` measures it within about 2 dB (short-term) of the near voice.
+
+**Texts (7).** Also 「ロケットと話した回数」 in the pause menu until she has said her name. Who starts again with 「1問目から遊ぶ」 does not get the shot of 3.3.
+
+**Reduced motion (9).** `say()` keeps a line for its typing time plus its hold.
+
+**Tests (11).** Test 10 is a unit test of the numbers (`mira-lights.test.ts`), because software rendering stretches every wait; `opening.mjs` logs the time and allows for its slow frames. Test 11 is `tests/e2e/opening-skip.mjs`.

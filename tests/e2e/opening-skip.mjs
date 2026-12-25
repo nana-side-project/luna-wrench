@@ -1,0 +1,52 @@
+// The opening skipped in the middle of Mira's first word, again and again, half a second later each time: the view, the
+// windows and the picture's brightness must always be as in play. Real speed (no reduced motion), in one small window.
+// LW_URL as in opening.mjs; LW_FROM, LW_TO, LW_STEP in seconds (0, 7, 0.5).
+const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const URL = process.env.LW_URL || 'http://localhost:4173/', num = (k, d) => Number(process.env[k] ?? d);
+const FROM = num('LW_FROM', 0), TO = num('LW_TO', 7), STEP = num('LW_STEP', 0.5);
+const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s]`, ...a);
+const browser = await chromium.launch({
+  executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium',
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const page = await (await browser.newContext({ viewport: { width: 420, height: 200 }, deviceScaleFactor: 1 })).newPage();
+const errors = [], fails = [];
+page.on('pageerror', (e) => errors.push(e.message));
+const until = (fn, arg, what) => page.waitForFunction(fn, arg, { timeout: 120000, polling: 30 }).catch(() => { throw new Error('timed out waiting for: ' + what); });
+try {
+  await page.goto(URL, { waitUntil: 'load', timeout: 240000 });
+  await until(() => window.__lw && window.__lw.frames > 1, null, 'game running');
+  for (let at = FROM; at <= TO + 1e-6; at += STEP) {
+    await page.evaluate(() => {
+      if (window.__lw.S().phase !== 'cold') document.querySelector('#againOp').click(); // the end card's 「オープニングから遊ぶ」
+      document.querySelector('#start').click();
+    });
+    await until(() => !document.querySelector('#cue').hidden, null, 'eye cue');
+    await page.evaluate(() => (window.__lw.op().press = true));
+    await until(() => window.__lw.op().canMove, null, 'Bolt can move');
+    await page.evaluate(() => window.__lw.teleport(1.65, -6.2));
+    await until(() => window.__lw.op().actLabel === '叩く', null, 'whack');
+    await page.evaluate(() => (window.__lw.op().press = true));
+    await until(() => document.querySelector('#hint').textContent.includes('もう一回') && !document.querySelector('#hint').hidden, null, 'second whack');
+    await page.evaluate(() => (window.__lw.op().press = true));
+    await until(() => !!window.__lw.op().cineCam, null, 'the shot of the ship');
+    await page.waitForTimeout(at * 1000);
+    const before = await page.evaluate(() => {
+      const r = { text: document.querySelector('#sub').textContent, cine: !!window.__lw.op().cineCam };
+      document.querySelector('#skip').click();
+      return r;
+    });
+    await until(() => window.__lw.S().phase === 'play', null, 'play');
+    await page.waitForTimeout(900); // whatever was still waiting has woken up by now
+    const s = await page.evaluate(() => ({ cine: window.__lw.op().cineCam, phase: window.__lw.S().phase, sub: document.querySelector('#sub').textContent, hold: window.__lw.hold(), ...window.__lw.mira() }));
+    const ok = !s.cine && s.override === null && s.litIdx.join() === '0,4,8' && s.hold === 1 && !s.sub && !s.who && !s.metRocket && s.phase === 'play';
+    if (!ok) fails.push(at);
+    log(ok ? '  ok:' : '  FAILED:', `skipped ${at.toFixed(1)} s in (「${before.text}」${before.cine ? '' : ', after the shot'})`, ok ? '' : JSON.stringify(s));
+  }
+  if (errors.length || fails.length) throw new Error([...errors, ...fails.map((f) => `skip at ${f} s`)].join('; '));
+  log('PASS: the first word can be skipped at any moment');
+} catch (e) {
+  log('FAIL:', e.message);
+  process.exitCode = 1;
+}
+await browser.close();

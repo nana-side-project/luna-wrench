@@ -1,0 +1,142 @@
+// The short movies between the puzzles (docs/design/story.md, section 6): which there are, when they play, what the menu
+// and the goal panel say about them, and how the game is put away before one and given back after it. Content: this
+// folder holds their Japanese words. main.ts wires it to the game with initMovies(); systems never import it.
+import { MOVIE } from '../../config/tuning';
+import { B, gaze } from '../../actors/bolt';
+import { returnBolt, updateActor } from '../../actors/bolt-stage';
+import { hushMusic } from '../../audio/music';
+import { endLampChord, hush } from '../../audio/sfx';
+import { cam } from '../../camera/state';
+import { tickPacks } from '../../core/packs';
+import { betweenHooks, dishFollows } from '../../game/flow';
+import { flushSave } from '../../game/save';
+import { G, OP, S, isPaused, playNow } from '../../game/state';
+import { setShadowReach, shadowReachWide } from '../../render/renderer';
+import { stage } from '../../render/stage';
+import { goalRecap, hideHint, showHint } from '../../ui/hud';
+import { menuHooks } from '../../ui/menu';
+import { bars, clearMovieUi, tickMovieUi, veil } from '../../ui/movie-ui';
+import { clearSub, mline } from '../../ui/text';
+import { D } from '../../ui/dom';
+import { leaveCabin } from '../../world/cabin';
+import { resetWindows } from '../../world/mira-lights';
+import { setSun, sunState } from '../../world/sky';
+import { cast } from '../../game/names';
+import { runSequence, seen, seqState, type SeqCtx } from '../sequencer';
+import { showRim } from './outside';
+import { lamps } from './a-lamps';
+import { threeDays } from './b-three-days';
+
+export interface Movie {
+  /** in the save's `seen` list: never change it */
+  id: string;
+  /** plays after this puzzle's reward */
+  after: number;
+  /** its name under 「思い出を見る」 */
+  title: string;
+  /** one line over the next goal for whoever skipped it */
+  recap: string;
+  body: (q: SeqCtx) => Promise<void>;
+}
+/** In order of the story. C (id 'ch1-C', after puzzle 3: 「だれかが、船の名前を書きかえていた」) waits for the ship with the two names. */
+export const MOVIES: readonly Movie[] = [lamps, threeDays];
+
+/** The game as it stands before one is watched again, put away; what it returns gives everything a movie may touch back. */
+function remember(): () => void {
+  const pos = B.pos.clone(), face = B.face, view = { ...cam }, mlv = G.mlv, phase = S.phase, end = D.end.hidden, hint = D.hint.hidden ? '' : D.hint.dataset.h || '', t0 = playNow();
+  const tau = sunState.tau, wide = shadowReachWide();
+  D.end.hidden = true;
+  flushSave(); // as the game stands now: nothing is saved until the movie is over
+  mline.wait = true;
+  setSun(0); // the shots on the Moon are made for the morning they first play in
+  setShadowReach(false);
+  return () => {
+    B.pos.copy(pos);
+    B.face = face;
+    Object.assign(cam, view);
+    G.mlv = mlv;
+    S.t0 += playNow() - t0; // the puzzle's clock stood still (a pause has already moved it)
+    S.phase = phase;
+    D.end.hidden = end;
+    if (hint) showHint(hint);
+    setSun(tau);
+    setShadowReach(wide);
+    mline.wait = false;
+  };
+}
+
+/** Play one; `again`: from the pause menu or the end card. It never rejects. */
+async function play(m: Movie, again: boolean): Promise<void> {
+  const back = again ? remember() : null;
+  B.vel.set(0, 0, 0);
+  G.holdKind = null;
+  hideHint();
+  clearSub();
+  goalRecap(null);
+  hushMusic(MOVIE.musicFade);
+  veil(1, 0);
+  let how: 'done' | 'skipped' = 'skipped';
+  try {
+    how = await runSequence({ id: m.id, skipFirst: true, movie: true, again, checkpoint: false }, m.body);
+  } catch (e) {
+    console.error(e);
+  }
+  // whatever the movie was doing: the Moon, Bolt on it, the usual lights and sounds
+  stage.now = null;
+  leaveCabin();
+  returnBolt();
+  gaze.at = null;
+  cast.stage = null;
+  OP.cineCam = null;
+  OP.snap = true;
+  showRim(true);
+  resetWindows();
+  endLampChord(0.5);
+  if (how === 'skipped') hush();
+  clearMovieUi();
+  bars(0, 0);
+  back?.();
+  dishFollows();
+  if (!again && how === 'skipped') {
+    recap.t = MOVIE.recap;
+    goalRecap(m.recap);
+  }
+  veil(1, 0);
+  veil(0, 0.9);
+}
+
+const recap = { t: 0 };
+export const movieOf = (id: string): Movie | undefined => MOVIES.find((m) => m.id === id);
+/** Watch one again, now. */
+export function recall(id: string): void {
+  const m = movieOf(id);
+  if (m && canRecall()) void play(m, true);
+}
+const canRecall = (): boolean => (S.phase === 'play' || S.phase === 'end') && !seqState.id && !S.waiting && !OP.cineCam;
+
+export function initMovies(): void {
+  betweenHooks.play = (after) => {
+    const m = MOVIES.find((x) => x.after === after);
+    return m && !seen.has(m.id) ? play(m, false) : null;
+  };
+  // also what an older save has gone past without seeing it
+  menuHooks.memories = () => MOVIES.filter((m) => seen.has(m.id) || S.done || S.p > m.after).map((m) => ({ id: m.id, label: m.title }));
+  menuHooks.canRecall = canRecall;
+  menuHooks.recall = recall;
+}
+
+/** Once a frame, after Bolt's own animation and before the picture is drawn. */
+export function updateMovies(rdt: number): void {
+  if (isPaused()) return;
+  const reward = S.phase === 'reward';
+  if (!seqState.id) tickPacks(rdt, S.opened && S.phase === 'play', reward || (B.moveAmt < 0.05 && B.ground), reward);
+  tickMovieUi(rdt);
+  if (stage.now) {
+    updateActor(rdt);
+    stage.now.update(rdt);
+  }
+  if (recap.t > 0 && S.phase === 'play' && !seqState.id) {
+    recap.t -= rdt;
+    if (recap.t <= 0) goalRecap(null);
+  }
+}

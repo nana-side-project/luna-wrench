@@ -132,11 +132,11 @@ try {
     // set the hint speed to すぐ
     await press('.ch2-seg[data-k="hint"] button[data-v="soon"]');
     await until(() => window.__lw.hintSpeed() === 'soon', null, 'hint speed soon');
-    // records view: 「ミラと話した回数」, never the word ヒント
+    // records view: 「ロケットと話した回数」, never the word ヒント
     await press('.ch2-mbtn[data-act="rec"]');
     const rec = await page.textContent('.ch2-menu-rec');
     log('  records:', rec.replace(/\s+/g, ' ').trim());
-    check(rec.includes('ミラと話した回数') && !rec.includes('ヒント'), 'きろく shows 「ミラと話した回数」 and never the word ヒント');
+    check(rec.includes('ロケットと話した回数') && !rec.includes('ヒント'), 'きろく shows 「ロケットと話した回数」 (she has not said her name yet) and never the word ヒント');
     await press('.ch2-mbtn[data-act="back"]');
     await page.keyboard.press('Escape');
     await until(menuHidden, null, 'menu closed by Esc');
@@ -177,14 +177,14 @@ try {
     await until(menuHidden, null, 'menu closed');
     await watchSubTimes(page);
     await page.evaluate(() => window.__lw.teleport(0, 4.6));
-    await until(() => !document.querySelector('#prompt').hidden && document.querySelector('#promptT').textContent.includes('ミラの声'), null, 'chapter 1 talk prompt at the rocket');
+    await until(() => !document.querySelector('#prompt').hidden && document.querySelector('#promptT').textContent.includes('ロケットの声'), null, 'chapter 1 talk prompt at the rocket');
     await page.keyboard.press('e');
     await until(() => window.__subT.some(([, t]) => t.length > 0), null, 'a chapter-1 line', 60000);
     const firstLine = await page.evaluate(() => window.__subT.find(([, t]) => t.length > 0)[1]);
     await until((p) => window.__subT.some(([, t], k, L) => k > L.findIndex(([, x]) => x === p) && t !== p), firstLine, 'the chapter-1 line clears', 60000);
     const ch1Ms = await shownFor(page, firstLine);
     log(`  chapter 1 with 動きを減らす: 「${firstLine}」 stayed ${ch1Ms.toFixed(0)} ms`);
-    check(ch1Ms >= 1500, `chapter 1, 動きを減らす on: a subtitle stays readable (${ch1Ms.toFixed(0)} ms >= 1500)`);
+    check(ch1Ms >= 1900, `chapter 1, 動きを減らす on: a subtitle stays readable (${ch1Ms.toFixed(0)} ms >= 1900)`);
     await page.keyboard.press('Escape');
     await until(menuShown, null, 'menu for 動きを減らす off');
     await press('.ch2-seg[data-k="rm"] button[data-v="off"]');
@@ -230,8 +230,8 @@ try {
         if (t) window.__subLog.push(t);
       }).observe(document.querySelector('#sub'), { childList: true, characterData: true, subtree: true });
     });
-    await page.keyboard.press('h');
-    await page.keyboard.press('h'); // within 1.5 s: ignored
+    // two presses at once (two key presses from here can lie more than 1.5 s apart on a busy machine): the second is ignored
+    await page.evaluate(() => ['keydown', 'keyup', 'keydown', 'keyup'].forEach((t) => window.dispatchEvent(new KeyboardEvent(t, { key: 'h', code: 'KeyH', bubbles: true }))));
     await until(() => window.__lw.hints().step >= 1, null, 'step 1 after H');
     check((await page.evaluate(() => window.__lw.hints().step)) === 1, 'a second ask within 1.5 s is ignored');
     await until(() => window.__subLog.some((t) => t.includes('A: step one')), null, 'step 1 said by Mira', 60000);

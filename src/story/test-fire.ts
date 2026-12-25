@@ -14,7 +14,7 @@ import { cam } from '../camera/state';
 import { OP, S } from '../game/state';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
-import { miraSay } from '../ui/text';
+import { clearSub, miraSay, showSub } from '../ui/text';
 import { seenDelay } from './timing';
 
 export async function igniteCine(): Promise<void> {
@@ -38,11 +38,11 @@ export async function igniteCine(): Promise<void> {
   await seenDelay(0); // her lines may have run out behind another app: the countdown waits until it is seen
   cueMusic('fire'); // the low strings under the countdown; the motif opens with the flame and comes home with the hop
   for (const n of ['3', '2', '1']) {
-    D.sub.textContent = n + '……';
+    showSub(n + '……');
     countdown(n === '1');
     await seenDelay(T.count);
   }
-  D.sub.textContent = '';
+  clearSub();
   ignite.on = true;
   ignite.t = 0;
   roar(T.roar);

@@ -70,7 +70,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .compass .sub{font-size:9.5px;color:var(--muted);line-height:1}
 .compass .earth{color:var(--earth)}
 .compass .sun{color:var(--mira)}
-.compass .rk{color:var(--lamp);font-size:10.5px}
+.compass .rk{color:color-mix(in srgb,#FFC27A calc(var(--lit,0)*100%),var(--lamp));font-size:10.5px;text-shadow:0 0 7px rgba(255,194,122,var(--lit,0)),0 0 2px rgba(255,194,122,calc(var(--lit,0)*.6))}
 .compass .pt{font-family:var(--f-mono);font-size:12px;color:var(--bolt);border:1px solid rgba(126,243,255,.5);padding:0 4px;line-height:1.3}
 .compass .pt.done{color:var(--muted);border-color:rgba(142,149,167,.4);text-decoration:line-through}
 .compass .mid{position:absolute;left:50%;top:0;width:0;height:0;border:5px solid transparent;border-top-color:var(--lamp);transform:translateX(-50%)}
@@ -148,9 +148,12 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #rest:disabled{opacity:.35;cursor:default}
 .term-foot small{color:var(--muted);font-size:12px}
 
-.reward{background:rgba(1,1,3,.94)}
+.reward{background:rgba(1,1,3,.94);transition:background-color .9s ease,backdrop-filter .9s ease}
+/* she says her name: the ship is seen speaking behind the words, and the rest of the screen is away */
+.reward.open{background:rgba(1,1,3,.3);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+#stage:has(#reward.open) :is(.hud,.touch){opacity:0}
 .rw{width:100%;max-width:720px;display:grid;gap:18px;text-align:center;justify-items:center}
-.rw .tag{font-family:var(--f-mono);letter-spacing:.3em;color:var(--mira-deep);font-size:12px}
+.rw .tag{font-family:var(--f-mono);letter-spacing:.3em;color:var(--mira);font-size:14px;padding-left:18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='4.2' fill='none' stroke='%23ffb35c' stroke-width='1.3'/%3E%3Ccircle cx='5' cy='5' r='1.9' fill='%23ffb35c'/%3E%3C/svg%3E") left center/11px 11px no-repeat}
 .rw-lines{display:grid;gap:12px;min-height:120px;align-content:center}
 .rw-lines p{margin:0;font-family:var(--f-voice);color:var(--mira);font-size:clamp(19px,3.4vw,28px);line-height:1.6;text-shadow:0 0 18px rgba(255,179,92,.45);text-wrap:balance}
 .rw h3{margin:6px 0 0;font-size:17px}
@@ -171,15 +174,37 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #gl.blur{filter:blur(10px)}
 #gl.dip{opacity:0}
 .flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 56%,rgba(255,150,70,.55),rgba(110,36,8,.22) 42%,rgba(0,0,0,0) 72%);opacity:0;pointer-events:none;z-index:16}
-.sub{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:17;width:max-content;max-width:calc(100vw - 32px);text-align:center;font-family:var(--f-voice);color:var(--mira);font-size:clamp(18px,3vw,26px);line-height:1.5;text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95),0 0 9px rgba(8,10,18,.8),0 0 16px rgba(255,179,92,.4);pointer-events:none}
+.sub{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:17;width:max-content;max-width:min(640px,calc(100vw - 32px));text-align:center;font-family:var(--f-voice);color:var(--mira);font-size:clamp(18px,3vw,26px);line-height:1.5;text-wrap:balance;word-break:auto-phrase;text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95),0 0 9px rgba(8,10,18,.8),0 0 16px rgba(255,179,92,.4);pointer-events:none}
+/* a dark band behind the line, with soft edges (#sub: the compass and the cards use the class .sub too) */
+#sub:not(:empty){padding:6px 14px;border-radius:6px;background:rgba(6,7,11,.42);box-shadow:0 0 12px 4px rgba(6,7,11,.42)}
+#sub:not(:empty)::after{content:attr(data-rest);visibility:hidden}
+/* who speaks: the name tag over the line. The porthole stands before it; from far away radio arcs follow it */
+#sub[data-tag]:not(:empty)::before{content:attr(data-tag);display:block;width:max-content;margin:0 auto 2px;padding:0 0 0 16px;font:400 13px/1.35 var(--f-body);letter-spacing:.08em;text-shadow:0 1px 3px rgba(8,10,18,.95);opacity:.85;
+  --port:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='4.2' fill='none' stroke='%23ffb35c' stroke-width='1.3'/%3E%3Ccircle cx='5' cy='5' r='1.9' fill='%23ffb35c'/%3E%3C/svg%3E");
+  background:var(--port) left center/10px 10px no-repeat}
+#sub[data-tag][data-range="far"]:not(:empty)::before{padding-right:19px;background:var(--port) left center/10px 10px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12' fill='none' stroke='%23ffb35c' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M1.5 4.5a2.6 2.6 0 0 1 0 3M4.8 2.8a5.6 5.6 0 0 1 0 6.4M8.2 1.2a9 9 0 0 1 0 9.6'/%3E%3C/svg%3E") right center/14px 12px no-repeat}
+#sub[data-tag][data-range="edge"]:not(:empty)::before{padding-right:10px;background:var(--port) left center/10px 10px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 12' fill='none' stroke='%23ffb35c' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M1.5 4.5a2.6 2.6 0 0 1 0 3'/%3E%3C/svg%3E") right center/5px 12px no-repeat}
+/* until she has said her name the tag matters most: brighter, and larger while the ship is shown speaking */
+#sub.unnamed[data-tag]:not(:empty)::before{color:#FFE3BC;opacity:1}
+#stage.ship-speaks #sub::before{font-size:14px!important}
+#stage.ship-speaks #sub:not(:empty){background:rgba(6,7,11,.62);box-shadow:0 0 12px 4px rgba(6,7,11,.62)}
+/* a hesitation: the porthole of the tag comes late, like one window of the ship */
+#sub.late[data-tag]:not(:empty)::before{animation:latePort .4s step-end}
+@keyframes latePort{from{background-size:0 0,14px 12px}to{background-size:10px 10px,14px 12px}}
+/* the ship's own alarm: grey, mechanical, nobody's voice yet */
+#sub[data-who="ship"]{color:#AEB4C0;font-family:var(--f-mono);text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95)}
 /* touch: only the free space between the joystick and the buttons */
-#stage.touchui .sub{left:calc(max(20px,env(safe-area-inset-left,0px)) + 128px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);width:auto;max-width:none;transform:none;text-wrap:balance;word-break:auto-phrase}
-#stage.touchui .sub:not(:empty)::after{content:attr(data-rest);visibility:hidden}
+#stage.touchui #sub{left:calc(max(20px,env(safe-area-inset-left,0px)) + 128px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);width:fit-content;max-width:none;margin-inline:auto;transform:none}
+#stage.touchui #sub:not(:empty){padding:5px 10px}
+#stage.touchui #sub::before{font-size:12px!important}
+/* the ring where the wrench hits */
+.knock{position:absolute;z-index:13;box-sizing:border-box;border:1.5px solid #FFC27A;border-radius:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+.knock.bold{border-width:2.5px;box-shadow:0 0 0 2px rgba(38,17,4,.7),inset 0 0 0 2px rgba(38,17,4,.7)}
 .cue{position:absolute;left:50%;top:56%;transform:translateX(-50%);z-index:17;font-size:15px;letter-spacing:.08em;color:var(--ink);pointer-events:none;animation:breathe 2.2s ease-in-out infinite;white-space:nowrap}
 .cue kbd,.hint kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;margin-right:4px;background:rgba(0,0,0,.35)}
 @keyframes breathe{50%{opacity:.35}}
 .hint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px);transform:translateX(-50%);z-index:12;padding:9px 16px;font-size:14px;max-width:calc(100vw - 32px);text-align:center}
-.title{position:absolute;inset:0;z-index:14;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.6s ease}
+.title{position:absolute;inset:0;z-index:14;display:grid;place-content:start center;padding-top:max(5vh,calc(50vh - 260px));justify-items:center;gap:10px;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.6s ease}
 .title.show{opacity:1}
 .title h1{font-family:var(--f-display);font-weight:400;font-size:clamp(46px,9vw,112px);line-height:.88;margin:0;letter-spacing:.02em;color:var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.4),0 0 40px rgba(90,184,255,.25)}
 .title h1 span{color:var(--lamp)}
@@ -233,7 +258,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .photo.in{animation:slidein .9s cubic-bezier(.2,.8,.2,1) both}
 @keyframes slidein{from{transform:translateY(40px) rotate(-7deg);opacity:0}to{transform:none;opacity:1}}
 .photo canvas{display:block;width:100%;aspect-ratio:4/3;max-width:100%;background:#000}
-.pmeta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:5px;font-size:11px;color:var(--muted)}
+.pmeta{display:flex;flex-wrap:wrap;white-space:nowrap;row-gap:0;justify-content:space-between;align-items:baseline;gap:8px;margin-top:5px;font-size:11px;color:var(--muted)}
 .pmeta b{font-weight:400;color:var(--mira);font-family:var(--f-voice);font-size:12.5px}
 .pmeta .num{color:var(--ink)}
 .photo.big{width:min(640px,calc(100vw - 32px));cursor:zoom-out}
@@ -270,7 +295,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #stage.touchui #end:not([hidden]) ~ .lw-vol{display:none}
 #stage.touchui #mute{width:44px;height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #stage.touchui #mute svg{width:22px;height:22px}
-.goal h3{padding-right:56px}
+.goal h3{padding-right:56px;word-break:auto-phrase;text-wrap:balance}
 .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 120px)}
 @media (max-width:640px){
   .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 196px)}
@@ -299,11 +324,16 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .tbtns{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .hint{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 64px)}
   .sub{bottom:30%}
+  /* one text at a time: hint and prompt come back when the line has gone (the action button says the same as the prompt);
+     only the ring of a button being held stays, above the line */
+  #stage.touchui.sub-on :is(.hint,.prompt){visibility:hidden}
+  #stage.touchui.sub-on .prompt:has(.ring:not([hidden])){visibility:visible}
   /* between the memory card (wider than the stick) and the buttons, above the prompt, in at most two rows */
-  #stage.touchui .sub{left:calc(max(16px,env(safe-area-inset-left,0px)) + min(176px,24vw) + 8px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);bottom:max(30%,calc(max(12px,env(safe-area-inset-bottom,0px)) + 110px));font-size:clamp(16px,calc(3.4vw - 6.7px),23px)}
+  #stage.touchui #sub{left:calc(max(16px,env(safe-area-inset-left,0px)) + min(176px,24vw) + 8px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);bottom:max(33%,calc(max(12px,env(safe-area-inset-bottom,0px)) + 124px));font-size:clamp(16px,calc(3.4vw - 6.7px),23px)}
   #end .card{padding:14px 20px;max-height:calc(100vh - 24px);overflow-y:auto}
   #end .earthball{display:none}
   #end h2{font-size:22px!important;margin-top:0}
+  #end .stats{grid-template-columns:repeat(4,auto)}
 }
 
 /* cold screen with a save: 「つづきから」 and 「はじめから」 side by side */
@@ -421,3 +451,56 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* 動きを減らす (menu): the reduced paths at runtime, like the OS setting */
 #stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
 #stage.ch2-rm .hud,#stage.ch2-rm #lids i,#stage.ch2-rm #gl,#stage.ch2-rm .title,#stage.ch2-rm .photo{transition:none}
+/* a line that begins while neither hint nor prompt is up goes low, clear of Bolt; what comes meanwhile stands above it */
+#stage #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px)}
+/* on a phone in play, where 「オープニングを飛ばす」 is not there, lower still: two rows clear his feet */
+#stage.touchui:not(:has(#skip:not([hidden]))) #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 8px)}
+.hint,.prompt{transition:bottom .25s ease}
+#stage.sub-low :is(.hint,.prompt){bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 164px)}
+/* the short movies (story/movies, ui/movie-ui.ts): the picture alone. HUD, buttons and hints are away; the voice, the
+   sound button and the two offers (hold on, skip) stay */
+#stage.movie .hud,#stage.movie .touch,#stage.movie .hint,#stage.movie #ghost{opacity:0;pointer-events:none;visibility:hidden}
+#stage.movie .lw-vol{opacity:.4}
+#stage.movie .lw-vol:is(:hover,:focus-within){opacity:1}
+#stage.movie .vig{opacity:0}
+.mv-veil{position:absolute;inset:0;background:#000;pointer-events:none}
+.mv-bars{position:absolute;inset:0;pointer-events:none}
+.mv-bars::before,.mv-bars::after{content:"";position:absolute;left:0;right:0;height:var(--h,0%);background:#000}
+.mv-bars::before{top:0}
+.mv-bars::after{bottom:0;height:calc(var(--h,0%)*1.9)}
+/* the words of a memory, and the offer, stand in the lower bar */
+#stage.barred #sub{bottom:8.6%!important;transform:translate(-50%,50%);line-height:1.3}
+#stage.barred.touchui #sub{transform:translateY(50%)}
+#stage.barred #sub:not(:empty){background:none;box-shadow:none;padding-block:0}
+#stage.barred .mv-press{bottom:8.6%;transform:translate(-50%,50%)}
+.mv-word{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100vw - 48px);font-family:var(--f-voice);font-size:clamp(17px,2.4vw,24px);line-height:1.7;letter-spacing:.12em;color:#d9a765;text-align:center;white-space:pre-line;pointer-events:none;opacity:0;transition:opacity 1.1s ease}
+.mv-word.on{opacity:1}
+/* a small sound in the dark: its word in a thin ring of light */
+.mv-ring{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.mv-ring i{position:absolute;left:-44px;top:-44px;width:88px;height:88px;border:1px solid #ffc27a;border-radius:50%;opacity:0}
+.mv-ring b{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:400 15px/1 var(--f-voice);letter-spacing:.2em;text-indent:.2em;color:#ffc27a;opacity:0;white-space:nowrap}
+/* an offer to hold on: low in the middle, where the voice stands when somebody speaks */
+.mv-press{position:absolute;z-index:16;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:15px;white-space:nowrap;pointer-events:none;transition:border-color .3s ease,opacity .8s ease}
+.mv-press .ring{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--lamp) var(--p,0%),rgba(255,255,255,.12) 0)}
+.mv-press kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;background:rgba(0,0,0,.35)}
+.mv-press.held{border-color:rgba(255,194,122,.7)}
+.mv-press:is(.held,.done){opacity:.35}
+/* a phone has no Esc: a faint pause, where the status stands in play */
+.mv-pause{position:absolute;z-index:17;left:max(12px,env(safe-area-inset-left,0px));top:max(8px,env(safe-area-inset-top,0px));width:44px;height:44px;border:0;background:none;color:var(--ink);opacity:.3;display:none;place-items:center;cursor:pointer}
+.mv-pause:is(:active,:focus-visible){opacity:.9}
+#stage.touchui.movie .mv-pause{display:grid}
+#stage.barred .mv-pause{top:0;height:9%}
+.mv-pause svg{width:18px;height:18px;fill:currentColor}
+#stage.sub-on .mv-press{visibility:hidden}
+#stage.movie .ch2-skip{top:auto!important;bottom:max(12px,env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.16);color:var(--muted);opacity:.75}
+#stage.movie .ch2-skip:is(:active,:focus-visible){opacity:1}
+/* one line for whoever skipped a movie, over the next goal */
+.goal .recap{margin:0 0 4px;font-size:12.5px;line-height:1.5;color:var(--mira)}
+.goal .recap:not([hidden]){display:block} /* also on short screens, where the goal's other small text is away */
+/* 「思い出を見る」 in the pause menu */
+.ch2-mem-row{margin-left:auto;white-space:nowrap}
+@media (max-width:720px){.ch2-menu-head:has(.ch2-mem-row:not([hidden])) .ch2-menu-tag{display:none}.ch2-menu-head{gap:6px}.ch2-menu-head b{font-size:14px;white-space:nowrap}}
+.end-mem{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:13px;color:var(--muted)}
+.end-mem[hidden]{display:none}
+.ch2-memos{display:grid;gap:8px;justify-items:start;margin-bottom:12px}
+.ch2-memos button{min-width:180px;text-align:left}

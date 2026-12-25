@@ -2,17 +2,19 @@
 // a save), and runs the prototype's frame() in the same order. window.__lw exposes the prototype's debug hooks.
 // Chapter 2's framework is wired here too: save v2, the pause menu, the hint director, Mira's voice queue, the
 // widget slot, the checklist and the cinematic sequencer (each runs only where it applies; chapter 1 is unchanged).
-import { ASK_NEAR_ROCKET, RENDER } from './config/tuning';
+import { ASK_NEAR_ROCKET, MIRA_LIGHT, MOVE, RENDER } from './config/tuning';
 import { audioInit, cue, onAudioStart } from './audio/sfx';
 import { setMixerPaused } from './audio/mixer';
 import { followBolt, stepSound } from './audio/follow';
 import { sampleMusic, startMusic } from './audio/music';
 import { followScene } from './audio/scene';
-import { governFrame, renderFrame, warmUp } from './render/post';
+import { governFrame, warmUp } from './render/post';
+import { drawNow } from './render/stage';
 import { camera, fadeFlash, initRenderer, resize, scene } from './render/renderer';
 import { RABBIT, RIDGE_C, SHADOWZ, T2, VIEW, WALL_C, Z4, P4 } from './world/layout';
 import { buildTerrain, heightAt } from './world/terrain';
 import { ignite, updateIgnite, updateRocketGlow } from './world/rocket';
+import { updateMiraLights } from './world/mira-lights';
 import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
 import { updateGlow } from './fx/flare';
@@ -25,7 +27,7 @@ import { cam } from './camera/state';
 import { applyTurnSpeed, updateCamera } from './camera/rig';
 import { G, OP, S, SETTINGS, isPaused, playNow, reduced, sig } from './game/state';
 import { PUZZLES, continueGame, hintTarget, initFlow, talkCount, updatePuzzle } from './game/flow';
-import { updateInteract } from './game/interact';
+import { talkHooks, updateInteract } from './game/interact';
 import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, setSafePredicate, tickSave, type SaveLive } from './game/save';
 import { abilities, activePuzzles, chapterRecords, currentChapter, inLaterChapter, tickChapter } from './game/chapters';
 import { ask, canAsk, hintCfg, hintOut, inPlay, tickHints } from './game/hints';
@@ -36,6 +38,7 @@ import { D } from './ui/dom';
 import { drawGhost, drawPhotoCard, drawSig, initCards, photo, refreshNoise } from './ui/cards';
 import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, updateCompass, updateHud } from './ui/hud';
 import { initOverlays } from './ui/overlays';
+import { knockRing } from './ui/knock';
 import { mline, speakLine } from './ui/text';
 import { sayLine, tickVoice, voice, voiceOut } from './ui/mira-voice';
 import { initWidget, layoutWidget, tapOwner, updateWidget, widgetHooks } from './ui/widget';
@@ -43,6 +46,9 @@ import { checklistHooks, initChecklist, setLeftOwner } from './ui/checklist';
 import { volumeHooks } from './ui/volume';
 import { initMenu, menuHooks, type RecordRow } from './ui/menu';
 import { seqState, skipLayoutDirty, tickSequencer } from './story/sequencer';
+import { firstListen } from './story/first-word';
+import { initMovies, updateMovies } from './story/movies';
+import { updateSpeech } from './story/speech';
 import { registerCommonLines } from './chapters/common/lines';
 import { finishOpening, primeOpening, runOpening } from './story/opening';
 import { PUMP_HOME, capturePhoto } from './puzzles/p1-photo';
@@ -134,6 +140,9 @@ if (!renderer) {
     addPrint(x, z, yaw);
     stepSound(x, z, side);
   };
+  boltHooks.onHit = knockRing;
+  talkHooks.stage = firstListen;
+  initMovies();
   onAudioStart(startMusic);
   initInput();
   initFramework();
@@ -158,7 +167,7 @@ if (!renderer) {
       pausedT += rdt;
       if (pausedT >= 0.5) {
         pausedT = 0;
-        renderFrame(scene, camera);
+        drawNow();
       }
       lw.frames++;
       requestAnimationFrame(frame);
@@ -172,6 +181,8 @@ if (!renderer) {
     applyTurnSpeed(yaw0);
     if (OP.watchJump && !OP.jumped && Math.hypot(B.pos.x - RIDGE_C.x, B.pos.z - RIDGE_C.z) < 9)
       showHint(touch.mode ? '「ジャンプ」で跳ぶ　重力は地球の1/6' : '<kbd>SPACE</kbd>で跳ぶ　重力は地球の1/6');
+    const toShip = seqState.movie ? 0 : Math.hypot(B.pos.x, B.pos.z); // in a movie she is always near
+    updateSpeech(rdt, toShip, false, { edge: inLaterChapter() ? voice.crackle > 0 : toShip > MOVE.commsRadius - MIRA_LIGHT.edgeBand, steady: reduced() });
     animateBolt(dt, T, rdt);
     updateCamera(dt);
     updateInteract(rdt);
@@ -220,6 +231,8 @@ if (!renderer) {
     updateGlow(T);
     updateSky(T);
     updateRocketGlow(T);
+    updateMiraLights(rdt);
+    updateMovies(rdt);
     updateHud();
     updateCompass();
     drawSig();
@@ -231,7 +244,7 @@ if (!renderer) {
       drawGhost();
     }
     governFrame(ms);
-    renderFrame(scene, camera);
+    drawNow();
     lw.frames++;
     requestAnimationFrame(frame);
   };

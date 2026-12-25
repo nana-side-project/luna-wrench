@@ -6,7 +6,10 @@ import { inShadow } from '../world/terrain';
 import { lunarClock, sunEl, sunState } from '../world/sky';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
-import { S, reduced, type HoldKind, type Interaction } from '../game/state';
+import { camera } from '../render/renderer';
+import { V } from '../core/three-helpers';
+import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../game/state';
+import { rocketName } from '../game/names';
 import { touch } from '../input/controls';
 import { D } from './dom';
 
@@ -36,10 +39,13 @@ export function hideHint(): void {
   D.hint.hidden = true;
   D.hint.dataset.h = '';
 }
-/** Hide the hint after ms, if it still shows text containing `key` (so a newer hint is left alone). */
+/** On a phone there is no room for hint and prompt beside a subtitle: they are out of sight while a line stands (main.css). */
+export const hintWaits = (): boolean => getComputedStyle(D.hint).visibility === 'hidden';
+/** Hide the hint after ms in sight, if it still shows text containing `key` (so a newer hint is left alone). */
 export function hideHintLater(key: string, ms: number): void {
   setTimeout(() => {
-    if ((D.hint.textContent || '').includes(key)) hideHint();
+    if (!D.hint.hidden && hintWaits()) hideHintLater(key, 3000);
+    else if ((D.hint.textContent || '').includes(key)) hideHint();
   }, ms);
 }
 export function showCue(h: string): void {
@@ -63,6 +69,19 @@ export function renderGoal(): void {
   if (touch.mode) p = p.replace('E を長押し', '「掘る」を長押し').replace('E を長押しすると', '「取付」を長押しすると');
   D.goalT.textContent = g.t;
   D.goalP.textContent = p;
+}
+
+/** One line over the goal for whoever skipped a movie: what it told (null: gone). */
+export function goalRecap(text: string | null): void {
+  let el = D.goal.querySelector<HTMLElement>('.recap');
+  if (!el) {
+    if (text === null) return;
+    el = document.createElement('p');
+    el.className = 'recap';
+    D.goalT.before(el);
+  }
+  el.hidden = text === null;
+  if (text !== null) el.textContent = text;
 }
 
 /** One soft glow on an element (the goal panel when its owner changes, the ask button on a nudge). */
@@ -154,9 +173,19 @@ export function setJumpLabel(text: string | null, pips = 0): void {
 }
 
 /* ---------- action prompt + hold ring ---------- */
+/** What Bolt can do here is only to listen to her. */
+export const talkPrompt = (): boolean => {
+  const ov = actionNow();
+  return ov ? ov.verb === 'talk' : G.inter?.type === 'talk';
+};
 export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | null, holdT: number, partName: string): void {
   const pr = D.prompt, ring = D.ring;
   const ov = actionNow();
+  // while a line is on the screen she cannot be asked again: the subtitle has the place of 「…の声を聞く」
+  if (talkPrompt() && D.sub.dataset.who) {
+    pr.hidden = true;
+    return;
+  }
   if (ov) {
     // chapter 2 on: the interactions say what Bolt can do here (centre bottom: 「長押しで　受け取る」, M1-10)
     if (!ov.verb || S.phase !== 'play') {
@@ -178,7 +207,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
   if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind)) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
-    if (inter.type === 'talk') txt = K + 'ミラの声を聞く';
+    if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
     else if (inter.type === 'install') txt = `${K}長押し　${partName}を取り付ける`;
     else txt = inter.near ? `${K}長押し　ここを掘る` : `${K}長押し　掘る`;
     if (D.promptT.dataset.t !== txt) {
@@ -195,6 +224,8 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
 interface CItem {
   az: number;
   el: HTMLDivElement;
+  /** its small label */
+  sub: HTMLElement | null;
 }
 const compassItems: CItem[] = [];
 let rkItem: CItem | null = null;
@@ -203,7 +234,7 @@ function cItem(az: number, html: string, cls?: string): CItem {
   d.className = 'c ' + (cls || '');
   d.innerHTML = html;
   D.compass.appendChild(d);
-  const it = { az, el: d };
+  const it = { az, el: d, sub: d.querySelector<HTMLElement>('.sub') };
   compassItems.push(it);
   return it;
 }
@@ -219,8 +250,43 @@ export function initCompass(): void {
   cItem(15, '<span class="sub earth">● 地球</span>', 'lo');
   rkItem = cItem(0, '<span class="rk">▲ロケット</span>', 'lo');
 }
+/** Pixels between a clamped mark and the end of the strip: the strip's ends fade out over 14 % of it. */
+const EDGE = 62;
+/** 0..1: the rocket's mark is lit because Mira speaks; clock: when it was last stepped; lo, hi: where it may stand. */
+const rk = { lit: 0, clock: 0, side: 0, x: 0, lo: EDGE, hi: 0 };
+/** Where the lit mark may stand: inside the strip's fading ends, and clear of the panels that cover the strip on a phone. */
+function measureMark(w: number): void {
+  const c = D.compass.getBoundingClientRect(), half = 42;
+  const beside = (el: HTMLElement): DOMRect | null => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.top < c.bottom && r.bottom > c.bottom - 14 ? r : null;
+  };
+  rk.lo = Math.max(EDGE, (beside(D.status)?.right ?? -1e3) - c.left + half);
+  rk.hi = Math.min(w - EDGE, (beside(D.goal)?.left ?? 1e4) - c.left - half);
+}
+/** While Mira's line is on the screen the rocket's mark glows, and stands at the nearer end of the strip if the ship is out of view. */
+function lightRocketMark(it: CItem, w: number, d: number, vis: boolean): void {
+  const now = playNow(), dt = Math.min(0.25, (now - rk.clock) / 1000), on = D.sub.dataset.who === 'mira';
+  rk.clock = now;
+  if (on && rk.lit === 0) measureMark(w);
+  rk.lit = Math.max(0, Math.min(1, rk.lit + (on ? dt / 0.15 : -dt / 0.6)));
+  const st = it.el.style, near = Math.hypot(B.pos.x, B.pos.z) < 4, x = w / 2 + (d / 150) * w, in2 = Math.max(rk.lo, Math.min(rk.hi, x));
+  const side = near || (rk.lit === 0) || vis ? 0 : d < 0 ? -1 : 1;
+  st.display = near || (!vis && rk.lit === 0) ? 'none' : '';
+  rk.x = vis ? x + (in2 - x) * rk.lit : in2;
+  st.left = rk.x + 'px';
+  st.opacity = vis ? '' : rk.lit.toFixed(2);
+  st.setProperty('--lit', rk.lit.toFixed(2));
+  if (side !== rk.side) {
+    rk.side = side;
+    it.el.innerHTML = `<span class="rk">${side < 0 ? '◀ ' : ''}▲ロケット${side > 0 ? ' ▶' : ''}</span>`;
+  }
+}
+const look = V(0, 0, 0);
 export function updateCompass(): void {
-  const w = D.compass.clientWidth, facing = (((-cam.yaw * 180) / Math.PI) % 360 + 360) % 360, span = 150;
+  // in a scripted shot, and on the way back from it, the strip shows where the picture looks, not where Bolt's camera will
+  const shot = OP.cineCam || OP.release ? camera.getWorldDirection(look) : null, az = shot ? azOf(shot.x, shot.z) : (-cam.yaw * 180) / Math.PI;
+  const w = D.compass.clientWidth, facing = ((az % 360) + 360) % 360, span = 150;
   if (rkItem) rkItem.az = azOf(-B.pos.x, -B.pos.z);
   compassItems.forEach((it) => {
     const d = ((it.az - facing + 540) % 360) - 180;
@@ -228,7 +294,17 @@ export function updateCompass(): void {
     it.el.style.display = vis ? '' : 'none';
     if (vis) it.el.style.left = w / 2 + (d / span) * w + 'px';
   });
-  if (rkItem) rkItem.el.style.display = Math.hypot(B.pos.x, B.pos.z) < 4 ? 'none' : rkItem.el.style.display;
+  if (rkItem) {
+    const d = ((rkItem.az - facing + 540) % 360) - 180;
+    lightRocketMark(rkItem, w, d, Math.abs(d) < span / 2);
+    // a small label under the lit mark gives way to it
+    for (const it of compassItems) {
+      if (it === rkItem || !it.sub) continue;
+      const covered = rk.lit > 0 && Math.abs(parseFloat(it.el.style.left) - rk.x) < 64;
+      const o = covered ? (1 - rk.lit).toFixed(2) : '';
+      if (it.sub.style.opacity !== o) it.sub.style.opacity = o;
+    }
+  }
 }
 
 /* ---------- status box and clock pill ---------- */

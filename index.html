@@ -27,13 +27,13 @@
     <div class="compass" id="compass" aria-hidden="true"><div class="mid"></div></div>
     <div class="goal box" id="goal">
       <div class="lbl">MISSION</div>
-      <h3 id="goalT">ミラの記憶の場所へ</h3>
+      <h3 id="goalT">ロケットの記憶の場所へ</h3>
       <p id="goalP">写真と同じ景色を探そう</p>
       <button id="ask" class="ch2-ask" type="button" hidden>？ ミラに聞く</button>
     </div>
-    <div class="photo box" id="photo" hidden role="button" tabindex="0" aria-label="ミラの記憶の写真。押すと大きく表示する">
+    <div class="photo box" id="photo" hidden role="button" tabindex="0" aria-label="ロケットの記憶の写真。押すと大きく表示する">
       <canvas id="photoC"></canvas>
-      <div class="pmeta"><b id="pTitle">ミラの記憶 #1</b><span>ノイズ <span class="num" id="pnoise">90%</span></span></div>
+      <div class="pmeta"><b id="pTitle">ロケットの記憶 #1</b><span>ノイズ <span class="num" id="pnoise">90%</span></span></div>
     </div>
     <div class="sig" id="sig" hidden aria-hidden="true">
       <svg viewBox="0 0 200 108"><path class="arc" d="M20 100 A80 80 0 0 1 180 100"/><line class="tick" x1="100" y1="12" x2="100" y2="24"/><circle class="pip" id="sigPip" cx="100" cy="20" r="7"/></svg>
@@ -87,7 +87,7 @@
 
   <div class="ov reward" id="reward" hidden>
     <div class="rw">
-      <div class="tag">MIRA</div>
+      <div class="tag" id="rwTag">MIRA</div>
       <div class="rw-lines" id="rwLines" aria-live="polite"></div>
       <h3 id="rwTitle" hidden></h3>
       <div class="up" id="rwUp" hidden></div>
@@ -102,6 +102,7 @@
       <p>4つの部品がそろって、エンジンに火が入った。ミラがまだ思い出していない記憶をたどる旅は、ここから続く。</p>
       <dl class="stats"><dt>1問目（写真）</dt><dd id="stT1">0:00</dd><dt>2問目（信号音）</dt><dd id="stT2">0:00</dd><dt>3問目（影）</dt><dd id="stT3">0:00</dd><dt>4問目（言葉）</dt><dd id="stT4">0:00</dd><dt>ミラのヒント</dt><dd id="stHints">0回</dd></dl>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="againOp" type="button">オープニングから遊ぶ</button><button class="btn ghost" id="again" type="button">1問目から遊ぶ</button></div>
+      <div class="end-mem" id="endMem"><span>思い出を見る</span></div>
     </div>
   </div>
   <div class="lw-vol" id="vol" role="group" aria-label="音">

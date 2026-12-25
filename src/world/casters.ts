@@ -17,7 +17,7 @@ export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string,
     if (!t) return;
     m.onBeforeRender = (_r, _s, cam) => {
       const a = m.matrixWorld.elements, b = cam.matrixWorld.elements;
-      m.geometry.setDrawRange(0, (a[12] - b[12]) ** 2 + (a[14] - b[14]) ** 2 > t[1] * t[1] ? some : Infinity);
+      m.geometry.setDrawRange(0, (a[12] - b[12]) ** 2 + (a[13] - b[13]) ** 2 + (a[14] - b[14]) ** 2 > t[1] * t[1] ? some : Infinity);
     };
   });
 }

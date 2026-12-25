@@ -9,6 +9,7 @@ import { light } from '../render/lighting';
 import { tier } from '../render/quality';
 import { scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
+import { speech } from '../story/speech';
 import { limitCasters } from './casters';
 import { halo, litDisplay } from './halo';
 import { LAMP } from './lamp';
@@ -128,7 +129,7 @@ export function setRepaired(n: number): void {
 setRepaired(0);
 
 /** A sheet over the ground around (cx, cz), in world axes; `at` gives its height above the soil and one value per vertex. */
-function groundSheet(cx: number, cz: number, radius: number, at: (x: number, z: number, r: number) => [up: number, value: number]): THREE.BufferGeometry {
+export function groundSheet(cx: number, cz: number, radius: number, at: (x: number, z: number, r: number) => [up: number, value: number]): THREE.BufferGeometry {
   const RINGS = 16, N = 48, pos: number[] = [], value: number[] = [], uv: number[] = [], index: number[] = [];
   for (let j = 0; j <= RINGS; j++) {
     for (let i = 0; i <= N; i++) {
@@ -201,8 +202,9 @@ export function flicker(): void {
 /** Per-frame glow: a warm flickering porthole and breathing hatch with power, a blinking red beacon without. */
 export function updateRocketGlow(T: number): void {
   if (rocketPower.on) {
-    rocket.glassMat.color.setRGB(1, 0.55 + Math.sin(T * 7) * 0.03, 0.25); // linear values, as in r128
-    rocket.hatchGlow.material.opacity = 0.5 + Math.sin(T * 3) * 0.25;
+    // linear values, as in r128; both lamps lift a little while Mira speaks
+    rocket.glassMat.color.setRGB(1, 0.55 + Math.sin(T * 7) * 0.03, 0.25).multiplyScalar(1 + 0.6 * speech.level);
+    rocket.hatchGlow.material.opacity = 0.5 + Math.sin(T * 3) * 0.25 + 0.4 * speech.level;
     rocket.beacon.material.opacity = 0.55 + Math.sin(T * 1.5) * 0.15;
   } else rocket.beacon.material.opacity = T % 1.1 < 0.45 ? 1 : 0.06;
 }

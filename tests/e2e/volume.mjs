@@ -157,7 +157,7 @@ async function pc() {
   await P.ctx.close();
 }
 
-const LONG = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', '最後の部品は、ナビコア。帰り道を覚えている部品よ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。'];
+const LONG = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', '次の部品は、ナビコア。帰り道を覚えている部品よ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。', 'うさぎ岩の、長いほうの耳の影の先に落ちていくのを。']; // the last: a line of three rows is cut in two (ui/text.ts)
 async function phone() {
   const P = await open({ width: 844, height: 390 }, true);
   const { page, box } = P;
@@ -177,18 +177,16 @@ async function phone() {
     for (const s of ['#status', '#photo', '#joy', '.tbtns']) if (overlap(mute, await box(s))) check(false, `${tag}: the sound button covers ${s}`);
     await page.evaluate(() => {
       document.querySelector('#tWait').hidden = false;
-      const p = document.querySelector('#prompt').cloneNode(true); // Bolt's prompt, kept on screen
-      p.id = 'promptCopy';
-      p.hidden = false;
-      p.querySelector('#promptT').textContent = '長押し　ナビコアを取り付ける';
-      document.querySelector('#promptCopy')?.remove();
-      document.querySelector('.hud').append(p);
     });
     const others = [];
-    for (const s of ['#joy', '.tbtns', '#photo', '#promptCopy']) others.push([s, await box(s)]);
+    for (const s of ['#joy', '.tbtns', '#photo']) others.push([s, await box(s)]);
     for (const line of LONG) {
       const m = await page.evaluate((text) => {
-        const el = document.querySelector('#sub'), out = [];
+        const el = document.querySelector('#sub'), out = [], px = parseFloat;
+        el.dataset.who = 'mira';
+        el.dataset.range = 'far';
+        el.dataset.tag = 'ミラ　ロケットのAI';
+        el.classList.add('low'); // as every line on a phone
         for (const n of [1, 9, text.length]) {
           el.textContent = text.slice(0, n);
           el.dataset.rest = text.slice(n);
@@ -196,9 +194,8 @@ async function phone() {
           g.setStart(el.firstChild, 0);
           g.setEnd(el.firstChild, 1);
           const first = g.getBoundingClientRect();
-          g.selectNodeContents(el);
-          const all = g.getBoundingClientRect(), fs = parseFloat(getComputedStyle(el).fontSize);
-          out.push({ fx: first.left, fy: first.top, x: all.left, y: all.top, r: all.right, b: all.bottom, fs, shown: true, rows: Math.round(el.clientHeight / (fs * 1.5)) });
+          const all = el.getBoundingClientRect(), cs = getComputedStyle(el), fs = px(cs.fontSize), name = px(getComputedStyle(el, '::before').height) + 2; // the band, the name tag and the text
+          out.push({ fx: first.left, fy: first.top, x: all.left, y: all.top, r: all.right, b: all.bottom, fs, shown: true, rows: Math.round((el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom) - name) / (fs * 1.5)) });
         }
         return out;
       }, line);
@@ -208,8 +205,9 @@ async function phone() {
       if (line === LONG[0]) await P.shot(`phone-${vp.width}-sub`);
     }
     await page.evaluate(() => {
-      document.querySelector('#sub').textContent = '';
-      document.querySelector('#promptCopy').remove();
+      const el = document.querySelector('#sub');
+      el.textContent = '';
+      for (const k of ['who', 'range', 'tag', 'rest']) delete el.dataset[k];
       window.__lw.menu(true);
     });
     const panel = await box('.ch2-menu-panel'), joy = await box('#joy'), btns = await box('.tbtns');

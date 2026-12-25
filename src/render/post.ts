@@ -60,7 +60,7 @@ class Bloom extends UnrealBloomPass {
 const grade = new THREE.ShaderMaterial({
   uniforms: {
     tScene: { value: null }, tBloom: { value: null }, uSun: { value: new THREE.Vector4() }, uSunR: { value: 0.01 }, uAspect: { value: 1.8 },
-    uT: { value: 0 }, uExposure: { value: 1 }, uVignette: { value: GRADE.vignette }, uGrain: { value: GRADE.grain }, uWarm: { value: 1 }, uHue: { value: GRADE.hue }, uShoulder: { value: GRADE.shoulder }, uContrast: { value: 0 },
+    uT: { value: 0 }, uExposure: { value: 1 }, uVignette: { value: GRADE.vignette }, uGrain: { value: GRADE.grain }, uWarm: { value: 1 }, uHue: { value: GRADE.hue }, uShoulder: { value: GRADE.shoulder }, uContrast: { value: 0 }, uAmber: { value: 0 },
   },
   depthTest: false, depthWrite: false, toneMapped: false,
   // How much of the sun's disc can be seen is measured in the picture itself: the sky dome is the only thing that
@@ -82,7 +82,7 @@ const grade = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     varying vec2 vUv; varying float vSun; uniform sampler2D tScene, tBloom; uniform vec4 uSun;
-    uniform float uAspect, uT, uExposure, uVignette, uGrain, uWarm, uHue, uShoulder, uContrast;
+    uniform float uAspect, uT, uExposure, uVignette, uGrain, uWarm, uHue, uShoulder, uContrast, uAmber;
     float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     // three.js's ACESFilmicToneMapping, written out so that photos (drawn into a texture) get it too
     vec3 aces(vec3 c){
@@ -116,11 +116,22 @@ const grade = new THREE.ShaderMaterial({
       c = mix(aces(c), c / max(m, 1e-4) * aces(vec3(m)), uHue * smoothstep(.2, .9, m) * (1. - smoothstep(3.5, 9., m)));
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
       c = mix(c, c * c * (3. - 2. * c), uContrast);
+      // A memory: one amber ink on warm black, with the grain of an old recording.
+      if (uAmber > 0.) c = mix(c, mix(vec3(.05, .03, .015), vec3(1.05, .80, .46), dot(c, vec3(.3, .6, .1))) + (rnd(floor(gl_FragCoord.xy / 1.5) + fract(uT) * 37.) - .5) * .07, uAmber);
       c += (rnd(gl_FragCoord.xy + fract(uT) * 61.) - .5) * uGrain; // also hides banding in the dark sky
       gl_FragColor = vec4(c, 1.);
     }`,
 });
 const gradeQuad = new FullScreenQuad(grade);
+
+/** The picture of a set with lights of its own (render/stage.ts): no sun, so no glare and no hold on sunlit paint. */
+export interface Look {
+  exposure: number;
+  /** 0..1: how far the picture is a memory, in amber */
+  amber: number;
+  bloom: number;
+  bloomThreshold: number;
+}
 
 /** The buffers of one picture size. */
 class Chain {
@@ -146,21 +157,26 @@ class Chain {
     this.buffer.samples = n;
     this.buffer.dispose(); // three.js makes it again, with the new sample count, on the next frame
   }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null, photo: boolean): void {
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null, photo: boolean, own?: Look): void {
     const r = getRenderer(), u = grade.uniforms;
+    this.bloom.strength = own ? own.bloom : GRADE.bloom;
+    this.bloom.materialHighPassFilter.uniforms.luminosityThreshold!.value = own ? own.bloomThreshold : GRADE.bloomThreshold;
     r.setRenderTarget(this.buffer);
     r.render(scene, cam);
     this.bloom.draw(r, this.buffer.texture);
     u.tScene!.value = this.buffer.texture;
     u.tBloom!.value = this.bloom.result;
     u.uAspect!.value = this.w / this.h;
-    u.uExposure!.value = light.exposure;
+    u.uExposure!.value = own ? own.exposure : light.exposure * light.hold;
+    u.uAmber!.value = own ? own.amber : 0;
+    u.uShoulder!.value = own ? 0 : GRADE.shoulder;
     u.uWarm!.value = light.warm;
-    u.uContrast!.value = lerp(GRADE.contrast, GRADE.contrastNoon, light.high);
+    u.uContrast!.value = own ? GRADE.contrast : lerp(GRADE.contrast, GRADE.contrastNoon, light.high);
     u.uVignette!.value = photo ? GRADE.photoVignette : GRADE.vignette;
     u.uGrain!.value = photo ? 0 : GRADE.grain;
     u.uT!.value = RM ? 0 : Math.floor(performance.now() / 42) / 24;
-    aimGlare(cam);
+    if (own) (u.uSun!.value as THREE.Vector4).set(0, 0, 0, 0);
+    else aimGlare(cam);
     r.setRenderTarget(to);
     gradeQuad.render(r);
     r.setRenderTarget(null);
@@ -198,11 +214,11 @@ function screenChain(r: THREE.WebGLRenderer): Chain | null {
 /** False on devices that draw without the float buffer (memory-photo.ts then copies the photo from the canvas). */
 export const hasChain = (): boolean => !!screenChain(getRenderer());
 
-/** Draw one frame to the screen. `shadows` forces the shadow map to be redrawn (true) or kept (false). */
-export function renderFrame(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadows?: boolean): void {
+/** Draw one frame to the screen. `shadows` forces the shadow map to be redrawn (true) or kept (false). own: the look of another set than the Moon. */
+export function renderFrame(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadows?: boolean, own?: Look): void {
   const r = getRenderer(), c = screenChain(r);
   r.info.reset();
-  updateEnvironment(r);
+  if (!own) updateEnvironment(r);
   // While Bolt runs or the sun moves the map follows closely; otherwise only idle motion changes it.
   const every = shadowState.moved ? Math.min(2, Math.max(1, live.shadowEvery - 2)) : live.shadowEvery * 3;
   if (shadows ?? frame++ % every === 0) {
@@ -211,9 +227,9 @@ export function renderFrame(scene: THREE.Scene, cam: THREE.PerspectiveCamera, sh
   }
   if (c) {
     c.fit(r.domElement.width, r.domElement.height, live.bloomScale);
-    c.render(scene, cam, null, false);
+    c.render(scene, cam, null, false, own);
   } else {
-    r.toneMappingExposure = light.exposure;
+    r.toneMappingExposure = own ? own.exposure : light.exposure * light.hold;
     r.render(scene, cam);
   }
 }
@@ -223,12 +239,24 @@ export function renderFrame(scene: THREE.Scene, cam: THREE.PerspectiveCamera, sh
  * included, so that nothing stops the game when it first appears. (Repairs, sparks, the test fire, Bolt himself.)
  */
 export async function warmUp(scene: THREE.Scene, cam: THREE.PerspectiveCamera): Promise<void> {
-  const r = getRenderer(), c = screenChain(r), to = c && c.buffer; // its size does not matter, its format is part of every shader
-  updateEnvironment(r);
-  r.setRenderTarget(to);
-  const built = r.compileAsync(scene, cam);
+  updateEnvironment(getRenderer());
+  await buildShaders(scene, cam, scene);
+  uploadScene(scene, cam);
+  markShadowsDirty();
+}
+
+/** Build the shaders of `what` as it will look in `scene`; the browser does it in the background. */
+export async function buildShaders(what: THREE.Object3D, cam: THREE.PerspectiveCamera, scene: THREE.Scene): Promise<void> {
+  const r = getRenderer(), c = screenChain(r);
+  r.setRenderTarget(c && c.buffer); // its size does not matter, its format is part of every shader
+  const built = r.compileAsync(what, cam, scene);
   r.setRenderTarget(null);
   await Promise.race([built, new Promise((done) => setTimeout(done, 15000))]);
+}
+
+/** Draw everything in a scene once into the picture's buffer, hidden things included: that brings it all to the GPU. */
+export function uploadScene(scene: THREE.Scene, cam: THREE.PerspectiveCamera): void {
+  const r = getRenderer(), c = screenChain(r);
   const was: [THREE.Object3D, boolean, boolean][] = [], casters: [THREE.Object3D, THREE.Object3D['onBeforeShadow'] | null][] = [];
   scene.traverse((o) => {
     was.push([o, o.visible, o.frustumCulled]);
@@ -246,7 +274,7 @@ export async function warmUp(scene: THREE.Scene, cam: THREE.PerspectiveCamera): 
     }
   });
   r.shadowMap.needsUpdate = true;
-  r.setRenderTarget(to);
+  r.setRenderTarget(c && c.buffer);
   r.render(scene, cam);
   r.setRenderTarget(null);
   for (const [o, visible, culled] of was) {
@@ -257,7 +285,6 @@ export async function warmUp(scene: THREE.Scene, cam: THREE.PerspectiveCamera): 
     if (before) o.onBeforeShadow = before;
     else delete (o as Partial<THREE.Object3D>).onBeforeShadow;
   }
-  markShadowsDirty();
 }
 
 /** One picture of w x h pixels through the same chain, as a canvas. Needs hasChain(). */

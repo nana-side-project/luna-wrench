@@ -12,6 +12,7 @@ import { cam } from '../camera/state';
 import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, renderGoal, toast, updatePrompt } from '../ui/hud';
+import { rocketName } from './names';
 import { mline, miraLine } from '../ui/text';
 import { curPart, curPuzzle, finishInstall } from './flow';
 import { G, OP, S, type Interaction } from './state';
@@ -43,9 +44,13 @@ export function actUp(): void {
   G.holdT = 0;
 }
 
+/** Content may stage the talk (main.ts: story/first-word.ts). True when it did; it calls talk() itself. */
+export const talkHooks = { stage: (talk: () => void): boolean => (void talk, false) };
+
 function talkMira(): void {
   if (mline.busy) return;
-  curPuzzle().talk();
+  const talk = (): void => curPuzzle().talk();
+  if (!talkHooks.stage(talk)) talk();
 }
 
 function finishDig(): void {
@@ -113,6 +118,7 @@ export function updateInteract(dt: number): void {
         IN.eHeld = false;
         finishDig();
       } else finishInstall();
+      G.inter = S.phase === 'play' ? findInteract() : null; // the prompt goes with it: the line about the find stands low
     }
   } else G.holdT = 0;
   updatePrompt(G.inter, G.holdKind, G.holdT, curPart().name);
@@ -122,6 +128,6 @@ export function updateInteract(dt: number): void {
   }
   // chapter 2 on, the chapter's interactions name the button (「長押しで　拾う」, 「向ける」, 「…」)
   const ov = actionNow();
-  const lab = ov ? actText(ov) : !G.inter ? '…' : G.inter.type === 'talk' ? 'ミラの声' : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
+  const lab = ov ? actText(ov) : !G.inter ? '…' : G.inter.type === 'talk' ? `${rocketName()}の声` : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
   if (D.tAct.textContent !== lab) D.tAct.textContent = lab;
 }

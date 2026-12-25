@@ -25,6 +25,7 @@ import { cueMusic, hushMusic } from '../audio/music';
 import { audio, hush } from '../audio/sfx';
 import { touch } from '../input/controls';
 import { opCtl, pdelay } from '../story/timing';
+import { endShot } from '../story/first-word';
 import { primeOpening } from '../story/opening';
 import { checkpoint, seen, seqState, started } from '../story/sequencer';
 import { p1 } from '../puzzles/p1-photo';
@@ -34,6 +35,7 @@ import { p4 } from '../puzzles/p4-words';
 import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
 import {
   CH1_KEYS,
+  applyParts,
   applySave,
   clearSave,
   dropArms,
@@ -67,6 +69,10 @@ import {
   savePuzzles,
 } from './chapters';
 import { hasHints, hintState, resetHints } from './hints';
+import { greeting } from './names';
+import { speechReset } from '../story/speech';
+import { resetWindows } from '../world/mira-lights';
+import { turnDish } from '../world/dish';
 import { encodeTrail, loadTrail, resetTrail } from './trail';
 import { G, OP, PAUSE, S, SETTINGS, fresh, isPaused, reduced, resetState, type GameState } from './state';
 
@@ -160,14 +166,14 @@ function registerSaves(): void {
   registerSave('ch1', {
     save: () => {
       if (inLaterChapter()) return ch1.final ?? undefined;
-      if (!S.opened) return undefined;
+      if (!S.opened || (seqState.id && seqState.again)) return undefined; // a movie watched again: the snapshot from before it stands
       const snap = ch1.pending ?? ch1Snapshot();
       ch1.pending = null;
       return snap;
     },
   });
   registerSave('tau', {
-    save: () => sunState.tau,
+    save: () => (seqState.id && seqState.again ? undefined : sunState.tau),
     load: (v) => setSun(v), // applySave() runs only when a later chapter resumes (chapter 1 has its snapshot)
   });
   registerSave('bolt', {
@@ -257,7 +263,7 @@ export function refreshChecklist(): void {
 
 /** Per-frame puzzle logic. */
 export function updatePuzzle(rdt: number, now: number): void {
-  if (!S.opened || S.done) return;
+  if (!S.opened || S.done || seqState.movie) return; // behind a movie the puzzle stands still
   curPuzzle().update(rdt, now);
 }
 
@@ -292,13 +298,38 @@ function endCard(): void {
   cueMusic('end');
 }
 
-/** "続ける" on the reward screen: the next puzzle, then chapter 2 if one is registered, else the end card. */
+/**
+ * What the story puts between a puzzle's reward and the next puzzle (story/movies, wired by main.ts): a promise that ends
+ * when it is over, or null for nothing. It never rejects.
+ */
+export const betweenHooks = { play: (_after: number): Promise<void> | null => null };
+const between = { on: false };
+/** The next puzzle begins. */
+function startNext(): void {
+  PUZZLES[S.p].start();
+  dishFollows();
+  autosave();
+}
+/** The mended antenna looks at the Earth from puzzle 3 on. */
+export function dishFollows(): void {
+  turnDish(S.p > 2 || S.done ? 1 : 0);
+}
+
+/**
+ * "続ける" on the reward screen: a short movie if the story has one here, the next puzzle, then chapter 2 if one is
+ * registered, else the end card. A page closed during the movie comes back to the reward (rw in ch1Snapshot).
+ */
 function onContinue(): void {
-  const next = PUZZLES[S.p];
-  if (next && S.p < PUZZLES.length) {
+  if (between.on) return;
+  if (S.p < PUZZLES.length) {
+    const movie = betweenHooks.play(S.p);
     D.reward.hidden = true;
-    next.start();
-    autosave();
+    if (!movie) return startNext();
+    between.on = true;
+    void movie.finally(() => {
+      between.on = false;
+      startNext();
+    });
     return;
   }
   if (hasChapter(2)) {
@@ -388,13 +419,18 @@ export function resetGame(withOpening: boolean): void {
   clearSave();
   resetLater();
   resetState();
+  greeting.first = false;
   G.mlv = 0;
   setSun(0);
   setShadowReach(false);
   PUZZLES.forEach((p) => p.reset());
   resetIgnite();
   setRepaired(0);
-  OP.cineCam = null;
+  dishFollows();
+  OP.cineCam = OP.release = null;
+  endShot();
+  resetWindows();
+  speechReset();
   B.carryMesh = null;
   aimLamp(null);
   D.sig.hidden = true;
@@ -413,6 +449,7 @@ export function resetGame(withOpening: boolean): void {
     return;
   }
   S.opened = true;
+  S.metRocket = true; // whoever plays again knows her
   S.phase = 'play';
   S.t0 = performance.now();
   B.pos.set(SKIP_START.x, 0, SKIP_START.z);
@@ -449,10 +486,13 @@ function stateOf(data: SaveData): Partial<GameState> {
 export function restoreGame(data: SaveData): void {
   resetState(stateOf(data));
   setRepaired(S.done ? PUZZLES.length : data.rw ? S.p : Math.max(0, S.p - 1)); // rw: installed, reward not yet dismissed
+  dishFollows();
   if (data.B) B.pos.set(data.B.x, data.B.y, data.B.z);
   if (['reward', 'op', 'cold', 'cine'].includes(S.phase)) S.phase = S.done ? 'end' : 'play';
   S.t0 = performance.now() - (data.el || 0) * 1000;
   S.opened = true;
+  resetWindows();
+  greeting.first = !S.done; // the next line says once more who she is
   // undo primeOpening: back to the prototype's start-of-page pose (its boot never primed the opening on a restore)
   opCtl.skip = true;
   OP.lock = false;
@@ -516,6 +556,9 @@ export async function continueGame(save: SaveV2): Promise<void> {
       resetGame(true);
       return;
     }
+    seen.clear();
+    started.clear();
+    applyParts(save, ['seen'], ['seqStarted']); // the movies already watched, or begun
     restoreGame(save.ch1);
     if (S.done && hasChapter(2)) void handOff(); // 第1章クリア saved before chapter 2 existed: on to T-1
     return;
@@ -527,6 +570,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   S.done = true;
   S.p = PUZZLES.length;
   setRepaired(PUZZLES.length);
+  dishFollows();
   S.phase = 'cine';
   if (s.ch1) {
     S.hints = s.ch1.hints || 0;
@@ -536,6 +580,8 @@ export async function continueGame(save: SaveV2): Promise<void> {
   opCtl.skip = true;
   OP.lock = false;
   OP.cineCam = null;
+  resetWindows();
+  speechReset();
   G.mlv = 3;
   B.lie = B.lieTarget = 0;
   B.vel.set(0, 0, 0);
@@ -573,6 +619,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   if (recap != null) {
     void fadeFromDark();
     glowGoal();
+    greeting.first = true;
     const lines = [chapterText.resumeFirst];
     if (ch?.aim && s.stats.lastPlayed > 0 && Date.now() - s.stats.lastPlayed >= SAVE_V2.longAwayDays * DAY_MS) lines.push(ch.aim);
     if (recap) lines.push(recap);

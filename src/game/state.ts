@@ -21,6 +21,7 @@ export interface GameState {
   hintLv: number;
   fHint: boolean;
   talkN: number;
+  metRocket: boolean; // has seen the rocket speak: the opening's first word, or the first talk after skipping it
   heard: boolean; // puzzle 2: heard the clear signal by jumping
   echoHint: boolean;
   waited: boolean; // puzzle 3: has held "wait" at least once
@@ -43,6 +44,7 @@ export const fresh = (): GameState => ({
   hintLv: 0,
   fHint: false,
   talkN: 0,
+  metRocket: false,
   heard: false,
   echoHint: false,
   waited: false,
@@ -64,7 +66,10 @@ export interface OpeningState {
   lock: boolean; // camera look is locked
   tween: { from: Record<string, number>; to: Record<string, number>; t0: number; dur: number } | null;
   pull: { t0: number; dur: number; p0: number; u: number } | null; // pull-out from Bolt's eyes
-  cineCam: { pos: THREE.Vector3; look: THREE.Vector3 } | null;
+  /** a scripted shot. `move` (camera/rig.ts cineShot): a true ease from where the camera was; without it the camera drifts there */
+  cineCam: { pos: THREE.Vector3; look: THREE.Vector3; move?: { t0: number; dur: number; from: THREE.Vector3; fromLook: THREE.Vector3 } } | null;
+  /** on the way from a scripted shot back to the following camera (camera/rig.ts releaseCine) */
+  release: { t0: number; dur: number; from: THREE.Vector3; yaw: number; pitch: number } | null;
   snap: boolean; // place the camera at once next frame
   watchJump: boolean;
   jumped: boolean;
@@ -79,6 +84,7 @@ export const OP: OpeningState = {
   tween: null,
   pull: null,
   cineCam: null,
+  release: null,
   snap: false,
   watchJump: false,
   jumped: false,
@@ -167,6 +173,8 @@ export function setPaused(reason: string, on: boolean): void {
     S.t0 += ms;
     if (OP.tween) OP.tween.t0 += ms;
     if (OP.pull) OP.pull.t0 += ms;
+    if (OP.cineCam?.move) OP.cineCam.move.t0 += ms;
+    if (OP.release) OP.release.t0 += ms;
     for (const f of resumeFns) f(ms);
   }
 }

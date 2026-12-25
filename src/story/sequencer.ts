@@ -8,7 +8,9 @@
 // - Hold-1 s skip: on the first viewing only where the cinematic allows it, and then only after 3 s; once it has
 //   been seen to the end (its checkpoint), at once; a cinematic started before but never finished (the game was
 //   closed mid-way, 7.3) after 3 s on its second viewing. A skip makes every pending step end, then onSkip runs.
-// - Reduced motion: shots and tweens cut; waits last at most 60 ms (like delay()).
+// - Reduced motion: shots and tweens cut; waits last at most 60 ms (like delay()). q.hold() keeps its full time: a short
+//   movie (movie: true, story/movies) is never shorter for whoever wants less movement.
+// - q.press(): the player may hold or tap something; it goes on by itself, and nothing is ever failed.
 // - Waits count play time: the pause menu holds a sequence where it is.
 // - At its end (watched or skipped) it is marked seen and a checkpoint save is requested; a game closed in the middle
 //   resumes from the start of the sequence (the chapter's resume() runs it again).
@@ -16,11 +18,14 @@ import { SEQ } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { camera } from '../render/renderer';
 import { tweenCam } from '../camera/rig';
-import { OP, S, isPaused, playNow, reduced } from '../game/state';
+import { OP, S, isPaused, playNow, reduced, setPaused } from '../game/state';
+import { touch } from '../input/controls';
 import { registerSave, registerSaveExt, requestSave } from '../game/save';
 import type { Goal } from '../ui/hud';
 import { hideCue, renderGoal, showCue } from '../ui/hud';
 import { clearSub } from '../ui/text';
+import type { Speaker } from './speech';
+import { fastText } from './timing';
 import { clearVoice, sayLine } from '../ui/mira-voice';
 
 /** Thrown into a sequence's pending steps when it is skipped (caught by runSequence). */
@@ -35,6 +40,10 @@ export interface SequenceOpts {
   noSkip?: boolean;
   /** request a checkpoint save at the end (default true) */
   checkpoint?: boolean;
+  /** a short movie: the HUD and the touch controls are away, and Bolt counts as beside the ship */
+  movie?: boolean;
+  /** watched again from the menu: may be skipped at once, and leaves no trace in the save */
+  again?: boolean;
   /** after a skip (e.g. M1 resumes at M1-11, which always shows) */
   onSkip?: () => void | Promise<void>;
 }
@@ -46,10 +55,14 @@ export interface SeqCtx {
   readonly id: string;
   /** wait ms of play time (reduced motion: at most 60 ms) */
   wait(ms: number): Promise<void>;
+  /** wait ms of play time in full, also with reduced motion: time to see and to read */
+  hold(ms: number): Promise<void>;
+  /** offer a press; resolves with whether the player did it. See PressOpts */
+  press(o: PressOpts): Promise<boolean>;
   /** wait until fn() holds */
   until(fn: () => boolean): Promise<void>;
   /** a story line through Mira's voice queue (Yui with who: 'yui') */
-  say(text: string, o?: { who?: 'mira' | 'yui'; speed?: number }): Promise<void>;
+  say(text: string, o?: { who?: Speaker; speed?: number; hesitate?: boolean }): Promise<void>;
   /** the centre cue (null hides it) */
   cue(html: string | null): void;
   /** a fixed camera shot (eased; cut with reduced motion or cut: true); null gives the camera back */
@@ -60,11 +73,53 @@ export interface SeqCtx {
   play(fn: () => boolean, goal?: Goal | null): Promise<void>;
 }
 
+export interface PressOpts {
+  /** what the offer says, e.g. the verb with 「長押しで」 */
+  label: string;
+  /** seconds to hold; 0: a tap is enough */
+  secs: number;
+  /** ms after which it goes on by itself */
+  auto: number;
+  /** it lasts the whole of `auto`, pressed or not, and the player may hold on as long as he likes */
+  stay?: boolean;
+}
+/** The offer on screen, for the movie that made it: held now, and for how many seconds so far. */
+export const pressState = { on: false, held: false, t: 0, secs: 0, done: false };
+/** What holds it down: a finger or mouse button anywhere on the picture, or E / Space. */
+export const pressHold = { pointer: false, key: false };
+let pressEl: HTMLElement | null = null;
+function pressLabel(text: string | null): void {
+  if (!pressEl) {
+    if (text === null) return;
+    pressEl = document.createElement('div');
+    pressEl.className = 'mv-press box';
+    document.getElementById('stage')?.appendChild(pressEl);
+  }
+  pressEl.hidden = text === null;
+  if (text !== null) {
+    pressEl.innerHTML = `<span class="ring"></span>${touch.mode ? '' : '<kbd>E</kbd>'}<span></span>`;
+    pressEl.lastElementChild!.textContent = text;
+  }
+}
+function tickPress(rdt: number): void {
+  const p = pressState;
+  if (!p.on) return;
+  p.held = pressHold.pointer || pressHold.key;
+  if (p.held) {
+    p.t += rdt;
+    if (p.t >= p.secs) p.done = true;
+  } else if (!p.done) p.t = Math.max(0, p.t - rdt * 2);
+  pressEl?.style.setProperty('--p', Math.min(100, Math.round((p.secs > 0 ? p.t / p.secs : +p.done) * 100)) + '%');
+  pressEl?.classList.toggle('held', p.held);
+  pressEl?.classList.toggle('done', p.done);
+}
+
 /**
  * The running sequence (null id = none). goal: the goal panel during a playable shot. replay: it was started before
- * (and not seen to the end), so it may be skipped after 3 s like a skipFirst one.
+ * (and not seen to the end), so it may be skipped after 3 s like a skipFirst one. again: a movie watched once more from
+ * the menu, which must not touch the save.
  */
-export const seqState = { id: null as string | null, t0: 0, skipFirst: false, noSkip: false, skipped: false, holdT: 0, playing: false, replay: false, goal: null as Goal | null };
+export const seqState = { id: null as string | null, t0: 0, skipFirst: false, noSkip: false, skipped: false, holdT: 0, playing: false, replay: false, movie: false, again: false, goal: null as Goal | null };
 
 /** Cinematics watched to the end (the save's `seen`). */
 export const seen = new Set<string>();
@@ -106,7 +161,7 @@ export const seqHooks = {
 /** May the running sequence be skipped right now? */
 export function canSkip(): boolean {
   if (!seqState.id || seqState.noSkip || seqState.skipped) return false;
-  if (seen.has(seqState.id)) return true;
+  if (seqState.again || seen.has(seqState.id)) return true;
   return (seqState.skipFirst || seqState.replay) && playNow() - seqState.t0 >= SEQ.firstSkipAfter * 1000;
 }
 
@@ -165,6 +220,7 @@ function placeSkip(b: HTMLButtonElement): void {
 
 /** Per frame (real seconds): the skip button's visibility, the hold ring, and the skip itself. */
 export function tickSequencer(rdt: number): void {
+  tickPress(rdt);
   if (!skipEl && !seqState.id) return;
   const b = skipButton();
   const ok = canSkip() && !isPaused();
@@ -210,6 +266,9 @@ const check = (): void => {
 
 function waitPlay(ms: number): Promise<void> {
   const lim = reduced() ? Math.min(ms, SEQ.reducedWait) : ms;
+  return holdPlay(lim);
+}
+function holdPlay(lim: number): Promise<void> {
   return new Promise((res) => {
     const t0 = playNow();
     const chk = (): void => {
@@ -229,6 +288,13 @@ function untilPlay(fn: () => boolean): Promise<void> {
   });
 }
 
+/** The browser tests' fast pace (__lw.fastText) shortens every wait; a player never gets it. */
+const full = (ms: number): number => (fastText.on && reduced() ? Math.min(ms, SEQ.reducedWait) : ms);
+function endPress(): void {
+  pressState.on = pressState.held = false;
+  pressLabel(null);
+}
+
 function makeCtx(id: string): SeqCtx {
   return {
     id,
@@ -237,6 +303,23 @@ function makeCtx(id: string): SeqCtx {
       await waitPlay(ms);
       check();
     },
+    async hold(ms) {
+      check();
+      await holdPlay(full(ms));
+      check();
+    },
+    async press(o) {
+      check();
+      Object.assign(pressState, { on: true, held: false, t: 0, secs: o.secs, done: false });
+      pressHold.pointer = pressHold.key = false;
+      pressLabel(o.label);
+      const t0 = playNow(), auto = full(o.auto);
+      await untilPlay(() => playNow() - t0 >= auto || (!o.stay && pressState.done));
+      const did = pressState.done;
+      endPress();
+      check();
+      return did;
+    },
     async until(fn) {
       check();
       await untilPlay(fn);
@@ -244,7 +327,7 @@ function makeCtx(id: string): SeqCtx {
     },
     async say(text, o) {
       check();
-      await Promise.race([sayLine({ text, prio: 'story', who: o?.who, speed: o?.speed }), onSkipP()]);
+      await Promise.race([sayLine({ text, prio: 'story', who: o?.who, speed: o?.speed, hesitate: o?.hesitate }), onSkipP()]);
       check();
     },
     cue(html) {
@@ -296,19 +379,31 @@ function makeCtx(id: string): SeqCtx {
  */
 export async function runSequence(opts: SequenceOpts, body: (q: SeqCtx) => Promise<void>): Promise<'done' | 'skipped'> {
   const replay = started.has(opts.id) && !seen.has(opts.id);
-  Object.assign(seqState, { id: opts.id, t0: playNow(), skipFirst: !!opts.skipFirst, noSkip: !!opts.noSkip, skipped: false, holdT: 0, playing: false, replay, goal: null });
-  if (!started.has(opts.id)) {
+  Object.assign(seqState, { id: opts.id, t0: playNow(), skipFirst: !!opts.skipFirst, noSkip: !!opts.noSkip, skipped: false, holdT: 0, playing: false, replay, movie: !!opts.movie, again: !!opts.again, goal: null });
+  if (!opts.again && !started.has(opts.id)) {
     started.add(opts.id);
     requestSave(); // a game closed mid-way may skip it after 3 s next time (7.3)
   }
   S.phase = 'cine';
-  document.getElementById('stage')?.classList.add('ch2-seq');
+  const stageEl = document.getElementById('stage');
+  stageEl?.classList.add('ch2-seq');
+  stageEl?.classList.toggle('movie', !!opts.movie);
+  // a movie waits for whoever looks away: behind another app or a call it stands still
+  const away = (): void => setPaused('away', document.hidden);
+  if (opts.movie) document.addEventListener('visibilitychange', away);
   let result: 'done' | 'skipped' = 'done';
   try {
     await body(makeCtx(opts.id));
   } catch (e) {
-    if (!(e instanceof SeqSkip)) throw e;
+    if (!(e instanceof SeqSkip)) {
+      if (!opts.movie) throw e;
+      console.error(e); // a movie that breaks must never block the story
+    }
     result = 'skipped';
+  } finally {
+    document.removeEventListener('visibilitychange', away);
+    if (opts.movie) setPaused('away', false);
+    endPress();
   }
   if (result === 'skipped') {
     clearVoice(); // the cinematic's queued lines go with it
@@ -316,16 +411,17 @@ export async function runSequence(opts: SequenceOpts, body: (q: SeqCtx) => Promi
     hideCue();
   }
   seqState.id = null;
+  seqState.movie = seqState.again = false;
   for (const f of skipWaiters.splice(0)) f();
   seqState.playing = false;
   seqState.goal = null;
   if (skipEl) skipEl.hidden = true;
-  document.getElementById('stage')?.classList.remove('ch2-seq');
+  stageEl?.classList.remove('ch2-seq', 'movie');
   if (result === 'skipped' && opts.onSkip) await opts.onSkip();
-  seen.add(opts.id);
+  if (!opts.again) seen.add(opts.id);
   OP.cineCam = null;
   if (S.phase === 'cine') S.phase = 'play';
-  if (opts.checkpoint !== false) {
+  if (opts.checkpoint !== false && !opts.again) {
     seqHooks.onCheckpoint(opts.id);
     requestSave();
   }

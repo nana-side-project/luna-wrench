@@ -8,6 +8,7 @@
 // The queue itself has no DOM: the game wires `voiceOut.speak` to ui/text.ts (miraLine/typeInto tempo: Mira 60 ms
 // a character, Yui 75 ms). Chapter 1 keeps calling miraLine/miraSay directly; the queue waits while those speak.
 import { MIRA_VOICE } from '../config/tuning';
+import type { Speaker } from '../story/speech';
 
 export type VoicePrio = 'story' | 'wrong' | 'hint' | 'gaze' | 'ambient';
 const RANK: Record<VoicePrio, number> = { story: 0, wrong: 1, hint: 2, gaze: 3, ambient: 4 };
@@ -17,7 +18,9 @@ export interface VoiceLine {
   prio: VoicePrio;
   /** wrong-attempt replies: the kind (e.g. 'relay-blocked'); the same kind waits 8 s */
   kind?: string;
-  who?: 'mira' | 'yui';
+  who?: Speaker;
+  /** it begins with a hesitation: one window, and the tag's mark, join late */
+  hesitate?: boolean;
   /** ms per character (default: Mira 60, Yui 75) */
   speed?: number;
 }
@@ -65,7 +68,7 @@ export function sayLine(line: VoiceLine): Promise<void> {
 }
 
 /** Several story lines in order. */
-export async function sayStory(lines: string[], who: 'mira' | 'yui' = 'mira', speed?: number): Promise<void> {
+export async function sayStory(lines: string[], who: Speaker = 'mira', speed?: number): Promise<void> {
   for (const text of lines) await sayLine({ text, prio: 'story', who, speed });
 }
 

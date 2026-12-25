@@ -1,10 +1,13 @@
 // Models and textures: loaded once by boot.ts before main.ts runs, so every world module can build itself
 // synchronously at import. Add a file to MODELS or TEXTURES, then read it with getModel() / getTexture().
+// Files of a later pack (assets/packs.ts) arrive during play through loadPackModels(); core/packs.ts decides when.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MODELS, TEXTURES } from '../assets/manifest';
+import { PACKS } from '../assets/packs';
 
-export type ModelName = keyof typeof MODELS;
+export type PackName = keyof typeof PACKS;
+export type ModelName = keyof typeof MODELS | { [P in PackName]: keyof (typeof PACKS)[P] }[PackName];
 export type TextureName = keyof typeof TEXTURES;
 
 const models = new Map<string, THREE.Group>();
@@ -37,14 +40,29 @@ async function loadGlb(gltf: GLTFLoader, url: string): Promise<GLTF> {
   return gltf.parseAsync(bytes.buffer, '');
 }
 
-/** Load everything in the manifest. onStep(done, total) runs after each file. */
-export async function loadModels(onStep: (done: number, total: number) => void): Promise<void> {
-  const gltf = new GLTFLoader(), tex = new THREE.TextureLoader();
+function newLoader(): GLTFLoader {
+  const gltf = new GLTFLoader();
   // Embedded maps go through <img> instead of fetch(blob:), which the same policy refuses.
   gltf.register((parser) => {
     (parser as unknown as { textureLoader: THREE.TextureLoader }).textureLoader = new THREE.TextureLoader(gltf.manager);
     return { name: 'LW_img_textures' };
   });
+  return gltf;
+}
+
+/** Are the files of this pack part of this build? (Not in the single file.) */
+export const packInBuild = (name: PackName): boolean => Object.values<string>(PACKS[name]).every((url) => url !== '');
+/** Fetch the models of a later pack. Rejects when one of them does not arrive; asking again fetches only what is missing. */
+export async function loadPackModels(name: PackName): Promise<void> {
+  const gltf = newLoader();
+  await Promise.all(Object.entries<string>(PACKS[name]).map(async ([n, url]) => {
+    if (!models.has(n)) models.set(n, (await loadGlb(gltf, url)).scene);
+  }));
+}
+
+/** Load everything in the manifest. onStep(done, total) runs after each file. */
+export async function loadModels(onStep: (done: number, total: number) => void): Promise<void> {
+  const gltf = newLoader(), tex = new THREE.TextureLoader();
   const ms = Object.entries<string>(MODELS), ts = Object.entries<string>(TEXTURES), total = ms.length + ts.length;
   let done = 0;
   const step = (): void => onStep(++done, total);

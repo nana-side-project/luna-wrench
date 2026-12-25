@@ -8,6 +8,7 @@ import { CAM_SPEEDS } from '../config/tuning';
 import { audio } from '../audio/sfx';
 import { SETTINGS, setPaused, type HintSpeed } from '../game/state';
 import { saveStatus } from '../game/save';
+import { rocketName } from '../game/names';
 import { bindSliders, onSoundChange, setSound, volumeRowsHTML } from './volume';
 
 export interface RecordRow {
@@ -21,6 +22,10 @@ export const menuHooks = {
   canOpen: (): boolean => true,
   records: (): RecordRow[] => [],
   talks: (): number => 0,
+  /** 「思い出を見る」: the movies seen or gone past (none: the button is not there), whether one may be watched right now, and showing it */
+  memories: (): { id: string; label: string }[] => [],
+  canRecall: (): boolean => true,
+  recall: (_id: string): void => {},
   /** a setting changed (save soon, re-render what depends on it) */
   onChange: (): void => {},
   /** the menu opened / closed (release held inputs, give focus back) */
@@ -29,7 +34,7 @@ export const menuHooks = {
   renderMute: (): void => {},
 };
 
-const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, nosave: null as HTMLElement | null };
+const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, nosave: null as HTMLElement | null };
 let open = false;
 
 const fmt = (x: number): string => {
@@ -51,7 +56,7 @@ export function initMenu(): void {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', '一時停止');
   root.innerHTML = `<div class="ch2-menu-panel">
-  <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b></div>
+  <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b><button type="button" class="ch2-mbtn ch2-mem-row" data-act="mem" hidden>思い出を見る</button></div>
   <div class="ch2-menu-rows">
     <div class="ch2-mrow"><span>ヒントの早さ</span>${seg('hint', [['soon', 'すぐ'], ['normal', 'ふつう'], ['off', 'なし']])}</div>
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
@@ -61,14 +66,25 @@ export function initMenu(): void {
     <div class="ch2-mrow"><span>きろく</span><button type="button" class="ch2-mbtn" data-act="rec">見る</button></div>
   </div>
   <div class="ch2-menu-rec" hidden><dl class="stats ch2-rec-list"></dl><button type="button" class="ch2-mbtn" data-act="back">もどる</button></div>
+  <div class="ch2-menu-rec ch2-menu-mem" hidden><div class="ch2-memos"></div><button type="button" class="ch2-mbtn" data-act="back">もどる</button></div>
   <p class="ch2-nosave" hidden>この端末では、続きを保存できません</p>
   <button type="button" class="btn ch2-menu-close" data-act="close">つづける</button>
 </div>`;
   stage.appendChild(root);
+  const pause = document.createElement('button');
+  pause.type = 'button';
+  pause.className = 'mv-pause';
+  pause.setAttribute('aria-label', '一時停止');
+  pause.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 3h3v12H4zM11 3h3v12h-3z"/></svg>';
+  pause.addEventListener('click', openMenu);
+  stage.insertBefore(pause, root);
   dom.root = root;
   dom.rows = root.querySelector('.ch2-menu-rows');
   dom.rec = root.querySelector('.ch2-menu-rec');
   dom.recList = root.querySelector('.ch2-rec-list');
+  dom.memRow = root.querySelector('.ch2-mem-row');
+  dom.mem = root.querySelector('.ch2-menu-mem');
+  dom.memList = root.querySelector('.ch2-memos');
   dom.nosave = root.querySelector('.ch2-nosave');
   let downOn: EventTarget | null = null;
   root.addEventListener('click', (e) => {
@@ -82,7 +98,13 @@ export function initMenu(): void {
     const act = b.dataset.act;
     if (act === 'close') return closeMenu();
     if (act === 'rec') return showRecords(true);
+    if (act === 'mem') return showMemories();
     if (act === 'back') return showRecords(false);
+    if (b.dataset.memory) {
+      closeMenu();
+      menuHooks.recall(b.dataset.memory);
+      return;
+    }
     const g = b.closest('.ch2-seg') as HTMLElement | null;
     if (!g || b.dataset.v == null) return;
     applySetting(g.dataset.k || '', b.dataset.v);
@@ -131,6 +153,7 @@ function render(): void {
 
 function showRecords(on: boolean): void {
   if (!dom.rows || !dom.rec || !dom.recList) return;
+  if (dom.mem) dom.mem.hidden = true;
   dom.rows.hidden = on;
   dom.rec.hidden = !on;
   if (on) {
@@ -142,11 +165,31 @@ function showRecords(on: boolean): void {
       dom.recList.append(dt, dd);
     }
     const dt = document.createElement('dt'), dd = document.createElement('dd');
-    dt.textContent = 'ミラと話した回数';
+    dt.textContent = `${rocketName()}と話した回数`;
     dd.textContent = menuHooks.talks() + '回';
     dom.recList.append(dt, dd);
     (dom.rec.querySelector('button') as HTMLButtonElement | null)?.focus();
   } else (dom.rows.querySelector('button') as HTMLButtonElement | null)?.focus();
+}
+
+/** One button for each movie that may be watched again. */
+export const memoryButtons = (cls: string): HTMLButtonElement[] =>
+  menuHooks.memories().map((m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.dataset.memory = m.id;
+    b.textContent = m.label;
+    return b;
+  });
+
+function showMemories(): void {
+  if (!dom.rows || !dom.mem || !dom.memList) return;
+  dom.rows.hidden = true;
+  if (dom.rec) dom.rec.hidden = true;
+  dom.mem.hidden = false;
+  dom.memList.replaceChildren(...memoryButtons('ch2-mbtn'));
+  dom.memList.querySelector('button')?.focus();
 }
 
 export const menuOpen = (): boolean => open;
@@ -166,6 +209,7 @@ export function openMenu(): void {
   open = true;
   setPaused('menu', true);
   showRecords(false);
+  if (dom.memRow) dom.memRow.hidden = !menuHooks.memories().length || !menuHooks.canRecall();
   render();
   dom.root.hidden = false;
   menuHooks.onOpen();

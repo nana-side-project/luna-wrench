@@ -302,6 +302,13 @@ export function applySave(s: SaveV2): void {
   for (const [k, sec] of exts) if (sec.load && k in s.ext) sec.load(s.ext[k], s);
 }
 
+/** Give only these parts back (chapter 1 resumes from its own snapshot; what its movies remember comes from here). */
+export function applyParts(s: SaveV2, keys: readonly SectionKey[], ext: readonly string[]): void {
+  const src = s as unknown as Record<string, unknown>;
+  for (const k of keys) if (src[k] !== undefined) sections.get(k)?.load?.(src[k], s);
+  for (const k of ext) if (k in s.ext) exts.get(k)?.load?.(s.ext[k], s);
+}
+
 /* ---------- writing ---------- */
 
 /** The game sets these: whether a full save may be written now, and the current settings. */

@@ -11,6 +11,7 @@ import { COLLIDERS } from '../world/props';
 import { cam } from '../camera/state';
 import { G, OP, S } from '../game/state';
 import { IN, joy, keys } from '../input/controls';
+import { rocketName } from '../game/names';
 import { hideHint, toast, toastState } from '../ui/hud';
 import { D } from '../ui/dom';
 import { B } from './bolt';
@@ -57,7 +58,7 @@ export function moveBolt(dt: number): void {
   if (dR > R) {
     B.pos.x *= R / dR;
     B.pos.z *= R / dR;
-    if (!toastState.timer || D.toast.hidden) toast('これ以上離れると、ミラとの通信が届かない', '', MOVE.commsToastMs);
+    if (!toastState.timer || D.toast.hidden) toast(`これ以上離れると、${rocketName()}との通信が届かない`, '', MOVE.commsToastMs);
   }
   const sp = Math.hypot(B.vel.x, B.vel.z);
   B.moveAmt = Math.min(1, sp / MOVE.run);

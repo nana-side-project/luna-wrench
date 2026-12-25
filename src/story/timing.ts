@@ -19,6 +19,19 @@ export const opWait = (ms: number): Promise<void> =>
     chk();
   });
 
+/** Browser tests: chapter 1's old short waits with reduced motion (window.__lw.fastText). Never set for a player. */
+export const fastText = { on: false };
+/** Wait ms in full, also with reduced motion: time to read, and lights that must be seen. Ends at once on a skip. */
+export const opHold = (ms: number): Promise<void> =>
+  new Promise((r) => {
+    const t0 = playNow(), all = fastText.on && reduced() ? Math.min(ms, OPENING.reducedMotionWait) : ms;
+    const chk = (): void => {
+      if (opCtl.skip || playNow() - t0 >= all) r();
+      else requestAnimationFrame(chk);
+    };
+    chk();
+  });
+
 /** Wait until fn() is true (or the opening is skipped). Not checked while paused. */
 export const until = (fn: () => boolean): Promise<void> =>
   new Promise((r) => {

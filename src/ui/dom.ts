@@ -61,6 +61,7 @@ export const D = {
   confirmNo: $<HTMLButtonElement>('#confirmNo'),
   // overlays
   reward: $('#reward'),
+  rwTag: $('#rwTag'),
   rwLines: $('#rwLines'),
   rwTitle: $('#rwTitle'),
   rwUp: $('#rwUp'),
@@ -68,6 +69,7 @@ export const D = {
   end: $('#end'),
   stT: [$('#stT1'), $('#stT2'), $('#stT3'), $('#stT4')],
   stHints: $('#stHints'),
+  endMem: $('#endMem'),
   againOp: $<HTMLButtonElement>('#againOp'),
   again: $<HTMLButtonElement>('#again'),
   nogl: $('#nogl'),

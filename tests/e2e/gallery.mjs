@@ -17,7 +17,7 @@ if (mode !== 'pc' && mode !== 'phone') {
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 fs.mkdirSync(OUT, { recursive: true });
-const PHONE = ['first-third-person', 'rocket-arrive', 'plain-to-sun', 'plain-from-sun', 'carry', 'rabbit-photo', 'p3-morning', 'p3-noon', 'p3-evening', 'p3-night', 'test-fire'];
+const PHONE = ['first-third-person', 'first-word', 'talk-near', 'talk-far', 'rocket-arrive', 'plain-to-sun', 'plain-from-sun', 'carry', 'rabbit-photo', 'p3-morning', 'p3-noon', 'p3-evening', 'p3-night', 'test-fire'];
 const phone = mode === 'phone', wanted = only ? only.split(',') : phone ? PHONE : null;
 const want = (n) => !wanted || wanted.includes(n);
 const FULL = phone ? { width: 844, height: 390 } : { width: 1458, height: 805 }, TINY = phone ? { width: 420, height: 195 } : { width: 364, height: 201 };
@@ -100,6 +100,11 @@ async function digAndInstall(p, { carry = false, sparks = false } = {}) {
 async function nextPuzzle(n) {
   await until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, 'reward');
   await lw(() => document.querySelector('#rwNext').click());
+  if (await lw(() => window.__lw.movie().id)) { // a short movie: hold it away
+    await page.keyboard.down('Enter');
+    await until(() => !window.__lw.movie().id, 'the movie skipped');
+    await page.keyboard.up('Enter');
+  }
   if (n) await until((n) => window.__lw.S().p === n && window.__lw.S().phase === 'play', `puzzle ${n}`, n);
 }
 const memory = async (name) => {
@@ -181,6 +186,37 @@ try {
   if (want('first-person')) {
     await stand(6, 11, azTo(6, 11, 0, 0), { fp: true, fpPitch: 0.12, settle: 3 });
     await shot('first-person');
+  }
+
+  /* ---------- the rocket speaks ---------- */
+  const says = async (text, speed, shown) => {
+    await lw(([t, s]) => window.__lw.sayNow(t, s), [text, speed]);
+    await until((t) => document.querySelector('#sub').textContent.includes(t), 'her line', shown);
+  };
+  const quiet = async () => {
+    await lw(() => window.__lw.windows(null));
+    await cam({ free: null });
+    await until(() => !document.querySelector('#sub').dataset.who, 'the line has gone');
+  };
+  if (want('first-word')) {
+    // the shot of the opening, held still
+    await stand(1.65, -6.2, azTo(1.65, -6.2, 0, 0), { settle: 2 });
+    await lw(() => {
+      const s = window.__lw.shipShot();
+      window.__lw.cam({ free: { pos: s.pos, look: s.look } });
+      window.__lw.windows(s.three, 1, 0.45);
+    });
+    await says('……ボ……ル……ト？', 150, 'ト');
+    await shot('first-word');
+    await quiet();
+  }
+  for (const [name, x, z] of [['talk-near', 1.6, -6.2], ['talk-far', 20, -60]]) {
+    if (!want(name)) continue;
+    await stand(x, z, azTo(x, z, 0, 0), { off: 12 });
+    await lw(() => window.__lw.windows(null, 1));
+    await says('……ウサギ……ミミ……', 140, 'ミミ');
+    await shot(name);
+    await quiet();
   }
 
   /* ---------- puzzle 1 ---------- */

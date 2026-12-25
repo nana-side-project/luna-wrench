@@ -10,7 +10,7 @@ import { OP, S, SETTINGS, setPaused } from '../game/state';
 import { actDown, actUp } from '../game/interact';
 import { ask, noteInput } from '../game/hints';
 import { inLaterChapter } from '../game/chapters';
-import { skipHold } from '../story/sequencer';
+import { pressHold, pressState, seqState, skipHold } from '../story/sequencer';
 import { D } from '../ui/dom';
 import { action, actionNow } from '../ui/hud';
 import { closeMenu, menuOpen, menuTab, openMenu } from '../ui/menu';
@@ -91,7 +91,7 @@ export function releaseHeld(): void {
   keys.clear();
   actRelease();
   IN.waitHeld = false;
-  skipHold.key = skipHold.pointer = false;
+  skipHold.key = skipHold.pointer = pressHold.key = pressHold.pointer = false;
   joy.id = null;
   joy.x = joy.y = 0;
   D.joyK.style.transform = '';
@@ -99,10 +99,10 @@ export function releaseHeld(): void {
 
 /**
  * The pause menu may open now: not on the cold screen, the end card or under the rotate notice, and not during
- * chapter 1's test fire (its waits are plain timers that would run on behind the menu; chapter 2's cinematics hold).
+ * chapter 1's test fire (its waits are plain timers that would run on behind the menu; the sequencer's scenes hold).
  */
 export function menuAllowed(): boolean {
-  if (S.phase === 'cine' && !inLaterChapter()) return false;
+  if (S.phase === 'cine' && !inLaterChapter() && !seqState.id) return false;
   return S.phase !== 'cold' && S.phase !== 'end' && !IN.rotPaused && D.cold.hidden;
 }
 
@@ -126,7 +126,7 @@ export function initInput(): void {
 
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
-    noteInput();
+    if (!(k === 'e' && e.repeat)) noteInput(); // E still held is not a new input
     // the sound button or slider, reached with Tab (Esc closes the menu wherever the focus is)
     if (!(menuOpen() && k === 'escape') && volumeKey(e)) return;
     // M: sound off / on, any time after the start
@@ -147,6 +147,11 @@ export function initInput(): void {
       return;
     }
     if (k === 'enter' && S.phase === 'cine') skipHold.key = true;
+    if (pressState.on && (k === 'e' || k === ' ')) {
+      e.preventDefault();
+      pressHold.key = true;
+      return;
+    }
     if (S.phase === 'op') {
       if (MOVE_KEYS.includes(k)) e.preventDefault();
       if ((k === 'e' || k === 'enter' || k === ' ') && !e.repeat) OP.press = true;
@@ -198,13 +203,14 @@ export function initInput(): void {
     const k = e.key.toLowerCase();
     keys.delete(k);
     if (k === 'e') actRelease();
+    if (k === 'e' || k === ' ') pressHold.key = false;
     if (k === 'enter') skipHold.key = false;
   });
   window.addEventListener('blur', () => {
     keys.clear();
     actRelease();
     IN.waitHeld = false;
-    skipHold.key = false;
+    skipHold.key = pressHold.key = pressHold.pointer = false;
   });
   window.addEventListener('pointerdown', () => noteInput(), { capture: true, passive: true });
 
@@ -214,6 +220,7 @@ export function initInput(): void {
   canvas.addEventListener('pointerdown', (e) => {
     canvas.focus();
     if (S.phase === 'op') OP.press = true;
+    if (pressState.on) pressHold.pointer = true;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -222,7 +229,7 @@ export function initInput(): void {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag || drag.id !== e.pointerId || OP.lock) return;
+    if (!drag || drag.id !== e.pointerId || OP.lock || seqState.movie) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX;
     drag.y = e.clientY;
@@ -236,6 +243,7 @@ export function initInput(): void {
     else cam.pitch = Math.max(CAMERA.pitchMin, Math.min(CAMERA.pitchMax, cam.pitch + dy * CAMERA.dragPitch * sp));
   });
   const endDrag = (e: PointerEvent): void => {
+    pressHold.pointer = false;
     if (drag && drag.id === e.pointerId) drag = null;
   };
   canvas.addEventListener('pointerup', endDrag);

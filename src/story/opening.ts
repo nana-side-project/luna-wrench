@@ -16,11 +16,14 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { pullOut } from '../camera/rig';
 import { G, OP, S } from '../game/state';
-import { keys, touch } from '../input/controls';
+import { joy, keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { showPhoto } from '../ui/cards';
 import { hideCue, hideHint, renderGoal, showCue, showHint } from '../ui/hud';
-import { say } from '../ui/text';
+import { clearSub, say } from '../ui/text';
+import { lightWindows, resetWindows } from '../world/mira-lights';
+import { endShot, firstWord, shipView } from './first-word';
+import { speechReset } from './speech';
 import { OPSKIP, opCtl, opWait, step, until } from './timing';
 
 /** Bolt makes a wrench strike, facing the rocket. */
@@ -47,6 +50,8 @@ export function primeOpening(): void {
   cam.dist = 7;
   OP.lock = true;
   applyPower(0);
+  resetWindows();
+  speechReset();
   D.photo.hidden = true;
   D.keys.hidden = true;
   D.touch.hidden = true;
@@ -59,11 +64,11 @@ export async function runOpening(): Promise<void> {
   try {
     await step(opWait(O.start));
     cue('alarm');
-    await step(say('ケイコク……ケイコク……', 85, 350));
+    await step(say('ケイコク……ケイコク……', 85, 350, { who: 'ship' }));
     rumble(3.4);
-    await step(say('ショウトツ マデ……ザザッ……3、2……', 80, 250));
+    await step(say('ショウトツ マデ……ザザッ……3、2……', 80, 250, { who: 'ship' }));
     impact();
-    D.sub.textContent = '';
+    clearSub();
     const fl = D.flash;
     if (!RM) {
       fl.style.transition = 'opacity .18s ease-out';
@@ -136,6 +141,12 @@ export async function runOpening(): Promise<void> {
     OP.press = false;
     await step(until(() => OP.press));
     hideHint();
+    // from here to the end of the opening there is nothing to press: the picture is free of the buttons
+    OP.touchOK = false;
+    D.touch.hidden = true;
+    joy.id = null;
+    joy.x = joy.y = 0;
+    D.joyK.style.transform = '';
     strike();
     await step(opWait(O.strikeHit));
     cue('powerOn');
@@ -152,43 +163,34 @@ export async function runOpening(): Promise<void> {
     await step(opWait(O.lampOn));
     applyPower(1);
     OP.actLabel = '…';
-    await step(opWait(O.afterPower));
-    // Mira's first word
-    await step(say('……ボ……ル……ト？', 150, 500));
-    B.tilt = 1.6;
-    B.blinkT = 0.7;
-    cue('oh');
-    await step(opWait(O.afterFirstWord));
-    await step(say('……ウシロ……ミテ……', 140, 600));
-    D.sub.textContent = '';
+    await firstWord();
     // turn around: see Earth through Bolt's eyes
     OP.lock = true;
     cam.fp = true;
     cam.fpPitch = 0;
     const earthFace = Math.atan2(ED2.x, ED2.z);
-    OP.tween = { from: { yaw: cam.yaw, fpPitch: 0 }, to: { yaw: rad(345), fpPitch: 0.15 }, t0: performance.now(), dur: RM ? 400 : O.earthTurn };
+    OP.tween = { from: { yaw: cam.yaw, fpPitch: 0 }, to: { yaw: rad(345), fpPitch: O.earthPitch }, t0: performance.now(), dur: RM ? 400 : O.earthTurn };
     B.face = earthFace;
     cueMusic('earth');
     await step(opWait(O.afterTurn));
     cueMusic('title');
     D.title.classList.add('show');
+    lightWindows(null, 0.6); // from the three that faced Bolt to three round the whole ship
     await step(opWait(O.title));
     D.title.classList.remove('show');
     await step(opWait(O.afterTitle));
-    // after the title: a soft dip to black, then Bolt seen from the Earth's side with the rocket behind him
+    // after the title: a soft dip to black, then the ship again as at her first word: these lines are hers
     D.canvas.classList.add('dip');
     await step(opWait(O.dip));
     cam.fp = false;
-    cam.yaw = rad(165);
-    cam.pitch = 0.12;
-    cam.dist = 6;
-    OP.snap = true;
-    OP.tween = { from: { pitch: 0.12, dist: 6 }, to: { pitch: 0.34, dist: 10.5 }, t0: performance.now(), dur: RM ? 400 : O.riseTween };
+    OP.tween = null;
+    B.face = Math.atan2(-B.pos.x, -B.pos.z);
+    const leaveShip = shipView(true);
     await step(opWait(O.dipHold));
     D.canvas.classList.remove('dip');
     await step(opWait(O.afterDip));
     await step(say('……カエ……リタイ', 160, 900));
-    D.sub.textContent = '';
+    clearSub();
     // Mira sends the one thing she can: a broken photo
     flicker();
     cue('photo');
@@ -197,13 +199,11 @@ export async function runOpening(): Promise<void> {
     showPhoto(true);
     await step(opWait(O.afterPhoto));
     await step(say('……ポンプ……ココ……ドコ？', 150, 700));
-    D.sub.textContent = '';
+    clearSub();
     // Bolt looks toward the rabbit rock, and the camera follows his gaze
     B.face = Math.atan2(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z);
-    let toYaw = -rad(azOf(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z));
-    while (toYaw - cam.yaw > Math.PI) toYaw -= Math.PI * 2;
-    while (toYaw - cam.yaw < -Math.PI) toYaw += Math.PI * 2;
-    OP.tween = { from: { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }, to: { yaw: toYaw, pitch: 0.16, dist: 8 }, t0: performance.now(), dur: RM ? 400 : O.lookTween };
+    Object.assign(cam, { yaw: -rad(azOf(RABBIT.x - B.pos.x, RABBIT.z - B.pos.z)), pitch: 0.16, dist: 8 });
+    leaveShip(O.lookTween);
     await step(opWait(O.afterLook));
     await step(opWait(O.end));
     finishOpening(false);
@@ -228,11 +228,16 @@ export function finishOpening(skipped: boolean): void {
   D.lids.classList.add('open');
   D.canvas.classList.remove('blur', 'dip');
   D.title.classList.remove('show');
-  D.sub.textContent = '';
+  clearSub();
   hideCue();
   hideHint();
   OP.tween = null;
   OP.pull = null;
+  OP.cineCam = OP.release = null;
+  endShot();
+  resetWindows();
+  speechReset();
+  S.metRocket = !skipped;
   cam.fp = false;
   OP.lock = false;
   OP.canMove = false;

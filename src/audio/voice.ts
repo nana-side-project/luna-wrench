@@ -1,9 +1,9 @@
 // The voices of the subtitles: one short sung syllable per character. The vowel comes from the kana, so a line keeps the
-// melody of the words without saying them. Mira grows from broken to whole with her level (0..3); a second
-// voice (Yui, chapter 2) differs in pitch, size of the throat and breath. Pure: rendering and the choice of pitches; sfx.ts plays them.
+// melody of the words without saying them. Mira grows from broken to whole with her level (0..3); the ship's alarm is her voice
+// on a single note; Yui (chapter 2) differs in pitch, size of the throat and breath. Pure: rendering and the choice of pitches; sfx.ts plays them.
 import { SR, finish, puff, type Rnd } from './synth';
 
-export type VoiceName = 'mira' | 'yui';
+export type VoiceName = 'mira' | 'yui' | 'ship';
 export type Vowel = 'a' | 'i' | 'u' | 'e' | 'o' | 'n';
 export type Onset = 'open' | 'tap' | 'breath';
 export interface VoiceSpec {
@@ -18,6 +18,8 @@ export interface VoiceSpec {
 const D4 = 293.66, E4 = 329.63, FS4 = 369.99, A4 = 440, B4 = 493.88, D5 = 587.33;
 export const VOICES: Record<VoiceName, VoiceSpec> = {
   mira: { range: [D4, E4, FS4, A4, B4], size: 1, breath: 0.03, len: 0.17 },
+  /** The ship's alarm before Mira woke: her throat and her breath, held on one note. Her voice was there all along. */
+  ship: { range: [E4], size: 1, breath: 0.03, len: 0.17 },
   yui: { range: [FS4, A4, B4, D5], size: 1.16, breath: 0.09, len: 0.15 },
 };
 
@@ -47,9 +49,14 @@ export interface Prosody {
   last: number;
   heard: number;
 }
+export type Ending = '' | 'fall' | 'rise';
+/** How a syllable before (or on) the character `c` ends: she falls at 。 and rises at ？; the ship's alarm never does either. */
+export const endingAt = (who: VoiceName, c: string): Ending => (who === 'ship' ? '' : c === '？' || c === '?' ? 'rise' : c === '。' || c === '！' ? 'fall' : '');
+/** End pitch over start pitch. */
+export const bendOf = (e: Ending): number => (e === 'rise' ? 1.26 : e === 'fall' ? 0.84 : 1);
 export const newProsody = (): Prosody => ({ deg: 2, last: -9, heard: -9 });
 /** The next degree of the voice's range: a small wander that sinks a little along the line; a pause starts a new phrase higher up. */
-export function nextDegree(p: Prosody, now: number, size: number, ending: '' | 'fall' | 'rise', r: Rnd): number {
+export function nextDegree(p: Prosody, now: number, size: number, ending: Ending, r: Rnd): number {
   if (now - p.last > 0.7) p.deg = 2 + Math.floor(r() * (size - 2));
   else {
     const u = r();
@@ -152,5 +159,12 @@ export function renderCrackle(r: Rnd): Float32Array {
   const d = new Float32Array(Math.round(0.13 * SR));
   for (let i = 0; i < 7; i++) puff(d, 0.002 + 0.085 * r(), r, 300, 700 + 500 * r(), 0.005, 0, 0.004 + 0.005 * r(), 0.3 + 0.7 * r());
   puff(d, 0, r, 400, 1100, 0.02, 0.05, 0.012, 0.18);
+  return finish(d);
+}
+
+/** 「プッ」: the radio opens before a line that comes from far away. Forty milliseconds, round, no edge. */
+export function renderRadioClick(r: Rnd): Float32Array {
+  const d = new Float32Array(Math.round(0.04 * SR));
+  puff(d, 0, r, 380, 1000, 0.007, 0.004, 0.007, 1);
   return finish(d);
 }

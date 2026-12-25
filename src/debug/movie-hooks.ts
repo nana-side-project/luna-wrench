@@ -1,0 +1,25 @@
+// The short movies (window.__lw): __lw.movie(): what plays, whether the cabin is ready, its lamps and stars, the offer on
+// screen. __lw.recall(id): watch one again, as the pause menu does. __lw.pack(): fetch the cabin now.
+// __lw.cabinView(from, at, fov): stand the camera of the cabin somewhere, to compose a shot.
+import { PACK } from '../config/tuning';
+import { V } from '../core/three-helpers';
+import { needPack, packPhase } from '../core/packs';
+import { stage } from '../render/stage';
+import { canSkip, pressState, seen, seqState, started } from '../story/sequencer';
+import { MOVIES, recall } from '../story/movies';
+import { cabinShot, cabinState } from '../world/cabin';
+import { reached } from '../actors/bolt-stage';
+import { veilNow } from '../ui/movie-ui';
+import { playNow } from '../game/state';
+import { addHooks } from './hooks';
+
+addHooks({
+  movie: () => ({
+    id: seqState.id, t: seqState.id ? (playNow() - seqState.t0) / 1000 : 0, movie: seqState.movie, canSkip: canSkip(), pack: packPhase('cabin'), cabin: !!stage.now, veil: veilNow(),
+    press: { ...pressState }, hand: reached('L'), ...cabinState(), camera: stage.now ? stage.now.camera.position.toArray() : null,
+    seen: [...seen], started: [...started], all: MOVIES.map((m) => m.id),
+  }),
+  cabinView: (p: number[], at: number[], fov: number): void => cabinShot({ pos: V(p[0]!, p[1]!, p[2]!), at: V(at[0]!, at[1]!, at[2]!), fov }),
+  recall: (id: string): void => recall(id),
+  pack: (): Promise<boolean> => needPack('cabin', PACK.late * 15, () => new Promise((r) => setTimeout(r, 30))),
+});

@@ -3,9 +3,10 @@
 // input of mixer.ts. Owns the AudioContext and the mute choice (localStorage 'lw-muted').
 import { mulberry32 } from '../core/math';
 import { cueIn, reverbIn, setMixerMuted, startMixer, voiceIn, worldIn } from './mixer';
+import { speech } from '../story/speech';
 import { sayAgain, unsaid } from './repeat';
 import { SCALE, SR, bedLoop, bell, blank, drop, dustPuff, finish, fizzLoop, glide, gourd, mode, murmur, note, puff, snap, wood, type Rnd } from './synth';
-import { VOICES, isSilent, newProsody, nextDegree, renderCrackle, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
+import { VOICES, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
 
 /** Audio context and the player's mute choice. */
 export const audio = { ctx: null as AudioContext | null, muted: false };
@@ -225,6 +226,14 @@ const CUES = {
   /** Bolt hops for joy. */
   joy: { level: 0.062, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (wood(d, 0, note('A4'), 0.9, r, 0.08), drop(d, 0, note('A4'), 0.5), wood(d, 0.13, note('D5'), 1, r, 0.1), bell(d, 0.13, note('D5'), 0.7, 0.3), murmur(d, 0.3, note('A4'), 0.2, 1.33, 0.45))) },
 
+  /* --- the short movies --- */
+  /** A ceiling lamp of the cabin comes on: one soft round note with the breath of a glowing wire. */
+  lampOn: { level: 0.032, wet: 'mid', must: true, make: (r, hz) => into(1.8, (d) => (mode(d, 0, hz, 0.4, 0.8, 0.045), mode(d, 0, hz * 2, 0.22, 0.16, 0.04), puff(d, 0, r, 200, 600, 0.09, 0.04, 0.12, 0.25))) },
+  /** Something small touches the hull from outside; the room rings a little after it. */
+  hullKnock: { level: 0.078, wet: 'mid', must: true, make: (r) => into(1.6, (d) => (wood(d, 0, note('A4'), 1, r, 0.05), gourd(d, 0.004, note('D4'), 0.7, r, 0.09), mode(d, 0.01, note('D3'), 0.4, 0.4, 0.012), mode(d, 0.01, note('E5') * 0.997, 0.2, 0.08, 0.01))) },
+  /** A buckle opens in the dark. */
+  buckle: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.4, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.02), wood(d, 0.055, note('B5'), 0.9, r, 0.018), mode(d, 0.055, note('B5') * 1.004, 0.1, 0.1, 0.006))) },
+
   /* --- interface --- */
   /** One neutral tap for buttons and sliders. */
   tick: { level: 0.045, ui: true, vary: 8, make: (r) => into(0.35, (d) => wood(d, 0, note('A4'), 1, r, 0.05)) },
@@ -290,7 +299,7 @@ function* plan(): Generator<void> {
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count'].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn'].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
   yield* job('fizz', fizz);
@@ -325,20 +334,33 @@ function urgently(jobs: Generator<void>): void {
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);
 
 /* ---------- playing ---------- */
-const WET = { dry: 0.05, near: 0.14, voice: 0.18, mid: 0.4, far: 0.8 };
+const WET = { dry: 0.05, radio: 0.06, near: 0.14, voice: 0.18, mid: 0.4, far: 0.8 };
 type Wet = keyof typeof WET;
 type Bus = 'world' | 'ui' | 'voice';
-/** One gain per bus and wetness, made once, that feeds the dry input and the shared room. */
+/** The radio Mira's voice comes over when Bolt is far from the ship: a small speaker's band (Hz), and what the cut took back. */
+const RADIO = { low: 420, high: 2400, gain: 1.15 };
+/** One gain per bus and wetness, made once, that feeds the dry input and the shared room; 'radio' has the small speaker behind it. */
 const lanes = new Map<string, GainNode>();
 function lane(ctx: BaseAudioContext, bus: Bus, wet: Wet): GainNode {
   const k = bus + wet;
   let g = lanes.get(k);
   if (!g) {
     g = ctx.createGain();
-    g.connect((bus === 'world' ? worldIn() : bus === 'ui' ? cueIn() : voiceIn())!);
+    let out = g;
+    if (wet === 'radio') {
+      const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = RADIO.low;
+      lp.type = 'lowpass';
+      lp.frequency.value = RADIO.high;
+      out = ctx.createGain();
+      out.gain.value = RADIO.gain;
+      g.connect(hp).connect(lp).connect(out);
+    }
+    out.connect((bus === 'world' ? worldIn() : bus === 'ui' ? cueIn() : voiceIn())!);
     const s = ctx.createGain();
     s.gain.value = WET[wet];
-    g.connect(s).connect(reverbIn(bus === 'world' ? 'world' : 'sfx')!);
+    out.connect(s).connect(reverbIn(bus === 'world' ? 'world' : 'sfx')!);
     lanes.set(k, g);
   }
   return g;
@@ -441,7 +463,7 @@ export function countdown(last: boolean): void {
 
 /* ---------- the voices ---------- */
 const VOICE_LEVEL = [0.122, 0.1, 0.087, 0.09];
-const lines: Record<VoiceName, Prosody> = { mira: newProsody(), yui: newProsody() };
+const lines: Record<VoiceName, Prosody> = { mira: newProsody(), yui: newProsody(), ship: newProsody() };
 /** How much of the last syllable must have passed before the next: fast typing murmurs, it does not rattle. */
 const SPACING = 0.088;
 /** Mira's levels whose syllables are kept: how she speaks now, and how she will after the part in Bolt's hands. */
@@ -486,28 +508,33 @@ export function blip(ch: string, mlv: number, who: VoiceName = 'mira', next = ''
   const ctx = live();
   if (!ctx) return;
   const V = VOICES[who], p = lines[who], now = ctx.currentTime, L = who === 'mira' ? Math.max(0, Math.min(3, Math.floor(mlv))) : 3;
-  const to = lane(ctx, 'voice', 'voice'), level = VOICE_LEVEL[L];
-  if (L < 1 && 'ザッ'.includes(ch)) {
+  const to = lane(ctx, 'voice', speech.place === 'near' ? 'voice' : 'radio'), level = VOICE_LEVEL[L];
+  if ((L < 1 || who === 'ship') && 'ザッ'.includes(ch)) {
     shoot(ctx, bufferOf(ctx, 'crackle' + Math.floor(Math.random() * 4), renderCrackle), to, 0.04, 0.9 + 0.2 * Math.random(), 0, 0);
     return;
   }
   if (who === 'mira' && L !== voiceNow) prepareVoice(L);
-  const q = (c: string): boolean => c === '？' || c === '?', stop = (c: string): boolean => c === '。' || c === '！';
-  const tail = (stop(ch) || q(ch)) && now - p.heard < 0.35;
+  const tail = endingAt(who, ch) !== '' && now - p.heard < 0.35;
   if (isSilent(ch) && !tail) return;
   if (!tail && now - p.last < SPACING) return;
-  const ending = q(tail ? ch : next) ? 'rise' : stop(tail ? ch : next) ? 'fall' : '';
+  const ending = endingAt(who, tail ? ch : next);
   const [vowel, onset] = tail ? (['n', 'open'] as const) : syllableOf(ch);
   // two rendered pitches cover the range; the playback rate does the rest, within a few semitones
   const deg = nextDegree(p, now, V.range.length, ending, Math.random), hz = V.range[deg], base = pitchOf(V, deg);
-  const bend = ending === 'rise' ? 1.26 : ending === 'fall' ? 0.84 : 1, take = Math.floor(Math.random() * takes(L));
+  const bend = bendOf(ending), take = Math.floor(Math.random() * takes(L));
   const b = bufferOf(ctx, syllableKey(who, L, vowel, onset, base, ending, take), (r) => renderSyllable({ voice: who, level: L, vowel, onset, hz: base, bend }, r));
   const soft = (tail ? 0.6 : 1) * (now - p.heard < 0.12 ? 0.62 + 0.38 * Math.random() : 0.85 + 0.15 * Math.random());
-  shoot(ctx, b, to, level * soft, (hz / base) * 2 ** ((Math.random() * 24 - 12) / 1200), 0, 0);
+  shoot(ctx, b, to, level * soft, (hz / base) * 2 ** ((who === 'ship' ? 0 : Math.random() * 24 - 12) / 1200), 0, 0);
   sang = now;
   if (!tail && ending === '') p.heard = now;
   else p.heard = -9; // the ending has been sung
-  if (L === 0 && Math.random() < 0.3) shoot(ctx, bufferOf(ctx, 'crackle' + Math.floor(Math.random() * 4), renderCrackle), to, 0.012, 1, 0, 0.03);
+  if ((L === 0 || speech.place === 'edge') && Math.random() < 0.3) shoot(ctx, bufferOf(ctx, 'crackle' + Math.floor(Math.random() * 4), renderCrackle), to, 0.012, 1, 0, 0.03);
+}
+
+/** A line from far away begins: the radio opens, a quarter as loud as the voice that follows. */
+export function radioClick(): void {
+  const ctx = live();
+  if (ctx) shoot(ctx, bufferOf(ctx, 'radio', renderRadioClick), lane(ctx, 'voice', 'radio'), VOICE_LEVEL[2] / 4, 1, 0, 0);
 }
 
 /* ---------- sounds that last ---------- */
@@ -584,6 +611,7 @@ export function hush(): void {
   }
   rumbling?.end(0.25);
   rumbling = null;
+  endLampChord(0.6);
 }
 /** The crash. */
 export function impact(): void {
@@ -616,6 +644,39 @@ export function roar(dur: number): void {
     o.start(t);
     o.stop(t + dur + 2.6);
   }
+}
+
+/** The living ship in a memory: one very quiet voice for each lit lamp, low ones first. */
+const LAMP_VOICES = ['D3', 'A3', 'D4', 'E4', 'F#4', 'A4', 'B4', 'D5', 'E5', 'F#5', 'A5', 'B5'];
+let chord: { o: OscillatorNode; g: GainNode }[] = [];
+/** The chord of twelve lamps swells out of the silence over `secs`. */
+export function lampChord(secs: number): void {
+  const ctx = live(true);
+  if (!ctx) return;
+  endLampChord(0.3);
+  const t = ctx.currentTime, to = lane(ctx, 'world', 'mid');
+  chord = LAMP_VOICES.map((n, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), hz = note(n);
+    o.frequency.value = hz * 2 ** ((((i * 5) % 7) - 3) / 1200);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.0048 * Math.min(1.4, (330 / hz) ** 0.7), t + secs * (0.5 + (0.5 * i) / 11));
+    o.connect(g).connect(to);
+    o.onended = () => g.disconnect();
+    o.start(t);
+    return { o, g };
+  });
+}
+/** Lamps went out: only the `left` lowest voices stay. */
+export function lampChordLeft(left: number, fade = 0.7): void {
+  const t = audio.ctx?.currentTime ?? 0;
+  for (const { o, g } of chord.splice(Math.max(0, left))) {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0, t, fade / 4);
+    o.stop(t + fade * 1.6);
+  }
+}
+export function endLampChord(fade: number): void {
+  lampChordLeft(0, fade);
 }
 
 /** The view drawing back out of Bolt's eyes: one long quiet breath. */

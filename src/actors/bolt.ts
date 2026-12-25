@@ -15,6 +15,7 @@ import { COLLIDERS } from '../world/props';
 import { heightAt, shadowAmt } from '../world/terrain';
 import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
+import { speech } from '../story/speech';
 import { G, OP, S, sig } from '../game/state';
 import { BoltAnim, JOINTS, type BoltInput, type Pose } from './bolt-anim';
 
@@ -225,9 +226,14 @@ export const B: BoltState = {
 /** Gameplay hooks animateBolt calls (set by the game; the goal text refreshes when a dug-up part reaches his hands). */
 export const boltHooks = {
   onCarryStart: (): void => {},
+  /** The wrench has hit the ship, at this point (world). */
+  onHit: (_at: THREE.Vector3): void => {},
   /** A boot has just taken his weight: world position, heading (0 = +z) and side (+1 his left). */
   onStep: (_x: number, _z: number, _yaw: number, _side: number): void => {},
 };
+
+/** A scene has him look at a point of the world (null: his own ideas). */
+export const gaze = { at: null as THREE.Vector3 | null };
 
 const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
 const look = { yaw: 0, pitch: 0 };
@@ -305,6 +311,7 @@ function hit(): void {
   flash.position.copy(tmpV);
   flash.intensity = FLASH.strike;
   cue('tonk');
+  boltHooks.onHit(tmpV);
 }
 
 /** The welding arc: a flickering point of light and bursts of sparks. audio/follow.ts turns `flash` into sound. */
@@ -333,6 +340,17 @@ function weldArc(on: boolean, dt: number): void {
   }
 }
 
+/** Where he turns his head: a point seen from his own head and heading. */
+function lookAt(x: number, y: number, z: number): void {
+  look.yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(x, z)));
+  look.pitch = Math.max(-0.5, Math.min(0.5, -Math.atan2(y, Math.hypot(x, z))));
+}
+/** He turns his head to the ship when Mira speaks and he has nothing else to do. */
+function listening(hold: typeof G.holdKind): boolean {
+  if (speech.who === 'mira' ? speech.t < 0.4 : speech.quiet > 0.6) return false;
+  return speech.who !== 'ship' && speech.who !== 'yui' && B.ground && B.moveAmt < 0.05 && B.lie < 0.01 && !hold && !S.carry && G.waitK < 0.05 && !G.repairing && Math.hypot(B.pos.x, B.pos.z) > 3;
+}
+
 /** Per-frame animation. dt = physics step (max 0.05 s), t = game time, rdt = real elapsed time. */
 export function animateBolt(dt: number, t: number, rdt: number): void {
   const R = bolt, A = R.anim, holdKind = G.holdKind, weld = holdKind === 'install' || G.repairing > 0;
@@ -351,8 +369,13 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   // he glances at the camera now and then
   camera.getWorldPosition(tmpV).sub(B.pos);
   const lx = tmpV.x * Math.cos(B.face) - tmpV.z * Math.sin(B.face), lz = tmpV.x * Math.sin(B.face) + tmpV.z * Math.cos(B.face);
-  look.yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(lx, lz)));
-  look.pitch = Math.max(-0.5, Math.min(0.5, -Math.atan2(tmpV.y - 1.6, Math.hypot(lx, lz))));
+  lookAt(lx, tmpV.y - 1.6, lz);
+  const listens = gaze.at !== null || listening(holdKind);
+  if (listens) {
+    // up at the ship's windows, or where a scene has him look
+    const hx = (gaze.at?.x ?? 0) - B.pos.x, hz = (gaze.at?.z ?? 0) - B.pos.z, hy = gaze.at?.y ?? heightAt(0, 0) + 8;
+    lookAt(hx * Math.cos(B.face) - hz * Math.sin(B.face), hy - B.pos.y - 1.6, hx * Math.sin(B.face) + hz * Math.cos(B.face));
+  }
 
   const I = input;
   I.dt = dt;
@@ -374,7 +397,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.weld = weld;
   I.carry = S.carry;
   I.reveal = !!c && !S.carry;
-  I.look = t % 7 > 4.5 ? look : null;
+  I.look = listens || t % 7 > 4.5 ? look : null;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
   A.update(I);
   for (const j of R.joints) {
@@ -422,13 +445,18 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
     R.beam.material.opacity = (0.2 + Math.sin(t * 20) * 0.07) * A.dig;
   }
 
-  // antenna tip: in puzzle 2 it shows the signal (cyan clear, amber muffled); otherwise a slow red blink.
+  // antenna tip: in puzzle 2 it shows the signal (cyan clear, amber muffled); otherwise a slow red blink, and Mira's voice.
   // The two signal colours are deep, so that they do not wash out to white in the tone mapping.
   if (S.p === 2 && !S.found && S.opened) {
     const c2 = sig.clear ? TIP.cyan : TIP.amber;
     R.tipMat.color.copy(c2).multiplyScalar(1 + sig.flash);
     R.tipGlow.material.color.copy(c2);
     R.tipGlow.material.opacity = 0.25 + sig.flash * 0.75;
+  } else if (speech.level > 0.01 && speech.place !== 'near') {
+    // she speaks over the radio: his antenna answers with a small glow, far less than the ship's (she is the one speaking)
+    R.tipMat.color.copy(TIP.amber).multiplyScalar(0.15 + 0.25 * speech.level);
+    R.tipGlow.material.color.copy(TIP.amber);
+    R.tipGlow.material.opacity = 0.08 + 0.2 * speech.level;
   } else {
     const on = t % 1.2 < 0.6;
     R.tipMat.color.copy(on ? TIP.red : TIP.off);
@@ -436,7 +464,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
     R.tipGlow.material.opacity = on ? 0.45 : 0.03;
   }
   if (c) carryPart(c, dt, t, rdt);
-  bolt.group.visible = !cam.fp || (!!OP.pull && OP.pull.u > 0.22);
+  bolt.group.visible = !cam.fp || !!OP.cineCam || (!!OP.pull && OP.pull.u > 0.22);
   updateEyeLight(dt);
 }
 

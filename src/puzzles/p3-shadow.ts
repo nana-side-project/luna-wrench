@@ -124,7 +124,7 @@ function start(): void {
   captureShadowMemory();
   resetPhotoState(0.35);
   D.photo.classList.remove('done', 'big');
-  D.pTitle.textContent = 'ミラの記憶 #3';
+  setMemoryTitle();
   D.photo.hidden = false;
   showPhoto(true);
   D.clock.hidden = false;
@@ -138,7 +138,7 @@ function start(): void {
   renderGoal();
   D.canvas.focus();
   setTimeout(
-    () => void miraSay(['最後の部品は、ナビコア。帰り道を覚えている部品よ。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'], 70),
+    () => void miraSay(['次の部品は、ナビコア。帰り道を覚えている部品よ。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'], 70),
     HINTS.p3.introDelay,
   );
 }
@@ -251,6 +251,12 @@ function update(rdt: number, now: number): void {
   }
 }
 
+/** The card of this memory (puzzle 1's says 「ロケット」: she had no name yet). */
+function setMemoryTitle(): void {
+  D.pTitle.textContent = 'ミラの記憶 #3';
+  D.photo.setAttribute('aria-label', 'ミラの記憶の写真。押すと大きく表示する');
+}
+
 export const p3: Puzzle = {
   id: 3,
   key: 'c1-shadow',
@@ -294,7 +300,7 @@ export const p3: Puzzle = {
     D.clock.hidden = S.done;
     showWaitUI(!S.done && !S.matched && !S.found && !S.carry);
     captureShadowMemory();
-    D.pTitle.textContent = 'ミラの記憶 #3';
+    setMemoryTitle();
     if (S.matched) {
       photo.reveal = 1;
       D.photo.classList.add('done');

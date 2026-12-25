@@ -16,7 +16,13 @@ import { leftCards, layoutLeftCards } from '../ui/checklist';
 import { widgetOwner } from '../ui/widget';
 import { action, setAction, setJumpLabel, type ActionLabel } from '../ui/hud';
 import { canSkip, isSeen, runSequence, skipSequence, seqState } from '../story/sequencer';
-import { mline } from '../ui/text';
+import { mline, miraLine, type LineOpts } from '../ui/text';
+import { fastText } from '../story/timing';
+import { speech } from '../story/speech';
+import { dimWorld, facing, lightWindows, miraWindows, swellWindows } from '../world/mira-lights';
+import { light } from '../render/lighting';
+import { rocketPower } from '../world/rocket';
+import { shipShot } from '../story/first-word';
 import { voice } from '../ui/mira-voice';
 import { addHooks } from './hooks';
 
@@ -104,6 +110,27 @@ function devSeqRun(id: string, skipFirst: boolean): void {
 }
 
 addHooks({
+  /** Mira's voice as the game shows it: the signal, the lit windows (and whether a scene chose them) and the name tag. */
+  mira: () => {
+    const w = miraWindows(), d = document.getElementById('sub')!.dataset;
+    return { who: speech.who, level: speech.level, far: speech.far, edge: speech.edge, place: speech.place, lit: rocketPower.on ? w.litIdx.length : 0, litIdx: w.litIdx, tag: d.tag ?? null, override: w.override, metRocket: S.metRocket };
+  },
+  /** Browser tests with reduced motion: chapter 1's subtitles pass quickly (players always get time to read). */
+  fastText: (on = true): boolean => (fastText.on = on),
+  /** How far a scene holds the picture back (1 = not at all). */
+  hold: () => light.hold,
+  /** Mira's windows by hand (null = as many as she has), at a light level of their own; and the shot of her first word. */
+  windows: (list: number[] | null, level = 0, hold = 1): void => {
+    dimWorld(hold, 0);
+    lightWindows(list, 0.01);
+    swellWindows(level, 0.01);
+  },
+  shipShot: () => {
+    const { pos, look } = shipShot();
+    return { pos: pos.toArray(), look: look.toArray(), three: facing(pos, 3) };
+  },
+  /** Say a line now, as the game would (tests, pictures). */
+  sayNow: (text: string, speed?: number, o?: LineOpts): void => void miraLine(text, speed, o),
   /** 「ヒントの早さ」 (appendix C): set it ('soon' | 'normal' | 'off') and/or read it. */
   hintSpeed: (s?: HintSpeed): HintSpeed => {
     if (s === 'soon' || s === 'normal' || s === 'off') {

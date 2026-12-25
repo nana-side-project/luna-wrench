@@ -15,7 +15,8 @@ import { ignite } from '../world/rocket';
 import { heightAt } from '../world/terrain';
 import { addHole, addPrint } from '../fx/ground-marks';
 import { dust, emit, sparks } from '../fx/particles';
-import { liveQuality, renderFrame } from '../render/post';
+import { liveQuality } from '../render/post';
+import { drawNow, stage } from '../render/stage';
 import { tier } from '../render/quality';
 import { FLASH, camera, flash, getRenderer, scene } from '../render/renderer';
 import { addHooks } from './hooks';
@@ -50,7 +51,7 @@ addHooks({
   },
   meshes: () => {
     const out: [string, number, boolean][] = [];
-    scene.traverseVisible((o) => {
+    (stage.now?.scene ?? scene).traverseVisible((o) => {
       const m = o as THREE.Mesh & { count?: number; isInstancedMesh?: boolean }, g = m.geometry;
       if (!m.isMesh || !g) return;
       const n = Math.min(g.index ? g.index.count : g.getAttribute('position').count, g.drawRange.count) / 3;
@@ -60,12 +61,12 @@ addHooks({
   },
   gfx: () => {
     const { info } = getRenderer();
-    renderFrame(scene, camera, false);
+    drawNow(false);
     const tris = info.render.triangles, calls = info.render.calls;
-    renderFrame(scene, camera, true);
+    drawNow(true);
     const q = liveQuality();
     return {
-      tris: info.render.triangles, calls: info.render.calls, textures: info.memory.textures, geometries: info.memory.geometries,
+      tris: info.render.triangles, calls: info.render.calls, textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length,
       tier: tier.test ? 'test' : tier.name, ratio: q.ratio,
       shadowTris: info.render.triangles - tris, shadowCalls: info.render.calls - calls, samples: q.samples, bloomScale: q.bloomScale,
     };
