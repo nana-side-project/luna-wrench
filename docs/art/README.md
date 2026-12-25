@@ -131,7 +131,7 @@ node art/build.mjs game_bolt -- /tmp/out --geo    # flat colours, no bake: for s
 - Rest pose: standing straight, arms down, wrench in his left fist (+X), torch in its clip on the pack. The leg and arm joints must stay on vertical lines, because the IK assumes bones along -y.
 - The joints are a flat list: every one is a child of `Bolt` with no rest rotation, and the animator computes each in model space. If a joint moves in `JOINTS`, change the same number at the top of `bolt-anim.ts`.
 - One skinned mesh, one atlas, plus the LEDs and the antenna tip. `Wrench_Tip` and `Torch_Tip` are empty nodes. The eyes are built in `bolt.ts` with three morph targets (happy, worry, focus).
-- The index buffer is sorted by part size. The shadow pass draws only the first `castTris` triangles (`userData` of `Bolt_Skin`).
+- The shadow pass draws only the first 10,000 triangles (`CAST_TRIS` in `bolt.ts`). `art/shadow-order.mjs` sorts the index buffer by how much each part adds to his outline, so the ones left out do not show. `build.mjs` runs it after a full export; after an export to another folder run it yourself on the file.
 - The wrists slide out on telescopic tubes (`Bolt_TeleL/R`, up to 0.42 m). Without them his arms cannot hold a part over his large head.
 
 Animation (`BoltAnim.update()`):

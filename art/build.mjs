@@ -32,5 +32,6 @@ for (const f of all) {
     console.error(`${f} failed (${r.error?.message ?? `exit code ${r.status ?? r.signal}`})`);
     process.exit(1);
   }
+  if (f === 'game_bolt.py' && !extra.length) await import('./shadow-order.mjs'); // sorts the exported file in place
   console.log(`== ${f} done in ${Math.round((Date.now() - t0) / 1000)} s`);
 }

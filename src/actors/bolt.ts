@@ -90,7 +90,7 @@ export function buildRobot(): Robot {
   skin.frustumCulled = false; // its bounds are those of the rest pose
   skin.castShadow = skin.receiveShadow = true;
   for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
-  // the index buffer holds the largest parts first: screws and slats need not cast
+  // the index buffer holds the parts his outline needs first (art/shadow-order.mjs): screws and slats need not cast
   const cast = 3 * Math.min(CAST_TRIS, skin.userData.castTris as number);
   skin.onBeforeShadow = () => skin.geometry.setDrawRange(0, cast);
   skin.onAfterShadow = () => skin.geometry.setDrawRange(0, Infinity);
