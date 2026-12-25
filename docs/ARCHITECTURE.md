@@ -176,7 +176,7 @@ Between the puzzles of chapter 1 the past is told in short movies (`docs/design/
 - The title stands in the upper sky and the whole Earth hangs clear below it.
 - Short movies follow the rewards of puzzles 1 and 2 (see "Short movies"); the prototype went straight on. From puzzle 3 on the mended antenna looks at the Earth.
 - Reduced motion never shortens the time to read a line. The prototype showed chapter 1's lines for 60 ms under the system's setting.
-- The light columns and twinkles over the answers of puzzles 1 and 3 are gone; the signs have reasons in the world (see "Reasons for the light"). After the match the pump lies in the nearest of three scars, up to about 8 m from Bolt (it was put on the photo's line beside him). Digging before the match, and every tolerance, is as before.
+- The light columns and twinkles over the answers of puzzles 1 and 3 are gone; the signs have reasons in the world (see "Reasons for the light"). After the match the pump lies in the nearest of three scars, within its dig radius of the usual place (it was put on the photo's line beside him; matched from the far ends of the line it is up to about 9 m away). Digging before the match, and every tolerance, is as before.
 - Volume: a speaker button and a slider on the PC screen (M mutes), sliders for the whole, music and effects in the pause menu.
 - Footprints: one print where each boot is planted (`boltHooks.onStep`), instead of a pair at fixed distances.
 - Repairs show: each installed part stays visible on the rocket (`setRepaired` in `world/rocket.ts`, called by `game/flow.ts` on install, reset and restore).
