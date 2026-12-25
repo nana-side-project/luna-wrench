@@ -52,12 +52,14 @@ export function initSight(): void {
       // puzzle 3 is about its shadow, and she calls it by its name
       id: 'rabbit',
       name: () => 'うさぎ岩',
-      at: () => (S.p === 3 && !S.found && !S.done && !inLaterChapter() ? v.rock.set(RABBIT.x, heightAt(RABBIT.x, RABBIT.z) + 5, RABBIT.z) : null),
-      r: 5.5,
+      at: () => (S.p === 3 && !S.found && !S.done && !inLaterChapter() ? v.rock.set(RABBIT.x, heightAt(RABBIT.x, RABBIT.z) + 3.8, RABBIT.z) : null),
+      r: 4.8,
       near: 18,
       far: 160,
     },
   );
   // in chapter 1 pale blue is also the colour of 「あっている」: no circle while the photo, the signal or the shadow answers
-  sightHooks.busy = () => photo.pulse > 0 || photo.hold > 0 || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap;
+  // (the numbers of the photo stand still once its puzzle is solved: they count only before that)
+  const photoAnswers = (): boolean => (S.p === 1 || S.p === 3) && !S.matched && !S.found && (photo.pulse > 0 || photo.hold > 0);
+  sightHooks.busy = () => photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap;
 }
