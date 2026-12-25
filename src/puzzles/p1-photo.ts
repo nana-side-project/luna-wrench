@@ -8,11 +8,13 @@ import { signalDue } from '../audio/follow';
 import { cue, photoPing } from '../audio/sfx';
 import { aimSunAt, camera, getRenderer } from '../render/renderer';
 import { amberize, grab43, photoCam, placePhotoCam } from '../render/memory-photo';
-import { ED2, RABBIT, VIEW, azOf, dirAzEl, type GP } from '../world/layout';
+import { PHOTO_DIR, RABBIT, VIEW, azOf, dirAzEl, type GP } from '../world/layout';
+import { PUMP_SCARS, type Scar } from '../world/iron';
 import { heightAt } from '../world/terrain';
+import { beforeLanding } from '../world/terrain/iron-map';
 import { sky } from '../world/sky';
 import { aimLamp } from '../world/lamp';
-import { B, withoutBolt } from '../actors/bolt';
+import { B, notice, withoutBolt } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { S } from '../game/state';
 import type { Puzzle, SaveData } from '../game/puzzle';
@@ -21,27 +23,58 @@ import { ghost, photo, resetPhotoState, setPhoto } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint } from '../ui/hud';
 import { shipView } from '../story/first-word';
 import { miraLine } from '../ui/text';
-import { buildPump, glint, homePart, lightBeam, matchChime, partGlow } from './common';
+import { buildPump, homePart, lookThere, matchChime, partGlow, tornPipe } from './common';
 
 export const pump = buildPump();
 const pumpGl = partGlow(pump);
-/** Where the pump is buried at first; PUMP_HOME moves to where the player matched the photo. */
+/** Where the pump is buried at first, by the middle one of its scars; PUMP_HOME moves to the scar nearest to where the photo matched. */
 const PUMP_BASE: GP = { x: VIEW.x + 0.7, z: VIEW.z - 0.5 };
+/** Its middle over the soil: only the crown of the motor shows. */
+const PUMP_UP = -0.14;
 export const PUMP_HOME: GP = { ...PUMP_BASE };
 function homePump(): void {
-  homePart(pump, PUMP_HOME.x, PUMP_HOME.z, 0.06, 0.25, 0.7, Math.PI / 2 - 0.3);
+  homePart(pump, PUMP_HOME.x, PUMP_HOME.z, PUMP_UP, 0.25, 0.7, Math.PI / 2 - 0.3);
 }
 homePump();
-const pumpGlint = glint('#cff4ff', 1.7, PUMP_HOME.x, PUMP_HOME.z, 0.35);
-// a soft column of light over the spot, so it can be found from the far end of the photo line
-export const pumpBeam = lightBeam(PUMP_HOME.x, PUMP_HOME.z);
+/** The end of its pipe, in the scar where the pump lies. It is seen once Bolt knows where to look. */
+const pipe = tornPipe();
+/** For the tests: whether the pipe stands (or lies) there, and where. */
+export const pipeSeen = (): { up: boolean; x: number; z: number } => ({ up: pipe.visible && sign.t >= P1.pipeRise, x: pipe.position.x, z: pipe.position.z });
+/** t: seconds since he noticed it; fall: 0 it stands .. 1 it lies beside the hole. */
+const sign = { t: 0, fall: 0 };
+const pipeAt = V(0, 0, 0);
 function setPumpSpot(x: number, z: number): void {
   PUMP_HOME.x = x;
   PUMP_HOME.z = z;
   const y = heightAt(x, z);
-  pumpGlint.position.set(x, y + 0.35, z);
-  pumpBeam.position.set(x, y + 4.5, z);
-  pump.position.set(x, y + 0.06, z);
+  pump.position.set(x, y + PUMP_UP, z);
+  pipe.position.set(x, y, z);
+}
+/** Of the pump's three scars the one it lies in: the nearest to (x, z), but not under his feet, and rather before the camera than behind it. */
+function scarFor(x: number, z: number): Scar {
+  camera.getWorldDirection(tmpDir);
+  const f = Math.hypot(tmpDir.x, tmpDir.z) || 1;
+  const cost = (s: Scar): number => {
+    const dx = s.x - x, dz = s.z - z, d = Math.hypot(dx, dz), ahead = (dx * tmpDir.x + dz * tmpDir.z) / (f * Math.max(d, 0.1));
+    return (d < P1.scarMin ? 20 : d) + (ahead < 0.3 ? P1.scarBehind : 0);
+  };
+  return [...PUMP_SCARS].sort((a, b) => cost(a) - cost(b))[0]!;
+}
+/** The pipe: it comes up out of the sand as he sees it, and tips over once the pump is out. He keeps an eye on it meanwhile. */
+function showPipe(rdt: number): void {
+  const on = S.matched && S.p === 1 && (!S.found || S.phase === 'play');
+  pipe.visible = on;
+  if (!on) {
+    if (notice.at === pipeAt) notice.at = null;
+    return;
+  }
+  sign.t += rdt;
+  if (S.found) sign.fall = Math.min(1, sign.fall + rdt / 0.9);
+  const k = smooth(0, P1.pipeRise, sign.t), f = sign.fall * sign.fall;
+  pipe.position.y = heightAt(PUMP_HOME.x, PUMP_HOME.z) - 1.25 * (1 - k) - 0.02 * f;
+  pipe.rotation.set(0, pipe.rotation.y, -1.35 * f, 'YXZ');
+  pipeAt.set(PUMP_HOME.x, pipe.position.y + 0.6, PUMP_HOME.z);
+  notice.at = S.found ? null : pipeAt;
 }
 
 /** Memory #1: from the hollow, looking toward Earth at the rabbit rock (az 15, 8 deg up), without Bolt. */
@@ -52,22 +85,22 @@ export function capturePhoto(): void {
   placePhotoCam(pos, pos.clone().add(dirAzEl(15, 8)), 55);
   sky.position.copy(pos);
   aimSunAt(VIEW.x, y, VIEW.z);
-  const color = withoutBolt(() => grab43(photoCam));
+  const color = beforeLanding(() => withoutBolt(() => grab43(photoCam))); // she saw it before she fell
   setPhoto(color, amberize(color, 808));
 }
 
 // The photo was taken looking from VIEW at the rabbit rock. Distance along that line is hard to judge,
 // so anywhere 18-40 m back from the rabbit on the line counts; 'off' is how far you are from that strip.
-const PH_DIR: GP = { x: -ED2.x, z: -ED2.z };
 export function photoFit(x: number, z: number): { off: number; eff: number } {
-  const dx = x - RABBIT.x, dz = z - RABBIT.z, al = dx * PH_DIR.x + dz * PH_DIR.z, lat = Math.abs(dx * PH_DIR.z - dz * PH_DIR.x);
+  const dx = x - RABBIT.x, dz = z - RABBIT.z, al = dx * PHOTO_DIR.x + dz * PHOTO_DIR.z, lat = Math.abs(dx * PHOTO_DIR.z - dz * PHOTO_DIR.x);
   const off = Math.hypot(lat, Math.max(0, 18 - al, al - 40));
   return { off, eff: off + Math.abs(al - 26) * 0.12 };
 }
 
 let pingT = 1.5;
 const tmpDir = V(0, 0, 0);
-function update(rdt: number, now: number): void {
+function update(rdt: number): void {
+  showPipe(rdt);
   if (!S.opened || S.done) return;
   const H = HINTS.p1;
   if (!S.matched) {
@@ -97,11 +130,11 @@ function update(rdt: number, now: number): void {
       if (cam.fp && ghost.op > 0.2) {
         S.fHint = true;
         showHint('ロケットの記憶が、景色に重なって見える。ぴったり合う場所を探そう');
-        hideHintLater('重なって', H.hintMs);
+        hideHintLater(H.hintMs);
       } else if (!cam.fp) {
         S.fHint = true;
         showHint('写真のノイズが減ってきた。写真と同じ景色は、この近くだ');
-        hideHintLater('ノイズが減って', H.hintMs);
+        hideHintLater(H.hintMs);
       }
     }
     const el = (performance.now() - S.t0) / 1000;
@@ -130,8 +163,6 @@ function update(rdt: number, now: number): void {
     }
   } else {
     if (photo.reveal < 1) photo.reveal = Math.min(1, photo.reveal + rdt / P1.revealSecs);
-    if (!S.found) pumpGlint.material.opacity = 0.3 + 0.7 * Math.pow(Math.max(0, Math.sin(now / 260)), 6);
-    pumpBeam.material.opacity = S.found ? Math.max(0, pumpBeam.material.opacity - rdt) : Math.min(1, photo.reveal) * (0.32 + 0.1 * Math.sin(now / 300));
   }
 }
 
@@ -141,15 +172,18 @@ function onMatch(fromDig: boolean): void {
   photo.hold = 0;
   hideHint();
   D.photo.classList.add('done');
+  if (S.hintLv >= 3) aimLamp(null);
+  sign.t = fromDig ? P1.pipeRise : 0; // dug up by chance: the pipe has come out with the pump
+  sign.fall = fromDig ? 1 : 0;
   if (fromDig) return;
   matchChime();
-  // the spot goes on the photo line as near Bolt as the photo allows, so it is in view wherever the match happened
-  const al = Math.max(12, Math.min(40, (B.pos.x - RABBIT.x) * PH_DIR.x + (B.pos.z - RABBIT.z) * PH_DIR.z));
-  setPumpSpot(RABBIT.x + PH_DIR.x * al, RABBIT.z + PH_DIR.z * al);
+  const spot = scarFor(B.pos.x, B.pos.z);
+  setPumpSpot(spot.x, spot.z);
+  pipe.rotation.y = -spot.yaw;
+  lookThere(spot);
   pump.visible = true;
-  pumpGlint.material.opacity = 1;
   renderGoal();
-  setTimeout(() => void miraLine('……ココ！', 150), 450);
+  setTimeout(() => void miraLine('……ココ！', 150, { now: true }), 450);
 }
 
 /** She says her name: the ship is seen saying it. */
@@ -181,18 +215,17 @@ export const p1: Puzzle = {
     else line = '……ハヤク……';
     void miraLine(line);
   },
-  goal: () => (S.matched ? { t: '燃料ポンプを掘り出す', p: '光っている場所を掘ろう' } : { t: 'ロケットの記憶の場所へ', p: '写真と同じ景色を探して、掘ってみよう' }),
-  reward: { lines: ['……ミ……ラ。', 'ワタシ……ミラ。'], speed: 140, tag: 'ROCKET', tagAfter: 2, view: shipBehind, title: 'ミラが自分の名前を思い出した', up: 'ミラの言葉　1語 → 3語　／　ボルトのアンテナが信号を拾えるようになった', next: '続ける' },
+  goal: () => (S.matched ? { t: '燃料ポンプを掘り出す', p: '黒い跡から出ている管を掘ろう' } : { t: 'ロケットの記憶の場所へ', p: '写真と同じ景色を探して、掘ってみよう' }),
+  reward: { lines: ['……ミ……ラ。', 'ワタシ……ミラ。'], speed: 140, tag: 'ROCKET', tagAfter: 2, view: shipBehind, title: 'ミラが自分の名前を思い出した', up: 'ミラの言葉　1語 → 3語　／　電気がもどり、部品の信号が聞こえるようになった', next: '続ける' },
   onFound() {
     if (!S.matched) onMatch(true);
-    pumpGlint.material.opacity = 0;
   },
   foundLine: ['……ソレ……！', 150],
   onDigNear() {
     photo.pulse = Math.max(photo.pulse, HINTS.p1.digNearPulse);
   },
   onDigFar(farDigs) {
-    if (!S.matched && farDigs % 3 === 2) void miraLine('……チガウ……');
+    if (!S.matched && farDigs % 3 === 2) void miraLine('……チガウ……', undefined, { now: true, brief: true });
   },
   reset() {
     resetPhotoState(0.4);
@@ -203,12 +236,15 @@ export const p1: Puzzle = {
     setPumpSpot(PUMP_BASE.x, PUMP_BASE.z);
     homePump();
     pumpGl.material.opacity = 0;
-    pumpGlint.material.opacity = 0;
-    pumpBeam.material.opacity = 0;
   },
   restore(data: SaveData) {
     const sp = data.extra?.pump as GP | undefined;
-    if (sp && typeof sp.x === 'number' && typeof sp.z === 'number') setPumpSpot(sp.x, sp.z);
+    if (sp && typeof sp.x === 'number' && typeof sp.z === 'number') {
+      // an old save has it somewhere on the line: it lies in a scar now
+      const s = S.matched ? PUMP_SCARS.reduce((a, b) => (Math.hypot(a.x - sp.x, a.z - sp.z) <= Math.hypot(b.x - sp.x, b.z - sp.z) ? a : b)) : null;
+      setPumpSpot(s?.x ?? sp.x, s?.z ?? sp.z);
+      if (s) pipe.rotation.y = -s.yaw;
+    }
     if (S.matched) {
       pump.visible = true;
       D.photo.classList.add('done');

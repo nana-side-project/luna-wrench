@@ -20,6 +20,8 @@ import { showEnd, showReward } from '../ui/overlays';
 import { fadeFromDark } from '../ui/ability';
 import { resetChecklist, setChecklist, type ChecklistRow } from '../ui/checklist';
 import { resetVoice, sayStory } from '../ui/mira-voice';
+import { dropLines } from '../ui/text';
+import { clearWords, loadWords, wordsData } from '../ui/words';
 import { resetWidget, widgetOwner } from '../ui/widget';
 import { cueMusic, hushMusic } from '../audio/music';
 import { audio, hush } from '../audio/sfx';
@@ -32,6 +34,8 @@ import { p1 } from '../puzzles/p1-photo';
 import { p2 } from '../puzzles/p2-signal';
 import { p3 } from '../puzzles/p3-shadow';
 import { p4 } from '../puzzles/p4-words';
+import { lampAt } from '../puzzles/last-hint';
+import { resetSight } from '../ui/sight';
 import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
 import {
   CH1_KEYS,
@@ -71,10 +75,12 @@ import {
 import { hasHints, hintState, resetHints } from './hints';
 import { greeting } from './names';
 import { speechReset } from '../story/speech';
+import { clearFilings } from '../fx/filings';
+import { lookThere, stepLookThere } from '../puzzles/common';
 import { resetWindows } from '../world/mira-lights';
 import { turnDish } from '../world/dish';
 import { encodeTrail, loadTrail, resetTrail } from './trail';
-import { G, OP, PAUSE, S, SETTINGS, fresh, isPaused, reduced, resetState, type GameState } from './state';
+import { G, OP, PAUSE, S, SETTINGS, fresh, isPaused, reduced, resetState, setPaused, type GameState } from './state';
 
 /** Every puzzle of the chapter, in order of play. New puzzles are added here. */
 export const PUZZLES: Puzzle[] = [p1, p2, p3, p4];
@@ -212,6 +218,7 @@ function registerSaves(): void {
       hintState.talks = typeof v === 'number' ? v : 0;
     },
   });
+  registerSaveExt('words', { save: wordsData, load: loadWords });
   registerSaveExt('checklist', {
     save: () => (checklistFor.keys ? { keys: [...checklistFor.keys], title: checklistFor.title ?? null } : null),
     load: (v) => {
@@ -265,10 +272,12 @@ export function refreshChecklist(): void {
 export function updatePuzzle(rdt: number, now: number): void {
   if (!S.opened || S.done || seqState.movie) return; // behind a movie the puzzle stands still
   curPuzzle().update(rdt, now);
+  stepLookThere(rdt);
 }
 
 /** The part is in: (puzzle 4: the test fire), then the reward. */
 export function finishInstall(): void {
+  dropLines(); // whatever she still had to say about the search is behind them
   S.phase = 'reward';
   G.holdKind = null;
   S.carry = false;
@@ -402,6 +411,8 @@ function resetLater(): void {
   resetWidget();
   resetChecklist();
   resetVoice();
+  clearWords();
+  resetSight();
   seen.clear();
   started.clear();
   checkpoint.id = '';
@@ -416,6 +427,7 @@ export function resetGame(withOpening: boolean): void {
   D.end.hidden = true;
   hush();
   hushMusic();
+  dropLines();
   clearSave();
   resetLater();
   resetState();
@@ -432,7 +444,9 @@ export function resetGame(withOpening: boolean): void {
   resetWindows();
   speechReset();
   B.carryMesh = null;
-  aimLamp(null);
+  aimLamp(null, true);
+  lookThere(null);
+  clearFilings();
   D.sig.hidden = true;
   resetPrints();
   resetHoles();
@@ -523,6 +537,7 @@ export function restoreGame(data: SaveData): void {
     P.gl.material.opacity = 0.35;
     B.carryMesh = { m: P.m, gl: P.gl, t: 9, from: V(0, 0, 0) };
   }
+  if (lampAt()) aimLamp(lampAt(), true); // the hint was given before the page was closed
   if (S.done) endCard();
   renderGoal();
   B.pos.y = heightAt(B.pos.x, B.pos.z);
@@ -558,7 +573,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
     }
     seen.clear();
     started.clear();
-    applyParts(save, ['seen'], ['seqStarted']); // the movies already watched, or begun
+    applyParts(save, ['seen'], ['seqStarted', 'words']); // the movies already watched, or begun; what she has said
     restoreGame(save.ch1);
     if (S.done && hasChapter(2)) void handOff(); // 第1章クリア saved before chapter 2 existed: on to T-1
     return;
@@ -644,5 +659,6 @@ export function initFlow(): void {
   window.addEventListener('pagehide', saveOnLeave);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveOnLeave();
+    setPaused('hidden', document.hidden && S.phase === 'play');
   });
 }

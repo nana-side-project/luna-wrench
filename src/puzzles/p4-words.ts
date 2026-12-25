@@ -9,7 +9,8 @@ import { aimLamp } from '../world/lamp';
 import { setSun } from '../world/sky';
 import { setShadowReach } from '../render/renderer';
 import { emit, sparks } from '../fx/particles';
-import { B } from '../actors/bolt';
+import { V } from '../core/three-helpers';
+import { B, notice } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
 import { hintAfter, hintEl } from '../game/hints';
@@ -17,9 +18,9 @@ import type { Puzzle, SaveData } from '../game/puzzle';
 import { D } from '../ui/dom';
 import { setWords } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
-import { mline, miraLine, miraSay } from '../ui/text';
+import { mayAnswer, miraLine, miraSay, sayRest } from '../ui/text';
 import { igniteCine } from '../story/test-fire';
-import { buildIgniter, glint, homePart, matchChime, partGlow } from './common';
+import { buildIgniter, glint, homePart, lookThere, matchChime, partGlow } from './common';
 
 /** Earth sits 10 deg up straight along ED2, so the wall hides it in a strip behind it, as far as its top still covers 10 deg. */
 export function earthHidden(x: number, z: number): boolean {
@@ -36,6 +37,13 @@ homeIgn();
 const ignGlint = glint('#ffd9a0', 2.2, P4.x, P4.z, 0.4);
 
 const st = { sparkT: 0, lastZone: -1, zoneSaid: {} as Record<number, number>, warmSaid: 0 };
+/** Where the sparks fly: he keeps an eye on it once the igniter answers. */
+const sparkAt = V(P4.x, heightAt(P4.x, P4.z) + 0.4, P4.z);
+function lookAway(): void {
+  if (notice.at === sparkAt) notice.at = null;
+}
+/** What she says as the search begins. */
+const OPENING = ['最後の部品は、イグナイター。エンジンに火をつける部品よ。', 'どこに置いたか……景色は思い出せないの。覚えてるのは、感じたことだけ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。'];
 const WRONG = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', 'ここも寒いね。……でも、地球がこっちを見てる。違うみたい。'];
 
 function start(): void {
@@ -65,10 +73,7 @@ function start(): void {
   cam.dist = 8;
   renderGoal();
   D.canvas.focus();
-  setTimeout(
-    () => void miraSay(['最後の部品は、イグナイター。エンジンに火をつける部品よ。', 'どこに置いたか……景色は思い出せないの。覚えてるのは、感じたことだけ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。'], 60),
-    HINTS.p4.introDelay,
-  );
+  setTimeout(() => void miraSay(OPENING, 60), HINTS.p4.introDelay);
 }
 
 function onWordsMatch(): void {
@@ -76,14 +81,17 @@ function onWordsMatch(): void {
   S.tMatch = (performance.now() - S.t0) / 1000;
   hideHint();
   D.words.classList.add('done');
+  if (S.hintLv >= 4) aimLamp(null);
   matchChime();
+  lookThere(P4);
   renderGoal();
   toast('ミラの言葉と、この場所が重なった！', 'good', 2600);
-  void miraSay(['……地球が、見えない。寒くて、きらきらして……ここよ、ボルト。', 'イグナイター、呼んでみる。……聞こえる？　カチ、カチって。'], 60);
+  void miraSay(['……地球が、見えない。寒くて、きらきらして……ここよ、ボルト。', 'イグナイター、呼んでみる。……聞こえる？　カチ、カチって。'], 60, { now: true });
 }
 
 function update(rdt: number, now: number): void {
   if (S.found) {
+    lookAway();
     ignGlint.material.opacity = Math.max(0, ignGlint.material.opacity - rdt * 2);
     return;
   }
@@ -92,6 +100,7 @@ function update(rdt: number, now: number): void {
   setWords(cold, hid);
   if (S.matched) {
     // the igniter answers: a click and a spray of sparks from the sand
+    notice.at = sparkAt;
     st.sparkT -= rdt;
     if (st.sparkT <= 0) {
       st.sparkT = T.sparkEvery;
@@ -117,21 +126,21 @@ function update(rdt: number, now: number): void {
     if (zi !== st.lastZone) {
       // if she is mid-sentence, she says it as soon as she can
       if (zi >= 0 && zi !== 4 && now - (st.zoneSaid[zi] || -1e9) > H.zoneRepeatMs) {
-        if (!mline.busy) {
+        if (mayAnswer()) {
           st.zoneSaid[zi] = now;
-          void miraLine(WRONG[Object.keys(st.zoneSaid).length % 2], 60);
+          void miraLine(WRONG[Object.keys(st.zoneSaid).length % 2], 60, { now: true });
           st.lastZone = zi;
         }
       } else st.lastZone = zi;
     }
-    if (hid && !cold && !mline.busy && now - st.warmSaid > H.warmRepeatMs) {
+    if (hid && !cold && mayAnswer() && now - st.warmSaid > H.warmRepeatMs) {
       st.warmSaid = now;
-      void miraLine('地球は見えない……でも、ここはあったかい。もっと寒いところ。', 60);
+      void miraLine('地球は見えない……でも、ここはあったかい。もっと寒いところ。', 60, { now: true });
     }
     if (S.hintLv < 1 && el > H.compare) {
       S.hintLv = 1;
       showHint('ミラの言葉と、いまいる場所を見くらべよう。全部そろう場所はどこ？');
-      hideHintLater('見くらべ', H.compareMs);
+      hideHintLater(H.compareMs);
     }
     if (S.hintLv < 2 && hintEl(el) > H.cold) {
       S.hintLv = 2;
@@ -180,6 +189,7 @@ export const p4: Puzzle = {
   foundLine: ['それ！　イグナイター！', 60],
   install: igniteCine,
   reset() {
+    lookAway();
     homeIgn();
     ignGl.material.opacity = 0;
     ignGlint.material.opacity = 0;
@@ -194,5 +204,6 @@ export const p4: Puzzle = {
     D.clockL.textContent = '地表温度';
     D.clock.hidden = S.done;
     if (S.matched) D.words.classList.add('done');
+    else if (!S.found && !S.done) sayRest(OPENING, 60);
   },
 };

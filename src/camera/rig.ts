@@ -12,6 +12,7 @@ import { COLLIDERS, type Collider } from '../world/props';
 import { sky } from '../world/sky';
 import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
+import { IN } from '../input/controls';
 import { ghost } from '../ui/cards';
 import { G, OP, SETTINGS, reduced } from '../game/state';
 import { cam } from './state';
@@ -47,11 +48,11 @@ export function pullOut(ms: number): void {
   swoosh(RM ? 0.4 : ms / 1000);
 }
 
-/** Ease part of the camera state (yaw, pitch, dist, fpPitch) to new values over `dur` ms. */
-export function tweenCam(to: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>, dur: number, from?: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>): void {
+/** Ease part of the camera state (yaw, pitch, dist, fpPitch) to new values over `dur` ms. yields: the player's own look round ends it. */
+export function tweenCam(to: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>, dur: number, from?: Partial<Record<'yaw' | 'pitch' | 'dist' | 'fpPitch', number>>, yields = false): void {
   const f: Record<string, number> = {};
   for (const k in to) f[k] = from && (from as Record<string, number>)[k] != null ? (from as Record<string, number>)[k] : (cam as unknown as Record<string, number>)[k];
-  OP.tween = { from: f, to: to as Record<string, number>, t0: performance.now(), dur };
+  OP.tween = { from: f, to: to as Record<string, number>, t0: performance.now(), dur, yields };
 }
 
 /**
@@ -104,6 +105,33 @@ function clear(p: THREE.Vector3): void {
   p.y = Math.max(p.y, heightAt(p.x, p.z) + CAMERA.groundClear);
 }
 
+/** How much higher the camera (at p, looking at Bolt's chest) must stand to see him over what rises between them. */
+function overRim(p: THREE.Vector3, chest: THREE.Vector3): number {
+  let up = 0;
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 7, y = heightAt(lerp(chest.x, p.x, t), lerp(chest.z, p.z, t)) + CAMERA.overRim;
+    up = Math.max(up, chest.y + (y - chest.y) / t - p.y);
+  }
+  return up;
+}
+/** up: m it stands higher now; near: share of its distance (in a deep crater it comes closer instead of climbing on). */
+const rim = { up: 0, near: 1 };
+/** Keep him in sight over the rises of the ground. */
+function clearRim(want: THREE.Vector3, chest: THREE.Vector3, dt: number): void {
+  const k = OP.snap ? 1 : Math.min(1, CAMERA.overRimEase * dt), at = V(0, 0, 0);
+  let near = 1, up = overRim(want, chest);
+  while (up > CAMERA.overRimMax && near > 0.5) {
+    near -= 0.125;
+    at.lerpVectors(chest, want, near);
+    at.y = Math.max(at.y, heightAt(at.x, at.z) + CAMERA.groundClear);
+    up = overRim(at, chest);
+  }
+  rim.near = lerp(rim.near, near, k);
+  rim.up = lerp(rim.up, Math.min(CAMERA.overRimMax, up), k);
+  if (rim.near < 0.999) want.lerpVectors(chest, want, rim.near);
+  want.y = Math.max(want.y, heightAt(want.x, want.z) + CAMERA.groundClear) + rim.up;
+}
+
 /** The shorter way round the rocket from one point to another (radians). */
 export const roundRocket = (a: THREE.Vector3, b: THREE.Vector3): number => {
   const d = Math.atan2(b.x, b.z) - Math.atan2(a.x, a.z);
@@ -129,6 +157,7 @@ function stepCine(c: NonNullable<typeof OP.cineCam>, dt: number): void {
 
 export function updateCamera(dt: number): void {
   const target = tmpV2.set(B.pos.x, B.pos.y + CAMERA.targetHeight, B.pos.z);
+  if (OP.tween?.yields && IN.camManualT > OP.tween.t0) OP.tween = null;
   if (OP.tween) {
     const w = OP.tween, k = Math.min(1, (performance.now() - w.t0) / w.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     const c = cam as unknown as Record<string, number>;
@@ -186,6 +215,7 @@ export function updateCamera(dt: number): void {
     const off = V(Math.sin(cam.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(cam.yaw) * Math.cos(pt)).multiplyScalar(cam.dist + CAMERA.waitPull * G.waitK);
     const want = target.clone().add(off);
     clear(want);
+    clearRim(want, target, dt);
     const at = tmpV.set(target.x, target.y + CAMERA.lookAbove, target.z);
     if (OP.snap) OP.release = null;
     if (OP.release) stepRelease(OP.release, want, at.clone());

@@ -1,0 +1,11 @@
+/* Bolt's sight in play: a thin circle and one word (ui/sight.ts) */
+.sight{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:9}
+.sight svg{position:absolute;inset:0;width:100%;height:100%}
+.sight circle{fill:none}
+.sight .dk{stroke:rgba(3,6,14,.62);stroke-width:3.4}
+.sight .lt{stroke:#7ef3ff;stroke-width:1.4}
+.sight b{position:absolute;left:0;top:0;font:700 13px/18px var(--f-body);letter-spacing:.06em;white-space:nowrap;color:#d3fbff;
+  text-shadow:1px 0 1px #03060e,-1px 0 1px #03060e,0 1px 1px #03060e,0 -1px 1px #03060e,0 0 3px #03060e,0 0 5px rgba(3,6,14,.8)}
+#stage:not(.touchui) .sight .dk{stroke-width:4.2}
+#stage:not(.touchui) .sight .lt{stroke-width:1.9}
+#stage:not(.touchui) .sight b{font-size:16px;line-height:22px}

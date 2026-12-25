@@ -131,7 +131,7 @@ addHooks({
   },
   /** Say a line now, as the game would (tests, pictures). */
   sayAll: (lines: string[]): void => void miraSay(lines, 60),
-  sayNow: (text: string, speed?: number, o?: LineOpts): void => void miraLine(text, speed, o),
+  sayNow: (text: string, speed?: number, o?: LineOpts): void => void miraLine(text, speed, { now: true, ...o }),
   /** 「ヒントの早さ」 (appendix C): set it ('soon' | 'normal' | 'off') and/or read it. */
   hintSpeed: (s?: HintSpeed): HintSpeed => {
     if (s === 'soon' || s === 'normal' || s === 'off') {

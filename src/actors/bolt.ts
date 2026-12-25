@@ -1,7 +1,7 @@
 // BOLT-7: the robot model, his state `B`, and his per-frame animation (pose, eyes, wrench strikes, welding, antenna tip,
 // the part he carries). The poses come from actors/bolt-anim.ts; movement and collisions live in actors/controller.ts.
 import * as THREE from 'three';
-import { lerp } from '../core/math';
+import { lerp, smooth } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, col, glowSprite, legacyLightFactor, linHex } from '../core/three-helpers';
 import { CARRY, LIGHTS, PAINT } from '../config/tuning';
@@ -12,6 +12,7 @@ import { FLASH, camera, flash, keyDir, scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { tier } from '../render/quality';
 import { COLLIDERS } from '../world/props';
+import { losHit, losTest } from '../game/los';
 import { heightAt, shadowAmt } from '../world/terrain';
 import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
@@ -133,9 +134,9 @@ const eyeLight = new THREE.SpotLight(col(EL.color), 0, EL.range, EL.angle, 1, EL
 scene.add(eyeLight, eyeLight.target);
 let eyeK = 1, eyeWant = 1, eyeCheck = 0;
 
-/** Does the ground or a big rock stand between him and the sun (the Earth at night)? Rough: it only sets the strength of a glow. */
-function inShade(): boolean {
-  const { x, y, z } = B.pos, flat = Math.hypot(keyDir.x, keyDir.z), rise = keyDir.y / flat, dx = keyDir.x / flat, dz = keyDir.z / flat;
+/** Does the ground or a big rock stand between a place on the ground and the sun (the Earth at night)? Rough: it only sets the strength of a glow. */
+function inShade({ x, y, z }: THREE.Vector3): boolean {
+  const flat = Math.hypot(keyDir.x, keyDir.z), rise = keyDir.y / flat, dx = keyDir.x / flat, dz = keyDir.z / flat;
   for (let d = 1.5; d < 80; d *= 1.35) if (heightAt(x + dx * d, z + dz * d) > y + 1.2 + rise * d) return true;
   for (const c of COLLIDERS) {
     if (c.r < 1.5) continue;
@@ -148,14 +149,60 @@ function updateEyeLight(dt: number): void {
   eyeCheck -= dt;
   if (eyeCheck <= 0) {
     eyeCheck = 0.3;
-    eyeWant = Math.max(inShade() ? EL.inShade : EL.inSun, shadowAmt(B.pos.x, B.pos.z), 1 - light.day);
+    eyeWant = Math.max(inShade(B.pos) ? EL.inShade : EL.inSun, shadowAmt(B.pos.x, B.pos.z), 1 - light.day);
+    if (notice.at) {
+      const p = eyeLight.position, q = notice.at;
+      sees.want = losTest(p.x, p.y, p.z, q.x, q.y, q.z, sees.hit, heightAt, 1, -0.15).clear ? 1 : 0;
+      sees.power = Math.max(inShade(q) ? 1 : NO.inSun, shadowAmt(q.x, q.z), 1 - light.day);
+    }
   }
   eyeK += (eyeWant - eyeK) * Math.min(1, dt * 3);
   bolt.head.updateWorldMatrix(true, false);
   bolt.head.localToWorld(eyeLight.position.set(0, -0.02, 0.5));
   bolt.head.localToWorld(eyeLight.target.position.set(0, -1.1, 1.75));
   eyeLight.intensity = bolt.group.visible ? eyeMax * eyeK : 0;
+  eyeLight.angle = EL.angle;
+  eyeLight.distance = EL.range;
+  // his eyes' light goes there only if nothing stands between; else he just turns his head
+  sees.k += (sees.want - sees.k) * Math.min(1, dt * 3);
+  const k = notice.k * sees.k;
+  if (k < 0.004) return;
+  // from the glow before his feet to a narrow light on what he has noticed (in first person, too: it comes from his eyes)
+  eyeLight.target.position.lerp(noticed, smooth(0, 0.5, k));
+  const d = Math.max(1, eyeLight.position.distanceTo(noticed));
+  eyeLight.angle = lerp(EL.angle, Math.atan(NO.spot / d), smooth(0, 0.5, k));
+  eyeLight.distance = d * 1.5; // and not on what stands behind it
+  eyeLight.intensity = lerp(eyeLight.intensity, NO.power * sees.power * d ** EL.newDecay, k * k);
 }
+/* ---------- something he has noticed: he keeps his head turned to it, and the light of his eyes lies on it ---------- */
+/** The point (world), or null. Set it as long as it holds; he looks when his hands are free and it is before him. */
+export const notice = { at: null as THREE.Vector3 | null, k: 0 };
+const NO = LIGHTS.notice, noticed = V(0, 0, 0);
+/** Whether the light of his eyes can reach it (want, eased: k), and how strong it is there. */
+const sees = { want: 0, k: 0, power: 1, hit: losHit() };
+/** The way he turns by himself when a scene asks for it (radians, or null). */
+let turnWant: number | null = null;
+/** Turn him on the spot to a heading; his own steps end it. */
+export function turnBolt(face: number): void {
+  turnWant = face;
+}
+function stepNotice(dt: number): void {
+  if (turnWant !== null) {
+    const d = Math.atan2(Math.sin(turnWant - B.face), Math.cos(turnWant - B.face));
+    B.face += d * Math.min(1, dt * 5);
+    if (Math.abs(d) < 0.03 || B.moveAmt > 0.1) turnWant = null;
+  }
+  const p = notice.at;
+  let on = false;
+  if (p) {
+    noticed.copy(p);
+    const dx = p.x - B.pos.x, dz = p.z - B.pos.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - B.face;
+    on = d > NO.near && d < NO.far && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < NO.turn && B.lie < 0.01 && !G.holdKind && !S.carry && !B.carryMesh && !gaze.at;
+  }
+  notice.k += ((on ? 1 : 0) - notice.k) * Math.min(1, dt * NO.ease);
+  if (notice.k < 0.004) notice.k = 0;
+}
+
 /** Take a picture without him in it. */
 export function withoutBolt<T>(take: () => T): T {
   const shown = boltRoot.visible, eye = eyeLight.intensity;
@@ -370,10 +417,11 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   camera.getWorldPosition(tmpV).sub(B.pos);
   const lx = tmpV.x * Math.cos(B.face) - tmpV.z * Math.sin(B.face), lz = tmpV.x * Math.sin(B.face) + tmpV.z * Math.cos(B.face);
   lookAt(lx, tmpV.y - 1.6, lz);
-  const listens = gaze.at !== null || listening(holdKind);
+  stepNotice(dt);
+  const sees = notice.k > 0.2 && !gaze.at, listens = gaze.at !== null || sees || listening(holdKind);
   if (listens) {
-    // up at the ship's windows, or where a scene has him look
-    const hx = (gaze.at?.x ?? 0) - B.pos.x, hz = (gaze.at?.z ?? 0) - B.pos.z, hy = gaze.at?.y ?? heightAt(0, 0) + 8;
+    // up at the ship's windows, where a scene has him look, or at what he has noticed
+    const at = gaze.at ?? (sees ? noticed : null), hx = (at?.x ?? 0) - B.pos.x, hz = (at?.z ?? 0) - B.pos.z, hy = at?.y ?? heightAt(0, 0) + 8;
     lookAt(hx * Math.cos(B.face) - hz * Math.sin(B.face), hy - B.pos.y - 1.6, hx * Math.sin(B.face) + hz * Math.cos(B.face));
   }
 

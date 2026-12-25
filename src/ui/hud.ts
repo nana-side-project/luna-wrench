@@ -12,13 +12,14 @@ import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../
 import { rocketName } from '../game/names';
 import { touch } from '../input/controls';
 import { D } from './dom';
+import { readMs } from './line-queue';
 
 /* ---------- toast ---------- */
 export const toastState = { timer: 0 };
 export function toast(text: string, kind?: string, ms?: number): void {
   const t = D.toast;
   t.textContent = text;
-  t.className = 'toast box' + (kind ? ' ' + kind : '');
+  t.className = 'toast' + (kind ? ' ' + kind : '');
   t.hidden = false;
   clearTimeout(toastState.timer);
   toastState.timer = window.setTimeout(() => {
@@ -41,12 +42,23 @@ export function hideHint(): void {
 }
 /** On a phone there is no room for hint and prompt beside a subtitle: they are out of sight while a line stands (main.css). */
 export const hintWaits = (): boolean => getComputedStyle(D.hint).visibility === 'hidden';
-/** Hide the hint after ms in sight, if it still shows text containing `key` (so a newer hint is left alone). */
-export function hideHintLater(key: string, ms: number): void {
-  setTimeout(() => {
-    if (!D.hint.hidden && hintWaits()) hideHintLater(key, 3000);
-    else if ((D.hint.textContent || '').includes(key)) hideHint();
-  }, ms);
+const leaving = { h: '', left: 0 };
+/**
+ * Hide the hint that stands now after ms in sight, or as long as its length needs to be read if that is more. Only the
+ * time it can really be seen counts, and a newer hint is left alone.
+ */
+export function hideHintLater(ms: number): void {
+  leaving.h = D.hint.dataset.h || '';
+  leaving.left = Math.max(ms, readMs((D.hint.textContent || '').length)) / 1000;
+}
+/** Once a frame (not while the game is paused). */
+export function stepHint(rdt: number): void {
+  if (!leaving.h) return;
+  if (D.hint.hidden || D.hint.dataset.h !== leaving.h) leaving.h = '';
+  else if (!hintWaits() && (leaving.left -= rdt) <= 0) {
+    leaving.h = '';
+    hideHint();
+  }
 }
 export function showCue(h: string): void {
   D.cue.innerHTML = h;
@@ -182,7 +194,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
   const pr = D.prompt, ring = D.ring;
   const ov = actionNow();
   // while a line is on the screen she cannot be asked again: the subtitle has the place of 「…の声を聞く」
-  if (talkPrompt() && D.sub.dataset.who) {
+  if (talkPrompt() && D.stage.classList.contains('sub-on')) {
     pr.hidden = true;
     return;
   }

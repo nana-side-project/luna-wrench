@@ -6,3 +6,5 @@ import './world-hooks'; // WP-A1: tpLocal, map, local, temp, light, los, bake
 import './movie-hooks'; // the short movies: movie, recall, pack
 import './robot-view-hooks';
 import './gfx-hooks'; // gfx: triangles, draw calls, textures and the quality settings in use
+import './sight-hooks'; // sight, headWords, words, lampAt, lastHint
+import './ground-hooks'; // the dark sand and the signs of puzzles 1 to 3: iron, filings, scars, pipe, reply, noticed

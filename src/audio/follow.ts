@@ -1,5 +1,6 @@
 // Turns what Bolt is doing into sound: his steps, the torch, a crackle for every spark flash, and now and then a small
 // round murmur when he sets off or turns. When he stands still, nothing sounds.
+import { FILINGS } from '../config/tuning';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { hintState } from '../game/hints';
@@ -7,7 +8,7 @@ import { G, S } from '../game/state';
 import { arc } from '../fx/weld';
 import { FLASH, flash } from '../render/renderer';
 import { inShadow } from '../world/terrain';
-import { Attention } from './repeat';
+import { Attention, sayAgain, unsaid } from './repeat';
 import { cue, prepareVoice, setWeld } from './sfx';
 
 /** Closer to the rocket than this (m) the ground sounds different. */
@@ -26,6 +27,13 @@ export function stepSound(x: number, z: number, side: number): void {
   const level = (0.45 + 0.55 * Math.min(1, B.moveAmt)) * (B.moveAmt < 0.08 ? 0.6 : 1);
   const on = Math.hypot(x, z) < NEAR_ROCKET ? 'stepMetal' : inShadow(x, z) ? 'stepFrost' : side > 0 ? 'stepL' : 'stepR';
   cue(on, { level, pan: side > 0 ? -0.1 : 0.1 });
+}
+
+const saidIron = unsaid();
+/** Iron grains stand up round his boot: a whisper, now and then, softer while he walks on over the dark sand. */
+export function ironSound(): void {
+  if (clock - saidIron.at < FILINGS.soundGap) return;
+  cue('ironStir', { level: sayAgain(saidIron, 0, clock, 0.4, 0, 5) });
 }
 
 /** Bolt touched down after a jump: the landing sound stands for that moment's steps. */

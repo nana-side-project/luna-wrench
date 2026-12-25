@@ -64,7 +64,7 @@ export interface OpeningState {
   press: boolean;
   canMove: boolean;
   lock: boolean; // camera look is locked
-  tween: { from: Record<string, number>; to: Record<string, number>; t0: number; dur: number } | null;
+  tween: { from: Record<string, number>; to: Record<string, number>; t0: number; dur: number; yields?: boolean } | null;
   pull: { t0: number; dur: number; p0: number; u: number } | null; // pull-out from Bolt's eyes
   /** a scripted shot. `move` (camera/rig.ts cineShot): a true ease from where the camera was; without it the camera drifts there */
   cineCam: { pos: THREE.Vector3; look: THREE.Vector3; move?: { t0: number; dur: number; from: THREE.Vector3; fromLook: THREE.Vector3 } } | null;
@@ -171,7 +171,7 @@ export function setPaused(reason: string, on: boolean): void {
     PAUSE.total += ms;
     // the puzzle clocks (chapter 1 hint ladders) and running camera moves skip the paused time
     S.t0 += ms;
-    if (OP.tween) OP.tween.t0 += ms;
+    if (OP.tween) OP.tween.t0 += Math.min(ms, performance.now() - OP.tween.t0); // one begun during the pause
     if (OP.pull) OP.pull.t0 += ms;
     if (OP.cineCam?.move) OP.cineCam.move.t0 += ms;
     if (OP.release) OP.release.t0 += ms;

@@ -260,6 +260,7 @@ Everything above that is not marked [later] is built. Where this section differs
 - On a phone in play a low line stands 8 px above the margin, not 44 (that room is for the skip button of the opening), so that two rows and the tag stay under Bolt's feet.
 - 「…の声を聞く」 also gives way to the line it calls up, so that this line can stand low.
 - On a PC, a prompt that appears while a low line stands is drawn above the line.
+- Since step 1 of `gathering.md` hints and prompts have left the bottom of the screen: every line stands low, and only the hint waits for it on a phone. The linger of 1.9 s holds for scenes only. See "Words and circles in play" in `docs/ARCHITECTURE.md`.
 - `data-rest` (the room for the part not yet typed) is now used on every screen, so the band has its full width from the start.
 
 **Compass (5).** The strip fades out at its ends and on phones lies partly under the panels, so the mark stops 62 px from the end, or beside the panel. Small labels under it give way. It is lit as long as the subtitle stands, not only while characters sound.

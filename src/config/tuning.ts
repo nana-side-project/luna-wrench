@@ -78,6 +78,13 @@ export const LIGHTS = {
    */
   eye: { r128: 0.7, range: 4, decay: 2, newDecay: 1.2, matchAt: 0.9, color: '#b4eaf5', angle: 0.62, inSun: 0.15, inShade: 0.4 },
   /**
+   * The same eyes on something he has noticed (bolt.ts `notice`): a narrow light that arrives with `power` whatever the
+   * distance, on a spot of radius `spot` (m). near / far: from where to where (m) he keeps an eye on it;
+   * `turn`: how far round (rad) he can look; inSun: its share where the sun shines on the thing. No light at all where the
+   * land stands between: it would fall on the rise before it.
+   */
+  notice: { power: 12, inSun: 0.25, spot: 1.5, near: 1, far: 30, turn: 1.35, ease: 3 },
+  /**
    * the spark flash when Bolt's wrench hits metal. newDecay: the r187 light's decay, chosen so its fall-off follows
    * r128's (1 - d/7)^2 within about 25% from 1 to 4 m (with decay 2 it was 6x too bright at 0.5 m and half as bright at 3 m)
    */
@@ -89,8 +96,8 @@ export const LIGHTS = {
    * within about 10% from 3 to 12 m (with 1.4 the ground 8-10 m out was 12% too dark)
    */
   lamp: { r128: 1.6, range: 22, angle: 0.7, penumbra: 0.6, decay: 1.4, newDecay: 0.55, matchAt: 5.5 },
-  /** work lamp swung round as a hint (matched at the spot it points to) */
-  lampAimed: { r128: 4.2, range: 95, angle: 0.2, turnMs: 2600 },
+  /** its head is turned as a hint */
+  lampAimed: { turnMs: 2600 },
 } as const;
 
 /* ---------- particles and ground marks ---------- */
@@ -146,6 +153,9 @@ export const CAMERA = {
   fpLerp: 18, // first-person position smoothing
   cineLerp: 2.5, // cutscene camera smoothing
   groundClear: 0.6, // keep the camera this high over the ground
+  overRim: 0.3, // a rise between the camera and his chest: the camera goes up until its view passes this high over it ...
+  overRimMax: 4, // ... at most this much (m), then it comes nearer ...
+  overRimEase: 3, // ... gently (1/s)
   colliderPad: 0.7, // and this far outside big colliders (r >= 1.5)
   rocketClear: 3.65, // ... but this far from the rocket's axis, whose skirt is wider than its collider ...
   rocketClearFar: 5.6, // ... and this far when the rocket stands between Bolt and the camera
@@ -171,7 +181,16 @@ export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part float
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */
 export const TEXT = {
   speed: 140, // ms per character of a subtitle line (her broken early voice)
-  linger: 1900, // ms a subtitle stays after it is typed
+  linger: 3000, // ms a line in play stays after it is typed, at least
+  readBase: 2600, // a line in play stands this long in all (ms) ...
+  readChar: 190, // ... and this much longer for each character
+  beat: 1900, // ms a line of a scene (the films, the test fire) stays after it is typed
+  beatBase: 1200, // the least such a line stands in all: this long ...
+  beatChar: 100, // ... and this much for each character
+  gap: 120, // ms between two lines
+  heard: 1200, // a line that stood whole for this long counts as heard when another cuts in
+  briefMs: 4000, // an answer to what Bolt did just then is not said later than this
+  press: 600, // ms a line stands whole before pressing the talk button goes on from it
   sayHold: 1300, // opening lines: default hold after typing
   ellipsis: 1.6, // '…' takes this many characters' time (opening: 1.4)
   pause: 4, // '、' and '。' (opening: 3)
@@ -179,6 +198,40 @@ export const TEXT = {
   sayPause: 3,
   busyPoll: 120, // ms between checks while waiting for a line to finish
   half: 700, // a line too long for two rows is shown in two parts: ms the first part stays
+} as const;
+
+/** 「ミラのことば」 in the pause menu: how many lines are kept, and the longest text taken from a save. */
+export const WORDS = { keep: 60, longest: 200 } as const;
+
+/** Bolt's sight in play (ui/sight.ts) and the words above his head (ui/overhead.ts). Lengths on the screen in px. */
+export const SIGHT = {
+  most: 2, // circles at a time
+  sure: 0.35, // s in full view before a circle comes
+  least: 0.9, // s it stays at least
+  show: 4, // s until it has been read and leaves
+  forget: 7, // s out of view after which it comes again
+  ahead: 0.8, // s: what is about to run behind Bolt or out of the picture in this time is not framed
+  calm: 1, // s after a sign of the puzzle, a hold or a scene
+  settle: 0.42, // s in which it closes round the thing, from 2.3 times its size
+  letter: 0.07, // s for each letter of the word
+  edge: 30, // it fades within this distance of the edge of the screen
+  bigH: 560, // screens higher than this are read from farther away
+  minR: { phone: 13, pc: 17 },
+  pad: 5,
+  tight: 0.7, // beside a panel it may draw in to this much of its size ...
+  tightStays: 0.5, // ... and one that stays to this much
+  slide: 12, // px between his head and the circle of a direction that has slid up over it ...
+  wayR: 0.12, // of the screen's height: the circle of a direction is no larger
+  slideTop: 34, // ... which stays this far from the top of the picture
+  slideDown: 50, // px it comes down at most to stand clear under a panel
+  maxR: 0.3, // of the screen's height: a thing that large needs no circle
+  hideR: 1.2, // m: rocks at least this wide hide what is behind them
+  boxes: 0.6, // s between two looks at where the panels are
+  things: 0.12, // s between two looks at what there is
+  headRest: 0.235, // the words above his head: of the screen's height, unless his head or the panels need another
+  headGap: 12, // clear of his antenna
+  headSnap: 60, // Bolt this near the middle: the words stand in the middle
+  headSide: 120,
 } as const;
 
 /* ---------- Mira's light: the ship's twelve windows follow her voice (story/speech.ts, world/mira-lights.ts) ---------- */
@@ -255,11 +308,29 @@ export const P1 = {
   matchOff: 7, // m from the photo's strip that counts as standing where it was taken
   matchHold: 0.3, // s standing there (on the ground) before it matches
   revealSecs: 0.8, // the photo turns from amber to colour
+  scarMin: 1.8, // m: the pump does not lie nearer to him than this when the photo matches
+  scarBehind: 5, // m a scar behind the camera counts as farther away
+  pipeRise: 0.7, // s its pipe takes to come out of the sand
   ghostMax: 0.62, // first-person ghost overlay opacity at full clarity
 } as const;
+/** "There it is" (puzzles/common.ts lookThere): how the view comes round to what Bolt has just noticed. */
+export const LOOK_THERE = {
+  off: 0.42, // rad: farther out of the view's middle than this, the view turns to it, ...
+  past: 0.32, // ... nearer to the middle, where Bolt stands before it, a little aside, ...
+  close: 0.6, // ... and more so, by this / its distance (m), close by: his sight needs room for a circle beside him ...
+  ms: 1400, // ... gently
+  hands: 1000, // ms since the player looked round himself: his view is left alone
+  wait: 6, // s it waits for him to stand still
+} as const;
+/** Grains of iron that stand up where he steps on dark sand (fx/filings.ts): seconds, metres. */
+export const FILINGS = { max: 60, perStep: 14, ring: [0.24, 0.72], size: 0.125, clear: 7, up: 0.28, stand: 0.45, down: 0.8, soundGap: 0.7 } as const;
 /** Puzzles 1 and 2: for this long (ms) after the start the repeating signal never steps back, even if Bolt stands still. */
 export const SIGNAL_INSIST = 20000;
-export const P2 = { clearNear: 12, flyAir: 0.9 } as const; // within 12 m, or higher than 0.9 m, the signal is clear
+export const P2 = {
+  clearNear: 12, // within 12 m ...
+  flyAir: 0.9, // ... or higher than 0.9 m the signal is clear
+  call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800, clear: 0.1 }, // the start: the view on the calling windows (rad), for this long (ms) once the dark is thinner than `clear`, then round to the signal
+} as const;
 export const P3 = {
   waitAccel: 0.045, // lunar day fraction per s^2 while holding "wait"
   waitMax: 0.065, // top speed (day fraction per second)
@@ -268,6 +339,11 @@ export const P3 = {
   cueZone: 0.015, // "let go now" window, and the snap window
   snapMs: 500,
   waitEase: 2.5,
+  bed: 0.02, // m: the middle of the core over the soil once it answers: the upper half with the screen shows
+  tip: 0.35, // rad it leans back, so that the screen looks up
+  replyAfter: 1.5, // s from the match (the ship calls meanwhile) to the first answer
+  glow: 2.6, glowFar: 0.09, // m: size of the glow round the screen near by, and its share of the distance far off
+  glowUp: 0.014, // it hangs this much higher per m of distance, over the rises between
 } as const;
 export const P4 = { sparkEvery: 1.1, sparkHear: 45 } as const;
 

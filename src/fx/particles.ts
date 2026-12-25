@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FX } from '../config/tuning';
 import { light } from '../render/lighting';
 import { scene } from '../render/renderer';
+import { ironAt } from '../world/iron';
 import { heightAt, shadowAmt } from '../world/terrain';
 
 interface Particle {
@@ -122,7 +123,7 @@ export function emit(pool: Pool, x: number, y: number, z: number, vx: number, vy
   pool.vel[i * 3] = vx;
   pool.vel[i * 3 + 1] = vy;
   pool.vel[i * 3 + 2] = vz;
-  const k = pool === dust ? 1 - 0.85 * shadowAmt(x, z) : 1; // no sun on dust in a permanent shadow
+  const k = pool === dust ? (1 - 0.85 * shadowAmt(x, z)) * (1 - 0.55 * ironAt(x, z)) : 1; // no sun on dust in a permanent shadow; iron sand is dark
   pool.col[i * 4] = r * k;
   pool.col[i * 4 + 1] = g * k;
   pool.col[i * 4 + 2] = b * k;

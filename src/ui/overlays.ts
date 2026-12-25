@@ -7,6 +7,7 @@ import { speechEnd } from '../story/speech';
 import { D } from './dom';
 import { memoryButtons, menuHooks } from './menu';
 import { rwState, typeInto } from './text';
+import { keepWord } from './words';
 
 export interface Reward {
   lines: string[]; // what Mira says
@@ -44,6 +45,7 @@ export async function showReward(R: Reward): Promise<void> {
     const p = document.createElement('p');
     box.appendChild(p);
     await typeInto(p, line, R.speed);
+    keepWord(line);
     if (i + 1 === R.tagAfter) D.rwTag.textContent = 'MIRA';
     if (!rwState.skip) await delay(REWARD_PACE.between);
   }

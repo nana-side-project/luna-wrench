@@ -6,6 +6,7 @@ import { audioInit, cue } from '../audio/sfx';
 import { note } from '../audio/synth';
 import { dust, emit } from '../fx/particles';
 import { addHole } from '../fx/ground-marks';
+import { aimLamp } from '../world/lamp';
 import { heightAt } from '../world/terrain';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
@@ -13,11 +14,14 @@ import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { rocketName } from './names';
-import { mline, miraLine } from '../ui/text';
+import { goOn, miraLine } from '../ui/text';
 import { curPart, curPuzzle, finishInstall } from './flow';
 import { G, OP, S, type Interaction } from './state';
 
 const NOTHING = ['何もなかった', '出てきたのは、ただの石ころ', 'さらさらの砂だけ', '何もない。掘った跡だけが残った'];
+
+/** What she says to something Bolt did just now. */
+const REACT = { now: true, brief: true } as const;
 
 export function findInteract(): Interaction | null {
   if (S.done) return null;
@@ -48,7 +52,7 @@ export function actUp(): void {
 export const talkHooks = { stage: (talk: () => void): boolean => (void talk, false) };
 
 function talkMira(): void {
-  if (mline.busy) return;
+  if (!goOn()) return;
   const talk = (): void => curPuzzle().talk();
   if (!talkHooks.stage(talk)) talk();
 }
@@ -66,6 +70,7 @@ function finishDig(): void {
     S.found = true;
     S.times[S.p - 1] = (performance.now() - S.t0) / 1000;
     PZ.onFound();
+    aimLamp(null); // found by himself or not: nothing is left to point at
     if (!P.m.visible) P.m.position.set(hx, gy + 0.05, hz);
     P.m.visible = true;
     P.gl.material.opacity = 0.8;
@@ -75,13 +80,13 @@ function finishDig(): void {
     cueMusic('found');
     renderGoal();
     const [line, speed] = PZ.foundLine;
-    setTimeout(() => void miraLine(line, speed), 300);
+    setTimeout(() => void miraLine(line, speed, { now: true }), 300);
   } else if (d < P.near) {
     PZ.onDigNear?.();
     B.tilt = 0.8;
     cue('digNear', { at: 0.1 });
     toast('ここじゃない。でも、近い気がする', '', 2000);
-    void miraLine('……チカイ……');
+    void miraLine('……チカイ……', undefined, REACT);
   } else {
     B.tilt = 0.9;
     cue('digNothing', { at: 0.1 });
@@ -124,10 +129,14 @@ export function updateInteract(dt: number): void {
   updatePrompt(G.inter, G.holdKind, G.holdT, curPart().name);
   if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
+    D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
     return;
   }
   // chapter 2 on, the chapter's interactions name the button (「長押しで　拾う」, 「向ける」, 「…」)
   const ov = actionNow();
   const lab = ov ? actText(ov) : !G.inter ? '…' : G.inter.type === 'talk' ? `${rocketName()}の声` : G.inter.type === 'install' ? '長押しで取付' : '長押しで掘る';
-  if (D.tAct.textContent !== lab) D.tAct.textContent = lab;
+  if (D.tAct.textContent !== lab) {
+    D.tAct.textContent = lab;
+    D.tAct.classList.toggle('idle', lab === '…'); // on a phone it steps back while there is nothing to do
+  }
 }
