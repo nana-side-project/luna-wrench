@@ -1,0 +1,1105 @@
+{
+ "M1_02_hand": {
+  "pos": [
+   1.8,
+   1.63,
+   0
+  ],
+  "target": [
+   0.6,
+   1.5,
+   0.02
+  ],
+  "fov": 58,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    1.8,
+    1.63,
+    0
+   ],
+   "target": [
+    0.6,
+    1.5,
+    0.02
+   ],
+   "fov": 84.1
+  }
+ },
+ "M1_03_name": {
+  "pos": [
+   3.62,
+   1.52,
+   0.42
+  ],
+  "target": [
+   2.9,
+   1.16,
+   -0.02
+  ],
+  "fov": 48,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    3.62,
+    1.52,
+    0.42
+   ],
+   "target": [
+    2.9,
+    1.16,
+    -0.21
+   ],
+   "fov": 70
+  }
+ },
+ "M1_03_lid": {
+  "pos": [
+   1,
+   1.52,
+   0.86
+  ],
+  "target": [
+   1.86,
+   1.18,
+   -0.36
+  ],
+  "fov": 56,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Ship_Cable",
+   "Cloth_Closed"
+  ],
+  "glow": {
+   "Core_Live_Glow": 0.8
+  },
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    1,
+    1.5,
+    0.62
+   ],
+   "target": [
+    1.9,
+    1.12,
+    -0.3
+   ],
+   "fov": 70
+  }
+ },
+ "M1_04_post": {
+  "pos": [
+   0.46,
+   1.86,
+   1.86
+  ],
+  "target": [
+   0.04,
+   1.8,
+   2.66
+  ],
+  "fov": 60,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Mark_7",
+   "Cloth_Closed"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    0.42,
+    1.84,
+    1.86
+   ],
+   "target": [
+    0.04,
+    1.74,
+    2.66
+   ],
+   "fov": 62
+  }
+ },
+ "M1_04_wide": {
+  "pos": [
+   1.02,
+   1.62,
+   0.72
+  ],
+  "target": [
+   0.12,
+   1.36,
+   2.55
+  ],
+  "fov": 58,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Mark_7",
+   "Pencil",
+   "Cloth_Closed",
+   "Bolt_Seat"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    1.02,
+    1.62,
+    0.72
+   ],
+   "target": [
+    0.12,
+    1.36,
+    2.55
+   ],
+   "fov": 84.1
+  }
+ },
+ "M1_05_walk": {
+  "pos": [
+   3.62,
+   2.52,
+   2.62
+  ],
+  "target": [
+   -0.35,
+   0.62,
+   -0.75
+  ],
+  "fov": 56,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    3.62,
+    2.52,
+    2.62
+   ],
+   "target": [
+    -0.35,
+    0.62,
+    -0.75
+   ],
+   "fov": 81.2
+  }
+ },
+ "M1_06_potato": {
+  "pos": [
+   0.02,
+   1.56,
+   -1.36
+  ],
+  "target": [
+   -0.36,
+   1,
+   -1.98
+  ],
+  "fov": 46,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    0.02,
+    1.56,
+    -1.36
+   ],
+   "target": [
+    -0.34,
+    0.8,
+    -1.98
+   ],
+   "fov": 56
+  }
+ },
+ "M1_07_moon": {
+  "pos": [
+   0.95,
+   1.42,
+   -0.62
+  ],
+  "target": [
+   -1.35,
+   1.62,
+   -3
+  ],
+  "fov": 60,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    0.95,
+    1.42,
+    -0.62
+   ],
+   "target": [
+    0.13,
+    1.62,
+    -3
+   ],
+   "fov": 80
+  }
+ },
+ "M1_08_spot": {
+  "pos": [
+   3.62,
+   2.52,
+   2.62
+  ],
+  "target": [
+   -0.35,
+   0.62,
+   -0.75
+  ],
+  "fov": 56,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "glow": {
+   "Desk_Lamp_Glow": 3
+  },
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    3.62,
+    2.52,
+    2.62
+   ],
+   "target": [
+    -0.35,
+    0.62,
+    -0.75
+   ],
+   "fov": 81.2
+  }
+ },
+ "M1_09_kit": {
+  "pos": [
+   -1.16,
+   1.2,
+   -1.02
+  ],
+  "target": [
+   -1.4,
+   0.3,
+   -1.8
+  ],
+  "fov": 44,
+  "near": 0.05,
+  "light": "night",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "exposure": 1,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    -1.16,
+    1.2,
+    -1.02
+   ],
+   "target": [
+    -1.48,
+    0.34,
+    -1.8
+   ],
+   "fov": 78
+  }
+ },
+ "M1_10_lantern": {
+  "pos": [
+   1.1,
+   1.5,
+   -0.45
+  ],
+  "target": [
+   -0.22,
+   1.52,
+   -3
+  ],
+  "fov": 56,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "glow": {
+   "Lantern_Glow": 9
+  },
+  "exposure": 1.6,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    0.95,
+    1.5,
+    0.15
+   ],
+   "target": [
+    0.32,
+    1.5,
+    -3
+   ],
+   "fov": 66
+  }
+ },
+ "M1_11_wrench": {
+  "pos": [
+   1.85,
+   1.5,
+   0
+  ],
+  "target": [
+   1,
+   1.16,
+   0.03
+  ],
+  "fov": 50,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7",
+   "Wrench"
+  ],
+  "exposure": 2.6,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    1.95,
+    1.55,
+    0.04
+   ],
+   "target": [
+    1.12,
+    1.1,
+    0.15
+   ],
+   "fov": 82
+  }
+ },
+ "M1_12_light": {
+  "pos": [
+   -2.35,
+   1.62,
+   2.25
+  ],
+  "target": [
+   -0.1,
+   0.5,
+   0.02
+  ],
+  "fov": 62,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "exposure": 1.5,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    -2.2,
+    1.5,
+    2.2
+   ],
+   "target": [
+    0.3,
+    0.95,
+    -0.2
+   ],
+   "fov": 62
+  }
+ },
+ "M1_13_night": {
+  "pos": [
+   -1.05,
+   1.36,
+   0.85
+  ],
+  "target": [
+   2.2,
+   1.05,
+   -0.22
+  ],
+  "fov": 46,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M1",
+  "show": [
+   "Cloth_Closed",
+   "Mark_7"
+  ],
+  "exposure": 2.2,
+  "bars": 0.09,
+  "amber": 0.22,
+  "portrait": {
+   "pos": [
+    -1.05,
+    1.36,
+    0.85
+   ],
+   "target": [
+    2.2,
+    1.05,
+    -0.22
+   ],
+   "fov": 66.7
+  }
+ },
+ "M5_1_asleep": {
+  "pos": [
+   -2.02,
+   1.42,
+   -0.55
+  ],
+  "target": [
+   -2.62,
+   1.3,
+   -2.45
+  ],
+  "fov": 59,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M5",
+  "glow": {
+   "Desk_Lamp_Glow": 2.4,
+   "Radio_Lamp": 4
+  },
+  "exposure": 1.6,
+  "bars": 0.09,
+  "amber": 0.1,
+  "portrait": {
+   "pos": [
+    -2.02,
+    1.42,
+    -0.55
+   ],
+   "target": [
+    -2.62,
+    1.3,
+    -2.45
+   ],
+   "fov": 70
+  }
+ },
+ "M5_2_up": {
+  "pos": [
+   -2.02,
+   1.42,
+   -0.55
+  ],
+  "target": [
+   -2.62,
+   1.3,
+   -2.45
+  ],
+  "fov": 59,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M5",
+  "glow": {
+   "Desk_Lamp_Glow": 2.4,
+   "Radio_Lamp": 7
+  },
+  "exposure": 1.6,
+  "bars": 0.09,
+  "amber": 0.1,
+  "portrait": {
+   "pos": [
+    -2.02,
+    1.42,
+    -0.55
+   ],
+   "target": [
+    -2.62,
+    1.3,
+    -2.45
+   ],
+   "fov": 70
+  }
+ },
+ "M5_5_volume": {
+  "pos": [
+   -2.22,
+   1.16,
+   -1.9
+  ],
+  "target": [
+   -2.9,
+   0.8,
+   -2.42
+  ],
+  "fov": 46,
+  "near": 0.05,
+  "light": "dark",
+  "set": "M5",
+  "show": [
+   "Cup"
+  ],
+  "glow": {
+   "Desk_Lamp_Glow": 2.4,
+   "Radio_Lamp": 1.8
+  },
+  "exposure": 1.7,
+  "bars": 0.09,
+  "amber": 0.1,
+  "portrait": {
+   "pos": [
+    -2.22,
+    1.16,
+    -1.9
+   ],
+   "target": [
+    -2.9,
+    0.8,
+    -2.42
+   ],
+   "fov": 66.7
+  }
+ },
+ "M7_1_eyes": {
+  "pos": [
+   2.03,
+   1.4,
+   0
+  ],
+  "target": [
+   2.72,
+   1.12,
+   0.04
+  ],
+  "fov": 62,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Core_Burnt",
+   "Ship_Windows"
+  ],
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    1.95,
+    1.4,
+    0.04
+   ],
+   "target": [
+    2.62,
+    1.08,
+    0.19
+   ],
+   "fov": 76
+  }
+ },
+ "M7_2_core": {
+  "pos": [
+   2.13,
+   1.02,
+   0.1
+  ],
+  "target": [
+   2.5,
+   0.64,
+   0.14
+  ],
+  "fov": 48,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Ship_Windows"
+  ],
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    1.74,
+    1.28,
+    0.06
+   ],
+   "target": [
+    2.44,
+    0.66,
+    0.05
+   ],
+   "fov": 72
+  }
+ },
+ "M7_3_chest": {
+  "pos": [
+   2.86,
+   1.12,
+   0.12
+  ],
+  "target": [
+   2,
+   0.795,
+   -0.02
+  ],
+  "fov": 40,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Ship_Windows",
+   "Core_Burnt"
+  ],
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    2.98,
+    1.16,
+    -0.05
+   ],
+   "target": [
+    2,
+    0.8,
+    -0.06
+   ],
+   "fov": 66
+  }
+ },
+ "M7_3b_left": {
+  "pos": [
+   2.05,
+   1.1,
+   -0.45
+  ],
+  "target": [
+   2.48,
+   0.76,
+   -1
+  ],
+  "fov": 38,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "show": [
+   "Lantern"
+  ],
+  "hide": [
+   "Ship_Windows",
+   "Core_Burnt",
+   "Wrench"
+  ],
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    2.05,
+    1.1,
+    -0.45
+   ],
+   "target": [
+    2.48,
+    0.76,
+    -1
+   ],
+   "fov": 50
+  }
+ },
+ "M7_4_windows": {
+  "pos": [
+   1.86,
+   1.36,
+   0
+  ],
+  "target": [
+   2.92,
+   0.8,
+   0
+  ],
+  "fov": 60,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Core_Burnt"
+  ],
+  "glow": {
+   "Ship_Window_1_Glow": 1.25,
+   "Ship_Window_2_Glow": 1.25,
+   "Ship_Window_3_Glow": 1.25
+  },
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    1.1,
+    1.4,
+    0
+   ],
+   "target": [
+    2.92,
+    0.82,
+    0
+   ],
+   "fov": 72
+  }
+ },
+ "M7_5_tap": {
+  "pos": [
+   2.5,
+   1.56,
+   1.8
+  ],
+  "target": [
+   2.28,
+   0.92,
+   -0.12
+  ],
+  "fov": 46,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Core_Burnt"
+  ],
+  "glow": {
+   "Ship_Window_1_Glow": 1.25,
+   "Ship_Window_2_Glow": 1.25,
+   "Ship_Window_3_Glow": 1.25,
+   "Ship_Window_4_Glow": 1.25,
+   "Chest_Bars": 1
+  },
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    2.5,
+    1.56,
+    1.8
+   ],
+   "target": [
+    2.36,
+    0.98,
+    -0.12
+   ],
+   "fov": 78
+  }
+ },
+ "M7_6_face": {
+  "pos": [
+   2.98,
+   1.5,
+   0.26
+  ],
+  "target": [
+   2,
+   1.36,
+   0
+  ],
+  "fov": 36,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Ship_Windows"
+  ],
+  "glow": {
+   "Chest_Bars": 1
+  },
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    2.98,
+    1.5,
+    0.26
+   ],
+   "target": [
+    2,
+    1.36,
+    0
+   ],
+   "fov": 52.2
+  }
+ },
+ "M7_7_arc": {
+  "pos": [
+   2.98,
+   1.5,
+   0.26
+  ],
+  "target": [
+   2,
+   1.36,
+   0
+  ],
+  "fov": 36,
+  "near": 0.05,
+  "light": "day",
+  "set": "M7",
+  "hide": [
+   "Ship_Windows"
+  ],
+  "glow": {
+   "Chest_Bars": 1
+  },
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    2.98,
+    1.5,
+    0.26
+   ],
+   "target": [
+    2,
+    1.36,
+    0
+   ],
+   "fov": 52.2
+  }
+ },
+ "R1_post": {
+  "pos": [
+   0.3,
+   1.32,
+   1.05
+  ],
+  "target": [
+   0.03,
+   1.4,
+   2.66
+  ],
+  "fov": 44,
+  "near": 0.05,
+  "light": "day",
+  "set": "END",
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    0.42,
+    1.4,
+    1.05
+   ],
+   "target": [
+    0.02,
+    1.42,
+    2.7
+   ],
+   "fov": 66
+  },
+  "move": "one slow 12 s move: R1_low -> R1_post -> R1_high"
+ },
+ "R1_low": {
+  "pos": [
+   0.3,
+   1.02,
+   1.05
+  ],
+  "target": [
+   0.03,
+   0.84,
+   2.66
+  ],
+  "fov": 44,
+  "near": 0.05,
+  "light": "day",
+  "set": "END",
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    0.3,
+    1.02,
+    1.05
+   ],
+   "target": [
+    0.03,
+    0.84,
+    2.66
+   ],
+   "fov": 63.8
+  },
+  "move": "one slow 12 s move: R1_low -> R1_post -> R1_high"
+ },
+ "R1_high": {
+  "pos": [
+   0.3,
+   1.55,
+   1.05
+  ],
+  "target": [
+   0.03,
+   1.98,
+   2.66
+  ],
+  "fov": 44,
+  "near": 0.05,
+  "light": "day",
+  "set": "END",
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    0.3,
+    1.55,
+    1.05
+   ],
+   "target": [
+    0.03,
+    1.98,
+    2.66
+   ],
+   "fov": 63.8
+  },
+  "move": "one slow 12 s move: R1_low -> R1_post -> R1_high"
+ },
+ "R2_window": {
+  "pos": [
+   0.62,
+   1.5,
+   1.05
+  ],
+  "target": [
+   0.2,
+   1.62,
+   -2.9
+  ],
+  "fov": 58,
+  "near": 0.05,
+  "light": "day",
+  "set": "END",
+  "sunFrom": [
+   -9.5,
+   5.5,
+   1.5
+  ],
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    0.45,
+    1.1,
+    2.78
+   ],
+   "target": [
+    -0.1,
+    1.45,
+    -2.9
+   ],
+   "fov": 74
+  }
+ },
+ "R3_wave": {
+  "pos": [
+   0.62,
+   1.5,
+   1.05
+  ],
+  "target": [
+   0.2,
+   1.62,
+   -2.9
+  ],
+  "fov": 58,
+  "near": 0.05,
+  "light": "day",
+  "set": "END",
+  "sunFrom": [
+   -9.5,
+   5.5,
+   1.5
+  ],
+  "exposure": 1,
+  "bars": 0,
+  "amber": 0,
+  "portrait": {
+   "pos": [
+    0.45,
+    1.1,
+    2.78
+   ],
+   "target": [
+    -0.1,
+    1.45,
+    -2.9
+   ],
+   "fov": 74
+  }
+ }
+}
