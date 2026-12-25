@@ -31,7 +31,7 @@ function toTray(o: THREE.Vector3): void {
   else o.set(B.pos.x - Math.sin(cam.yaw) * 0.7, B.pos.y + 0.45, B.pos.z - Math.cos(cam.yaw) * 0.7);
 }
 /** So close to his eyes a speck would be a boulder. */
-const near = (size: number): number => (bolt.group.visible ? size : size * 0.33);
+const near = (size: number): number => (bolt.group.visible ? size : size * 0.5);
 const rnd = (w: number): number => (Math.random() - 0.5) * w;
 
 /** Scoops on their way to his back: s until they land, grains. */
