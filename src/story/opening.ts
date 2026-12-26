@@ -180,7 +180,7 @@ export async function runOpening(): Promise<void> {
     craneOut(v.rise, pos, look);
     robotView.leave(v.eyes);
     await step(opHold(reduced() ? v.still : v.rise + v.hold));
-    releaseCine(v.fall);
+    releaseCine(v.fall, true);
     await step(opWait(v.fall + 100));
     OP.lock = false;
     OP.canMove = true;

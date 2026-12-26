@@ -88,16 +88,17 @@ export function cineShot(pos: THREE.Vector3, look: THREE.Vector3, dur: number): 
 
 /**
  * Leave a scripted shot for the camera behind Bolt in a true ease of `dur` ms, round him and never through him (0, or
- * reduced motion: a cut). Turn `cam` to where it shall look first.
+ * reduced motion: a cut). Turn `cam` to where it shall look first. level: from high up, the gaze goes evenly to where it ends,
+ * and not down to Bolt on the way: what stands far off stays in the picture.
  */
-export function releaseCine(dur: number): void {
+export function releaseCine(dur: number, level = false): void {
   OP.cineCam = null;
   if (reduced() || dur <= 0 || cam.fp) {
     OP.snap = true;
     return;
   }
   const d = camera.getWorldDirection(V(0, 0, 0));
-  OP.release = { t0: performance.now(), dur, from: camera.position.clone(), yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y) };
+  OP.release = { t0: performance.now(), dur, from: camera.position.clone(), yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y), level };
 }
 const turn = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 /** The way back of releaseCine(): from where the shot stood to `want`, looking from there more and more at `at`. */
@@ -109,7 +110,7 @@ function stepRelease(w: NonNullable<typeof OP.release>, want: THREE.Vector3, at:
   p.set(at.x + Math.sin(a) * r, lerp(w.from.y, want.y, k), at.z + Math.cos(a) * r);
   clear(p);
   tmpV.copy(at).sub(p).normalize();
-  const yaw = turn(w.yaw, Math.atan2(tmpV.x, tmpV.z), k), pitch = lerp(w.pitch, Math.asin(tmpV.y), k);
+  const yaw = turn(w.yaw, Math.atan2(tmpV.x, tmpV.z), k), pitch = lerp(w.pitch, w.level ? Math.atan2(at.y - want.y, Math.hypot(bx, bz)) : Math.asin(tmpV.y), k);
   camera.lookAt(p.x + Math.sin(yaw) * Math.cos(pitch), p.y + Math.sin(pitch), p.z + Math.cos(yaw) * Math.cos(pitch));
 }
 /** Out of the big things that stand about, and off the ground. */

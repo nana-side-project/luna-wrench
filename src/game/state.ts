@@ -75,7 +75,7 @@ export interface OpeningState {
   /** a scripted shot. `move` (camera/rig.ts cineShot): a true ease from where the camera was; without it the camera drifts there */
   cineCam: { pos: THREE.Vector3; look: THREE.Vector3; move?: { t0: number; dur: number; from: THREE.Vector3; fromLook: THREE.Vector3 } } | null;
   /** on the way from a scripted shot back to the following camera (camera/rig.ts releaseCine) */
-  release: { t0: number; dur: number; from: THREE.Vector3; yaw: number; pitch: number } | null;
+  release: { t0: number; dur: number; from: THREE.Vector3; yaw: number; pitch: number; level: boolean } | null;
   snap: boolean; // place the camera at once next frame
   watchJump: boolean;
   jumped: boolean;

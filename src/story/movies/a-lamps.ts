@@ -6,7 +6,7 @@ import { V } from '../../core/three-helpers';
 import { darkWord, veil } from '../../ui/movie-ui';
 import { aimKey, cabinShot, exposeCabin, lightLamps, showProps, write } from '../../world/cabin';
 import { dimWorld, lightWindows, swellWindows } from '../../world/mira-lights';
-import { litSet } from '../../world/mira-panes';
+import { nearest } from '../../world/mira-panes';
 import { cast } from '../../game/names';
 import type { SeqCtx } from '../sequencer';
 import type { Movie } from './index';
@@ -18,7 +18,7 @@ const RECAP = '船の中に、大事な箱がある';
 /** Outside, without a sound: far below, somebody small looks up at `n` lit windows. The view comes a little nearer, and goes on doing so the second time. */
 function windows(n: number, from: number, to: number): void {
   boltAt(-20, 5.8);
-  lightWindows(litSet(n), 0.01);
+  lightWindows(nearest(0.2).slice(0, n), 0.01); // on this side of her, so that three are seen, and then six (in the game they stand round the whole ship)
   lookUpAt(shipPoint(0, 7, 1.55));
   showRim(false);
   dimWorld(0.5, 0); // the hull held back, so that the windows are what shines
