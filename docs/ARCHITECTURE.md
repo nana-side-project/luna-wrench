@@ -126,27 +126,34 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 ## The ship that heals
 
-`docs/design/healing-ship/plan.md` (what), `build.md` (how). Laid so far: the ship's bones, the empty functions, the budget test.
+`docs/design/healing-ship/plan.md` (what), `build.md` (how). The ship's own part stands (stages, healings, plates, torn line, memory ship); what still waits for the line and the movies is in the table.
 
 **One ship, few meshes.** `world/ship-parts.ts` takes `rocket.glb` apart at load into its connected parts (about 1,600 near by, 240 far off) and puts them together as `Rocket_Hull` (with the crew door), `Rocket_Mech` (with all repairs, the dish and the torn wires), `Repair_Lamps`, `Far_Hull` and `Far_Mech`: skinned meshes, one bone a vertex (`render/rigid.ts`: one matrix a vertex instead of four, asked for with `material.defines.RIGID`; `customDepthMaterial` for the shadow map). The picture is the same as with plain meshes, and near the ship with three repairs it saves 10 draw calls.
 - `sort(part)` decides for each part which **bone** it hangs on and which **group** it comes and goes with. It gets the part's azimuth, height and radius in the ship's frame. New bones go into `BONES` (and `PIVOT` or `rest` for the joint), new groups into `GROUPS`. `__lw.shipParts()` lists all parts.
 - `ship.show({ torn: false })` leaves a group out of the index: no call, no triangle, no shadow. Call `markShadowsDirty()` whenever a bone or a group changes.
 - Bones stand in the frame of `rocket.inner`. The windows, the porthole pane, the lamps' glows, `Hole_Ember`, `Bell_Exit` and the intakes hang on `rocket.inner` itself, not on the bone `body`: lean her as a whole by turning `rocket.inner`.
 - A hull material may still get an `onBeforeCompile`. The materials of `buildRig('past')` are clones, so set such things for each rig.
-- She is culled as one with a sphere set by hand (`AROUND`, 9 m).
+- She is culled as one with a sphere set by hand (`AROUND`, 10.5 m).
 - The crew door opens about Y, 0 to 112 degrees (`ship.bones.door`). It may open only while the cabin stands behind it, and only one of the two doors (this, or `Door` of the cabin) may be seen: hide the other (`ship.show({ door: false })`). `Name_Tail` and `Name_Tail_Dust` stay hidden until movie C.
+
+**How she lies and stands.** `Hurt` in `world/ship-stance.ts` (pure) says how broken each part of her is, 1 to 0: `lean`, `terminal`, `nose`, `loose` (the hanging wing), `fin110` and `finL` (the torn ones), `upright` (chapter 5). `hurtAt(stage)` gives them for a stage, `stance(hurt)` the matrices, `pose(some)` in `ship-pose.ts` sets them. From stage 1 to 4 she stands exactly as she always stood (a unit test holds that), so everything measured from her is unchanged. The low leg follows from `lean`: its foot stays on the soil, so running `lean` to 0 draws it in and lifts her.
+- `world/ship-mend.ts` is `Hull_Mend`, one mesh and one draw call for all that the model does not have: the holes with ribs and pipes, the torn line and its two ends, 24 plates with bolts, the stump under the nose, the seams where the wings sat, the longer foot. Its pieces are stretches of the index (`showPieces`), moved on the CPU (`movePiece`) and heated (`heatPiece`).
+- The hull panels over the six holes (group `panels`) are never seen again, but they stay in the shadow map, or the sun would shine through her.
+- Dust (`world/ship-dust.ts`, `setDust`) lies on her until the first test fire shakes it off from the top down (`dustWaits`).
+- A healing (`story/ship-heal.ts`) is a pose for every moment and a list of moments for sounds and dust. It starts from the pose of the stage before and ends with `shipPose(n)`, however it ends. `__lw.heal(n, t)` shows one moment of it.
+- `closePlate()` counts at once (`plates.bits`) and flies afterwards, out of the hatch `hatchAz()`. `PLATE_ORDER` and `platesFor(n)` are for saves that know only how many.
 
 **Who fills what.** All of it is called already, so nobody has to touch another side's files for it. Empty, they leave the game as it was.
 
 | Function | File | Filled by | Called from |
 |---|---|---|---|
-| `shipPose(stage, k = 1)` | `world/ship-pose.ts` | ship | `primeOpening`, `resetGame`, `restoreGame`, `continueGame`, `__lw.toGather`, `__lw.shipStage` |
-| `stepShip(rdt)` | `world/ship-pose.ts` | ship | `main.ts`, each frame |
-| `heal(n)` | `story/ship-heal.ts` | ship | `flow.finishInstall()`, after the save, before the test fire and the reward |
-| `setPlates(bits)`, `closePlate(hole?)`, `plates.bits` | `world/ship-plates.ts` | ship | the line (nobody yet) |
-| `tearSpeak(how)` | `world/ship-plates.ts` | ship | the line (nobody yet) |
+| `shipPose(stage, k = 1)` | `world/ship-pose.ts` | works | `primeOpening`, `resetGame`, `restoreGame`, `continueGame`, `__lw.toGather`, `__lw.shipStage` |
+| `stepShip(rdt)` | `world/ship-pose.ts` | works | `main.ts`, each frame |
+| `heal(n)` | `story/ship-heal.ts` | works; 2 to 4 want their last polish | `flow.finishInstall()`, after the save, before the test fire and the reward |
+| `setPlates(bits)`, `closePlate(hole?)`, `plates.bits` | `world/ship-plates.ts` | works | the line (nobody yet) |
+| `tearSpeak(how)` | `world/ship-plates.ts` | works | the line (nobody yet) |
 | `holeAt(hole)` | `world/ship-plates.ts` | works | the line (nobody yet) |
-| `pastShip()` | `world/ship-past.ts` | works in a first version; ship finishes it | movies (nobody yet) |
+| `pastShip()` | `world/ship-past.ts` | works | movies (nobody yet) |
 | `playSpace(shot)` | `world/space.ts` | movies | movies (nobody yet) |
 | `needOf(kind, iron)` | `game/holds.ts` | line | `interact.ts`, every hold but handing in |
 | `stepLine(rdt)` | `game/line.ts` | line | `main.ts`, each frame |
