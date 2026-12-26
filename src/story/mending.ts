@@ -21,6 +21,7 @@ import { OP, S, reduced } from '../game/state';
 import { IN, joy } from '../input/controls';
 import { FLASH, flash } from '../render/renderer';
 import { displayLight } from '../world/halo';
+import { hangDish } from '../world/dish';
 import { azOf } from '../world/layout';
 import { stutterWindows } from '../world/mira-lights';
 import { rocket, setRepaired, ship } from '../world/rocket';
@@ -205,6 +206,8 @@ const partOut = (n: Part, az: number, k: number): void => {
   b.position.copy(homes.get(n)!).addScaledVector(pol(az, 1, 0), SEAT.out * k);
 };
 
+/** The view as last set here: only this one may be taken away. */
+let shot: typeof OP.cineCam = null;
 /** Shows second t. dt: s since the last picture (0: a jump, nothing eases). */
 function show(r: Run, dt: number): void {
   const { p, c, t } = r, still = reduced(), v = valuesOf(p, c, t, still), said = Object.values(v).map((x) => x.toFixed(4)).join();
@@ -233,11 +236,11 @@ function show(r: Run, dt: number): void {
   showBolt(r, dt, still, v);
   const { pos, look } = viewAt(p, c, t, still);
   OP.tween = OP.release = null;
-  OP.cineCam = { pos, look, move: { t0: 0, dur: 0, from: pos, fromLook: look } };
+  OP.cineCam = shot = { pos, look, move: { t0: 0, dur: 0, from: pos, fromLook: look } };
 }
-/** The new part wakes with his blow: the antenna unfolds, the core's screen lights up. (The two lamps are parts of her: `show` in the list.) */
+/** The new part wakes with his blow: the antenna turns up to the sky, the core's screen lights up. (The two lamps are parts of her: `show` in the list.) */
 function wake(n: Part, sleep: number): void {
-  if (n === 2) ship.bones.dish.scale.set(1 - 0.72 * sleep, 1 - 0.72 * sleep, 1);
+  if (n === 2) hangDish(MENDS[2].seat!.up!, sleep);
   if (n === 3) displayLight(1 - 0.93 * Math.max(0, sleep));
 }
 /** What is on her at this second and what not yet: the new cover from the first picture on, the torn wires until it is shut. */
@@ -323,6 +326,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   M.bring = b.bring;
   const { seat: s } = p.score;
   if (s) M.part.copy(rocket.inner.localToWorld(pol(...s.at).addScaledVector(pol(s.az, 1, 0), SEAT.out))).applyMatrix4(inv);
+  if (s) M.partUp.set(...(s.up ?? ([0, 1, 0] as const))).transformDirection(rocket.inner.matrixWorld).transformDirection(inv);
   // his eyes: on the piece; while he climbs, up to where he goes; when it is done, up to her
   const over = t > last + 0.4 || t > c.left + 0.2;
   if (over || !eyes.aim) pt.set(0, heightAt(0, 0) + (p.score.gaze ?? 7), 0).applyMatrix4(inv);
@@ -450,6 +454,8 @@ function close(r: Run, whole: boolean): void {
   if (r.p.score.wide) wake(r.p.n, 0);
   M.cling = M.grip = M.dip = M.pull = 0;
   if (whole) return;
+  // something else has begun: its camera stays, this one goes
+  if (OP.cineCam === shot) (OP.cineCam = null), (OP.snap = true);
   r.done(false);
 }
 

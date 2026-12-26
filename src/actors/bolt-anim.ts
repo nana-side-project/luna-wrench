@@ -704,6 +704,7 @@ export class BoltAnim {
       this.anchor.p.z += 0.22 * Math.sin(Math.PI * set);
     }
     this.anchor.q.copy(this.bodyQ);
+    if (set > 0) this.anchor.q.slerp(q1.setFromUnitVectors(v3.set(0, 1, 0), M!.partUp), set);
 
     for (const n of [0, 1] as const) {
       const a = this.arms[n], s = n === 0 ? 1 : -1;

@@ -9,7 +9,7 @@ type P3 = readonly [number, number, number];
 
 /**
  * What a beat can change on her: 1 as the part before has left her .. 0 mended. dust: how much lies on her; part: how far the new part
- * still stands out of its seat (of SEAT.out); sleep: it is dark and folded still; ajar: a torn wing is back, but stands off; cover: it hangs open.
+ * still stands out of its seat (of SEAT.out); sleep: it is dark still, and the antenna hangs on its joint; ajar: a torn wing is back, but stands off; cover: it hangs open.
  */
 export type Value = 'lean' | 'terminal' | 'nose' | 'loose' | 'fin110' | 'finL' | 'ajar110' | 'ajarL' | 'cover' | 'dust' | 'part' | 'sleep';
 
@@ -98,8 +98,8 @@ export interface Beat {
 export interface Score {
   from: Spot;
   cam: Shot;
-  /** the part he brings sits here, and slides in from outside along this azimuth */
-  seat?: { at: P3; az: number };
+  /** the part he brings sits here, and slides in from outside along this azimuth; up: where its upper side looks then, in her frame (else up along her) */
+  seat?: { at: P3; az: number; up?: P3 };
   beats: readonly Beat[];
   /** parts of her that are not (or still) there until a beat shows them */
   begin?: Partial<Record<Group, boolean>>;
@@ -149,7 +149,7 @@ const DISH: Aim = { at: [9, 2.1, 5.1], dir: [-0.1, 0.45, 0.9] };
 /** The wing that stands in the sand behind her: where he strikes it free, and its low end once it is home; then the flat one before her. */
 const FAR = (() => {
   const foot: Aim = { at: [110, 2.45, 5.3], joint: 'fin110', dir: [0.3, 0.2, 0.9] }, low: Aim = { at: [110, 2.42, 4.3], joint: 'fin110', high: 1, palm: [110, 2.4, 3.95] };
-  return { foot, low, stand: { out: 0.95, side: 0.2, of: low, off: 1.7 } as Spot };
+  return { foot, low, stand: { out: 0.95, side: -0.36, of: low, off: 1.7 } as Spot };
 })();
 const NEAR = (() => {
   const flat: Aim = { at: [-42, 1.95, 5.4], joint: 'finL', dir: [0, -0.8, 0.6], crouch: 1 }, low: Aim = { at: [-42, 2.42, 4.3], joint: 'finL', high: 1, dir: [-0.1, 0.1, 1], palm: [-42, 2.4, 3.95] };
@@ -185,17 +185,17 @@ export const MENDS: Readonly<Record<1 | 2 | 3 | 4, Score>> = {
   2: {
     from: { on: [14, 4.2] },
     cam: { eye: [48, 8.1, 2.5], look: [14, 2, 3.35] },
-    seat: { at: [7, 2.05, 5.2], az: 7 },
+    seat: { at: [7, 2.05, 5.2], az: 7, up: [0.55, -0.12, 0.83] },
     begin: { lamp2: false },
     beats: [
       { do: 'set', gap: 1.05, way: { secs: 0.95, early: 0.1, dip: 0.18 }, spot: { on: [14, 3], off: 2.15 }, aim: DISH },
       { do: 'ton', gap: 0.45, aim: DISH, to: { part: 0, sleep: 0, dust: 0.62 }, secs: 0.24, over: 0.12, show: { lamp2: true }, note: 'A5', shed: 2 },
       { do: 'go', gap: 0.42, cut: true, spot: { out: 0.75, side: 0.85, of: FAR.foot }, aim: FAR.foot, cam: { to: { eye: [188, 11.6, 2.3], look: [221, 4.6, 2.3] }, secs: 0 } },
-      { do: 'ton', gap: 0.45, aim: FAR.foot, to: { fin110: 0.93 }, secs: 0.4, over: 0.2, note: 'D5', at: [222, 8], soil: [[0, 26, 1.3, 5], [0.12, 16, 0.9, 3]], cam: { to: { eye: [186, 13, 2.6], look: [190, 1.6, 2.9] }, secs: 1.3, moving: true } },
-      { do: 'go', gap: 2.6, ride: true, way: { secs: 2.3 }, spot: FAR.stand, aim: FAR.low, to: { fin110: 0 }, cam: { to: { eye: [170, 7.6, 2.6], look: [124, 2.2, 3.7] }, secs: 1.6, early: -0.55 } },
+      { do: 'ton', gap: 0.42, aim: FAR.foot, to: { fin110: 0.93 }, secs: 0.4, over: 0.2, note: 'D5', at: [222, 8], soil: [[0, 26, 1.3, 5], [0.12, 16, 0.9, 3]], cam: { to: { eye: [186, 13, 2.6], look: [190, 1.6, 2.9] }, secs: 1.3, moving: true } },
+      { do: 'go', gap: 2.67, ride: true, way: { secs: 2.37 }, spot: FAR.stand, aim: FAR.low, to: { fin110: 0 }, cam: { to: { eye: [170, 7.6, 2.6], look: [124, 2.2, 3.7] }, secs: 1.6, early: -0.55 } },
       { do: 'ten', gap: 0.42, aim: FAR.low, drive: FAR.stand, to: { ajar110: 0.45, dust: 0.58 }, over: 0.1, hold: ['lug_fin110_0'], note: 'F#5', shed: 2 },
-      { do: 'kan', gap: 0.6, aim: FAR.low, drive: FAR.stand, to: { ajar110: 0, dust: 0.55 }, hold: ['lug_fin110_1', 'lug_fin110_2'], apart: 0.09, note: 'A5', shed: 6 },
-      { do: 'go', gap: 0.48, cut: true, spot: { out: 0.95, side: -0.2, of: NEAR.flat }, aim: NEAR.flat, cam: { to: { eye: [16, 9, 2.5], look: [-44, 2.9, 3.55] }, secs: 0 } },
+      { do: 'kan', gap: 0.55, aim: FAR.low, drive: FAR.stand, to: { ajar110: 0, dust: 0.55 }, hold: ['lug_fin110_1', 'lug_fin110_2'], apart: 0.09, note: 'A5', shed: 6 },
+      { do: 'go', gap: 0.48, cut: true, spot: { out: 0.95, side: -0.2, of: NEAR.flat }, aim: NEAR.flat, cam: { to: { eye: [16, 9, 2.5], look: [-44, 3.4, 3.55] }, secs: 0 } },
       { do: 'ton', gap: 0.42, aim: NEAR.flat, to: { finL: 0.9 }, secs: 0.4, over: 0.2, note: 'F#5', at: [317, 5.5], soil: [[0, 26, 1.3, 5], [0.12, 16, 0.9, 3]] },
       { do: 'go', gap: 1.35, ride: true, way: { secs: 1.12 }, spot: NEAR.stand, aim: NEAR.low, to: { finL: 0 } },
       { do: 'kan', gap: 0.5, aim: NEAR.low, drive: NEAR.stand, to: { ajarL: 0, dust: 0.5 }, hold: ['lug_finL_0', 'lug_finL_1', 'lug_finL_2'], apart: 0.09, note: 'D5', shed: 8 },

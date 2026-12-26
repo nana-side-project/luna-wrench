@@ -236,7 +236,7 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
         const spot = b.spot as Extract<Spot, { out: number }>, now = valuesOf(p, c, t, still), { at: point, joint } = spot.of;
         const deep = onShip(point, joint, p.after[n + 1]!).y - to.y, q = stand({ ...spot, off: 0 }, now), y = Math.max(q.y, onShip(point, joint, now).y - deep);
         // he sets off with it from where he stood, and comes to its side little by little
-        const q0 = stand({ ...spot, off: 0 }, p.after[n]!), y0 = Math.max(q0.y, onShip(point, joint, p.after[n]!).y - deep), left = 1 - smooth(0, 0.6, u);
+        const q0 = stand({ ...spot, off: 0 }, p.after[n]!), y0 = Math.max(q0.y, onShip(point, joint, p.after[n]!).y - deep), left = 1 - smooth(0, 0.64, u);
         const r = Math.hypot(q.x, q.z) + (Math.hypot(a.x, a.z) - Math.hypot(q0.x, q0.z)) * left, d = Math.atan2(a.x, a.z) - Math.atan2(q0.x, q0.z), w = Math.atan2(q.x, q.z) + Math.atan2(Math.sin(d), Math.cos(d)) * left;
         pos.set(Math.sin(w) * r, 0, Math.cos(w) * r);
         const g = heightAt(pos.x, pos.z), h = Math.max(0, y + (a.y - y0) * left - g);
