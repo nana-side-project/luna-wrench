@@ -34,6 +34,8 @@ export function project(at: THREE.Vector3): Seen {
 /** m, on his own axes (z: ahead of him): his body (with the wrench on his back), what he carries over it, and his antenna,
  * which stands beside the middle of his head; tests/e2e/words-sight.mjs measures them on the model. */
 const CORNERS = [[-0.62, -0.72], [0.62, -0.72], [-0.62, 0.42], [0.62, 0.42]] as const;
+/** The same with the basket he wears (B.pack 0..1), which stands out behind him. */
+const withBasket = (): readonly (readonly [number, number])[] => (B.pack ? CORNERS.map(([x, z]) => [x, z < 0 ? -0.92 - 0.2 * B.pack : z] as const) : CORNERS);
 const TIP = [[0.13, -0.17], [0.37, -0.17], [0.13, 0.07], [0.37, 0.07]] as const;
 const TALL = { body: 2, tip: 2.3, carrying: 2.7 } as const;
 function boxOf(b: Box, corners: readonly (readonly [number, number])[], lo: number, hi: number): void {
@@ -58,7 +60,7 @@ export function updateView(): void {
   view.pxm = view.h / 2 / Math.tan((camera.fov * Math.PI) / 360);
   camera.updateMatrixWorld();
   const b = boltBox, tall = S.carry || B.carryMesh ? TALL.carrying : TALL.body;
-  boxOf(b, CORNERS, 0, tall);
+  boxOf(b, withBasket(), 0, tall);
   boxOf(tipBox, TIP, TALL.body, Math.max(tall, TALL.tip));
   b.there = b.x1 > 0 && b.x0 < view.w && b.y1 > 0 && b.y0 < view.h;
 }

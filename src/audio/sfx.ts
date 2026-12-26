@@ -198,7 +198,7 @@ const CUES = {
   /** He is pleased with it: two notes that come home, and a small hum of his own. */
   toolDone: { level: 0.052, wet: 'mid', make: (r) => into(1.8, (d) => (wood(d, 0, note('F#4'), 0.5, r, 0.07), bell(d, 0, note('F#4'), 0.6, 0.28), bell(d, 0.13, note('A4'), 0.6, 0.32), bell(d, 0.26, note('D5'), 0.8, 0.45), murmur(d, 0.42, note('A4'), 0.2, 1.33, 0.4))) },
   /** ... and with the last level of a line: one deep, soft bell under them. */
-  toolMax: { level: 0.055, wet: 'mid', make: () => into(3, (d) => (bell(d, 0, note('D4'), 0.9, 0.7), mode(d, 0, note('A3'), 0.6, 0.4, 0.03), bell(d, 0.3, note('A5'), 0.35, 0.5))) },
+  toolMax: { level: 0.044, wet: 'mid', make: () => into(3, (d) => (bell(d, 0, note('D4'), 0.9, 0.7), mode(d, 0, note('A3'), 0.6, 0.4, 0.03), bell(d, 0.3, note('A5'), 0.35, 0.5))) },
   /** The bench stands. */
   benchUp: { level: 0.06, wet: 'mid', make: (r) => into(1.6, (d) => (dustPuff(d, 0, r, 0.8, 520, 0.07), gourd(d, 0, note('D4'), 0.9, r, 0.08), bell(d, 0.1, note('A4'), 0.6, 0.3), bell(d, 0.24, note('D5'), 0.6, 0.42))) },
 
