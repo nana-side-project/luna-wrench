@@ -20,6 +20,7 @@ import { speech } from '../story/speech';
 import { carriesInArms } from '../game/carry';
 import { G, OP, S, sig } from '../game/state';
 import { BoltAnim, JOINTS, type BoltInput, type Pose } from './bolt-anim';
+import type { Mending } from './bolt-mend';
 
 /* ---------- eyes: two soft rectangles that lie on the visor and change shape ---------- */
 const EYE = { x: 0.15, y: 0.33, w: 0.088, h: 0.19 }; // from the head joint
@@ -257,6 +258,8 @@ export interface BoltState {
   haul: number; // 0..1 how hard the rake behind him pulls
   work: number | null; // at the workbench: 0 the wrench raised .. 1 on the piece
   proud: boolean; // ... and pleased with what he has made there
+  mend: Mending | null; // he mends the ship: story/mending.ts moves him, not the player
+  hang: THREE.Quaternion | null; // ... and hangs on her hull: his whole turn
 }
 
 export const B: BoltState = {
@@ -285,6 +288,8 @@ export const B: BoltState = {
   haul: 0,
   work: null,
   proud: false,
+  mend: null,
+  hang: null,
 };
 
 /** Gameplay hooks animateBolt calls (set by the game; the goal text refreshes when a dug-up part reaches his hands). */
@@ -424,7 +429,8 @@ function listening(hold: typeof G.holdKind): boolean {
 export function animateBolt(dt: number, t: number, rdt: number): void {
   const R = bolt, A = R.anim, holdKind = G.holdKind, weld = holdKind === 'install' || G.repairing > 0;
   boltRoot.position.copy(B.pos);
-  boltRoot.rotation.y = B.face;
+  if (B.hang) boltRoot.quaternion.copy(B.hang);
+  else boltRoot.rotation.set(0, B.face, 0);
   B.lie += (B.lieTarget - B.lie) * Math.min(1, 2.4 * dt);
   if (B.stumble > 0) B.stumble = Math.max(0, B.stumble - dt * 1.1);
   if (B.tilt > 0) B.tilt = Math.max(0, B.tilt - dt);
@@ -478,6 +484,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.haul = B.haul;
   I.work = B.work;
   I.proud = B.proud;
+  I.mend = B.mend;
   I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
   A.update(I);

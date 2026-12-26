@@ -42,7 +42,6 @@ export const PLATE_ORDER = [0, 1, 2, 3, 4, 5, 8, 12, 16, 6, 20, 9, 13, 7, 17, 21
 
 /** Healings (story/ship-heal.ts), by part: how long, camera [az, r, height, look y], how far the view lifts with her (m) and Bolt's azimuth: to the right of her, clear of the low leg and of the wing that comes home. */
 export const HEAL = {
-  1: { secs: 4.5, cam: [12, 14.8, 2, 5.1], rise: 0.7, bolt: 72 },
   2: { secs: 4, cam: [12, 14.8, 2, 5.1], rise: 0, bolt: 72 },
   3: { secs: 4, cam: [12, 14.8, 2, 5.1], rise: 0.7, bolt: 72 },
   4: { secs: 4, cam: [150, 15, 2.2, 5.1], rise: 0, bolt: 168 },

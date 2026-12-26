@@ -64,8 +64,8 @@ addHooks({
     pastShip().root.position.set(x, y, z);
     scene.add(pastShip().root);
   },
-  /** The healing after part n, as in the game (ends as it does there); with t: only her pose t seconds into it. */
-  heal: async (n: 1 | 2 | 3 | 4, t?: number): Promise<void> => {
+  /** The healing after part n (2..4; the first: mendPlay in mend-hooks.ts), as in the game (ends as it does there); with t: only her pose t seconds into it. */
+  heal: async (n: 2 | 3 | 4, t?: number): Promise<void> => {
     if (t != null) return healPose(n, t);
     S.p = n;
     S.phase = 'reward';

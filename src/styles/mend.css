@@ -1,0 +1,2 @@
+/* While Bolt mends the ship (story/mending.ts) only the stick, the button and the sound switch stay: the picture is hers. */
+#stage.mending :is(#tEye,#tThrow,#tJump,#tWait,#photo,#sig,#clock,#words,#goal,#compass,#status,#ask,#keys,.iron-line){opacity:0!important;pointer-events:none!important;transition:opacity .25s ease-out}

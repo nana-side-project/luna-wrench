@@ -19,34 +19,35 @@ import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
 import { fastText } from './timing';
 
-type Part = 1 | 2 | 3 | 4;
+/** The first part is mended by hand (story/mending.ts); these still wait for that. */
+type Part = 2 | 3 | 4;
 /** 0 before a, 1 after b, eased. */
 const from = (t: number, a: number, b: number): number => smooth(a, b, t);
 /** A place on the hull, in the world. */
-const onHull = (az: number, y: number, out = 0.1): ReturnType<typeof V> => rocket.inner.localToWorld(pol(az, hullR(y) + out, y));
+export const onHull = (az: number, y: number, out = 0.1): ReturnType<typeof V> => rocket.inner.localToWorld(pol(az, hullR(y) + out, y));
 /** A breath of dust from a place: n grains, flung `v` m/s. */
-function puffAt(p: { x: number; y: number; z: number }, n: number, v: number, up = 0.5): void {
+export function puffAt(p: { x: number; y: number; z: number }, n: number, v: number, up = 0.5): void {
   for (let i = reduced() ? n / 3 : n; i > 0; i--) {
     const a = Math.random() * 6.28, k = v * (0.3 + 0.7 * Math.random());
     emit(dust, p.x + Math.cos(a) * 0.3, p.y + 0.05, p.z + Math.sin(a) * 0.3, Math.cos(a) * k, up * Math.random(), Math.sin(a) * k, 1.2 + Math.random() * 1.3, 0.8, 0.76, 0.69);
   }
 }
 /** Soil that is pressed away from under something heavy: low soft clouds that roll outward over the ground. n clouds, `v` m/s. */
-function billow(p: { x: number; y: number; z: number }, n: number, v: number): void {
+export function billow(p: { x: number; y: number; z: number }, n: number, v: number): void {
   const a0 = Math.random() * 6.28;
   for (let i = 0; i < n; i++) {
     const a = a0 + ((i + Math.random() * 0.6) / n) * 6.28, k = v * (0.6 + 0.6 * Math.random());
     soilCloud(p.x + Math.cos(a) * 0.4, p.y + 0.12, p.z + Math.sin(a) * 0.4, Math.cos(a) * k, 0.1 + 0.12 * Math.random(), Math.sin(a) * k, 1.6 + Math.random() * 0.9, 0.5, 1.3 + v, 0.3);
   }
 }
-const lowFoot = (): ReturnType<typeof V> => V(pads[1]!.x, heightAt(pads[1]!.x, pads[1]!.z), pads[1]!.z);
+export const lowFoot = (): ReturnType<typeof V> => V(pads[1]!.x, heightAt(pads[1]!.x, pads[1]!.z), pads[1]!.z);
 /** Where a torn wing lies. */
 const lying = (i: 0 | 1): ReturnType<typeof V> => {
   const p = rocket.outer.localToWorld(pol(POSE.torn[i].at[0], POSE.torn[i].at[1], 0));
   return p.setY(heightAt(p.x, p.z));
 };
 /** Dust that runs off her whole length when something sits. */
-const shed = (n: number): void => {
+export const shed = (n: number): void => {
   for (let i = 0; i < n; i++) puffAt(onHull(Math.random() * 360, 4 + Math.random() * 5), 2, 0.4, 0);
 };
 
@@ -57,24 +58,10 @@ interface Healing {
   at: (t: number) => void;
   moments: readonly Moment[];
 }
-/** Something loose that swings on by `k` after a stop at `at` (s), and comes to rest. */
-const swing = (t: number, at: number, k: number): number => (t < at ? 0 : k * Math.sin((t - at) * 8.5) * Math.exp(-(t - at) * 2.6));
-const beat: Moment[1] = () => (cue('shipBeat'), shed(3));
 const lift: Moment[1] = () => cue('shipLift');
 const seat = (level = 1): void => (cue('shipSeat', { level }), shed(8));
 
 const HEALINGS: Record<Part, Healing> = {
-  // the pump: two slow beats, her foot is drawn in and she comes half up, a breath, up; the terminal slides home
-  1: {
-    at: (t) => {
-      const beats = 0.045 * (Math.exp(-(((t - 0.45) / 0.13) ** 2)) + Math.exp(-(((t - 1.15) / 0.13) ** 2)));
-      const half = 0.5 * from(t, 1.45, 2.4), sag = 0.05 * from(t, 2.4, 2.65) * (1 - from(t, 2.85, 3.2)), up = 0.5 * from(t, 2.85, 3.7), over = 0.035 * Math.max(0, Math.sin(((t - 3.55) / 0.5) * Math.PI)) * (t < 4.05 ? 1 : 0);
-      // what hangs on her comes after: her head and the loose wing swing on when she stops
-      const hang = reduced() ? 0 : swing(t, 2.35, 0.022) + swing(t, 3.62, 0.04) * (1 - from(t, 4.1, 4.5));
-      pose({ lean: 1 - half - up - beats + sag - over, terminal: 1 - from(t, 3.6, 3.95), nose: 1 + hang, loose: 1 + 1.6 * hang });
-    },
-    moments: [[0.4, beat], [1.1, beat], [1.5, lift], [1.75, () => (puffAt(lowFoot(), 14, 1.1), billow(lowFoot(), 3, 0.5))], [2.1, () => (puffAt(lowFoot(), 14, 1.1), billow(lowFoot(), 2, 0.4))], [2.9, lift], [3.2, () => (puffAt(lowFoot(), 14, 1.2), billow(lowFoot(), 3, 0.5))], [3.62, () => (seat(), puffAt(lowFoot(), 26, 1.8), billow(lowFoot(), 9, 1.3))], [3.95, () => cue('snapOn', { level: 0.8 })]],
-  },
   // the antenna: the two torn wings rise out of the sand and sit
   2: {
     at: (t) => pose({ fin110: 1 - from(t, 0.5, 2.1), finL: 1 - from(t, 1.5, 3) }),
@@ -98,7 +85,7 @@ const HEALINGS: Record<Part, Healing> = {
 export const healPose = (n: Part, t: number): void => HEALINGS[n].at(t);
 /** The voices under the two home notes: one more with every part. */
 const VOICES = ['D4', 'A3', 'F#4', 'A4'];
-function home(n: Part): void {
+export function home(n: 1 | Part): void {
   cue('shipHome');
   for (const v of VOICES.slice(0, n)) cue('shipVoice', { hz: note(v), at: 0.34 });
 }
@@ -122,7 +109,7 @@ function listen(): { pressed: boolean; end: () => void } {
 const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
 
 /**
- * The healing of part n (1..4). flow.finishInstall() calls it when the part is on her and the save is made, before the test fire
+ * The healing of part n (2..4). flow.finishInstall() calls it when the part is on her and the save is made, before the test fire
  * and the reward. One tap or push of the stick ends it at once; however it ends, she stands as shipPose(n) has her (after the
  * igniter her dust waits for the fire). S.phase and the camera are given back; Bolt stays where he has watched it. It never rejects.
  */

@@ -7,7 +7,7 @@ import { markShadowsDirty } from '../render/renderer';
 import { COLLIDERS, type Collider } from './props';
 import { ignite, lowFootAt, rocket, ship } from './rocket';
 import { ALL, shipDust } from './ship-dust';
-import { bendNeck, movePiece, showPieces } from './ship-mend';
+import { bendNeck, movePiece, showPieces, showSteel } from './ship-mend';
 import { stepPlates } from './ship-plates';
 import { hullR, hurtAt, pol, stance, type Hurt, type Joint } from './ship-stance';
 
@@ -18,10 +18,13 @@ export const hurt: Hurt = { lean: 0, terminal: 0, nose: 0, loose: 0, fin110: 0, 
 const AWAY = 1e5, wings: Collider[] = POSE.torn.map((t) => ({ x: AWAY, z: AWAY, r: t.r })), shin: Collider = { x: AWAY, z: AWAY, r: 0.4 }, v = new THREE.Vector3();
 COLLIDERS.push(shin, ...wings.filter((w) => w.r > 0));
 
+/** Each joint against her frame, as pose() has last set it: for whatever is moved along with one. */
+export let joints = {} as Record<Joint, THREE.Matrix4>;
 /** Moves her: only what is named changes. */
 export function pose(to: Partial<Hurt>): void {
   Object.assign(hurt, to);
   const s = stance(hurt), { bones } = ship;
+  joints = s.joints;
   s.inner.decompose(rocket.inner.position, rocket.inner.quaternion, rocket.inner.scale);
   for (const [name, m] of Object.entries(s.joints) as [Joint, THREE.Matrix4][]) m.decompose(bones[name].position, bones[name].quaternion, bones[name].scale);
   rocket.outer.updateMatrixWorld(true);
@@ -78,6 +81,7 @@ export function shipPose(stage: ShipStage, k = 1): void {
   for (const j of Object.keys(to) as (keyof Hurt)[]) to[j] = from[j] + (to[j] - from[j]) * k;
   const d0 = DUST.at[Math.max(0, stage - 1)]!, d1 = DUST.at[stage]!;
   setDust(d0 + (d1 - d0) * k);
+  showSteel(k < 1 ? stage - 1 : stage);
   pose(to);
 }
 

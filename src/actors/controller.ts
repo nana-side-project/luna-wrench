@@ -18,6 +18,7 @@ import { D } from '../ui/dom';
 import { B } from './bolt';
 
 export function moveBolt(dt: number): void {
+  if (B.mend) return; // story/mending.ts has him
   let ix = 0, iy = 0;
   const holdKind = G.holdKind;
   const ctl = S.phase === 'play' || (S.phase === 'op' && OP.canMove);

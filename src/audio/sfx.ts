@@ -542,8 +542,11 @@ function stage(s: Shot): void {
   };
 }
 const lastPick = new Map<string, number>();
+/** Told of every named sound, also of those nobody hears (the debug hooks write them down). */
+export const onCue: ((name: CueName, o: CueOpts) => void)[] = [];
 /** Play a named sound. */
 export function cue(name: CueName, o: CueOpts = {}): void {
+  for (const f of onCue) f(name, o);
   const D = DEFS[name], ctx = live(D.must);
   if (!ctx || (sounding >= MAX && !D.must)) return;
   const n = D.n ?? 1, hz = o.hz ?? 0;

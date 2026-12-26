@@ -10,6 +10,7 @@ import { applyPower, resetIgnite, setRepaired } from '../world/rocket';
 import { shipPose } from '../world/ship-pose';
 import type { ShipStage } from '../config/ship';
 import { heal } from '../story/ship-heal';
+import { canMend, mend, mending } from '../story/mending';
 import { aimLamp } from '../world/lamp';
 import { setSun, sunState } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
@@ -140,9 +141,10 @@ function ch1Elapsed(): number {
 
 /** Chapter 1's snapshot (exactly the v1 save format: GameState + B, el, tau, rw, extra). */
 function ch1Snapshot(): SaveData {
+  const at = mending.ground ?? B.pos; // while he hangs on the ship or flies, the save has him on the ground
   return {
     ...(JSON.parse(JSON.stringify(S)) as GameState),
-    B: { x: B.pos.x, y: B.pos.y, z: B.pos.z },
+    B: { x: at.x, y: at.y, z: at.z },
     el: ch1Elapsed(),
     tau: sunState.tau,
     rw: (S.phase === 'reward' || S.phase === 'cine') && !S.done,
@@ -287,23 +289,35 @@ export function updatePuzzle(rdt: number, now: number): void {
   stepLookThere(rdt);
 }
 
-/** The part is in: the ship mends herself with it, (puzzle 4: the test fire), then the reward. */
-export async function finishInstall(): Promise<void> {
-  dropLines(); // whatever she still had to say about the search is behind them
-  S.phase = 'reward';
-  G.holdKind = null;
+/** The part goes from his hands onto the ship (the test fire needs the igniter in place). */
+function seatPart(): void {
   S.carry = false;
   if (B.carryMesh) {
     const m = B.carryMesh.m;
     if (m.parent) m.parent.remove(m);
     B.carryMesh = null;
   }
-  setRepaired(S.p); // the part now shows on the ship (the test fire needs the igniter in place)
+  setRepaired(S.p);
   autosave(); // as fitted: whoever closes the page now finds her mended, with the reward
-  cueMusic('installed', S.p);
+}
+/**
+ * The part is fitted: he mends the ship with it by hand, from the press on (story/mending.ts), or, where that is not made yet, the
+ * hold is over and she mends herself (story/ship-heal.ts); puzzle 4: the test fire; then the reward.
+ */
+export async function finishInstall(): Promise<void> {
+  dropLines(); // whatever she still had to say about the search is behind them
+  G.holdKind = null;
   const P = curPuzzle(), n = S.p;
-  await heal(n as 1 | 2 | 3 | 4);
-  if (S.p !== n || S.phase !== 'reward') return; // the game was started again meanwhile
+  if (canMend(n)) {
+    if (!(await mend(n, seatPart))) return; // the game was started again meanwhile
+    S.phase = 'reward';
+  } else {
+    S.phase = 'reward';
+    seatPart();
+    cueMusic('installed', n);
+    await heal(n as 2 | 3 | 4);
+  }
+  if (S.p !== n || S.phase !== 'reward') return;
   await P.install?.();
   await reward();
 }

@@ -213,6 +213,21 @@ for (const [name, az] of WINGS)
     }
   });
 
+/* ---------- what his blows leave on her: bright steel that stays (config/mend.ts says which blow brings which piece) ---------- */
+const STEEL: RGB = [0.4, 0.375, 0.33];
+{
+  // three cuffs round the low leg, one below the other
+  const a = POSE.leg, up = pol(a.az, a.shoulder.r, a.shoulder.y), d = pol(a.az, a.ankle.r, a.ankle.y).sub(up).normalize(), on = (k: number): THREE.Vector3 => up.clone().addScaledVector(d, k);
+  for (let i = 0; i < 3; i++)
+    piece(`cuff${i}`, false, () => {
+      const m = 1.42 + 0.27 * i;
+      tube([on(m - 0.075), on(m + 0.075)], 0.29, STEEL, 1);
+      tube([on(m - 0.05), on(m + 0.05)], 0.31, BRIGHT, 1);
+    });
+}
+/** The new steel of each repair, in the order in which he makes it. */
+export const NEW_STEEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = { 1: ['cuff0', 'cuff1', 'cuff2'], 2: [], 3: [], 4: [] };
+
 /* ---------- the mesh ---------- */
 const g = new THREE.BufferGeometry(), position = new THREE.BufferAttribute(new Float32Array(pos), 3), normal = new THREE.BufferAttribute(new Float32Array(nor), 3), heat = new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1);
 const index = new THREE.BufferAttribute(new Uint16Array(Object.values(pieces).reduce((a, p) => a + p.index.length, 0)), 1);
@@ -239,13 +254,15 @@ float rust( vec3 p ) {
   {
     float n = rust( vAt * 3.4 ) * .6 + rust( vAt * vec3( 11., 7., 11. ) ) * .3 + rust( vAt * 34. ) * .22 - .56;
     diffuseColor.rgb *= 1. + 1.1 * n;
+    // hot steel is dark under its glow, else the glow turns pink (the plates are dark already)
+    diffuseColor.rgb *= 1. - .8 * min( 1., vHeat * 2.6 ) * smoothstep( .14, .28, dot( vColor.rgb, vec3( .33 ) ) );
   }`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float crust = rust( vAt * vec3( 5., 8., 5. ) ) * .65 + rust( vAt * 17. ) * .35; // hot iron: a dark crust, and light where it is thin\n  totalEmissiveRadiance += vHeat * ( .12 + 5. * crust * crust * crust * crust ) * mix( vec3( 1.7, .2, .01 ), vec3( 3.6, 1.5, .3 ), min( 1., vHeat * vHeat + crust * crust * vHeat ) );');
 };
 export const mend = new THREE.Mesh(g, material);
 mend.name = 'Hull_Mend';
 mend.receiveShadow = true;
-g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 7.5, 0), 5.5);
+g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 9);
 rocket.inner.add(mend);
 
 let rough = 0, all = 0;
@@ -277,6 +294,7 @@ export function showPieces(what: Readonly<Record<string, boolean>>): void {
   }
   if (changed) fill();
 }
+export const shownPiece = (name: string): boolean => pieces[name]!.on;
 const v = new THREE.Vector3(), nm = new THREE.Matrix3();
 const touch = (p: Piece, a: THREE.BufferAttribute): void => {
   a.addUpdateRange(p.v0 * a.itemSize, (p.v1 - p.v0) * a.itemSize);
@@ -301,6 +319,26 @@ export function heatPiece(name: string, k: number): void {
   if (heat.getX(p.v0) === k) return;
   for (let i = p.v0; i < p.v1; i++) heat.setX(i, k);
   touch(p, heat);
+}
+const middle = new THREE.Vector3(), grown = new THREE.Matrix4();
+/** A piece that snaps shut round its place: `size` times as large as it is, about its own middle, and moved by m with the joint it sits on. */
+export function snapPiece(name: string, m: THREE.Matrix4 | null, size: number): void {
+  if (size === 1) return movePiece(name, m);
+  const p = pieces[name]!;
+  middle.set(0, 0, 0);
+  for (let i = p.v0; i < p.v1; i++) middle.add(v.fromArray(pos, i * 3));
+  middle.multiplyScalar(1 / (p.v1 - p.v0));
+  grown.makeScale(size, size, size).setPosition(middle.multiplyScalar(1 - size));
+  movePiece(name, m ? grown.premultiply(m) : grown);
+}
+/** The steel of the repairs up to `stage` is on her, cold and at its place; the rest is not. */
+export function showSteel(stage: number): void {
+  for (const [n, names] of Object.entries(NEW_STEEL))
+    for (const name of names) {
+      showPieces({ [name]: stage >= +n });
+      movePiece(name, null);
+      heatPiece(name, 0);
+    }
 }
 /** The neck as the nose hangs: null when it sits on her. */
 export function bendNeck(nose: THREE.Matrix4 | null): void {

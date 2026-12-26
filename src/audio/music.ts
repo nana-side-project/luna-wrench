@@ -72,12 +72,15 @@ export function updateMusic(dt: number, scene: MusicScene): void {
   if (notes) begin(notes, 0.05);
 }
 
+/** Told of every phrase (the debug hooks write them down). */
+export const onCueMusic: ((name: CueName, parts?: number) => void)[] = [];
 /**
  * A composed phrase for a moment of the story; whatever plays makes room. For 'installed' and 'reward' pass how many parts
  * are in the rocket now (1-4): the reward's motif grows with them. Without it 'installed' counts one up, 'reward' keeps the
  * last number.
  */
 export function cueMusic(name: CueName, parts?: number): void {
+  for (const f of onCueMusic) f(name, parts);
   if (name === 'installed') repairs = parts ?? repairs + 1;
   if (name === 'reward') repairs = parts ?? repairs;
   const score = name === 'reward' ? REWARDS[Math.min(REWARDS.length, Math.max(1, repairs)) - 1] : CUES[name];

@@ -1,4 +1,4 @@
-// The four healings (story/ship-heal.ts) in the real game: a save with the part in Bolt's arms, the part fitted with E, and the
+// The healings (story/ship-heal.ts; the first is made by Bolt's hands, every way through it: mending.mjs) in the real game: a save with the part in Bolt's arms, the part fitted with E, and the
 // healing left to its end or ended by a tap, a key, a push of the stick, or cut off by closing the page. However it ends,
 // she must stand as the parts on her say, the game must go on to its reward, and nothing of the scene may stay. LW_URL as in run-all.
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -9,7 +9,7 @@ const save = (p) => ({ 'lw-save-v2': JSON.stringify({ v: 2, chapter: 1, seen: ['
 const only = process.argv.slice(2).map(Number); // numbers of cases, to run only these
 const CASES = [
   [1, 'to its end', null, 'no-preference'],
-  [1, 'the stick', (p) => p.touchscreen.tap(80, 220)],
+  [3, 'the stick', (p) => p.touchscreen.tap(80, 220)],
   [1, 'the page closed', 'close'],
   [2, 'a tap', (p) => p.touchscreen.tap(400, 60)],
   [3, 'a key', (p) => p.keyboard.press('w')],

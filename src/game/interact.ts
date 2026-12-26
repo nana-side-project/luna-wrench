@@ -16,6 +16,7 @@ import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '.
 import { bench, benchHere, pressBench } from './bench';
 import { needOf } from './holds';
 import { rocketName } from './names';
+import { canMend, mending } from '../story/mending';
 import { lookAgain } from '../ui/sight';
 import { goOn, miraLine } from '../ui/text';
 import { darkUnder, ironLeft, richAt } from '../world/iron-dug';
@@ -83,6 +84,10 @@ export function actDown(): void {
     return;
   }
   press.let = false;
+  if (G.inter.type === 'install' && canMend(S.p)) {
+    void finishInstall(); // the press decides, his hands do the rest
+    return;
+  }
   G.holdKind = G.inter.type;
 }
 /** E released. */
@@ -194,6 +199,12 @@ export function updateInteract(dt: number): void {
     if (richAt(x, z) >= IRON.strollRich) IN.eHeld = true;
   }
   if (IN.eHeld && !G.holdKind && inter && inter.type !== 'talk' && inter.type !== 'ask' && inter.type !== 'bench' && S.phase === 'play' && (inter.type !== 'dig' || B.ground)) G.holdKind = inter.type;
+  if (G.holdKind === 'install' && canMend(S.p)) {
+    // he came to her with the button held
+    G.holdKind = null;
+    void finishInstall();
+    G.inter = null;
+  }
   if (G.holdKind === 'install' && cam.fp) cam.fp = false;
   if (press.let && G.holdKind === 'give' && pour.out > 0 && pour.t >= IRON.pourLeast) G.holdKind = null;
   if (!G.holdKind) press.let = false;
@@ -224,7 +235,8 @@ export function updateInteract(dt: number): void {
     }
   } else G.holdT = 0;
   updatePrompt(gather.calm || bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(G.holdKind, !!G.inter?.iron) : 0, gathering() ? '' : curPart().name);
-  if (S.phase === 'op') {
+  if (mending.on && !OP.actLabel) return; // the word he pressed stays until the part sits
+  if (S.phase === 'op' || mending.on) {
     D.tAct.textContent = OP.actLabel || '…';
     D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
     return;

@@ -1,0 +1,109 @@
+// A film of Bolt mending the ship, made on a machine that is far too slow to play it: the page's clock is held still and moved on
+// by exactly one picture at a time, so every pose, ease and camera is the game's own. The sounds the game asked for are written down
+// with their second, rendered through the real audio code and laid under the pictures.
+//   node tools/film-mend.mjs <out folder> [--part 1] [--w 960] [--fps 30] [--from s --to s --every n] [--taps 0.5,0.9] [--reduced] [--name film] [--gain dB]
+// LW_URL: a built game; the sound needs LW_PORT (default 4611) free. Without sound: --silent. Pictures only: --stills.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { heldClock } from '../tests/e2e/clock.mjs';
+
+const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const args = process.argv.slice(2), has = (n) => args.includes('--' + n), opt = (n, d) => (has(n) ? args[args.indexOf('--' + n) + 1] : d);
+const out = path.resolve(args[0]), part = +opt('part', 1), W = +opt('w', 960), H = 2 * Math.round((W * 390) / 844 / 2), fps = +opt('fps', 30), every = +opt('every', 1), from = +opt('from', 0), to = +opt('to', 99), name = opt('name', 'film');
+const taps = has('taps') ? opt('taps').split(',').map(Number) : null, URL = process.env.LW_URL || 'http://localhost:4173/', dir = path.join(out, name + '-frames');
+fs.mkdirSync(dir, { recursive: true });
+for (const f of fs.readdirSync(dir)) if (/^\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f));
+
+const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await (await b.newContext({ viewport: { width: W, height: H }, reducedMotion: has('reduced') ? 'reduce' : 'no-preference' })).newPage();
+page.on('pageerror', (e) => console.log('ERROR', e.stack || e.message));
+await page.addInitScript(heldClock);
+await page.addInitScript(() => Object.defineProperty(AudioContext.prototype, 'outputLatency', { get: () => 0 })); // the film has no loudspeaker to wait for
+const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 180000, polling: 50 });
+await page.goto(URL + '?tier=phone');
+await until(() => window.__lw?.frames > 1);
+await page.evaluate(() => (window.__lw.fastText(true), document.querySelector('#start').click()));
+await until(() => !document.querySelector('#skip').hidden);
+await page.evaluate(() => document.querySelector('#skip').click());
+await until(() => window.__lw.S().phase === 'play');
+await page.evaluate(() => window.__film.hold());
+const step = (ms, n = 1) => page.evaluate(([ms, n]) => { for (let i = 0; i < n; i++) window.__film.step(ms); return { ...window.__lw.S(), m: window.__lw.mending() }; }, [ms, n]);
+// he digs the part up, as always
+await page.evaluate(() => { const p = window.__lw.pumpAt(); window.__lw.teleport(p.x, p.z - 0.8); window.__lw.cam({ face: 0 }); });
+await step(200, 2);
+const key = (type) => page.evaluate((type) => window.dispatchEvent(new KeyboardEvent(type, { key: 'e', code: 'KeyE', bubbles: true })), type);
+await key('keydown');
+for (let i = 0; i < 60 && !(await step(240)).carry; i++);
+await key('keyup');
+if (!(await step(100)).carry) throw new Error('no part in his arms');
+await page.evaluate(() => { window.__lw.teleport(0, 5); window.__lw.fastText(false); });
+await step(100, 3);
+await page.evaluate(() => window.__lw.sounds(true));
+await key('keydown');
+if (taps) await key('keyup');
+const t0 = await page.evaluate(() => performance.now() / 1000), frame = 1000 / fps;
+const list = [...(taps ?? [])];
+let n = 0, shot = 0;
+for (; ; n++) {
+  const t = (n + 1) / fps;
+  while (list.length && list[0] <= t) (list.shift(), await key('keydown'), await key('keyup'));
+  const take = t >= from && t <= to && n % every === 0;
+  const r = await page.evaluate(([ms, take]) => {
+    window.__film.step(ms);
+    const m = window.__lw.mending();
+    return { m, jpg: m && take ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
+  }, [frame, take]);
+  if (!r.m || t > to) break;
+  if (r.jpg) fs.writeFileSync(path.join(dir, String(++shot).padStart(4, '0') + '.jpg'), Buffer.from(r.jpg.split(',')[1], 'base64'));
+  if (n % 30 === 0) console.log(t.toFixed(2), JSON.stringify(r.m));
+}
+const heard = (await page.evaluate(() => window.__lw.sounds(false))).map(([t, k, o]) => [t - t0 - 1 / fps, k, o]);
+await b.close();
+fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ secs: n / fps, heard }, null, 1));
+console.log(`${shot} pictures, ${(n / fps).toFixed(2)} s, ${heard.length} sounds`);
+if (has('stills')) process.exit(0);
+
+let sound = [];
+if (!has('silent')) {
+  const { createServer } = await import('vite'), root = path.resolve(import.meta.dirname, '..'), port = +(process.env.LW_PORT || 4611);
+  const server = await createServer({ root, configFile: false, base: '/', cacheDir: path.join(os.tmpdir(), 'lw-film-audio'), logLevel: 'error', server: { port, strictPort: true, hmr: false, watch: null } });
+  await server.listen();
+  const c = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium' }), p = await c.newPage();
+  p.on('pageerror', (e) => console.log('sound ERROR', e.message));
+  await p.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await p.goto(`http://localhost:${port}/blank.html`);
+  const pcm = await p.evaluate(async ([heard, secs]) => {
+    let seed = 11;
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), at = (x) => import('/src/' + x + '.ts');
+    const [sfx, mix, music] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music'].map(at));
+    let left = 0, ready;
+    const loaded = new Promise((r) => (ready = r)), decode = ctx.decodeAudioData.bind(ctx);
+    ctx.decodeAudioData = async (d) => { left++; const x = await decode(d); if (!--left) setTimeout(ready, 50); return x; };
+    sfx.onAudioStart(music.startMusic);
+    sfx.startAudioOn(ctx);
+    await Promise.all([mix.roomReady, Promise.race([loaded, new Promise((r) => setTimeout(r, 20000))])]);
+    const by = new Map(), on = (t, f) => { const q = (Math.max(1, Math.round((t * sr) / 128)) * 128) / sr; if (q < secs) by.set(q, [...(by.get(q) || []), f]); };
+    const scene = { place: 'rocket', time: 'dawn', phase: 'opening', moving: false, speaking: false, carrying: false };
+    for (const [t, k, o] of heard) on(Math.max(0.003, t), () => (k.startsWith('music:') ? music.cueMusic(k.slice(6), o ?? undefined) : sfx.cue(k, o)));
+    for (let t = 0.05; t < secs; t += 0.05) on(t, () => music.updateMusic(0.05, scene));
+    for (const [t, fs] of by) void ctx.suspend(t).then(() => (fs.forEach((f) => f()), ctx.resume()));
+    const r = await ctx.startRendering(), L = r.getChannelData(0), R = r.getChannelData(1), x = new Float32Array(L.length * 2);
+    for (let i = 0; i < L.length; i++) (x[2 * i] = L[i]), (x[2 * i + 1] = R[i]);
+    const u = new Uint8Array(x.buffer);
+    let s = '';
+    for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
+    return btoa(s);
+  }, [heard, n / fps]);
+  await c.close();
+  await server.close();
+  const raw = path.join(out, name + '.f32'), wav = path.join(out, name + '.wav');
+  fs.writeFileSync(raw, Buffer.from(pcm, 'base64'));
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', raw, '-af', `volume=${opt('gain', 0)}dB`, '-c:a', 'pcm_s24le', wav]);
+  fs.unlinkSync(raw);
+  sound = ['-i', wav, '-c:a', 'aac', '-b:a', '160k'];
+}
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps / every), '-i', path.join(dir, '%04d.jpg'), ...sound, '-c:v', 'libx264', '-crf', '18', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, name + '.mp4')]);
+console.log(path.join(out, name + '.mp4'));
