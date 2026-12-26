@@ -7,7 +7,7 @@ export const THROW = {
   wide: 4.5, // m beside it at which it still goes in: the magnet in the hatch draws it
   centreM: 1.2, centreDeg: 3, centrePay: 1.3, centreFrom: 8, // the middle: within the larger of the two, and thrown from so far (m), she makes three tenths more of it
   turn: 1.6, turnFine: 0.5, fineDeg: 10, // rad/s while he aims, and slower so near the ship's direction
-  behind: 3, over: 0.36, // 1/s: the view comes round behind him while he aims, and up to this pitch (rad), to see over his head where it comes down
+  behind: 3, over: 0.3, // 1/s: the view comes round behind him while he aims, and up to this pitch (rad), to see over his head where it comes down
   touch: 1.6, // m: he picks a ball up by walking there
   gravity: 1.62,
   flight: [2.6, 0.03], // s in the air: a + b * m; where the land is in the way it goes higher, up to `most`

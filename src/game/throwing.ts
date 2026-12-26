@@ -192,7 +192,7 @@ function turn(dt: number): void {
   cam.yaw = cam.fp ? B.face + Math.PI : angLerp(cam.yaw, B.face + Math.PI, Math.min(1, T.behind * dt));
 }
 
-/** Once a frame, after the interactions. */
+/** Once a frame, after the interactions, with real time: a press and a flight last as long on a slow device. */
 export function stepThrow(dt: number): void {
   const play = S.phase === 'play';
   if (!canGather() && balls.length) {

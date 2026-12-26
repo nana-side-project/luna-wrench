@@ -67,6 +67,7 @@ const marksMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * p;
       float least = vL.x < .5 ? 0. : vL.x < 1.5 ? .021 : .066;
       vPx = max(vL.y * projectionMatrix[1][1] / max(.1, -p.z) * .5, least) * uH;
+      if (vL.x > .5 && vL.x < 1.5) vPx = min(vPx, .034 * uH);
       if (vL.w <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       gl_PointSize = vPx;
     }`,
@@ -169,7 +170,7 @@ function drawLine(dt: number, shown: boolean): void {
     if (!reduced()) now.flow = (now.flow + dt * 0.9) % 1;
     const warm = j.kind === 'in' ? 1 : 0;
     for (let i = 0; i < DOTS; i++) {
-      const k = (i + now.flow) / DOTS;
+      const k = ((i + now.flow) / DOTS) ** 1.5; // closer by him, where they stand farther apart on the picture
       along(w, k, p);
       // it begins clear of his hand, and comes up from there
       const near = smooth(0.5, 1.5, Math.hypot(p.x - w.from.x, p.z - w.from.z)), up = smooth(k, k + 0.25, now.line * 1.25);

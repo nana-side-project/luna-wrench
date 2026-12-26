@@ -222,7 +222,7 @@ if (!renderer) {
     stepRake(dt);
     stepBench(rdt);
     updateInteract(rdt);
-    stepThrow(dt);
+    stepThrow(rdt);
     updatePuzzle(rdt, now);
     stepGather(rdt);
     stepRakeFeel(dt, rdt);

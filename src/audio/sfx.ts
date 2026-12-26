@@ -216,7 +216,7 @@ const CUES = {
     bell(d, 0.18, note('D5'), 0.45, 0.28);
   }) },
   /** Into the very middle: her hull rings, once, low and warm. */
-  hullBell: { level: 0.062, wet: 'mid', make: (_r, hz) => into(3, (d) => {
+  hullBell: { level: 0.052, wet: 'mid', make: (_r, hz) => into(3, (d) => {
     mode(d, 0, hz, 0.62, 1, 0.012);
     mode(d, 0, hz * 2.32, 0.4, 0.26, 0.01);
     if (hz * 3.9 < 1900) mode(d, 0, hz * 3.9, 0.2, 0.08, 0.008);
