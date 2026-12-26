@@ -7,10 +7,10 @@ import * as THREE from 'three';
 export type Thin = readonly [tris: number, far: number];
 /**
  * caps: most triangles each mesh under `root` may draw into the shadow map, by mesh name. Meshes not listed cast in full.
- * thin: what is drawn of the mesh itself from farther off, one step or more, the nearest first. Where a mesh reaches past
- * the camera from behind (his back is to the ship) the first step does as well: only its rim is in the picture.
+ * thin: what is drawn of the mesh itself from farther off, one step or more, the nearest first. behind: where the mesh
+ * reaches past the camera from behind (his back is to the ship) the first step does as well, as only its rim is in the picture.
  */
-export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string, number>>, thin: Readonly<Record<string, readonly Thin[]>> = {}): void {
+export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string, number>>, thin: Readonly<Record<string, readonly Thin[]>> = {}, behind = false): void {
   root.traverse((o) => {
     const m = o as THREE.Mesh, cap = caps[o.name];
     if (!m.isMesh || !cap || !m.geometry.index || m.geometry.index.count <= cap * 3) return;
@@ -20,7 +20,7 @@ export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string,
     if (!steps.length) return;
     m.onBeforeRender = (_r, _s, cam) => {
       const a = m.matrixWorld.elements, b = cam.matrixWorld.elements, x = a[12] - b[12], y = a[13] - b[13], z = a[14] - b[14], d2 = x * x + y * y + z * z;
-      let k = x * b[8] + z * b[10] > 0 ? 1 : 0; // behind it: a camera looks along its own -z
+      let k = behind && x * b[8] + z * b[10] > 0 ? 1 : 0; // a camera looks along its own -z
       while (k < steps.length && d2 > steps[k]![1] ** 2) k++;
       m.geometry.setDrawRange(0, k ? n[k]! : Infinity);
     };

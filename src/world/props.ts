@@ -321,7 +321,7 @@ for (let k = -2; k <= 2; k++) {
 const PHONE = tier.name === 'phone';
 const CASTERS = { Base_Mesh: PHONE ? 3000 : 6000, Dish_Mesh: 2000, Debris_Mesh: 1200, Toolbox_Mesh: 2500, ToolMat_Mesh: 2000, BatteryCase_Mesh: 700 };
 /** What is drawn of them from so many metres away. */
-const THIN: Record<string, readonly Thin[]> = { Base_Mesh: [[8000, 28]], Dish_Mesh: PHONE ? [[3000, 24], [1400, 50]] : [[3000, 24]], Debris_Mesh: PHONE ? [[1500, 24], [700, 50]] : [[1500, 24]], Toolbox_Mesh: [[3500, PHONE ? 8 : 11]], ToolMat_Mesh: [[2500, PHONE ? 7 : 11]], BatteryCase_Mesh: [[1200, PHONE ? 8 : 13]] };
+const THIN: Record<string, readonly Thin[]> = { Base_Mesh: [[8000, 28]], Dish_Mesh: PHONE ? [[3000, 24], [1400, 50]] : [[3000, 24]], Debris_Mesh: PHONE ? [[1500, 24], [700, 50]] : [[1500, 24]], Toolbox_Mesh: [[3500, 11]], ToolMat_Mesh: [[2500, 11]], BatteryCase_Mesh: [[1200, 13]] };
 function buildBase(p: GP, seed: number): void {
   const g = new THREE.Group(), y = heightAt(p.x, p.z), rng = mulberry32(seed);
   g.position.set(p.x, y, p.z);
