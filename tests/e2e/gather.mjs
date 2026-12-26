@@ -193,10 +193,13 @@ try {
   await page.keyboard.up('e');
   await page.evaluate(() => { window.__lw.maxStep = 0.25; });
   await until(() => !window.__lw.S().gather, 'puzzle 2 by itself');
+  must((await L()).settled === l.settled && (await L()).asked === 5, 'the plates that still fly are left alone, and the next is asked for');
   await until(() => !document.querySelector('#sig').hidden && window.__lw.line().mode === 'off' && !window.__lw.op().cineCam, 'the signal of puzzle 2, and the view behind him');
   await until(() => window.__said.includes('アンテナ'), 'she speaks');
   must((await goal()).join() === '通信アンテナを探す,' && !(await page.evaluate(() => document.querySelector('#tThrow').hidden && document.querySelector('#kThrow').hidden)), 'puzzle 2 has begun by itself, she speaks, and he can throw');
   must(await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage['lw-save-v2']).ch1.lined === 1; }), 'and so it is saved');
+  await frames(3);
+  must(!(await page.evaluate(() => window.__lw.sight().some((m) => m.id === 'bench'))), 'and no circle draws him to a bench where there is nothing to make');
   await page.screenshot({ path: OUT + '/p2.png' });
   must(!errors.length, 'no errors on the page ' + errors.join(' | '));
 } catch (e) {

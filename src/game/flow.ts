@@ -45,7 +45,8 @@ import { gatherScene, gatherText, gathering, initGather, leadStep, resetGather, 
 import { fitClear } from './holds';
 import { initLine, lineHooks, resumeLine, startLine } from './line';
 import { linedOf } from './line-rules';
-import { settlePlates } from './patching';
+import { patch, settlePlates } from './patching';
+import { notSpent } from './iron';
 import type { ChapterPuzzle, Part, Puzzle, SaveData, StartHow } from './puzzle';
 import { madeCount } from './tools';
 import {
@@ -349,8 +350,11 @@ export function startGather(): void {
 export function startPuzzle(n: number, how: StartHow = {}): void {
   Object.assign(S, { p: n, gather: false, held: 0, heldM: 0 });
   gatherScene();
-  if (!S.lined) S.lined = 2; // a leap over the line
-  settlePlates();
+  if (S.lined) patch(); // the plates that are on their way to the tear fly on
+  else {
+    S.lined = 2; // a leap over the line
+    settlePlates();
+  }
   PUZZLES[n - 1]!.start(how);
   dishFollows();
   autosave();
@@ -555,6 +559,7 @@ export function restoreGame(raw: SaveData): void {
   S.t0 = performance.now() - (data.el || 0) * 1000;
   S.opened = true;
   S.lined = linedOf(data, madeCount()); // his tools have been read already
+  if (!madeCount()) notSpent(); // his tools could not be read: their price is hers again, or he could never make the first one
   settlePlates();
   fitClear();
   resetWindows();

@@ -217,6 +217,9 @@ export function spend(price: number): boolean {
   return true;
 }
 
+/** He has made nothing yet, so all he ever handed in is still in the ship. */
+export const notSpent = (): void => void (iron.ship = iron.given);
+
 /* ---------- save (ext.iron) ---------- */
 
 /** Raise it when the meaning of a field changes; new fields need no new number. */

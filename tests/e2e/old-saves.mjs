@@ -22,6 +22,7 @@ const CASES = [
   ['gathering before puzzle 4', v2(snap({ p: 4, gather: true }), had({ given: 1100, ship: 40 }, { width: 2, basket: 1 })), { p: 4, gather: false, lined: 2, plates: 8, words: true }],
   ['a new one, the tear just closed', v2(snap({ p: 2, gather: true, lined: 1 }), had({ given: 36, ship: 24, back: 12, toolAt: 12 }, { width: 1 })), { p: 2, gather: false, lined: 1, step: null, plates: 4 }],
   ['a new one, tool in hand and half the tear closed', v2(snap({ p: 2, gather: true, lined: 0 }), had({ given: 28, ship: 16, back: 8, toolAt: 12 }, { width: 1 })), { p: 2, gather: true, lined: 0, step: 'seal', plates: 3 }],
+  ['a new one whose tools cannot be read, their price spent', v2(snap({ p: 2, gather: true, lined: 0 }), { ext: { ...had({ given: 12, ship: 0, back: 8, toolAt: 12 }).ext, tools: 'x' } }), { p: 2, gather: true, lined: 0, step: 'raise', plates: 1, ship: 12 }],
   ['a damaged snapshot', v2({ opened: true, p: 2, times: null, B: { x: null }, tau: 'x', el: null, extra: 5 }), { p: 2, carry: false, old: 1, lined: 2 }],
 ];
 let bad = 0;
@@ -38,7 +39,7 @@ for (const [name, store, want] of CASES) {
     const f = await page.evaluate(() => window.__lw.frames);
     await page.waitForFunction((x) => window.__lw.frames >= x && window.__lw.S().opened && !['cold', 'op'].includes(window.__lw.S().phase), f + 3, { timeout: 90000 });
     if (want.reward) await page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 60000 });
-    got = await page.evaluate(() => { const s = window.__lw.S(); const l = window.__lw.line(); return { p: s.p, carry: s.carry, gather: s.gather, lined: s.lined, step: l.step, plates: l.asked, clock: !document.querySelector('#clock').hidden, words: !document.querySelector('#words').hidden, old: window.__lw.gather().old, reward: !document.querySelector('#reward').hidden }; });
+    got = await page.evaluate(() => { const s = window.__lw.S(); const l = window.__lw.line(); return { p: s.p, carry: s.carry, gather: s.gather, lined: s.lined, step: l.step, plates: l.asked, ship: window.__lw.gather().ship, clock: !document.querySelector('#clock').hidden, words: !document.querySelector('#words').hidden, old: window.__lw.gather().old, reward: !document.querySelector('#reward').hidden }; });
     for (const k in want) if (got[k] !== want[k]) throw new Error(`${k} is ${got[k]}, not ${want[k]}`);
     if (errors.length) throw new Error('errors on the page');
     console.log('ok', name);

@@ -22,7 +22,7 @@ addHooks({
   /** s the button has to be held. */
   needOf,
   fit: () => ({ ...fit }),
-  line: () => ({ mode: line.mode, t: line.t, step: leadStep(), lined: S.lined, stuck: line.stuck, calls: { ...line.calls }, asked: patching.asked, good: patching.good, bits: plates.bits, toolAt: iron.toolAt }),
+  line: () => ({ mode: line.mode, t: line.t, step: leadStep(), lined: S.lined, stuck: line.stuck, calls: { ...line.calls }, asked: patching.asked, good: patching.good, settled: patching.settled, bits: plates.bits, toolAt: iron.toolAt }),
   /** As if so many s had passed without progress. */
   stuckFor: (s: number): void => {
     line.stuck = s;

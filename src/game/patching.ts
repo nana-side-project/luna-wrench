@@ -11,8 +11,8 @@ export const amounts = (): Amounts => ({ given: iron.given, toolAt: iron.toolAt,
 /** The first iron, in line, is still to come or under way: only the tear is mended. */
 export const inLine = (): boolean => S.lined === 0;
 
-/** asked: plates the ship has been told of (they fly and seat themselves later); good: hand-ins since the line that brought at least half of what his back holds. */
-export const patching = { asked: 0, good: 0 };
+/** asked: plates the ship has been told of (they fly and seat themselves later); good: hand-ins since the line that brought at least half of what his back holds; settled: how often all of them were put on her at once, which stops those that fly (the tests watch it). */
+export const patching = { asked: 0, good: 0, settled: 0 };
 const want = (): number => (inLine() ? tearPlates(amounts()) : plateCount(iron.given, patching.good));
 
 /** Something has gone into the ship: as many plates as that makes. */
@@ -28,6 +28,7 @@ export function gaveOf(n: number): void {
 export function settlePlates(bits: number = plates.bits): void {
   const b = fillPlates(bits, want());
   patching.asked = countBits(b);
+  patching.settled++;
   setPlates(b);
 }
 /** A new game. */

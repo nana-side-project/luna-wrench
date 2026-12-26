@@ -122,6 +122,17 @@ try {
   must(sound(r) && r.s.carry && r.now.back === 22, 'with the antenna in his arms and sand on his back');
   await page.screenshot({ path: OUT + '/both.png' });
   await toShip('install');
+  // he lets go between the second and the third fastening, and walks off with it: two of them hold
+  await page.evaluate(() => { window.__lw.maxStep = 0.05; });
+  await page.keyboard.down('e');
+  await until(() => window.__lw.fit().marks === 2, 'two fastenings hold');
+  await page.keyboard.up('e');
+  await frames(2);
+  must(await page.evaluate(() => window.__lw.fit().t === 1.4 && !document.querySelector('#ring').hidden) && (await S()).carry, 'he lets go: two fastenings stay, and are still to be seen');
+  await page.evaluate(() => { window.__lw.maxStep = 0.25; window.__lw.teleport(0, 12); });
+  await frames(2);
+  must(await page.evaluate(() => window.__lw.fit().marks === 2), 'also when he walks off with it');
+  await toShip('install');
   await page.keyboard.down('e');
   await until(() => window.__lw.S().phase !== 'play', 'the antenna is on');
   await page.keyboard.up('e');

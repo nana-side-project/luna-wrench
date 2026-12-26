@@ -15,7 +15,7 @@ import { rollTrack } from '../world/comb-lines';
 import { bench } from './bench';
 import { canGather, occupied } from './gather';
 import { fellShort, iron, kit, known, land, onIron, pickUp, room, toss } from './iron';
-import { G, S } from './state';
+import { G, OP, S } from './state';
 import { along, arcOf, clearSpot, homeward, judge, thanksFor, wrap, type Arc, type Judged, type P3 } from './throw-rules';
 
 /** fly: thrown; home: on its way to the hatch by itself; lie: on the ground; roll: towards the ship; grab: into his hand. */
@@ -57,8 +57,8 @@ const run = { down: false, held: 0, out: false, sent: false, slid: 0, turned: 0,
 
 /** There is a button for it: once the tear is closed, wherever he may gather. */
 export const canThrow = (): boolean => canGather() && known() && S.lined > 0 && !S.gather;
-/** He could throw this moment (else the button steps back). */
-export const readyToThrow = (): boolean => canThrow() && S.phase === 'play' && !bench.open && !S.carry && !B.carryMesh && !G.holdKind && !S.waiting && iron.back >= 1;
+/** He could throw this moment (else the button steps back); not while the view is on the ship. */
+export const readyToThrow = (): boolean => canThrow() && S.phase === 'play' && !bench.open && !S.carry && !B.carryMesh && !G.holdKind && !S.waiting && !OP.cineCam && iron.back >= 1;
 /** The ship lies beyond his reach: the button says so. */
 export const outOfReach = (): boolean => Math.hypot(B.pos.x, B.pos.z) > kit.reach + T.mouth;
 

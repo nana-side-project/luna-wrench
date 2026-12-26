@@ -8,7 +8,7 @@ import { camera } from '../render/renderer';
 import { canGather, gather, gatherText, isOccupied, leadStep } from '../game/gather';
 import { THROW } from '../config/throwing';
 import { balls, type Ball } from '../game/throwing';
-import { benchStage } from '../game/tools';
+import { benchStage, canMakeAny, tools } from '../game/tools';
 import { benchAt } from '../world/bench';
 import { iron } from '../game/iron';
 import { S, sig } from '../game/state';
@@ -52,9 +52,9 @@ function hatch(): typeof v.iron | null {
 
 /** He is sent to the workbench: to put it together, or to open it. */
 const toBench = (): boolean => leadStep() === 'raise' || leadStep() === 'open';
-/** The workbench, or the heap it will be made of: lower, and smaller. After the first iron it is named only when he comes upon it. */
+/** The workbench, or the heap it will be made of: lower, and smaller. After the first iron it is named only when he comes upon it and it has something for him: no circle draws him there as puzzle 2 begins. */
 function benchPlace(): typeof benchAt | null {
-  const s = toBench() || (canGather() && S.lined > 0) ? benchStage() : 'none';
+  const s = toBench() || (canGather() && S.lined > 0 && (!tools.up || canMakeAny())) ? benchStage() : 'none';
   return s === 'up' ? benchAt : s === 'ready' ? v.heap.set(benchAt.x, benchAt.y - 0.75, benchAt.z) : null;
 }
 /** The nearest ball that stays where it came down (the first of all, and one close to the ship, go to her by themselves). */

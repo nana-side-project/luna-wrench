@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { HOLDS, LINE, PLATE_AT } from '../../src/config/line';
 import { PLATES } from '../../src/config/ship';
 import { mendCh1 } from '../../src/game/ch1-save';
-import { fit, fitClear, fitFrom, fitRest, fitTo, giveSecs, needOf, newPress, scooped } from '../../src/game/holds';
+import { fit, fitClear, fitFrom, fitPress, fitRest, fitTo, giveSecs, needOf, newPress, scooped } from '../../src/game/holds';
+import { iron, loadIron, notSpent } from '../../src/game/iron';
 import { countBits, fillPlates, lineStep, linedOf, plateCount, sealLack, tearPlates, type Amounts } from '../../src/game/line-rules';
 import type { SaveData } from '../../src/game/puzzle';
 import { fresh } from '../../src/game/state';
-import { loadTools, resetTools } from '../../src/game/tools';
+import { canMakeAny, loadTools, make, resetTools } from '../../src/game/tools';
 
 const a = (o: Partial<Amounts> = {}): Amounts => ({ given: 0, toolAt: 0, back: 0, up: false, made: 0, ...o });
 const tool = (o: Partial<Amounts> = {}): Amounts => a({ given: 12, toolAt: 12, up: true, made: 1, ...o });
@@ -77,6 +78,20 @@ describe('what becomes of a save', () => {
   it('one that cannot be read is an older one', () => {
     expect(linedOf(save({ p: 3, lined: 'x' as unknown as number }), 0)).toBe(2);
     expect(linedOf(save({ p: 3, lined: 0 }), 0)).toBe(2); // past the place all the same
+  });
+});
+
+describe('a save whose tools cannot be read', () => {
+  it('leaves him the price of the first one', () => {
+    loadTools('x');
+    loadIron({ given: 36, ship: 0, back: 8, toolAt: 12 });
+    const w = { chapter: 1, parts: 1, line: true };
+    notSpent();
+    expect(iron.ship).toBe(36);
+    loadTools({ up: true });
+    expect(canMakeAny(w) && make('width', w)).toBe(true);
+    expect(iron.toolAt).toBe(36);
+    resetTools();
   });
 });
 
@@ -151,6 +166,9 @@ describe('the holds', () => {
     expect(fitTo(HOLDS.fit.all)).toBeNull();
     fitClear();
     expect([fit.marks, fitFrom()]).toEqual([0, 0]);
+    // he leans into it as it sits, with every fastening and at the end, and not between
+    expect([0.5, 0.9, 1.4, 1.9, 2.4].map(fitPress)).toEqual([1, 1, 1, 1, 1]);
+    expect([0, 0.3, 1.15].map(fitPress)).toEqual([0, 0, 0]);
     // a slow frame passes two of them
     expect(fitTo(1.45)).toBe(2);
   });
