@@ -44,6 +44,12 @@ const PARTS = {
       // 0: puzzle 1; 1: the first iron; 2: puzzle 3, whose long shadows need a wider shadow map; 3: all tools; 4: as she stands when all is fitted
       await page.evaluate(([k, all]) => { const L = window.__lw; L.maxStep = 0.25; if (k === 1 || k === 3) L.toGather(k); if (k === 2) L.startP3(); if (k === 3) L.setTools(all); L.shipStage(k); }, [k, ALL]);
       await frames(2);
+      if (k === 1) { // the line begins with a view of its own
+        await until(() => window.__lw.line().mode === 'view', 'the view on the tear');
+        await frames(2);
+        await measure('the view on the tear');
+        await until(() => window.__lw.line().mode === 'work' && !window.__lw.op().cineCam && !window.__lw.op().release, 'the view behind him');
+      }
       if (await page.evaluate(() => window.__lw.shipStage()) !== k) throw new Error('not in stage ' + k);
       for (const r of [5.5, 9, 14, 52]) for (let i = 0; i < 12; i += r > 10 ? 3 : 1) {
         const a = ((i + (r === 9 ? 0.5 : 0)) / 12) * Math.PI * 2;

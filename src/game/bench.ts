@@ -6,7 +6,7 @@ import { BENCH } from '../config/tools';
 import { CAMERA } from '../config/tuning';
 import { angLerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
-import { B } from '../actors/bolt';
+import { B, turnBolt } from '../actors/bolt';
 import { wear } from '../actors/bolt-gear';
 import { cue } from '../audio/sfx';
 import { cineShot, releaseCine } from '../camera/rig';
@@ -36,7 +36,9 @@ const [X, Z] = BENCH.at;
 const away = (): number => Math.hypot(B.pos.x - X, B.pos.z - Z);
 /** What the action button does with it where he stands. */
 export function benchHere(): 'raise' | 'open' | null {
-  if (!canGather() || away() > BENCH.openR) return null;
+  const step = leadStep();
+  // in the first iron it is there to be made, and for the first tool
+  if (!canGather() || away() > BENCH.openR || step === 'comb' || step === 'seal') return null;
   const s = benchStage();
   return s === 'up' ? 'open' : s === 'ready' ? 'raise' : null;
 }
@@ -87,7 +89,10 @@ function leave(): void {
   D.stage.classList.remove('bench-open');
   walk.k = 1;
   if (OP.cineCam?.pos !== shot.pos) return; // a scene has taken over
-  cam.yaw = run.yaw;
+  // with his first tool on him he sees at once where to walk: outwards, along the dark sand behind the bench
+  const out = leadStep() === 'comb';
+  if (out) turnBolt(OUT.a);
+  cam.yaw = out ? OUT.a + Math.PI : run.yaw;
   releaseCine(F.ease);
 }
 /** Round the bench to his place at it. */
@@ -141,6 +146,7 @@ export function stepBench(rdt: number): void {
   if (!pushing()) run.free = true;
   else if (run.free && G.holdKind !== 'give') return closeBench();
   if (S.phase !== 'play' || !canGather()) return closeBench();
+  if (bench.page && leadStep() === 'comb' && !busy()) return closeBench(); // the first tool is on him: nothing more is sold yet
   stepWalk(rdt);
   cam.yaw = run.yaw; // his way round it turns nothing
   if (shot.aspect !== camera.aspect) frameShot();

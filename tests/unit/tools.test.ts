@@ -77,6 +77,23 @@ describe('the bench', () => {
     expect(shown(w(1))).toEqual(['width can 260', 'basket can 520', 'throw can 700', 'pull can 900']);
     expect(iron.ship).toBe(2000 - 12 - 90 - 150);
   });
+  it('in the first iron there is one tool, once, and nothing is said of what comes later', () => {
+    const line = { ...w(1), line: true };
+    ready(500);
+    expect(shown(line)).toEqual(['width can 12']);
+    expect(shelfToCome(line)).toBe(false);
+    expect(make('basket', line)).toBe(false);
+    expect(make('width', line)).toBe(true);
+    expect(iron.toolAt).toBe(500);
+    bank(30);
+    expect(make('width', line)).toBe(false);
+    expect(make('basket', w(1))).toBe(true);
+    expect(iron.toolAt).toBe(500); // the first one counts
+    const i = JSON.parse(JSON.stringify(saveIron()));
+    resetIron();
+    loadIron(i);
+    expect([iron.toolAt, iron.given]).toEqual([500, 530]);
+  });
   it('says what is missing, and tells nothing of what comes later', () => {
     ready(80);
     expect(offers(w(1))[1]).toMatchObject({ id: 'basket', state: 'short', price: 90, missing: 10, from: 40, to: 100 });
@@ -177,7 +194,7 @@ describe('the reminder', () => {
     expect(run(r, REMIND.again - 8)).toBe(0);
     expect(run(r, 14)).toBeCloseTo(REMIND.shown, 0);
   });
-  it('time in puzzles and movies does not count, but is not lost', () => {
+  it('time in movies and far from the ship does not count, but is not lost', () => {
     const r = newReminder();
     run(r, 80);
     expect(run(r, 500, false)).toBe(0);

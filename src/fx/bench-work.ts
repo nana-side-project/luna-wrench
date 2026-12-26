@@ -50,7 +50,7 @@ export function workBench(): void {
 }
 /** ... or at a level that is paid for. price: what the ship sends over for it. */
 export function workTool(id: ToolId, lv: number, price: number): void {
-  const next = queue.length > 0 || mood.proud > 0, fit = next ? F.next : F.make;
+  const next = queue.length > 0 || mood.proud > 0, fit = next ? F.next : lv > 1 ? F.more : F.make;
   mood.proud = 0;
   queue.push({ id, lv, t: 0, fit, end: fit + F.show, hits: next || reduced() ? SHORT : BEATS[STUFF[id]], n: 0, done: false });
   if (!price) return;

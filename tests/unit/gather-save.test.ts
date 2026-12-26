@@ -10,7 +10,7 @@ import { S, fresh, resetState } from '../../src/game/state';
 
 /** A snapshot as the builds before the gathering time wrote it. */
 const old = (o: Partial<SaveData>): SaveData => {
-  const { gather: _g, held: _h, heldM: _m, ...s } = fresh();
+  const { gather: _g, lined: _l, held: _h, heldM: _m, ...s } = fresh();
   return { ...s, phase: 'play', opened: true, times: [83, 141, 205, 0], B: { x: 3, y: 0.2, z: 5 }, el: 12, tau: 0, rw: false, ...o };
 };
 const OLD: Record<string, [SaveData, { p: number; parts: number; carry?: boolean; rw?: boolean; done?: boolean }]> = {
@@ -35,6 +35,12 @@ describe('chapter 1 snapshots', () => {
       expect(s).toMatchObject({ ...JSON.parse(JSON.stringify(snap)), waiting: false });
       expect(hasProgress(migrateV1(snap))).toBe(true);
     });
+  it('knows whether a save has heard of the first iron in line', () => {
+    expect('lined' in mendCh1(old({ p: 2 }))).toBe(false);
+    expect(mendCh1(old({ p: 2, lined: 1 })).lined).toBe(1);
+    expect(mendCh1(old({ p: 2, lined: 0, gather: true })).lined).toBe(0);
+    expect('lined' in mendCh1(old({ p: 2, lined: 'x' as unknown as number }))).toBe(false);
+  });
   it('the gathering time goes on as such, with the parts on the ship and none in his arms', () => {
     for (const p of [2, 3, 4]) {
       const s = mendCh1(old({ p, gather: true, found: true, carry: true, matched: true, heard: true }));

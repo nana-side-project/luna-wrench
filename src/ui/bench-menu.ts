@@ -8,10 +8,11 @@ import { worn } from '../actors/bolt-gear';
 import { cue } from '../audio/sfx';
 import { busy, madeShare, making, rush, waiting } from '../fx/bench-work';
 import { closeBench } from '../game/bench';
-import { gatherText } from '../game/gather';
+import { gatherText, gathering } from '../game/gather';
 import { actDown, actUp } from '../game/interact';
 import { iron, pour } from '../game/iron';
 import { make, offers, shelfToCome, story, tools, valueOf, type Offer } from '../game/tools';
+import { touch } from '../input/controls';
 import { D } from './dom';
 
 /** What the page says of a tool: what it is good for, and what the next level gives (from: what he has, 0: nothing yet). */
@@ -102,9 +103,10 @@ function again(el: HTMLElement, cls: string): void {
   void el.offsetWidth;
   el.classList.add(cls);
 }
-/** Arrows go from card to card, Enter makes it (the browser's own click). Before the game's keys: walking is WASD here. */
+/** Arrows go from card to card, Enter (the browser's own click) or E, his own key, makes it. Before the game's keys: walking is WASD here. */
 function keys(e: KeyboardEvent): void {
   if (e.key === 'Enter' && e.repeat) return e.preventDefault(); // one press, one level
+  if (e.key.toLowerCase() === 'e' && !e.repeat && at.open >= BENCH_FEEL.noBuy && row.contains(document.activeElement)) return (document.activeElement as HTMLElement).click();
   const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (!d) return;
   e.preventDefault();
@@ -130,6 +132,7 @@ export function showBenchPage(): void {
     void root.offsetWidth;
     root.classList.add('on');
   }
+  if (!touch.mode && row.children.length === 1) (row.firstElementChild as HTMLElement).focus({ preventScroll: true }); // the only one: the keys are on it
 }
 export function hideBenchPage(): void {
   window.removeEventListener('keydown', keys, true);
@@ -197,7 +200,8 @@ export function stepBenchPage(rdt: number): void {
     at.w = 0;
   }
   list.forEach(draw);
-  const back = pour.on ? pour.whole - pour.out : iron.back, head = `${fmt(at.bank)}|${back}|${pour.on}|${shelfToCome()}`;
+  // in the first iron there is one thing to do here: nothing to hand in, nothing to come
+  const back = gathering() ? 0 : pour.on ? pour.whole - pour.out : iron.back, head = `${fmt(at.bank)}|${back}|${pour.on}|${shelfToCome()}`;
   if (head === at.head) return;
   at.head = head;
   bankEl.textContent = fmt(at.bank);

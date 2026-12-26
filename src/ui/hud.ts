@@ -189,12 +189,12 @@ export function setJumpLabel(text: string | null, pips = 0): void {
 }
 
 /* ---------- action prompt + hold ring ---------- */
-/** The words for the gathering time, which game/gather.ts has from content. */
-export const promptText = { dig: (): string => '', ask: (): string => '', give: (): string => '', bench: (_raise: boolean): string => '', teach: (): boolean => false };
+/** The words for gathering, which game/gather.ts has from content. */
+export const promptText = { dig: (): string => '', give: (): string => '', bench: (_raise: boolean): string => '', teach: (): boolean => false };
 /** What Bolt can do here is only to listen to her. */
 export const talkPrompt = (): boolean => {
   const ov = actionNow();
-  return ov ? ov.verb === 'talk' : G.inter?.type === 'talk' || G.inter?.type === 'ask';
+  return ov ? ov.verb === 'talk' : G.inter?.type === 'talk';
 };
 export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | null, holdP: number, partName: string): void {
   const pr = D.prompt, ring = D.ring;
@@ -226,7 +226,6 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
-    else if (inter.type === 'ask') txt = `${K}${promptText.ask()}`;
     else if (inter.type === 'bench') txt = `${K}${promptText.bench(!!inter.raise)}`;
     else if (inter.type === 'give') txt = `${K}長押し　${promptText.give()}`;
     else if (inter.type === 'install') txt = `${K}長押し　${partName}を取り付ける`;
@@ -273,7 +272,7 @@ export function initCompass(): void {
 }
 /** Pixels between a clamped mark and the end of the strip: the strip's ends fade out over 14 % of it. */
 const EDGE = 62;
-/** The way to the ship is wanted for another reason than her voice: its mark is lit then too (game/gather.ts: his back is full). */
+/** The way to the ship is wanted for another reason than her voice: its mark is lit then too (game/gather.ts: the first iron is to be brought). */
 export const shipMark = { home: (): boolean => false };
 /** 0..1: the rocket's mark is lit; w: how wide the strip was when it was measured; clock: when it was last stepped; looked: when it was measured for a way mark; lo, hi: where it may stand. */
 const rk = { lit: 0, w: 0, clock: 0, looked: -1e4, side: 0, x: 0, lo: EDGE, hi: 0 };

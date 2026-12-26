@@ -1,6 +1,6 @@
-// How long the first gathering time takes: a quick and a slow player walk through it by a script, with the real keys and
+// How long the first iron, in line, and what may follow it take: a quick and a slow player walk through it by a script, with the real keys and
 // the real game, but on a clock of its own (30 frames a second, nothing drawn), so that minutes pass in seconds. Prints
-// when each tool is made and what is in the ship at the times of table A in docs/design/gathering.md. It measures and
+// when the tear is closed and puzzle 2 begins, when each tool is made and what is in the ship at the times of table A in docs/design/gathering.md. It measures and
 // judges nothing: a person looks about, tries things out and gets lost, which no script does.
 // LW_URL=http://localhost:4173/ [LW_SECS=300] node tests/e2e/pace.mjs
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -109,7 +109,7 @@ async function play({ who, secs }) {
   /** Where he sees most dark sand for the way there: out along a streak or back beside it, until his back is full. */
   function* rake() {
     const dark = (x, z) => l.ironLeft(x, z) && l.combed(x, z) < 0.3; // deeper sand lies there still, but his teeth do not reach it
-    const w = Math.max(0.8, T().kit.rake), full = () => G().back >= T().kit.cap;
+    const w = Math.max(0.8, T().kit.rake), full = () => G().back >= T().kit.cap || l.line().step === 'seal';
     while (!full()) {
       const b = B(), here = Math.atan2(b.z, b.x), far = (a) => Math.abs(Math.atan2(Math.sin(a - here), Math.cos(a - here)));
       let best = null;
@@ -133,6 +133,16 @@ async function play({ who, secs }) {
     yield* wait(P.react);
   }
   function* bring() {
+    if (l.S().gather) { // in line: until the ship has what it wants
+      yield* home(5.2, () => G().inter === 'give');
+      yield* wait(P.react);
+      const was = G().given;
+      key('keydown', 'e');
+      yield* until(() => G().given > was && !G().pouring);
+      key('keyup', 'e');
+      out.trips++;
+      return yield* wait(P.wait);
+    }
     // the quick one throws as soon as his arm carries it that far; the slow one hands in, and throws once he has made the tool for it
     if (!quick && !T().lv.throw) return yield* give();
     const reach = T().kit.reach + 2.4;
@@ -159,8 +169,7 @@ async function play({ who, secs }) {
       yield* wait(P.react);
     }
     out.at.dug = +time().toFixed(1);
-    if (quick) yield* bring();
-    else yield* give();
+    yield* bring();
     yield* until(() => T().stage === 'ready');
     out.at.given = +time().toFixed(1);
     yield* shop();
@@ -168,6 +177,11 @@ async function play({ who, secs }) {
       yield* rake();
       out.at.full ??= +time().toFixed(1);
       yield* bring();
+      if (l.line().mode === 'end') {
+        out.at.closed = +time().toFixed(1);
+        yield* until(() => l.line().mode === 'off');
+        out.at['puzzle 2'] = +time().toFixed(1);
+      }
       yield* until(() => G().out === 0, 12);
       if (T().offers.some((o) => o.state === 'can')) yield* shop();
     }

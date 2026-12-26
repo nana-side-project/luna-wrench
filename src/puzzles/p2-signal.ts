@@ -16,7 +16,7 @@ import { tweenCam } from '../camera/rig';
 import { cam } from '../camera/state';
 import { atBench } from '../game/bench';
 import { G, S, reduced, sig } from '../game/state';
-import type { Puzzle } from '../game/puzzle';
+import type { Puzzle, StartHow } from '../game/puzzle';
 import { IN, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { veilNow } from '../ui/movie-ui';
@@ -130,7 +130,7 @@ async function callFirst(): Promise<boolean> {
 
 /** What she says as the search begins. */
 const CALLS = '……アンテナ……ヨンデル……';
-function start(): void {
+function start({ fromLine = false }: StartHow = {}): void {
   Object.assign(S, { p: 2, found: false, carry: false, matched: true, hintLv: 0, heard: false, echoHint: false, talkN: 0, t0: performance.now() });
   G.mlv = 1;
   D.photo.hidden = true;
@@ -143,7 +143,8 @@ function start(): void {
   renderGoal();
   D.canvas.focus();
   const H = HINTS.p2;
-  void callFirst().then((called) => {
+  // out of the first iron (game/line.ts) her windows have risen already, and it turns the view
+  void (fromLine ? Promise.resolve(true) : callFirst()).then((called) => {
     if (!called) return;
     void pdelay(H.introDelay, H.introDelay).then(() => void miraLine(CALLS, 130));
     void pdelay(H.introHintDelay, H.introHintDelay).then(() => {

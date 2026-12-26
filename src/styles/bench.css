@@ -56,6 +56,10 @@
 .bp-row button:focus-visible{outline:3px solid var(--bolt);outline-offset:2px}
 @keyframes bp-hit{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:none}}
 @keyframes bp-no{30%{transform:scale(1.25);color:#fff}}
+/* the first iron: one card, and nothing to hand in */
+.bench-page[data-n="1"]{--w:190px}
+.bench-page[data-n="1"] .bp-row{grid-template-columns:var(--w)}
+.bench-page[data-n="1"] .bp-give.gone{display:none}
 /* four, and later two rows of four */
 .bench-page[data-n="4"]{--w:118px}
 .bench-page[data-n="4"] .bp-row,.bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .bp-row{grid-template-columns:repeat(4,var(--w))}
@@ -71,6 +75,9 @@
 .bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:rgba(236,232,223,.86);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 2px #05070d,0 0 4px #05070d,0 0 9px rgba(5,7,13,.8);pointer-events:none}
 .bench-remind.on{opacity:.9}
 @media (min-width:1100px) and (min-height:600px){.bench-remind{font-size:18px}}
+/* in puzzle 2 it stands under the arc of the signal, not in it */
+#stage:has(#sig:not([hidden])) .bench-remind{top:max(24%,calc(max(12px,env(safe-area-inset-top,0px)) + 130px))}
+@media (max-width:640px){#stage:has(#sig:not([hidden])) .bench-remind{top:max(24%,calc(max(12px,env(safe-area-inset-top,0px)) + 210px))}}
 /* the way to the first tool, one line under the goal */
 .goal .lead{margin-top:4px;font-size:13px;color:var(--lamp)}
 .goal .lead[hidden]{display:none}

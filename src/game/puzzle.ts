@@ -91,11 +91,15 @@ export interface PuzzleExtras {
   recap?(): string;
 }
 
+/** How a puzzle begins. fromLine: the first iron has just ended, her windows have risen and the view is on the ship (puzzle 2). */
+export interface StartHow {
+  fromLine?: boolean;
+}
 export interface Puzzle extends PuzzleExtras {
   id: number; // 1..n, order of play
   part(): Part;
   /** called when the previous reward is dismissed */
-  start(): void;
+  start(how?: StartHow): void;
   update(rdt: number, now: number): void;
   /** Mira's answer when Bolt talks to her at the rocket */
   talk(): void;

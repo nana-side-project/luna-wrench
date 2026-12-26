@@ -21,7 +21,7 @@ describe('the first iron', () => {
         if (Math.min(...STREAKS.map(([a]) => Math.abs(a - face))) > 1e-9) expect(ironLeft(at.x + Math.cos(face) * 0.8, at.z + Math.sin(face) * 0.8)).toBe(true);
       }
   });
-  it('can be dug by whoever walks straight up to it, from wherever he sees it: the button is not for her there', () => {
+  it('can be dug by whoever walks straight up to it, from wherever he sees it', () => {
     let seen = 0;
     for (let i = 0; i < 36; i++)
       for (let r = 3.5; r < 20; r += 1.5)
@@ -31,7 +31,7 @@ describe('the first iron', () => {
           if (!p) continue;
           seen++;
           const d = Math.hypot(p.x - at.x, p.z - at.z), s = { x: p.x + ((at.x - p.x) / d) * 0.8, z: p.z + ((at.z - p.z) / d) * 0.8 };
-          expect(Math.hypot(s.x, s.z)).toBeGreaterThan(IRON.askR);
+          expect(Math.hypot(s.x, s.z)).toBeGreaterThan(IRON.digR);
           expect(ironLeft(p.x, p.z)).toBe(true);
         }
     expect(seen).toBeGreaterThan(5000);

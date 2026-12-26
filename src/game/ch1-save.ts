@@ -1,7 +1,8 @@
 // Chapter 1's snapshot as it may come out of a save: from any older build, or damaged. mendCh1() makes of it one that
 // flow.restoreGame() can always go on from. Pure, unit-tested (tests/unit/gather-save.test.ts).
 // What a snapshot can be: in the search for part p (`gather` not there in saves from before the gathering time);
-// at the reward of part p (`rw`); in the gathering time before part p (`gather`: p counts on, nothing of p has begun);
+// at the reward of part p (`rw`); between two parts (`gather`: p counts on, nothing of p has begun): in the first iron, in
+// line, before part 2, and in saves of older builds in the gathering time before any part;
 // after the last part (`done`).
 import type { SaveData } from './puzzle';
 import type { Phase } from './state';
@@ -20,6 +21,9 @@ export function mendCh1(d: SaveData): SaveData {
   s.phase = PHASES.includes(d.phase as Phase) ? d.phase : 'play';
   s.times = Array.from({ length: LAST }, (_, i) => pos(Array.isArray(d.times) ? d.times[i] : 0));
   for (const k of ['hints', 'hintLv', 'talkN', 'tMatch', 'held', 'heldM', 'el'] as const) s[k] = pos(d[k]);
+  // left out where there is no number: an older build's (game/line-rules.ts, linedOf)
+  if (typeof d.lined === 'number' && [0, 1, 2].includes(d.lined)) s.lined = d.lined;
+  else delete s.lined;
   s.tau = num(d.tau);
   s.t0 = num(d.t0);
   const b = d.B;
@@ -28,7 +32,7 @@ export function mendCh1(d: SaveData): SaveData {
   s.extra = d.extra && typeof d.extra === 'object' ? d.extra : undefined;
   s.rw = d.rw === true && !s.done;
   if (s.done) s.p = LAST;
-  // the gathering time lies before parts 2 to 4 and knows nothing of them yet
+  // that time lies before parts 2 to 4 and knows nothing of them yet
   s.gather = s.gather && !s.done && !s.rw && s.p > 1;
   if (s.gather) {
     s.matched = s.found = s.carry = s.heard = false;

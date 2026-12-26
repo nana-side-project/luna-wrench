@@ -1,10 +1,9 @@
-// Debug hooks for the gathering of iron (window.__lw): __lw.gather() how things stand, __lw.toGather(k) the gathering
-// time after puzzle k at once, __lw.askMira() ask about the next part from anywhere, __lw.giveIron(n) n grains on his
-// back, __lw.toIron() put him before dark sand, __lw.scoop(x, z) one scoop there,
-// __lw.quietFor(s) as if he had done nothing for so long.
+// Debug hooks for the gathering of iron (window.__lw): __lw.gather() how things stand, __lw.toGather(k) what follows the
+// reward of puzzle k (1: the first iron, in line; 2 and 3: the next puzzle), __lw.giveIron(n) n grains on his back,
+// __lw.toIron() put him before dark sand, __lw.scoop(x, z) one scoop there.
 import { B } from '../actors/bolt';
-import { askNext, startGather } from '../game/flow';
-import { asking, canGather, gather, gathering, scoopAt } from '../game/gather';
+import { startGather, startPuzzle } from '../game/flow';
+import { canGather, gather, gathering, scoopAt } from '../game/gather';
 import { iron, kit, pour, takeUp } from '../game/iron';
 import { G, S } from '../game/state';
 import { STREAKS } from '../world/iron';
@@ -16,17 +15,14 @@ import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
 addHooks({
-  gather: () => ({ on: gathering(), can: canGather(), next: S.gather ? S.p : 0, asking: asking.on, t: gather.t, calm: gather.calm, quiet: gather.quiet, calls: gather.calls, inter: G.inter?.type ?? null, dark: !!G.inter?.iron, pouring: pour.on, held: S.held, misses: G.farDigs, ...iron, cap: kit.cap, dirty: dug.dirty }),
+  gather: () => ({ on: gathering(), can: canGather(), next: S.gather ? S.p : 0, calm: gather.calm, inter: G.inter?.type ?? null, dark: !!G.inter?.iron, pouring: pour.on, held: S.held, misses: G.farDigs, ...iron, cap: kit.cap, dirty: dug.dirty }),
   /** As after the reward of puzzle k (1 to 3), without its movie. */
   toGather: (k: number): void => {
     S.p = Math.max(1, Math.min(3, k));
     setRepaired(S.p);
     shipPose(S.p as ShipStage);
-    startGather();
-  },
-  askMira: (): Promise<void> => {
-    gather.t = 1e3;
-    return askNext();
+    if (S.p === 1) startGather();
+    else startPuzzle(S.p + 1);
   },
   /** Bolt before untouched dark sand at least `from` m from the ship, his hand over it; where that is, or null. */
   toIron: (from = 9): { x: number; z: number } | null => {
@@ -42,10 +38,6 @@ addHooks({
     return null;
   },
   giveIron: (n: number): number => takeUp(n, B.pos.x, B.pos.z),
-  /** As if he had done nothing for s seconds. */
-  quietFor: (s: number): void => {
-    gather.quiet = s;
-  },
   scoop: (x: number, z: number): number => scoopAt(x, z),
   dug: dugAt,
   ironLeft,

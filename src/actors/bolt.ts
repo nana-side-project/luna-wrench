@@ -18,6 +18,7 @@ import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
 import { speech } from '../story/speech';
 import { carriesInArms } from '../game/carry';
+import { needOf } from '../game/holds';
 import { G, OP, S, sig } from '../game/state';
 import { BoltAnim, JOINTS, type BoltInput, type Pose } from './bolt-anim';
 import type { Mending } from './bolt-mend';
@@ -472,6 +473,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.tilt = B.tilt;
   I.strike = B.strikeT;
   I.dig = holdKind === 'dig';
+  I.stroke = I.dig && !G.inter?.iron ? G.holdT / needOf() : null;
   I.weld = weld;
   I.carry = carriesInArms();
   I.reveal = !!c && !S.carry;

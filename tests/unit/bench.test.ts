@@ -21,7 +21,7 @@ describe('his wrench at the bench', () => {
   });
   it('the blows are never closer than a tenth of a second', () => {
     const least = (r: readonly number[], secs: number): number => Math.min(...r.slice(1).map((t, i) => (t - r[i]!) * secs));
-    for (const r of Object.values(BEATS)) expect(least(r, BENCH_FEEL.make)).toBeGreaterThan(0.095);
+    for (const r of Object.values(BEATS)) expect(least(r, Math.min(BENCH_FEEL.make, BENCH_FEEL.more))).toBeGreaterThan(0.095);
     expect(least(SHORT, BENCH_FEEL.next / BENCH_FEEL.hurry)).toBeGreaterThan(0.085);
     expect(least(RAISE, BENCH_FEEL.raise)).toBeGreaterThan(0.095);
   });
