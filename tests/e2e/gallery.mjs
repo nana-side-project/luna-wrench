@@ -92,9 +92,9 @@ async function digAndInstall(p, { carry = false, sparks = false } = {}) {
     await shot(front);
   }
   await stand(0.9, 4.4, azTo(0.9, 4.4, 0, 0), { off: 38, dist: 5, pitch: 0.16, settle: 3 });
-  await hold('e', () => window.__lw.S().phase !== 'play', 'installed', sparks && want('install-sparks') ? async () => {
-    await until(() => window.__lw.mending()?.beat >= 3, 'the first blows');
-    await shot('install-sparks');
+  await hold('e', () => window.__lw.S().phase !== 'play', 'installed', sparks && want('mending') ? async () => {
+    await until(() => window.__lw.mending()?.beat > 1, 'the first blow of the mending');
+    await shot('mending');
   } : null);
 }
 async function nextPuzzle(n) {
@@ -223,7 +223,7 @@ try {
   const LATER = ['p2-rille', 'memory-3', 'p3-morning', 'p3-noon', 'p3-evening', 'p3-night', 'p4-wall', 'p4-wall-back', 'test-fire', 'repaired', 'carry-front-2', 'carry-front-3', 'carry-front-4'];
   await memory('memory-1');
   const v = await lw(() => window.__lw.view());
-  if (['rabbit-photo', 'rabbit-photo-fp', 'digging', 'carry', 'carry-front-1', 'install-sparks', ...LATER].some(want)) {
+  if (['rabbit-photo', 'rabbit-photo-fp', 'digging', 'carry', 'carry-front-1', 'mending', ...LATER].some(want)) {
     await stand(v.x, v.z, 15, { settle: 3 });
     await until(() => window.__lw.S().matched, 'photo matched');
     await frames(12);
@@ -234,7 +234,7 @@ try {
       await shot('rabbit-photo-fp');
     }
   }
-  if (['digging', 'carry', 'carry-front-1', 'install-sparks', ...LATER].some(want)) {
+  if (['digging', 'carry', 'carry-front-1', 'mending', ...LATER].some(want)) {
     await digAndInstall({ ...(await lw(() => window.__lw.pumpAt())), digShot: want('digging') }, { carry: true, sparks: true });
     await nextPuzzle(2);
   }

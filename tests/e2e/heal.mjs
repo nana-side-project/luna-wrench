@@ -7,14 +7,21 @@ const url = process.env.LW_URL || 'http://localhost:4173/';
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const POSE = ['111111', '001111', '000011', '000001', '000000'];
 const save = (p) => ({ 'lw-save-v2': JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 3.4, y: 0, z: 0.4 }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } }) });
+/** A thumb that pushes the stick to the right and stays there. */
+const push = async (p) => {
+  const [x, y] = await p.evaluate(() => { const r = document.querySelector('#joy').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const cdp = await p.context().newCDPSession(p), touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y, id: 1 })) });
+  await touch('touchStart', [x, y]);
+  await touch('touchMove', [x + 60, y]);
+};
 const only = process.argv.slice(2).map(Number); // numbers of cases, to run only these
 const CASES = [
   [1, 'to its end', null, 'no-preference'],
-  [3, 'the stick', (p) => p.touchscreen.tap(80, 220)],
+  [3, 'the stick', push],
   [1, 'the page closed', 'close'],
-  [2, 'the stick', (p) => p.touchscreen.tap(80, 220)],
-  [3, 'a key', (p) => p.keyboard.press('w')],
-  [4, 'the stick, then the fire', (p) => p.touchscreen.tap(80, 220)],
+  [2, 'the stick', push],
+  [3, 'a key held', (p) => p.keyboard.down('w')],
+  [4, 'the stick, then the fire', push],
   [2, 'to its end, with reduced motion', null, 'reduce'],
   [4, 'the page closed', 'close'],
   [3, 'to its end', null, 'no-preference'],
@@ -48,14 +55,16 @@ for (const [n, how, act, motion = 'reduce'] of CASES) {
     } else if (act) {
       // how long after the touch or key she is done, on the page's own clock
       await page.evaluate(() => {
-        for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => (window.__in ??= performance.now()), true);
-        const see = () => (window.__lw.S().phase === 'cine' && !window.__lw.shipPose().waits ? requestAnimationFrame(see) : (window.__out = performance.now()));
+        for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { window.__in ??= performance.now(); window.__from ??= { n: window.__lw.frames, t: window.__lw.mending()?.t }; }, true);
+        const see = () => (window.__last = window.__lw.mending()?.t ?? window.__last, window.__lw.S().phase === 'cine' && !window.__lw.shipPose().waits ? requestAnimationFrame(see) : (window.__out = performance.now()));
         see();
       });
       await act(page);
       await until(() => window.__out && window.__in, 'its end');
       const ms = await page.evaluate(() => Math.round(window.__out - window.__in));
-      if (!(ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how}`);
+      const slow = await page.evaluate(() => `${window.__lw.frames - window.__from.n} pictures, ${(window.__last - window.__from.t).toFixed(2)} s of the game`);
+      if (!(ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how} (${slow})`);
+      console.log(`  ${ms} ms, ${slow}`);
     }
     if (n === 4 && act !== 'close') {
       const s = await ship();

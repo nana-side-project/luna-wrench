@@ -206,7 +206,13 @@ const CASES = {
       await g.load();
       // also before the part sits: the press has decided it
       await g.page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 90000 });
-      compare(await g.end(), 'closed after beat ' + beat);
+      const e = await g.end();
+      if (part === 4) {
+        // the fire has moved him back in the scene; whoever opens the page again finds him where he was saved, beside her
+        if (say(e.bolt) !== say(e.saved.B)) fail('he stands at ' + say(e.bolt));
+        if (same[4]) e.bolt = JSON.parse(same[4]).bolt;
+      }
+      compare(e, 'closed after beat ' + beat);
       if (g.errors.length) fail(g.errors.join());
       if (beat < PARTS[part].beats) await g.close();
       else return [g, ''];
