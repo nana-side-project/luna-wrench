@@ -133,7 +133,12 @@ export function decodeTrail(s: string): Trail {
 
 /** Replace the live trail with a decoded one (loading a save). */
 export function loadTrail(s: string): void {
-  const d = decodeTrail(s);
+  let d: Trail = { pts: [], breaks: [] };
+  try {
+    d = decodeTrail(s);
+  } catch {
+    /* damaged: the way so far is forgotten, the game goes on */
+  }
   trail.pts = d.pts;
   trail.breaks = d.breaks;
 }

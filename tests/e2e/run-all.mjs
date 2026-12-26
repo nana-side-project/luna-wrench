@@ -3,15 +3,19 @@
 // (or `npm run dev`), then `LW_URL=http://localhost:4173/ node tests/e2e/run-all.mjs`.
 // Software GL runs at about 1 frame per second, so the test drives Bolt through the window.__lw debug hooks
 // (teleport, look...) and only uses real keys for the holds (E to dig / install, Q to wait).
+// Without LW_GATHER not a grain of iron is dug, and nothing may miss it; with LW_GATHER=1 dark sand is dug and handed in
+// between the puzzles and in the middle of each.
 // Exits non-zero on any failed step or page error.
 import fs from 'node:fs';
 import path from 'node:path';
+import { askNext, gatherSome, inGather } from './gather-helper.mjs';
 
 const PW = process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs';
 const { chromium } = await import(PW);
 
 const URL = process.env.LW_URL || 'http://localhost:4173/';
 const CHROME = process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium';
+const GATHER = process.env.LW_GATHER === '1';
 const SLOW = 240000; // generous: software GL is slow
 
 const t0 = Date.now();
@@ -133,6 +137,15 @@ async function rewardContinue(expectTitle, during) {
   await page.click('#rwNext');
   await skipMovie();
 }
+/** With LW_GATHER: a load of dark sand to the ship, before the next step. */
+async function gatherIf(where) {
+  if (!GATHER) return;
+  const was = await S(), g = await gatherSome(page), s = await S();
+  log(`  iron ${where}: ${g.ship} in the ship, the hint clock stood still for ${g.held.toFixed(1)} s`);
+  if (s.p !== was.p || s.gather !== was.gather || s.matched !== was.matched || s.found) throw new Error('gathering changed the puzzle: ' + JSON.stringify(s));
+  if (!s.gather && !(g.held > 0 && g.held <= 120)) throw new Error('the hint clock did not stand still: ' + g.held);
+  if (!(await page.textContent('.iron-line')).includes('船' + g.ship.toLocaleString('en-US'))) throw new Error('the amounts: ' + (await page.textContent('.iron-line')));
+}
 /** A short movie may follow the reward (tests/e2e/movies.mjs plays them): hold it away. */
 async function skipMovie() {
   if (!(await page.evaluate(() => window.__lw.movie().id))) return;
@@ -233,18 +246,25 @@ try {
     const tags = await page.evaluate(() => window.__tags);
     log('  name tag and lines:', JSON.stringify(tags));
     if (!tags[0].startsWith('ROCKET|') || !tags.at(-1).startsWith('MIRA|') || tags.some((t) => t.startsWith('MIRA|') && !t.includes('ワタシ……ミラ。'))) throw new Error('the reward tag goes ROCKET -> MIRA with her name');
-    await until(() => window.__lw.S().p === 2 && window.__lw.S().phase === 'play', null, 'puzzle 2 started');
+    await inGather(page, 2);
+    if (!(await page.isHidden('#sig')) || !(await page.isHidden('#photo'))) throw new Error('something of a puzzle is on the screen between two');
+    if ((await page.textContent('#goalT')) !== 'ミラに、次の部品のことを聞く') throw new Error('goal between puzzles: ' + (await page.textContent('#goalT')));
+    await gatherIf('before puzzle 2');
+    await askNext(page, 2, { keys: true });
     if (await page.isHidden('#sig')) throw new Error('signal arc not shown in puzzle 2');
   });
 
   await step('puzzle 2: dig at the bottom of the northern rille', async () => {
+    await gatherIf('in puzzle 2');
     const t2 = await page.evaluate(() => window.__lw.t2());
     await teleport(t2.x, t2.z);
     await until(() => window.__lw.sig().clear, null, 'clear signal near the antenna');
     await digUp();
     await install();
     await rewardContinue('墜落の理由が分かった');
-    await until(() => window.__lw.S().p === 3 && window.__lw.S().phase === 'play', null, 'puzzle 3 started');
+    await inGather(page, 3);
+    await gatherIf('before puzzle 3');
+    await askNext(page, 3, { keys: true });
     if (await page.isHidden('#clock')) throw new Error('lunar clock not shown in puzzle 3');
   });
 
@@ -259,6 +279,7 @@ try {
   });
 
   await step('puzzle 3: hold Q until the shadow matches, release', async () => {
+    await gatherIf('in puzzle 3');
     const near = () => {
       const p = window.__lw.p3();
       let d = p.tau3 - p.tau;
@@ -298,11 +319,14 @@ try {
     await digUp();
     await install();
     await rewardContinue('帰り道が分かった');
-    await until(() => window.__lw.S().p === 4 && window.__lw.S().phase === 'play', null, 'puzzle 4 started');
+    await inGather(page, 4);
+    await gatherIf('before puzzle 4');
+    await askNext(page, 4, { keys: true });
     if (await page.isHidden('#words')) throw new Error('words card not shown in puzzle 4');
   });
 
   await step('puzzle 4: a wrong cold zone first', async () => {
+    await gatherIf('in puzzle 4');
     const z = await page.evaluate(() => window.__lw.zones()[0]);
     await teleport(z.x, z.z);
     await until(
@@ -361,6 +385,10 @@ try {
     log('  stats:', times.join(' | '));
     for (let i = 0; i < 4; i++) if (!/^\d+:\d\d$/.test(times[i])) throw new Error(`time ${i + 1} malformed: ${times[i]}`);
     const s = await S();
+    const g = await page.evaluate(() => window.__lw.gather());
+    log('  iron:', g.given);
+    if (GATHER ? g.pours !== 6 || g.given < 48 : g.dug || g.given || (await page.locator('.iron-line').count())) throw new Error('iron at the end: ' + JSON.stringify(g));
+    if (GATHER && (await page.isVisible('.iron-line'))) throw new Error('the amounts lie on the end card');
     if (!s.done || s.phase !== 'end') throw new Error('state not at end: ' + s.phase);
     if (!s.times.every((t) => t > 0)) throw new Error('a puzzle time is zero: ' + JSON.stringify(s.times));
   });

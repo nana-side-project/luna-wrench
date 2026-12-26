@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { tier } from '../../render/quality';
 import { IRON_HALF, ironLanding, ironOld, mayBeIron } from '../iron';
+import { DUG_SIDE, STAIN, dug, dugBytes } from '../iron-dug';
 
 const TEXEL = 0.25, SIZE = (2 * IRON_HALF) / TEXEL, BLOCK = 8 / TEXEL;
 
@@ -24,6 +25,21 @@ function ironTexels(): Uint8Array<ArrayBuffer> {
 }
 
 const uLanded = { value: 1 };
+/** What he has dug away: one byte for each half metre (world/iron-dug.ts), smoothed between them by the hardware. */
+const dugTex = new THREE.DataTexture(new Uint8Array(DUG_SIDE * DUG_SIDE), DUG_SIDE, DUG_SIDE, THREE.RedFormat);
+dugTex.magFilter = THREE.LinearFilter;
+dugTex.minFilter = THREE.LinearMipmapLinearFilter;
+dugTex.generateMipmaps = true;
+dugTex.needsUpdate = true;
+let shown = 0;
+/** Once a frame: the ground shows what has been dug. True when it changed. */
+export function showDug(): boolean {
+  if (shown === dug.version) return false;
+  shown = dug.version;
+  dugBytes(dugTex.image.data as Uint8Array);
+  dugTex.needsUpdate = true;
+  return true;
+}
 let uIron: { value: THREE.DataTexture } | null = null;
 /** For the ground's shader; made at the first call. */
 export function ironUniforms(): Record<string, THREE.IUniform> {
@@ -36,10 +52,10 @@ export function ironUniforms(): Record<string, THREE.IUniform> {
     t.needsUpdate = true;
     uIron = { value: t };
   }
-  return { uIron, uLanded };
+  return { uIron, uLanded, uDug: { value: dugTex } };
 }
 
-/** Take a picture of the plain as it was before the ship came down: no streaks and no scars, only the old patches. */
+/** Take a picture of the plain as it was before the ship came down: no streaks, no scars and nothing dug, only the old patches. */
 export function beforeLanding<T>(take: () => T): T {
   uLanded.value = 0;
   try {
@@ -49,18 +65,28 @@ export function beforeLanding<T>(take: () => T): T {
   }
 }
 
-export const IRON_PARS = '\nuniform sampler2D uIron; uniform float uLanded; float iSpark = 0.;';
+export const IRON_PARS = '\nuniform sampler2D uIron, uDug; uniform float uLanded; float iSpark = 0.;';
 /** After the soil's detail (dF, dM: fine and middle grain, dA: albedo factor) and before the colour is put together. */
 export const IRON_FRAGMENT = `
   if (max(abs(vW.x), abs(vW.z)) < ${(IRON_HALF - 1).toFixed(1)}) {
-    vec2 iT = texture2D(uIron, vW.xz / ${(2 * IRON_HALF).toFixed(1)} + .5).rg;
+    vec2 iUv = vW.xz / ${(2 * IRON_HALF).toFixed(1)} + .5, iT = texture2D(uIron, iUv).rg;
     float iR = max(iT.x * uLanded, iT.y);
     if (iR > .004) {
       // near by the edge is frayed by the soil's own grain; far away the share of iron under a pixel is all that is left
       float iPx = length(fwidth(vW.xz)) * ${(1 / TEXEL).toFixed(1)}, iFar = smoothstep(1.2, 5., iPx);
       float iron = mix(smoothstep(.22, .78, iR + ((dF.z - .5) * .34 + (dM.z - .5) * .22) * step(.02, iR)), iR, iFar);
-      soil = mix(soil, vec3(dot(soil, vec3(.3, .55, .15))) * vec3(1.14, 1., .84), .9 * iron);
-      dA *= 1. - .80 * iron * (.93 + .14 * dM.z);
+      // where he has dug, the dark layer is gone bit by bit and the pale soil under it lies open, in a shallow, turned-over hollow
+      // the counts lie in squares of half a metre: the soil's own grain breaks their edges
+      float iDug = texture2D(uDug, iUv + (dM.xy - .5) * ${(1.3 / DUG_SIDE).toFixed(6)}).r * uLanded;
+      if (iDug > .004) {
+        float iOpen = clamp(iDug * 1.12 + ((dF.z - .5) * .5 + (dM.z - .5) * .5) * (1. - iFar) * smoothstep(0., .3, iDug), 0., 1.);
+        iron *= 1. - ${(1 - STAIN).toFixed(2)} * iOpen;
+        vec2 iE = vec2(${(0.8 / DUG_SIDE).toFixed(6)}, 0.);
+        dn += uLanded * .42 * smoothstep(0., .3, iDug) * vec2(texture2D(uDug, iUv + iE.xy).r - texture2D(uDug, iUv - iE.xy).r, texture2D(uDug, iUv + iE.yx).r - texture2D(uDug, iUv - iE.yx).r);
+        dA *= 1. - .16 * iOpen * (1. - iFar) * dM.z;
+      }
+      soil = mix(soil, vec3(dot(soil, vec3(.3, .55, .15))) * vec3(1.14, 1., .84), .97 * iron);
+      dA *= 1. - .83 * iron * (.93 + .14 * dM.z);
       // a few flat grains throw the sun back, only close by and only where it shines (see iSpark below)
       vec2 iS = floor(vW.xz / .05), iQ = fract(vW.xz / .05) - .5;
       float iH = fract(sin(dot(iS, vec2(41.31, 289.17))) * 15731.743);

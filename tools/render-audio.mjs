@@ -145,6 +145,34 @@ async function render(name) {
     for (let t = 1.2, k = 0; t < 9; t += 1.1) on(t, () => sfx.cue('ironStir', { level: Math.max(0.4, 0.78 ** k++) }), 'iron');
     for (let i = 0; i < 6; i++) on(13 + 3 * i, () => sfx.cue('reply', { level: Math.max(0.45, 0.8 ** i), pan: 0.3 }), 'reply');
     end = 32;
+  } else if (name === 'gather') {
+    // dark sand: ten scoops to a full back with the lamps' notes, a scoop too many, the way back, a hand-in, a small one, one let go
+    const { lampNote, pourNote, pourRun, pourSand } = await at('audio/gather'), { IRON, IRON_FEEL } = await at('config/tuning');
+    st.phase = 'opening'; // no music: to measure them
+    for (let i = 0; i < 11; i++) {
+      const t = 1 + i * (HOLD.dig + 0.03) + Math.floor(i / 3) * 0.9;
+      on(t, () => sfx.cue('ironSift'), i ? '' : 'ten scoops');
+      on(t + HOLD.dig, () => sfx.cue('dug', { level: 0.55 }));
+      if (i === 10) on(t + HOLD.dig, () => sfx.cue('ironSpill'), 'no room');
+      else on(t + HOLD.dig + IRON_FEEL.flight, () => (sfx.cue('ironLand'), i === 9 ? sfx.cue('trayFull') : lampNote(i + 1)));
+    }
+    walk(11, 17);
+    for (let i = 0; i < 9; i++) on(11.1 + i * 0.62, () => sfx.cue('loadSway', { level: Math.max(0.35, 0.9 ** (2 * i)) }));
+    const give = (t, share, until = 1) => {
+      const run = pourRun(share), a = IRON.pourRush, k = (x) => (Math.exp(a * Math.max(0, Math.min(1, (x - IRON.pourLead) / (IRON.pourSecs - IRON.pourLead)))) - 1) / (Math.exp(a) - 1);
+      on(t, () => sfx.cue('intakeOpen'), 'hand-in ' + share + (until < 1 ? ', let go' : ''));
+      let n = 0;
+      for (let x = IRON.pourLead + 0.01, s = 0; x <= until; x += 1 / 60, s -= 1 / 60) {
+        if (s <= 0) on(t + x, () => pourSand(k(x))), (s = 0.12 - 0.05 * k(x));
+        const to = Math.min(run.length, Math.floor(k(x) * run.length + 1e-6) + 1);
+        if (to > n) (n = to), on(t + x, () => pourNote(run, to - 1));
+      }
+      on(t + until + IRON_FEEL.run + 0.06, () => (sfx.cue('intakeShut', { at: 0.1 }), until >= 1 && sfx.cue('shipHum', { level: 0.75 + 0.25 * share, at: 0.16 })));
+    };
+    give(19, 1);
+    give(25, 0.25);
+    give(31, 1, 0.55);
+    end = 36;
   } else if (name === 'radio') {
     // the same lines beside the ship, out on the plain (the small speaker, with its click) and at the edge of the reach
     let t = 2;
@@ -263,7 +291,7 @@ async function scene(name) {
   });
 }
 try {
-  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
+  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'gather', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
 } finally {
   await browser.close();
   await server.close();

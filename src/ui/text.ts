@@ -224,7 +224,7 @@ async function sayOne(text: string, speed: number, o: LineOpts): Promise<boolean
 }
 
 /** What a line belongs to: once a part is matched, found or heard, what was said about looking for it is over. */
-const moment = (): string => [S.p, S.matched, S.found, S.heard, S.done].join();
+const moment = (): string => [S.p, S.gather, S.matched, S.found, S.heard, S.done].join();
 
 const loop = { on: false };
 /** Says what waits, line after line. */

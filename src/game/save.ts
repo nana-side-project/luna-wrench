@@ -305,8 +305,16 @@ export function applySave(s: SaveV2): void {
 /** Give only these parts back (chapter 1 resumes from its own snapshot; what its movies remember comes from here). */
 export function applyParts(s: SaveV2, keys: readonly SectionKey[], ext: readonly string[]): void {
   const src = s as unknown as Record<string, unknown>;
-  for (const k of keys) if (src[k] !== undefined) sections.get(k)?.load?.(src[k], s);
-  for (const k of ext) if (k in s.ext) exts.get(k)?.load?.(s.ext[k], s);
+  // a damaged part is left out, and does not cost the others
+  const load = (fn: () => void): void => {
+    try {
+      fn();
+    } catch (e) {
+      console.warn('a part of the save could not be read', e);
+    }
+  };
+  for (const k of keys) if (src[k] !== undefined) load(() => sections.get(k)?.load?.(src[k], s));
+  for (const k of ext) if (k in s.ext) load(() => exts.get(k)?.load?.(s.ext[k], s));
 }
 
 /* ---------- writing ---------- */
@@ -320,19 +328,74 @@ export const saveHooks = {
 
 let timer: ReturnType<typeof setTimeout> | 0 = 0;
 
-/** Write now. Before the game has started only the settings change (an existing save's progress is kept). */
+/**
+ * Entries of their own beside the save, for what may grow and may be lost (the dug ground). When there is no room left
+ * for the save itself they are given up, so that it always goes first; `dropped` hears of that.
+ */
+const asides = new Map<string, () => void>();
+export const registerAside = (key: string, dropped = (): void => {}): void => void asides.set(key, dropped);
+export function readAside(key: string): string | null {
+  try {
+    return store()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+/** False when it could not be kept: then nothing older stays there either. */
+export function writeAside(key: string, text: string): boolean {
+  try {
+    const s = store();
+    if (!s) return false;
+    s.setItem(key, text);
+    return true;
+  } catch {
+    dropAside(key);
+    return false;
+  }
+}
+function dropAside(key: string): void {
+  try {
+    store()?.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Write now. Before the game has started only the settings change: the progress is kept as it lies in the storage now, for
+ * the game may have gone on in another tab since this page read it.
+ */
 export function writeNow(now = Date.now()): boolean {
   const s = store();
   let doc: SaveV2;
   if (saveHooks.canWrite()) doc = collectSave(now);
   else {
-    doc = saveCur.save ? (JSON.parse(JSON.stringify(saveCur.save)) as SaveV2) : emptySave();
-    doc.v1sig = saveStatus.bootV1Sig;
+    let there: SaveV2 | null = null;
+    try {
+      there = normalizeV2(parse(s?.getItem(SAVE_KEY) ?? null));
+    } catch {
+      /* what was read at the start will do */
+    }
+    if (there) doc = there;
+    else {
+      doc = saveCur.save ? (JSON.parse(JSON.stringify(saveCur.save)) as SaveV2) : emptySave();
+      doc.v1sig = saveStatus.bootV1Sig;
+    }
   }
   doc.settings = { ...saveHooks.settings() };
   try {
     if (!s) throw new Error('no storage');
-    s.setItem(SAVE_KEY, JSON.stringify(doc));
+    const text = JSON.stringify(doc);
+    try {
+      s.setItem(SAVE_KEY, text);
+    } catch (e) {
+      if (!asides.size) throw e;
+      asides.forEach((dropped, k) => {
+        dropAside(k); // full: the save goes before the ground
+        dropped();
+      });
+      s.setItem(SAVE_KEY, text);
+    }
     saveCur.save = doc;
     return true;
   } catch {
@@ -370,6 +433,7 @@ export function clearSave(): void {
   doc.settings = { ...saveHooks.settings() };
   saveStatus.bootV1Sig = '';
   saveCur.save = doc;
+  asides.forEach((_, k) => dropAside(k));
   try {
     s?.removeItem(SAVE_KEY_V1);
     s?.setItem(SAVE_KEY, JSON.stringify(doc));

@@ -1,0 +1,23 @@
+/* the gathering of iron: the amounts (ui/amounts.ts) */
+.iron-line{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 88px);display:flex;align-items:baseline;gap:6px;padding:1px 14px;font-size:12.5px;line-height:19px;color:#dfe5ee;white-space:nowrap;text-shadow:0 0 2px #05070d,0 1px 3px #05070d;background:linear-gradient(90deg,rgba(5,7,13,.72) 60%,rgba(5,7,13,.38))}
+.iron-line b{font-weight:400;font-size:14px;color:var(--ink)}
+.iron-line b+span{margin-left:8px}
+.iron-line.full b:first-of-type,.iron-line i{color:var(--mira)}
+.iron-line i{font-style:normal;font-size:16px}
+.iron-line i:empty{display:none}
+/* a hand-in: larger, on the same height */
+.iron-line.told b{font-size:16px}
+#stage.touchui.iron-on .photo{margin-top:22px}
+/* where the status is one line high */
+@media (max-height:500px),(max-width:640px){
+  .iron-line{top:calc(max(12px,env(safe-area-inset-top,0px)) + 46px)}
+}
+@media (max-height:500px) and (min-width:641px){
+  #stage.iron-on .photo{margin-top:22px}
+  /* as much smaller as it hangs lower: it must not reach the stick */
+  #stage.iron-on .photo:not(.big){width:min(148px,calc(24vw - 28px))}
+  #stage.iron-on .photo.big{width:min(calc((100vh - 132px)*4/3),calc(100vw - 32px))}
+}
+/* a gathering time has only just begun: what she said last rings on before the goal comes up */
+.goal{transition:opacity 1.1s ease}
+.goal.goal-waits{opacity:0;transition:none}

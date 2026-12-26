@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { askNext } from './gather-helper.mjs';
 import { fileURLToPath } from 'node:url';
 
 const OUT = process.env.LW_SHOTS || 'test-results/gallery';
@@ -105,7 +106,7 @@ async function nextPuzzle(n) {
     await until(() => !window.__lw.movie().id, 'the movie skipped');
     await page.keyboard.up('Enter');
   }
-  if (n) await until((n) => window.__lw.S().p === n && window.__lw.S().phase === 'play', `puzzle ${n}`, n);
+  if (n) await askNext(page, n);
 }
 const memory = async (name) => {
   if (!want(name)) return;

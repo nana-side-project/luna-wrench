@@ -9,7 +9,7 @@
 // - Chapter 1 keeps its own HINTS ladders; hintEl() scales their clock by the setting (ふつう = unchanged).
 import { HINT_TIMES } from '../config/tuning';
 import type { HintLadder, HintLine, Vec3Like } from './puzzle';
-import { SETTINGS, type HintSpeed } from './state';
+import { S, SETTINGS, type HintSpeed } from './state';
 
 export type HintStep = 0 | 1 | 2 | 3;
 export type HintKind = 'ask' | 'auto' | 'nudge';
@@ -101,8 +101,12 @@ export function thresholds(profile: 'normal' | 'short', speed: HintSpeed = SETTI
  * Chapter 1: the seconds a puzzle's HINTS ladder compares against. ふつう: unchanged (the approved table);
  * すぐ: twice as fast (each step at half the time); なし: never (the ladder's glows, work lamp and lines stop;
  * feedback such as dig replies and Mira's answers to places is not part of a ladder and goes on).
+ * The time he spent gathering iron (S.held, game/gather.ts) does not count.
  */
 export function hintEl(el: number, speed: HintSpeed = SETTINGS.hintSpeed): number {
+  return scaled(el - S.held, speed);
+}
+function scaled(el: number, speed: HintSpeed): number {
   if (speed === 'normal') return el;
   if (speed === 'off') return -Infinity;
   return el / HINT_TIMES.soonFactor;
@@ -110,8 +114,8 @@ export function hintEl(el: number, speed: HintSpeed = SETTINGS.hintSpeed): numbe
 
 /** Chapter 1's "secs after t0" hint test under the setting (ふつう: exactly `el > t0 + secs`, as before). */
 export function hintAfter(el: number, t0: number, secs: number, speed: HintSpeed = SETTINGS.hintSpeed): boolean {
-  if (speed === 'normal') return el > t0 + secs;
-  return hintEl(el - t0, speed) > secs;
+  if (speed === 'normal') return el - S.heldM > t0 + secs;
+  return scaled(el - S.heldM - t0, speed) > secs;
 }
 
 /* ---------- phrasing ---------- */

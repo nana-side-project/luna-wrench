@@ -137,7 +137,7 @@ function update(rdt: number, now: number): void {
       st.warmSaid = now;
       void miraLine('地球は見えない……でも、ここはあったかい。もっと寒いところ。', 60, { now: true });
     }
-    if (S.hintLv < 1 && el > H.compare) {
+    if (S.hintLv < 1 && el - S.held > H.compare) {
       S.hintLv = 1;
       showHint('ミラの言葉と、いまいる場所を見くらべよう。全部そろう場所はどこ？');
       hideHintLater(H.compareMs);

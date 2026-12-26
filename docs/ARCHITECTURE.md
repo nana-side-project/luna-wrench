@@ -87,6 +87,45 @@ The landing burn blew the light dust away; the iron grains stayed. `world/iron.t
 - `fx/filings.ts`: where he steps on it, grains stand up and lie down again (the magnets in his palms). One draw call while they stand, none within 7 m of the ship, where the picture is full.
 - Debug: `__lw.iron(x, z)`, `__lw.filings()`, `__lw.scars()`.
 
+## The gathering time
+
+Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and handed in, between the puzzles and during them (from the end of puzzle 1 on). Nothing in the game needs it: whoever only asks Mira plays the four puzzles as before.
+
+**The phase.** `S.gather` in phase `play`, with `S.p` already counting the next puzzle and `found`, `carry`, `matched`, `heard` all false. `flow.startGather()` enters it after 「続ける」 and the movie, `flow.askNext()` leaves it when Bolt asks (short dip into the dark, then `startPuzzle(S.p)`, whose own first line is her answer). It never ends by itself. `gathering()` in `game/gather.ts` asks for it; code that reads `S.p` as "the puzzle being played" must ask `S.gather` too. No part can be dug up in it.
+
+**Files.**
+
+| File | What | Side |
+|---|---|---|
+| `game/iron.ts` | amounts, `kit` (what his gear gives), `takeUp`, `beginPour/stepPour/endPour`, `spend`, events (`onIron`), `ext.iron` | shared contract, pure |
+| `world/iron-dug.ts` | coarse map of the dug ground: `digOut`, `richAt`, `darkUnder`, `ironLeft`, `dugAt`, `dug.version`, text form | shared contract, pure |
+| `fx/gather-feel.ts` | everything seen and heard: listens to the events, changes no amount | feel |
+| `fx/grains.ts` | specks in flight, one instanced mesh, `fly()` with goals that may move; drawn only while some fly | feel |
+| `actors/bolt-load.ts` | the tray that folds out of his pack, the heap, ten small lamps; `load` says what it shows | feel |
+| `world/intake.ts` | three hatches on the hull and a sight glass beside each (`gaugeIntake`, by `iron.given`, full after `IRON_FEEL.gauge` full backs), `openIntake(x, z)` the nearest; `intakeFrom(x, z)` where it is, also for the circle 「砂の入れ口」 | feel |
+| `audio/gather.ts` | which note when (pure); the sounds are cues in `sfx.ts` | feel |
+| `game/gather.ts`, `game/interact.ts`, `game/flow.ts` | rules, hint clock, reminder, saving; order of the action button; the phase | flow |
+| `ui/amounts.ts`, `styles/gather.css`, `chapters/ch1/gather-text.ts` | the line of amounts, the words | flow |
+| `game/ch1-save.ts` | `mendCh1()`: any old or damaged snapshot to one the game goes on from | flow |
+
+**Events** (`onIron(name, fn)`): `scoop {x,z,got,full,first}`, `pourStart {whole}`, `pour {n,k}`, `pourEnd {n,all,first}`, `set` (amounts from a save or a restart: show, do not celebrate). `pour` (the object) and `kit` may be read each frame. A hand-in takes `IRON.pourSecs` for any amount, speeds up, moves whole grains only, and stops where he lets go.
+
+**Digging.** Dark sand gives `kit.scoop` grains times the share of untouched cells under the hand, `IRON.layers` times a place; holding on digs on, and with the button still down he digs again wherever he strolls over more (`press.down` in `interact.ts`; never in pale sand). Beside the ship he digs down to `IRON.askR` if dark sand lies under his hand; nearer by, and on pale sand from `giveR`, the button is for her. A scoop let go after half its time still comes up, and the shortest press on the hand-in pours for `IRON.pourLeast`. Scoops nearer than `FX.digHoleApart` share one hole mark. A dig in dark sand is never a miss (`G.farDigs`, `onDigFar`). In puzzle 1 it gives nothing.
+
+**Hint clock.** `S.held` (and `S.heldM` after the match) is taken off in `hintEl`/`hintAfter`: the time he digs dark sand or hands in, with a moment of grace, 120 s a puzzle at most. A hint that compares the plain elapsed time takes off `S.held` itself.
+
+**Save.** `ch1.gather/held/heldM`; `ext.iron` with its own `v`; the ground in `lw-ground-v1`, known by `iron.id`, written only at the end of a hand-in and on leaving the page, after the save itself. When the storage is full the ground is given up first (`registerAside` in `game/save.ts`, whose callback marks it unsaved again). On the title screen only the settings are written, over the save as it lies there now, so a second tab left open takes nothing back; two tabs that both play still overwrite each other. A save from before has `iron.old` = parts already fitted, for the grant of step 6. An older build reads a gathering save as the start of the next puzzle.
+
+**What is said and shown.** For `GATHER.calm` seconds, or until he moves or presses, nothing at all (`gather.calm`: no goal, no words, no circle, the button 「…」), and he is seen from farther off (`GATHER.first`); the view comes closer as he walks. Where there is no movie the picture comes out of the dark. Until the first hand-in the words over his head name dark sand under his hand. Until he has dug some, his sight names one place in the dark sand 「鉄」 (`world/iron-ahead.ts` picks it: beside him on the picture, not behind the ship, and where he can dig when he walks straight up to it; a dig that finds nothing brings it back, `lookAgain`; the grains stand up from two metres off; `firstLook()` there turns the first view so that such a place is in it wherever he stood). Until the first hand-in (it stays), and whenever his back is full, it names where the sand goes in (`intakeFrom()` in `world/intake.ts`: the hatch that will open for him, so circle, stream and the ship's answer are one place; none while it faces away from the camera). With a full back the ship's mark on the compass is lit as well, at the edge when she is behind him (`shipMark.home`). All only between puzzles: in a puzzle they would look like a clue, or push. After 60 s without a hold her windows rise and she calls him with words she already has (`gather-text.ts`, `CALLS`), once in a gathering time; after that only the windows, every 3 minutes. For `GATHER.afterGive` after a hand-in she is not to be asked: he looks up at her first, and tapping on is not taken for the question.
+
+**Places left for step 3.** `kit` for the tools, `spend()` for prices, the comment in `findInteract()` for the workbench, `digOut(x, z, r)` for the rake.
+
+**How it feels** (`IRON_FEEL` in `config/tuning.ts`). What is seen trails the amounts by the flight of the specks: `inTray()` is `iron.back` less what is still in the air, and the ship answers when the last speck is in, not at `pourEnd`. A scoop: he throws it over his shoulder (`heaved()` in `bolt-anim.ts`), specks go by way of his hand, the heap grows, each lamp has the next note of the scale, the tenth is `trayFull`. A scoop without room runs off the heap, softly: nothing scolds. A hand-in: he turns, tips the tray, the hatch opens, `pourRun()` climbs to E5, the hum resolves on D, her windows rise (`callOut`), he looks up. The throat of the hatch glows (`IntakeGlow`, the disc itself, nothing over the paint) and stays open a moment before the lid closes. The amounts stand larger and say what has just gone over. Let go: the hatch closes, no hum. With reduced motion a third of the specks fly, and nothing trembles or breathes. The tray is hidden in the movies, the opening and the test fire, where he has no gear. `set` snaps all of it.
+
+**Dug ground.** `showDug()` uploads the map when `dug.version` changed; the soil loses its iron down to `STAIN`, lies a little lower, and is hidden with `uLanded` for the memory photos. Whoever takes the soil's colour asks `ironNow()`, not `ironAt()`. `turnSoil()` clears the prints where he digs.
+
+**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`, `quietFor(s)`; `feel()`, `intake(x, z)`. `npm run audio:check` has a scene `gather`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself, `gather-reload.mjs` leaves the page in every state of it and goes on, and `budget.mjs` fills every hole and print the plain keeps and fails over 300,000 triangles or 120 calls on a phone, `run-all.mjs` goes through the chapter without a grain, or with `LW_GATHER=1` gathering before and in every puzzle from the second on.
+
 ## Reasons for the light (puzzles 1 to 3)
 
 Nothing glows by itself over an answer. What Bolt notices there (`notice.at`) is said once in three ways that belong together: he turns his head, near by his eye light lies on it (only if the land leaves it a clear way, and weakly in sunlight), and his sight frames it with a circle and a word (`story/sight-things.ts`, `noticed`). The work lamp, if a hint had turned it, goes back to rest at the match.
