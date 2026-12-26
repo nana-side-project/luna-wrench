@@ -3,19 +3,22 @@
 // this; the exported names are the contract]
 import { BENCH } from '../config/tools';
 import { B } from '../actors/bolt';
-import { joy, keys } from '../input/controls';
+import { joy, keys, standStill } from '../input/controls';
 import { renderGoal } from '../ui/hud';
 import { hideBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
 import { showBench } from '../world/bench';
 import { canGather, leadStep, occupied } from './gather';
-import { onIron } from './iron';
 import { G, S } from './state';
 import { benchClosed, benchOpened, benchStage, onTools, raiseBench } from './tools';
 
 /** open: its page is on the screen. Bolt stands still, and the action button only hands in sand (interact.ts). */
 export const bench = { open: false };
-/** The stick was let go since it opened: only then does walking close it. */
-const run = { free: false, lead: '' };
+/** free: the stick was let go since it opened, and only then does walking close it; lead, stage: as last shown. */
+const run = { free: false, lead: '', stage: '' };
+function show(built: boolean): void {
+  run.stage = benchStage();
+  showBench(benchStage(), built);
+}
 
 /** m from its middle. */
 const away = (): number => Math.hypot(B.pos.x - BENCH.at[0], B.pos.z - BENCH.at[1]);
@@ -51,6 +54,8 @@ export function closeBench(): void {
 const pushing = (): boolean => Math.hypot(joy.x, joy.y) > 0.3 || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown'].some((k) => keys.has(k));
 /** Once a frame, before the interactions. */
 export function stepBench(rdt: number): void {
+  // the first part is on the ship, or enough iron in it
+  if (benchStage() !== run.stage) show(false);
   const lead = leadStep() ?? '';
   if (lead !== run.lead) {
     run.lead = lead;
@@ -64,12 +69,10 @@ export function stepBench(rdt: number): void {
 }
 export function initBench(): void {
   occupied.push(() => bench.open);
-  const show = (built: boolean): void => showBench(benchStage(), built);
+  standStill.push(() => bench.open);
   onTools('set', () => {
     closeBench();
     show(false);
   });
   onTools('up', () => show(true));
-  onIron('land', () => show(false));
-  onIron('pourEnd', () => show(false));
 }

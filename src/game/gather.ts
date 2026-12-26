@@ -130,7 +130,7 @@ export function scoopAt(x: number, z: number): number {
  */
 export function stepGather(rdt: number): void {
   const open = isOccupied();
-  remind.on = stepReminder(reminder, rdt, gathering() && S.phase === 'play' && !OP.cineCam && !asking.on && !gather.calm && !open, canMakeAny());
+  remind.on = stepReminder(reminder, rdt, gathering() && S.phase === 'play' && !OP.cineCam && !asking.on && !gather.calm && !open, canMakeAny() && !leadToBench()); // until the first tool the line under the goal says it
   if (!canGather() || S.phase !== 'play') return;
   const busy = open || absorbed.some((f) => f()) || pour.on || (G.holdKind === 'dig' && !!G.inter?.iron && !isFull());
   run.gave += rdt;

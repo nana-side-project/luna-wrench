@@ -4,6 +4,7 @@
 // names are the contract]
 import { THROW } from '../config/throwing';
 import { B } from '../actors/bolt';
+import { standStill } from '../input/controls';
 import { cam } from '../camera/state';
 import { bench } from './bench';
 import { canGather, occupied } from './gather';
@@ -12,7 +13,7 @@ import { G, S } from './state';
 
 /** aiming: the button is down, or his arm is still moving. No other interaction begins meanwhile (interact.ts). */
 export const throwing = { aiming: false };
-const run = { down: false, balls: [] as { n: number; t: number; hit: boolean }[] };
+const run = { down: false, held: 0, balls: [] as { n: number; t: number; hit: boolean }[] };
 
 /** There is a button for it: from the first iron on, wherever he may gather. */
 export const canThrow = (): boolean => canGather() && known();
@@ -23,6 +24,7 @@ export const readyToThrow = (): boolean => canThrow() && S.phase === 'play' && !
 export function throwDown(): void {
   if (!readyToThrow()) return;
   run.down = throwing.aiming = true;
+  run.held = 0;
   if (cam.fp) cam.fp = false; // he is seen while he throws
 }
 export function throwUp(): void {
@@ -38,6 +40,7 @@ export function cancelThrow(): void {
 }
 /** Once a frame in play, after the interactions. */
 export function stepThrow(dt: number): void {
+  if (run.down) run.held += dt;
   if (run.down && (S.phase !== 'play' || !canThrow())) cancelThrow();
   for (const b of [...run.balls]) {
     if ((b.t -= dt) > 0) continue;
@@ -53,5 +56,6 @@ export function resetThrow(): void {
 }
 export function initThrow(): void {
   occupied.push(() => throwing.aiming);
+  standStill.push(() => run.down && run.held > THROW.tap); // a short press throws as he runs
   onIron('set', resetThrow);
 }

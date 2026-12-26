@@ -13,12 +13,13 @@ import { combUp, iron, kit, land } from '../game/iron';
 import { rake } from '../game/raking';
 import { canThrow, throwDown, throwUp, throwing } from '../game/throwing';
 import { benchStage, loadTools, madeCount, make, offers, raiseBench, saveTools, tools } from '../game/tools';
+import { scene } from '../render/renderer';
 import { rakeOut } from '../world/iron-dug';
 import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
 addHooks({
-  tools: () => ({ lv: { ...tools.lv }, up: tools.up, visits: tools.visits, made: madeCount(), stage: benchStage(), here: benchHere(), open: bench.open, lead: leadStep(), offers: offers(), kit: { ...kit }, remind: remind.on, reminder: { ...reminder }, canThrow: canThrow(), aiming: throwing.aiming, raking: rake.down }),
+  tools: () => ({ lv: { ...tools.lv }, up: tools.up, visits: tools.visits, made: madeCount(), stage: benchStage(), seen: !!scene.getObjectByName('Bench')?.visible, here: benchHere(), open: bench.open, lead: leadStep(), offers: offers(), kit: { ...kit }, remind: remind.on, reminder: { ...reminder }, canThrow: canThrow(), aiming: throwing.aiming, raking: rake.down }),
   giveShip: (n: number): void => {
     iron.out += n;
     land(n);

@@ -35,3 +35,9 @@ export const actHooks = {
   down: (): boolean => false,
   up: (): void => {},
 };
+
+/**
+ * What makes him stand where he is although the stick is pushed: the open bench, a throw he aims. Each adds its own
+ * question here once (actors/controller.ts asks them).
+ */
+export const standStill: (() => boolean)[] = [];

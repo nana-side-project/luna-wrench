@@ -144,11 +144,11 @@ Step 3 of `docs/design/gathering.md`. Nothing in the game needs it either. A fra
 
 **The ground.** `rakeOut(x0, z0, x1, z1, width, layers, draw, most)` takes the dark sand on the way and returns square metres; cells on the way are taken once, however short the steps are. With `draw` it also keeps, for each cell, that it was combed and which way (`combedAt`, `eachCombed`). That map is for a save: the fine lines are drawn from where he walks and live as long as the page. `dug.loads` changes when the whole ground is another one, and drawn lines must begin anew.
 
-**The action button by the ship** (`findInteract()`): the part in his arms, the workbench, the sand on his back, Mira. A hold that has begun goes on. While the page is open there is only handing in (its button calls `actDown`/`actUp`), while he aims there is nothing. Each side adds its question to `occupied` (he is busy: hint clock, her calls and the reminder wait) or `absorbed` (only the hint clock waits). In puzzle 2 the signal rests while he is at the bench (`atBench()`, class `rests`).
+**The action button by the ship** (`findInteract()`): the part in his arms, the workbench, the sand on his back, Mira. A hold that has begun goes on. While the page is open there is only handing in (its button calls `actDown`/`actUp`), while he aims there is nothing. Each side adds its question to `occupied` (he is busy: hint clock, her calls and the reminder wait) or `absorbed` (only the hint clock waits), and what makes him stand although the stick is pushed (the open page, a throw he aims) to `standStill` (`input/controls.ts`). In puzzle 2 the signal rests while he is at the bench (`atBench()`, class `rests`).
 
 **Throwing and the view.** Once he may gather and has had iron (`canThrow()`), 「投げる」 stands where 「視点」 was and the view is a row in the pause menu; where nothing is gathered it is 「視点」 again. On a PC R throws, F stays the view, and the line of keys names R.
 
-**Leading him.** Until the first tool is made `leadStep()` gives one line under the goal (`dig`, `bring`, `raise`, `open`), and the circle on the bench stays. After that nothing says what to make. `stepReminder()` is the clock of the faint 「作業台で強化する」: 90 s of gathering time with the bench closed and something within reach, 6 s long, then every 3 minutes; it begins anew when the bench opens or nothing can be made. Puzzles, movies and pauses are not counted, and it steps back for her lines.
+**Leading him.** Until the first tool is made `leadStep()` gives one line under the goal (`dig`, `bring`, `raise`, `open`), and the circle on the bench stays. After that nothing says what to make. `stepReminder()` is the clock of the faint 「作業台で強化する」: 90 s of gathering time with the bench closed and something within reach, 6 s long, then every 3 minutes; it begins anew when the bench opens or nothing can be made, and does not run before the first tool. Puzzles, movies and pauses are not counted, and it steps back for her lines.
 
 **Save.** `ext.tools` `{ v, lv, up, visits }`, absent until there is something to keep, read before `ext.iron` because the basket limits the back. `lw-ground-v1` has `comb` beside `map`. A save without them simply has no tools; whoever has a tool has a bench. Saved at once when the bench rises and when a level is made.
 
@@ -157,6 +157,15 @@ Step 3 of `docs/design/gathering.md`. Nothing in the game needs it either. A fra
 **Debug.** `tools()`, `giveShip(n)`, `toBench()`, `raiseBench()`, `openBench(on)`, `make(id)`, `setTools({ id: lv })`, `throwNow()`, `rakeTo(x, z)`, `remindIn(s)`; `drawn()` tells what each mesh costs in one frame. `tests/e2e/bench.mjs` plays all of it (`LW_PC=1` with keys, `LW_W`, `LW_H`, `LW_SHOTS`).
 
 **Room on a phone.** The plain is drawn in blocks, only those in view (`terrain/mesh.ts`). `limitCasters()` takes steps of `[triangles, distance]`; the first also holds for a mesh whose middle is behind the camera. Stones that look as small as a pebble are drawn as one, and gravel finer than a pixel is left out (`props.ts`).
+
+What the two sides may add on a phone, shadow included, so that both fit together (the frame costs at worst 261,000 triangles and, in the test fire, 112 calls without the bench):
+
+| | Triangles | Calls |
+|---|---|---|
+| bench (also seen in the test fire) | 9,000 | 4 |
+| what Bolt wears (hidden in the test fire, as the tray is) | 9,000 | 5 |
+| rake and its lines | 7,000 | 4 |
+| balls and what flies with them | 5,000 | 4 |
 
 ## Reasons for the light (puzzles 1 to 3)
 
