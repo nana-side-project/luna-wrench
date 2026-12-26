@@ -99,16 +99,13 @@ export async function gatherSome(page, scoops = 3, timeout = 240000) {
     await at(page, ([w, s]) => window.__lw.gather().scoops >= w + s || !window.__lw.gather().dark, [was.scoops, scoops], 'scoops', timeout);
     await page.keyboard.up('e');
   }
-  // a scoop more than half done when he let go still comes up
-  const f = await page.evaluate(() => window.__lw.frames);
-  await at(page, (f) => window.__lw.frames > f + 3, f, 'the last scoop', timeout);
-  const back = (await g()).back;
   await page.evaluate(() => window.__lw.teleport(0, 4.6));
   await at(page, () => window.__lw.gather().inter === 'give' && !document.querySelector('#prompt').hidden, null, 'the prompt to hand in', timeout);
   await page.keyboard.down('e');
   await at(page, () => window.__lw.gather().back === 0, null, 'handed in', timeout);
   await page.keyboard.up('e');
   const now = await g();
-  if (now.ship !== was.ship + back || now.dug !== was.dug + back - was.back || now.misses !== was.misses) throw new Error('the iron does not add up: ' + JSON.stringify({ was, now }));
+  // what came up meanwhile: the scoops, the last of which may still come up after he let go, and what his rake brought on the way
+  if (now.ship !== was.ship + was.back + now.dug - was.dug || now.dug <= was.dug || now.misses !== was.misses) throw new Error('the iron does not add up: ' + JSON.stringify({ was, now }));
   return now;
 }
