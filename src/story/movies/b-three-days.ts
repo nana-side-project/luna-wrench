@@ -17,7 +17,7 @@ import { lightWindows } from '../../world/mira-lights';
 import { litSet } from '../../world/mira-panes';
 import { heightAt } from '../../world/terrain';
 import { cast } from '../../game/names';
-import { pressState, type SeqCtx } from '../sequencer';
+import { pressState, seqState, type SeqCtx } from '../sequencer';
 import type { Movie } from './index';
 import { boltAt, enterCabin, goCabin, lookUpAt, moonShot, shipPoint } from './outside';
 
@@ -165,7 +165,8 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean): Promise<void> {
 
 async function body(q: SeqCtx): Promise<void> {
   cast.stage = 'new';
-  const out = await spaceReady();
+  const out = await spaceReady(() => seqState.skipped);
+  await q.hold(0); // skipped meanwhile: no wait for the cabin as well
   await memory(q, await enterCabin(), out);
   veil(1, 0.5);
   await q.hold(1100);

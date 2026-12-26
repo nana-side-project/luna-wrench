@@ -36,4 +36,4 @@ export const STONE = { touch: 2, still: 3.3, size: 0.26 } as const;
 /** B7 begins here in the fall of O2 (s). */
 export const fallFrom = SPACE_SHOTS.O2.secs - SPACE_SHOTS.B7.secs;
 /** Getting ready: ms of work a frame behind the start screen and in play; the most the story waits in the dark for the map of the Moon, and for all of it. */
-export const SPACE_READY = { slice: 7, map: 1000, late: 8000 } as const;
+export const SPACE_READY = { slice: 7, map: 1500, late: 8000 } as const;

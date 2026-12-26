@@ -57,9 +57,10 @@ const stars = ((): THREE.Points => {
 
 /* ---------- the Moon: a cap of a great sphere ---------- */
 const moonSun = { value: SUN.clone() };
-let moon: THREE.Mesh | null = null;
-function makeMoon(map: Uint8Array<ArrayBuffer>): void {
-  const t = new THREE.DataTexture(map, MAP, MAP), detail = getTexture('regolithMid').clone();
+let moon: THREE.Mesh | null = null, ground: THREE.DataTexture | null = null;
+/** Its shader can be built before there is a map (setMap). */
+function makeMoon(): void {
+  const t = (ground = new THREE.DataTexture(new Uint8Array(4), 1, 1)), detail = getTexture('regolithMid').clone();
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
@@ -100,6 +101,11 @@ function makeMoon(map: Uint8Array<ArrayBuffer>): void {
   }));
   moon.frustumCulled = false;
   scene.add(moon);
+}
+function setMap(map: Uint8Array<ArrayBuffer>): void {
+  ground!.dispose(); // of another size
+  ground!.image = { data: map, width: MAP, height: MAP };
+  ground!.needsUpdate = true;
 }
 
 /* ---------- the Earth: the plain's own, on a quad ---------- */
@@ -215,6 +221,9 @@ let stone: THREE.Mesh | null = null, stoneK = 1, skin: THREE.Object3D | null = n
 /** The hole in her tail, in her own frame, and the way out of it. */
 const HOLE = V(0, 1.45, -2.03);
 
+/** How dull the paint of her tail is, next to the clean one above the windows. */
+const TAIL = new THREE.Color(0.58, 0.57, 0.55);
+
 /**
  * The plate of the tail as it was before the hole: a piece of a cylinder that wears the paint of one of her whole panels
  * (its map is looked up through the panel's own triangles). Used while pastShip() brings none of its own (`skin`).
@@ -267,9 +276,11 @@ function wholePlate(hull: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material
   const paint = (hull.material as THREE.MeshStandardMaterial).clone();
   paint.defines = { ...paint.defines };
   delete paint.defines.RIGID;
-  paint.side = THREE.DoubleSide;
-  const plate = new THREE.Mesh(out, paint), holder = new THREE.Group();
+  paint.side = THREE.FrontSide;
+  paint.color.multiply(TAIL); // the panel it is taken from is a clean one
+  const plate = new THREE.Mesh(out, paint), inside = new THREE.Mesh(out, new THREE.MeshStandardMaterial({ color: 0x2b2621, roughness: 0.75, metalness: 0.35, side: THREE.BackSide })), holder = new THREE.Group();
   plate.castShadow = plate.receiveShadow = true;
+  plate.add(inside);
   holder.position.copy(HOLE);
   holder.add(plate);
   return holder;
@@ -298,7 +309,9 @@ function reflections(): void {
 type Work = () => void | Promise<void>;
 const job: MoonJob = { enough: false };
 const ready = { state: 'making' as 'making' | 'ready' | 'broken', busy: false, map: moonMap(MAP, job) as ReturnType<typeof moonMap> | null, mapMs: 0 };
+/** One a frame; the last of them builds the shaders in the background, while the map of the Moon is made. */
 const steps: Work[] = [
+  makeMoon,
   () => {
     past = pastShip();
     body.add(past.root);
@@ -327,36 +340,40 @@ const steps: Work[] = [
   },
   reflections,
   () => buildShaders(scene, camera, scene),
-  () => {
-    draw('B2', STONE.still);
-    uploadScene(scene, camera);
-    draw('O1', 0);
-  },
 ];
+/** With the shaders and the map there: everything once to the GPU. */
+function upload(): void {
+  draw('B2', STONE.still);
+  uploadScene(scene, camera);
+  draw('O1', 0);
+}
 
 /** Up to `ms` of the work that is left; true when nothing is. */
 function work(ms: number): boolean {
-  if (ready.state !== 'making' || ready.busy) return ready.state !== 'making';
-  const t0 = performance.now();
+  if (ready.state !== 'making') return true;
+  const t0 = performance.now(), f = steps.shift();
   try {
-    while (ready.map && performance.now() - t0 < ms) {
-      const r = ready.map.next();
-      if (!r.done) continue;
-      makeMoon(r.value);
-      ready.map = null;
+    if (f) {
+      const p = f();
+      if (p) {
+        ready.busy = true;
+        p.then(() => (ready.busy = false), broke);
+      }
+      return false;
     }
-    ready.mapMs += performance.now() - t0;
-    if (ready.map) return false;
-    const f = steps.shift();
-    if (!f) {
-      ready.state = 'ready';
-      return true;
+    if (ready.map) {
+      while (ready.map && performance.now() - t0 < ms) {
+        const r = ready.map.next();
+        if (!r.done) continue;
+        setMap(r.value);
+        ready.map = null;
+      }
+      ready.mapMs += performance.now() - t0;
+      return false;
     }
-    const p = f();
-    if (p) {
-      ready.busy = true;
-      p.then(() => (ready.busy = false), broke);
-    }
+    if (ready.busy) return false;
+    upload();
+    ready.state = 'ready';
   } catch (e) {
     broke(e);
   }
@@ -373,20 +390,25 @@ export function tickSpace(calm: boolean): void {
   if (calm && ready.state === 'making') work(READY.slice);
 }
 /**
- * The story needs the set now, behind a dark picture: do what is left at full speed. The map of the Moon gets a second and then
- * goes on with the craters it has. False only when the set cannot be had at all. Never rejects.
+ * The story needs the set now, behind a dark picture: do what is left at full speed, and draw nothing meanwhile. The map of the
+ * Moon gets a little time (READY.map) and then goes on with the craters it has. False when the set cannot be had, or `stop` says that nobody
+ * waits for it any more (skipped): the rest is then left to quiet moments. A pause does not count. Never rejects.
  */
-export async function spaceReady(): Promise<boolean> {
-  const t0 = performance.now();
-  while (ready.state === 'making') {
-    const t = performance.now() - t0;
-    if (t > READY.map) job.enough = true;
-    if (t > READY.late) return false;
-    for (const until = performance.now() + 200; ready.state === 'making' && !ready.busy && performance.now() < until; ) work(40);
-    await new Promise((r) => setTimeout(r));
+export async function spaceReady(stop: () => boolean = () => false): Promise<boolean> {
+  const t0 = playNow();
+  if (ready.state === 'making' && !stage.now) stage.now = nothing;
+  while (ready.state === 'making' && !stop()) {
+    const t = playNow() - t0;
+    if (t > READY.map && !ready.busy) job.enough = true; // while the shaders are built its time costs nothing
+    if (t > READY.late) break;
+    for (const until = performance.now() + 100; ready.state === 'making' && performance.now() < until && (ready.map || !ready.busy); ) work(40);
+    await new Promise((r) => setTimeout(r, ready.busy && !ready.map ? 10 : 0));
   }
+  if (stage.now === nothing) stage.now = null;
   return ready.state === 'ready';
 }
+/** What stands behind the dark picture while it waits: drawing the plain would only take time from the work. */
+const nothing: Stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), look: { exposure: 1, amber: 0, bloom: 0, bloomThreshold: 1 }, update: () => {} };
 
 /* ---------- the shots ---------- */
 const UP = V(0, 1, 0), nose = V(...NOSE).normalize(), q1 = new THREE.Quaternion(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), m1 = new THREE.Matrix4();
@@ -470,7 +492,7 @@ const DRAW: Record<SpaceShotName, Draw> = {
     lightShip(() => 1);
     ship.updateMatrixWorld(true);
     const w = body.localToWorld(v1.copy(HOLE)), hit = t >= STONE.touch;
-    past?.rig.show({ torn: hit });
+    if (past && past.rig.shown.torn !== hit) past.rig.show({ torn: hit });
     if (stone) {
       stone.visible = true;
       if (hit) stone.position.copy(w).add(v2.set(-0.2 + 0.42 * a, 0.1 - 0.62 * a, 0.3 + 0.75 * a));
@@ -571,7 +593,7 @@ const earthDir = ((): THREE.Vector3 => {
 
 /** The set for render/stage.ts. */
 export const space: Stage = {
-  scene, camera, look: { exposure: 1, amber: 0, bloom: 0.4, bloomThreshold: 1.2 },
+  scene, camera, look: { exposure: 1, amber: 0, bloom: 0.4, bloomThreshold: 1.2 }, shadows: true,
   update(rdt) {
     on.behind?.update(rdt);
     if (!on.name) return;
@@ -592,7 +614,7 @@ export const spaceHole = (): THREE.Vector3 => body.localToWorld(HOLE.clone());
 /** The set is not needed for a while: its shadow map goes (made again when next drawn), and nothing in it runs. */
 export function leaveSpace(): void {
   Object.assign(on, { name: null, at: null, behind: null });
-  if (stage.now === space) stage.now = null;
+  if (stage.now === space || stage.now === nothing) stage.now = null;
   sun.shadow.map?.dispose();
   sun.shadow.map = null;
 }

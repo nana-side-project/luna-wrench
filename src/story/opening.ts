@@ -18,7 +18,7 @@ import { cam } from '../camera/state';
 import { craneOut, releaseCine, zoomCam } from '../camera/rig';
 import { SPACE_SHOTS } from '../config/space';
 import { leaveSpace, spaceReady, spaceShot } from '../world/space';
-import { G, OP, S, reduced } from '../game/state';
+import { G, OP, S, reduced, setPaused } from '../game/state';
 import { joy, keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { showPhoto } from '../ui/cards';
@@ -48,10 +48,10 @@ function shutEyes(): void {
 }
 
 /** The ship on her way, all windows lit; then the same ship dark, turning and sinking. `false`: this device cannot show it, and it stays black. */
-async function flight(): Promise<boolean> {
+async function flight(over: () => boolean): Promise<boolean> {
   veil(1, 0);
-  const up = await spaceReady();
-  await step(Promise.resolve());
+  const up = await spaceReady(over);
+  if (over()) throw OPSKIP;
   if (!up) {
     veil(0, 0);
     return false;
@@ -103,12 +103,16 @@ export function primeOpening(): void {
   D.touch.hidden = true;
 }
 
+let run = 0;
 export async function runOpening(): Promise<void> {
+  const mine = ++run, away = (): void => setPaused('away', document.hidden);
   opCtl.skip = false;
   S.phase = 'op';
   D.skip.hidden = false;
+  document.addEventListener('visibilitychange', away); // as a movie, it waits for whoever looks away
+  away();
   try {
-    const outside = await flight();
+    const outside = await flight(() => opCtl.skip || mine !== run); // skipped, or skipped and begun again
     await step(opWait(outside ? O.dark : O.start));
     cue('alarm');
     await step(say('ケイコク……ケイコク……', 85, 350, { who: 'ship' }));
@@ -277,6 +281,9 @@ export async function runOpening(): Promise<void> {
     finishOpening(false);
   } catch (e) {
     if (e !== OPSKIP) throw e;
+  } finally {
+    document.removeEventListener('visibilitychange', away);
+    setPaused('away', false);
   }
 }
 
