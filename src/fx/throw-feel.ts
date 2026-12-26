@@ -115,9 +115,8 @@ sinceLanding.push(mesh, marks);
 /* ---------- what is seen, each frame ---------- */
 const radius = (n: number): number => F.ball[0] + F.ball[1] * Math.min(1, Math.log10(1 + n) / 3.1);
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = V(0, 0, 0), s3 = V(1, 1, 1);
-/** hand: 0..1, how far the ball in his hand is pressed together; line: 0..1, how far the line has come up; flow: 0..1, how far its dots have moved on; was: he was lined up; tick: s in which the tick of that rests; row: balls into the middle one after the other; shut: s until the hatch closes after the last; hummed: s since she answered. */
-const now = { hand: 0, press: false, line: 0, flow: 0, was: false, tick: 0, row: 0, shut: 0, hummed: 99, t: 0 };
-const glad = { in: 0, mid: 0 };
+/** hand: 0..1, how far the ball in his hand is pressed together; line: 0..1, how far the line has come up; flow: 0..1, how far its dots have moved on; was: he was lined up; tick: s in which the tick of that rests; row: balls into the middle one after the other; shut: s until the hatch closes after the last; hummed: s since she answered; faced: 0..1, how surely he faces the hatch (nothing opens for one who only turns past it). */
+const now = { hand: 0, line: 0, flow: 0, was: false, tick: 0, row: 0, shut: 0, hummed: 99, faced: 0 };
 
 function drawBalls(dt: number, shown: boolean): void {
   let n = 0, g = 0;
@@ -187,16 +186,15 @@ function drawLine(dt: number, shown: boolean): void {
 /** The hatch knows when iron is held towards it, and stays open for what is on its way. */
 function hatch(dt: number): void {
   const j = throwing.lined, on = j?.kind === 'in', coming = balls.find((b) => b.hits && b.arc && b.arc.secs - b.t < 0.9);
-  glad.in = Math.max(0, Math.min(1, glad.in + (on ? dt : -dt) / 0.2));
-  // only when he means it: he stands, or runs towards her
+  now.faced = Math.max(0, Math.min(1, now.faced + (on ? dt : -dt) / 0.2));
   if (coming) hailIntake(coming.arc!.to.x, coming.arc!.to.z, 0.7);
-  else if (!pour.on) hailIntake(B.pos.x, B.pos.z, glad.in > 0.6 ? (j?.centre ? 0.95 : 0.6) : 0);
+  else if (!pour.on) hailIntake(B.pos.x, B.pos.z, now.faced > 0.6 ? (j?.centre ? 0.95 : 0.6) : 0);
   now.tick = Math.max(0, now.tick - dt);
-  if (on && !now.was && now.tick <= 0 && glad.in > 0.6) {
+  if (on && !now.was && now.tick <= 0 && now.faced > 0.6) {
     now.tick = 2.5;
     cue('aimTick', { level: throwing.drawn ? 1 : 0.6 });
   }
-  if (glad.in > 0.6 || !on) now.was = on;
+  if (now.faced > 0.6 || !on) now.was = on;
   if (now.shut > 0 && (now.shut -= dt) <= 0 && !pour.on) closeIntake();
 }
 
