@@ -21,6 +21,7 @@ import { heightAt } from '../world/terrain';
 import { gather, gathering, isOccupied, leadStep } from './gather';
 import { iron, onIron, pour } from './iron';
 import { requestSave } from './save';
+import type { LeadStep } from './line-rules';
 import { OP, S } from './state';
 import { tools } from './tools';
 
@@ -111,7 +112,8 @@ function setOff(): void {
   turnBolt(Math.PI / 2 - face);
   leaveTear(-Math.PI / 2 - look, GATHER.view.pitch);
 }
-const showWay = (): void => ['iron', 'port', 'bench'].forEach(lookAgain);
+/** What each step wants, by its name in Bolt's sight (story/sight-things.ts). */
+const WANTS: Record<LeadStep, string> = { dig: 'iron', bring: 'port', raise: 'bench', open: 'bench', comb: 'iron', seal: 'port' };
 /** While there is something to do. */
 function work(rdt: number): void {
   const step = leadStep();
@@ -125,7 +127,7 @@ function work(rdt: number): void {
   }
   if (step !== last) {
     last = step;
-    showWay(); // what is wanted next is named once more
+    lookAgain(WANTS[step]); // what is wanted next is named once more
   }
   // she tries again to speak, unless he looks at the bench or fills her just now
   if (!isOccupied() && !pour.on && (line.again += rdt) >= LINE.speakEvery) {
@@ -140,7 +142,7 @@ function work(rdt: number): void {
     line.stuck = 0;
     glowGoal();
     speak('rise');
-    showWay();
+    lookAgain(WANTS[step]);
   }
 }
 /** The tear is closed: her windows rise, she speaks, and the view goes back to him. */
