@@ -21,9 +21,13 @@ export const POSE = {
    * above the soil; turned by pitch, roll and turn (degrees); arc: how high it swings on its way home; r: how wide it is to walk round, half a metre towards her, where it leans over (0: he hops over it)
    */
   torn: [
-    { az: 110, until: 1, at: [222, 8], grip: [1.9, 4.6], lift: -0.1, turn: 100, pitch: 10, roll: 24, arc: 1.2, r: 0.75 },
-    { az: -42, until: 1, at: [317, 5.5], grip: [1.95, 5.4], lift: -0.05, turn: 40, pitch: 92, roll: 0, arc: 1.2, r: 0 },
+    { az: 110, until: 1, at: [222, 8], grip: [1.9, 4.6], lift: -0.1, turn: 100, pitch: 10, roll: 24, arc: 1.05, r: 0.75 },
+    { az: -42, until: 1, at: [317, 5.5], grip: [1.95, 5.4], lift: -0.05, turn: 40, pitch: 92, roll: 0, arc: 0.45, r: 0 },
   ],
+  /** a torn wing that is back, before Bolt drives it home: its low end stands off by so many degrees */
+  ajar: 20,
+  /** the new cover of the meteor hole: its lower edge, and how far it hangs open before he shuts it (degrees) */
+  cover: { az: 180, r: 2.12, y: 0.92, open: 80 },
   /** the end of the story: so many degrees back from her lean of stage 1 to 4, on a longer leg */
   upright: { deg: 11.5 },
 } as const;
@@ -39,11 +43,3 @@ export const PLATES = { each: 4, all: 24, fly: 1.6, cool: 2, gap: 0.5, color: [0
 export const TEAR = { at: [111, 6.72] } as const;
 /** In which order the plates of an old save, or of a debug pose, have come: the tear first, then a few on every side. */
 export const PLATE_ORDER = [0, 1, 2, 3, 4, 5, 8, 12, 16, 6, 20, 9, 13, 7, 17, 21, 10, 14, 18, 22, 11, 15, 19, 23] as const;
-
-/** Healings (story/ship-heal.ts), by part: how long, camera [az, r, height, look y], how far the view lifts with her (m) and Bolt's azimuth: to the right of her, clear of the low leg and of the wing that comes home. */
-export const HEAL = {
-  2: { secs: 4, cam: [12, 14.8, 2, 5.1], rise: 0, bolt: 72 },
-  3: { secs: 4, cam: [12, 14.8, 2, 5.1], rise: 0.7, bolt: 72 },
-  4: { secs: 4, cam: [150, 15, 2.2, 5.1], rise: 0, bolt: 168 },
-  boltR: 7.5,
-} as const;

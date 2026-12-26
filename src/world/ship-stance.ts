@@ -1,6 +1,6 @@
 // Where every moving part of the ship is for a given state of damage: pure sums, no scene (tests: ship-stance.test.ts).
 // `Hurt` says how much is wrong, each value 1 as the wreck lies there and 0 when it is mended. The healings
-// (story/ship-heal.ts) run the values down one by one, shipPose() (ship-pose.ts) sets them by stage.
+// (story/mending.ts) run the values down one by one, shipPose() (ship-pose.ts) sets them by stage.
 // Frames: the ship's own (rocket.inner: azimuth in degrees, 0 = the porthole; y up along the hull) and the ground's (rocket.outer).
 import * as THREE from 'three';
 import { POSE, type ShipStage } from '../config/ship';
@@ -18,12 +18,17 @@ export interface Hurt {
   /** the two wings on the ground: at 110 and at -42 */
   fin110: number;
   finL: number;
+  /** these two back at their places, but still standing off below (POSE.ajar) */
+  ajar110: number;
+  ajarL: number;
+  /** the new cover of the meteor hole hangs open on its lower edge */
+  cover: number;
   /** 1: she stands upright on a longer leg (the end of the story) */
   upright: number;
 }
 export function hurtAt(stage: ShipStage): Hurt {
   const on = (until: number): number => (stage <= until ? 1 : 0);
-  return { lean: on(POSE.lean.until), terminal: on(POSE.terminal.until), nose: on(POSE.nose.until), loose: on(POSE.loose.until), fin110: on(POSE.torn[0].until), finL: on(POSE.torn[1].until), upright: stage === 5 ? 1 : 0 };
+  return { lean: on(POSE.lean.until), terminal: on(POSE.terminal.until), nose: on(POSE.nose.until), loose: on(POSE.loose.until), fin110: on(POSE.torn[0].until), finL: on(POSE.torn[1].until), ajar110: 0, ajarL: 0, cover: 0, upright: stage === 5 ? 1 : 0 };
 }
 
 /** The hull's radius at height y (art/blender/game_rocket.py, rad()). */
@@ -73,7 +78,7 @@ function legOut(k: number): number {
   return outs[i]! + (outs[i + 1]! - outs[i]!) * (u - i);
 }
 
-export type Joint = 'nose' | 'fin110' | 'fin222' | 'finL' | 'leg' | 'foot' | 'terminal';
+export type Joint = 'nose' | 'fin110' | 'fin222' | 'finL' | 'leg' | 'foot' | 'terminal' | 'cover';
 export interface Stance {
   /** rocket.inner against rocket.outer */
   inner: THREE.Matrix4;
@@ -96,6 +101,11 @@ const grounded: (THREE.Matrix4 | undefined)[] = [];
 const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), s1 = new THREE.Vector3();
 /** The middle of a wing that sits at azimuth az, in the model. */
 export const wingMid = (az: number): THREE.Vector3 => pol(az, 2.2, 5.6);
+/** 0..1 at an even pace, with a soft start and a soft end. */
+function even(x: number): number {
+  const e = 0.22, t = Math.min(1, Math.max(0, x));
+  return (t < e ? (t * t) / (2 * e) : t > 1 - e ? 1 - e - (1 - t) ** 2 / (2 * e) : t - e / 2) / (1 - e);
+}
 const mid = new THREE.Vector3(), a0 = new THREE.Vector3(), b0 = new THREE.Vector3();
 /**
  * A wing from its place (k 0, `a`) to the ground (k 1, `b`), in an arc `lift` m high: on its way home it goes round the hull, never
@@ -104,11 +114,11 @@ const mid = new THREE.Vector3(), a0 = new THREE.Vector3(), b0 = new THREE.Vector
 function between(a: THREE.Matrix4, b: THREE.Matrix4, k: number, lift: number, az: number): THREE.Matrix4 {
   a.decompose(p0, q0, s0);
   b.decompose(p1, q1, s1);
-  const u = 1 - k, round = smooth(0, 0.72, u), m = wingMid(az);
+  const u = 1 - k, round = even((u - 0.03) / 0.83), near = even(u / 0.72), m = wingMid(az);
   a0.copy(m).applyMatrix4(a);
   b0.copy(m).applyMatrix4(b);
   const ra = Math.hypot(a0.x, a0.z), rb = Math.hypot(b0.x, b0.z), wa = Math.atan2(a0.x, a0.z), wb = Math.atan2(b0.x, b0.z), d = wa - wb - 2 * Math.PI * Math.round((wa - wb) / (2 * Math.PI));
-  const r = rb + (ra + OUTSIDE - rb) * round - OUTSIDE * smooth(0.72, 1, u), w = wb + d * round;
+  const r = rb + (ra + OUTSIDE - rb) * near - OUTSIDE * smooth(0.78, 1, u), w = wb + d * round;
   mid.set(Math.sin(w) * r, b0.y + (a0.y - b0.y) * round + lift * Math.sin(Math.PI * k), Math.cos(w) * r);
   q0.slerp(q1, smooth(0.1, 0.9, k));
   return M().compose(mid, q0, s1).multiply(M().makeTranslation(-m.x, -m.y, -m.z));
@@ -133,11 +143,13 @@ export function stance(h: Hurt): Stance {
     while (longer < 1.2 && foot.copy(ankle).addScaledVector(along, longer).applyMatrix4(inner).y > soil(foot) + CLEAR[0]) longer += 0.01;
   }
   joints.foot = times(toShip, M().makeTranslation(foot), M().makeRotationZ(rad(LEG.tilt * h.lean)), M().makeTranslation(-ankleHome.x, -ankleHome.y, -ankleHome.z), STANDING);
-  for (const [i, name, k] of [[0, 'fin110', h.fin110], [1, 'finL', h.finL]] as const) {
-    if (k <= 0) joints[name] = M();
+  joints.cover = about(pol(POSE.cover.az, POSE.cover.r, POSE.cover.y), across(POSE.cover.az), POSE.cover.open * h.cover);
+  for (const [i, name, k, ajar] of [[0, 'fin110', h.fin110, h.ajar110], [1, 'finL', h.finL, h.ajarL]] as const) {
+    const { az } = POSE.torn[i], top = POSE.loose.hingeY, place = ajar ? about(pol(az, hullR(top), top), across(az), -POSE.ajar * ajar) : M();
+    if (k <= 0) joints[name] = place;
     else {
       const lying = times(toShip, (grounded[i] ??= onGround(i)));
-      joints[name] = k >= 1 ? lying : between(M(), lying, k, POSE.torn[i].arc, POSE.torn[i].az);
+      joints[name] = k >= 1 ? lying : between(place, lying, k, POSE.torn[i].arc, az);
     }
   }
   return { inner, joints, foot, longer };

@@ -23,15 +23,21 @@ export interface Mending {
   /** the part he carries comes from over his head to `part`, 0..1 */
   bring: number;
   part: Vector3;
-  /** he hangs on her: 0 he stands .. 1; wall: how far before him she is; palm: his right hand lies there, fingers along palmDir */
+  /** 0..1: he crouches before a leap, or takes up a load; pull: the wrench on a nut has come round */
+  dip: number;
+  pull: number;
+  /** a cut: nothing is blended */
+  cut: boolean;
+  /** he hangs on her: 0 he stands .. 1; wall: how far before him she is; palm: his right hand lies there (grip: 0..1), fingers along palmDir */
   cling: number;
+  grip: number;
   wall: number;
   palm: Vector3 | null;
   palmDir: Vector3;
 }
 export const newMending = (): Mending => ({
   work: 0, aim: new Vector3(0.4, 1, 0.8), dir: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), raise: 1, high: 0, crouch: 0, twist: 0, look: [0, 0],
-  bring: 0, part: new Vector3(0, 1.4, 0.9), cling: 0, wall: 0.6, palm: null, palmDir: new Vector3(-0.1, 0.35, 1),
+  bring: 0, part: new Vector3(0, 1.4, 0.9), dip: 0, pull: 0, cut: false, cling: 0, grip: 0, wall: 0.6, palm: null, palmDir: new Vector3(-0.1, 0.35, 1),
 });
 
 /** How far the blow has come, 0 raised .. 1 on the metal: hips and back go first, the hand follows, the wrist comes last. */
@@ -43,13 +49,17 @@ const e = new Euler(), q = new Quaternion(), v = new Vector3(), x = new Vector3(
 /** Hips: he shifts his weight back with the wrench and goes down and forward into the blow. k: how much of it. */
 export function mendHips(m: Mending, k: number, p: Vector3, turn: Quaternion): void {
   const l = lead(m), b = back(m), c = m.cling;
-  p.y -= k * (0.035 + (0.03 + 0.12 * m.crouch) * l + 0.1 * b) * (1 - c);
-  p.z += k * (0.09 * l - 0.035 - 0.3 * b) * (1 - c);
-  if (c > 0) p.set(p.x * (1 - k * c), lerp(p.y, 0.6, k * c), lerp(p.z, -0.03, k * c));
-  turn.slerp(q.setFromEuler(e.set(lerp(0.02 + 0.13 * l * (0.4 + m.crouch) - 0.2 * b, -0.12, c), m.twist * 0.35 + lerp(0.2, -0.12, l) + 0.5 * b, 0, 'YXZ')), k);
+  p.y -= (k * (0.035 + (0.03 + 0.12 * m.crouch) * l + 0.1 * b) + 0.2 * m.dip) * (1 - c);
+  p.z += (k * (0.09 * l - 0.035 - 0.3 * b) - 0.07 * m.dip) * (1 - c);
+  turn.slerp(q.setFromEuler(e.set(0.02 + 0.13 * l * (0.4 + m.crouch) - 0.2 * b, m.twist * 0.35 + lerp(0.2, -0.12, l) + 0.5 * b, 0, 'YXZ')), k * (1 - c));
+  if (m.dip) turn.multiply(q.setFromEuler(e.set(0.28 * m.dip * (1 - c), 0, 0)));
+  if (!c) return;
+  // on her hull: his hips hang before the wall, and rise from his legs with every pull
+  p.lerp(v.set(0, 0.57 - 0.07 * m.dip + 0.1 * m.pull, -0.03 - 0.05 * m.dip), c);
+  turn.slerp(q.setFromEuler(e.set(-0.12, m.twist * 0.35 * k, 0, 'YXZ')), c);
 }
 /** His back: pitch and yaw. */
-export const mendPitch = (m: Mending): number => lerp(-0.09 + lead(m) * (0.27 + 0.27 * m.crouch) - 0.5 * back(m), -0.05 + 0.12 * lead(m), m.cling);
+export const mendPitch = (m: Mending): number => lerp(-0.09 + lead(m) * (0.27 + 0.27 * m.crouch) - 0.5 * back(m), 0.1 * m.dip - 0.16 * m.pull + 0.12 * lead(m) - 0.05, m.cling);
 export const mendYaw = (m: Mending): number => m.twist + lerp(0.42, -0.2, lead(m)) + 0.7 * back(m);
 
 /** The wrench's head, from the wrist (its own frame: z along it, y its flat side). */

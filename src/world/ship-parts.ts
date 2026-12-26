@@ -19,7 +19,7 @@ export type Bone = keyof typeof BONES;
 const PIVOT: Partial<Record<Bone, string>> = { door: 'Crew_Door', dish: 'Repair_2_Dish' };
 
 /** What can be on the ship or not. A new group needs its name here and parts in sort(). */
-export const GROUPS = ['ship', 'door', 'torn', 'rep1', 'rep2', 'rep3', 'rep4', 'cover', 'panels', 'holed'] as const;
+export const GROUPS = ['ship', 'door', 'torn', 'rep1', 'rep2', 'rep3', 'rep4', 'cover', 'panels', 'holed', 'lamp2', 'tip4'] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** One connected part of the model, for sort(): in the ship's own frame, azimuth in degrees (0 = the porthole, +z), metres. */
@@ -35,7 +35,7 @@ export interface PartShape {
 /** The meshes that are one thing as a whole. */
 const WHOLE: Readonly<Record<string, readonly [Bone, Group]>> = {
   Crew_Door_Mesh: ['door', 'door'], Wires_Torn: ['body', 'torn'], Repair_1_Mesh: ['rep1', 'rep1'], Repair_2_Mesh: ['rep2', 'rep2'], Repair_2_Dish_Mesh: ['dish', 'rep2'],
-  Repair_2_Lamp: ['dish', 'rep2'], Repair_3_Mesh: ['rep3', 'rep3'], Repair_4_Tip: ['rep4', 'rep4'],
+  Repair_2_Lamp: ['dish', 'lamp2'], Repair_3_Mesh: ['rep3', 'rep3'], Repair_4_Tip: ['rep4', 'tip4'],
 };
 const FINS = [[-42, 'finL'], [110, 'fin110'], [222, 'fin222']] as const;
 const off = (a: number, b: number): number => Math.abs(turn(a - b));
@@ -49,12 +49,12 @@ function onLostPlate(p: PartShape): boolean {
 }
 /**
  * The bone a part hangs on, and the group it comes and goes with, by where it is on the ship: nose, three wings, low leg and foot,
- * terminal, the plates that are lost, Bolt's igniter and the cover over the hole. The simplified model is sorted by the same rules.
+ * terminal, the plates that are lost, Bolt's igniter with its new cables, and the cover over the hole. The simplified model is sorted by the same rules.
  */
 export function sort(p: PartShape): readonly [Bone, Group] {
   const whole = WHOLE[p.source];
   if (whole) return whole;
-  if (p.source === 'Repair_4_Mesh') return off(p.az, 146) < 20 ? ['rep4', 'rep4'] : ['cover', 'cover'];
+  if (p.source === 'Repair_4_Mesh') return off(p.az, 146) < 20 || p.y1 > 2.1 ? ['rep4', 'rep4'] : ['cover', 'cover'];
   if (p.source.endsWith('Hull')) {
     if (p.y0 > POSE.nose.above) return ['nose', 'ship'];
     for (const [az, bone] of FINS) if (off(p.az, az) < 7 && p.y0 > 3.78 && p.y1 < 7.4 && p.rMax > hullR((p.y0 + p.y1) / 2) + 0.06 && p.az1 - p.az0 < 20) return [bone, 'ship'];

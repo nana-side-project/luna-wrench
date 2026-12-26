@@ -138,7 +138,7 @@ COLLIDERS.push(...pads);
 
 /** Show the first n repairs on the ship (0..4): pump, antenna, core, igniter with the patched wiring. */
 export function setRepaired(n: number): void {
-  ship.show({ rep1: n >= 1, rep2: n >= 2, rep3: n >= 3, rep4: n >= 4, cover: n >= 4, torn: n < 4, panels: false });
+  ship.show({ rep1: n >= 1, rep2: n >= 2, rep3: n >= 3, rep4: n >= 4, cover: n >= 4, torn: n < 4, lamp2: n >= 2, tip4: n >= 4, panels: false });
   ship.bones.rep3.visible = n >= 3; // its screen is a mesh of its own
   markShadowsDirty();
 }

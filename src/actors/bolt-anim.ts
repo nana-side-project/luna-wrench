@@ -249,7 +249,7 @@ export class BoltAnim {
     this.weld = damp(this.weld, i.weld ? 1 : 0, i.weld ? 16 : 10, dt);
     w.move = damp(w.move, i.ground ? smooth(0.1, 1.6, v) : 0, 14, dt);
     w.run = damp(w.run, i.ground ? smooth(2, 6.5, v) : 0, 12, dt);
-    w.air = damp(w.air, i.ground ? 0 : 1, i.ground ? 13 : 11, dt);
+    w.air = damp(w.air, i.ground ? 0 : 1 - (i.mend?.cling ?? 0), i.ground ? 13 : 11, dt);
     w.carry = damp(w.carry, i.carry ? 1 : 0, 11, dt);
     w.receive = damp(w.receive, i.reveal ? 1 : 0, i.reveal ? 9 : 12, dt);
     w.give = damp(w.give, i.give ? 1 : 0, i.give ? 14 : 9, dt);
@@ -260,6 +260,7 @@ export class BoltAnim {
     w.proud = damp(w.proud, i.proud ? 1 : 0, 11, dt);
     if (i.mend) this.mended = i.mend;
     w.mend = damp(w.mend, i.mend?.work ?? 0, 16, dt);
+    if (i.mend?.cut) (w.mend = i.mend.work), (w.air = i.ground ? 0 : 1 - i.mend.cling), (w.move = w.run = 0);
     const tow = w.haul * w.move * (1 - w.carry), big = w.pack * (0.35 + 0.65 * w.load); // the rake holds him back; the basket swings after him
     const heave = i.heave == null ? 0 : heaved(i.heave) * this.dig;
     const throwing = i.throw != null && i.throw < 0.46;
@@ -338,7 +339,7 @@ export class BoltAnim {
     this.hipQ.setFromEuler(e1.set(hp * 0.6, legYaw + 0.12 * wind - 0.12 * hit - 0.14 * back2 + 0.16 * over, this.lean.z * 0.5 + sway * 0.02 + this.swayWalk(ph, d) * (0.05 + 0.05 * big) * w.move, 'YXZ'));
     if (sit > 0) this.hipQ.setFromEuler(e1.set(lerp(hp * 0.6, hp, sit), legYaw * (1 - sit), e1.z * (1 - sit), 'YXZ'));
     this.hipP.set(hx, hy, hz);
-    if (this.mended && w.mend > 0.001) mendHips(this.mended, w.mend, this.hipP, this.hipQ);
+    if (this.mended && (w.mend > 0.001 || this.mended.cling || this.mended.dip)) mendHips(this.mended, w.mend, this.hipP, this.hipQ);
     this.plantLegs(i, dt, sit);
 
     /* ---- body ---- */
@@ -436,6 +437,7 @@ export class BoltAnim {
     this.pvz = i.vz;
     this.pface = i.face;
     this.moving = false;
+    this.wasGround = i.ground; // he is put there: no landing
   }
 
   /** Both feet meet the ground. */
@@ -446,14 +448,6 @@ export class BoltAnim {
 
   private stepFoot(f: Foot, i: BoltInput, dt: number, d: number, reach: number, dph: number, dx: number, dz: number, sit: number, back: number): void {
     const run = this.w.run, p = frac(this.phase + f.off);
-    if (i.mend && i.mend.cling > 0) {
-      // his soles against her
-      f.down = false;
-      f.pitch = -1.15;
-      f.slopeP = f.slopeR = 0;
-      f.myaw = f.side * 0.25;
-      return;
-    }
     if (f.down) this.toModel(f, i);
     if (!i.ground) {
       // free legs: stretch after take-off, tuck at the top, reach for the ground
@@ -554,7 +548,7 @@ export class BoltAnim {
     let need = 0;
     for (const f of this.feet) {
       this.ankle(f);
-      if (i.mend && i.mend.cling > 0) f.ankle.set(f.side * 0.27, 0.36 + 0.07 * f.side, i.mend.wall - ANKLE);
+      if (i.mend?.cling) f.ankle.lerp(v1.set(f.side * 0.27, 0.36 + 0.07 * f.side, i.mend.wall - ANKLE), i.mend.cling); // his soles against her
       if (!f.down) continue;
       if (!this.moving) {
         // a boot he stands on stays flat and still: his breathing would roll it up and let it fall back all the time
@@ -600,7 +594,8 @@ export class BoltAnim {
       const yaw = f.myaw * 0.6;
       v2.set(Math.cos(yaw), 0, -Math.sin(yaw)).applyQuaternion(q1.copy(this.hipQ).slerp(q2.identity(), 0.5));
       twoBone(v1, f.ankle, THIGH, SHIN, v2, 1, sh, th, ft.p);
-      ft.q.setFromEuler(e1.set(f.pitch + f.slopeP, f.myaw, f.slopeR, 'YXZ'));
+      const c = i.mend?.cling ?? 0;
+      ft.q.setFromEuler(e1.set(lerp(f.pitch + f.slopeP, -1.15, c), lerp(f.myaw, f.side * 0.25, c), f.slopeR, 'YXZ'));
       if (f.down && ft.p.distanceTo(f.ankle) > 0.05 && i.ground && this.moving) this.lift(f);
     }
   }
@@ -795,26 +790,28 @@ export class BoltAnim {
         this.onBody(s * ARM_X, SHOULDER_Y, 0, v3);
         a.tele = lerp(a.tele, clamp(v3.distanceTo(a.t) - (UPPER + FORE) * 0.93, 0, TELE_MAX), set);
       }
-      if (M && wm > 0.001) {
+      const grip = M?.palm ? M.grip : 0, k = n === 0 ? wm : grip;
+      if (M && (wm > 0.001 || grip > 0)) {
         this.onBody(s * ARM_X, SHOULDER_Y, 0, v3);
         if (n === 0) {
           mendHand(M, (x, y, z, o) => this.onBody(x, y, z, o), v4, q2);
           v2.set(0.4, 0, -0.9).applyQuaternion(this.bodyQ);
-        } else if (M.palm) {
-          q2.setFromUnitVectors(v1.set(0, -1, 0), v2.copy(M.palmDir).normalize());
-          v4.copy(M.palm).addScaledVector(v2, -0.13);
-          v2.set(0.4, 0, 0.9).applyQuaternion(this.bodyQ);
-        }
-        if (n === 0 || M.palm) {
-          a.t.lerp(v4, wm);
-          a.q.slerp(q2, wm);
-          a.hinge.lerp(v2, wm);
-          a.free *= 1 - wm;
-          a.tele = lerp(a.tele, clamp(v3.distanceTo(a.t) - (UPPER + FORE) * 0.93, 0, TELE_MAX), wm); // the wrist slides out only as far as it must
-          a.curl = lerp(a.curl, n === 0 ? 1 : 0, wm);
         } else {
           const [bx, by, bz, out] = balance(M);
-          this.armTo(a, s, 0.8 * wm, bx, by, bz, out, -0.2, 0, 0.3, 0, 0.5);
+          this.armTo(a, s, 0.8 * wm * (1 - grip), bx, by, bz, out, -0.2, 0, 0.3, 0, 0.5);
+          if (M.palm) {
+            q2.setFromUnitVectors(v1.set(0, -1, 0), v2.copy(M.palmDir).normalize());
+            v4.copy(M.palm).addScaledVector(v2, -0.13);
+            v2.set(0.4, 0, 0.9).applyQuaternion(this.bodyQ);
+          }
+        }
+        if (k > 0) {
+          a.t.lerp(v4, k);
+          a.q.slerp(q2, k);
+          a.hinge.lerp(v2, k);
+          a.free *= 1 - k;
+          a.tele = lerp(a.tele, clamp(v3.distanceTo(a.t) - (UPPER + FORE) * 0.93, 0, TELE_MAX), k); // the wrist slides out only as far as it must
+          a.curl = lerp(a.curl, n === 0 ? 1 : 0, k);
         }
       }
 

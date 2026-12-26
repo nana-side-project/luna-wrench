@@ -235,7 +235,7 @@ const CUES = {
     if (hz * 3.9 < 1900) mode(d, 0, hz * 3.9, 0.2, 0.08, 0.008);
   }) },
 
-  /* --- the ship mends herself (story/ship-heal.ts) --- */
+  /* --- the ship is mended (story/mending.ts) --- */
   /** Her pump beats, slow and large: one low knock behind the hull. */
   shipBeat: { level: 0.075, wet: 'mid', must: true, make: (r) => into(1.3, (d) => (gourd(d, 0, note('D3'), 1, r, 0.14), wood(d, 0.004, note('A3'), 0.5, r, 0.1), gourd(d, 0.006, note('D4'), 0.35, r, 0.09), puff(d, 0.02, r, 180, 620, 0.06, 0.05, 0.12, 0.3))) },
   /** Large iron moves against its own weight: a low hum that bends upward, sand under it. */
@@ -247,6 +247,8 @@ const CUES = {
   }) },
   /** It sits: a deep, soft knock, and a latch. */
   shipSeat: { level: 0.078, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (gourd(d, 0, note('D4'), 1, r, 0.1), mode(d, 0, note('D3'), 0.4, 0.35, 0.01), dustPuff(d, 0, r, 0.7, 480, 0.08), wood(d, 0.13, note('A4'), 0.55, r, 0.03), mode(d, 0.13, note('A4') * 1.003, 0.1, 0.3, 0.006))) },
+  /** His wrench goes back for the next pull at a nut: four small wooden clicks. */
+  ratchet: { level: 0.03, wet: 'near', n: 2, vary: 25, make: (r) => into(0.5, (d) => { for (let i = 0; i < 4; i++) wood(d, 0.055 * i + 0.006 * r(), note(i % 2 ? 'B4' : 'A4'), 0.7 + 0.1 * i, r, 0.013); }) },
   /** The end of every healing: two notes that come home. */
   shipHome: { level: 0.05, wet: 'mid', must: true, make: () => into(3, (d) => (bell(d, 0, note('A4'), 0.75, 0.4), bell(d, 0.34, note('D5'), 0.9, 0.7), mode(d, 0.34, note('D4'), 0.4, 0.5, 0.05))) },
   /** ... and one voice more under them with every part (hz). */

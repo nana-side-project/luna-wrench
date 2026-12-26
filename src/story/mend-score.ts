@@ -2,10 +2,10 @@
 // any second, how she stands, where Bolt is, how high his wrench is raised and where the camera stands. No scene, no memory:
 // a moment looks the same whether it was played to or jumped to (tests/unit/mending.test.ts).
 import * as THREE from 'three';
-import { BLOW, LEAVE, WIDE, type Aim, type Beat, type Deed, type Score, type Shot, type Spot, type Value } from '../config/mend';
+import { BLOW, LEAVE, WIDE, type Aim, type Beat, type Deed, type Move, type Score, type Shot, type Spot, type Value } from '../config/mend';
 import { DUST, type ShipStage } from '../config/ship';
 import { lerp, smooth } from '../core/math';
-import { OUTER, hurtAt, pol, stance, type Hurt } from '../world/ship-stance';
+import { OUTER, hullR, hurtAt, pol, stance, type Hurt } from '../world/ship-stance';
 import { heightAt } from '../world/terrain';
 
 export type Values = Record<Value, number>;
@@ -24,16 +24,27 @@ export interface Play {
   after: Values[];
   /** where he stands from beat i on (the first: where he comes from), in the world */
   spots: THREE.Vector3[];
+  /** ... and how he is turned where he hangs on her (null: upright) */
+  turns: (THREE.Quaternion | null)[];
+  /** how high above the soil he floats there (0: he stands, or hangs) */
+  floats: number[];
+  /** where he comes down after the last blow */
+  low: THREE.Vector3 | null;
 }
 
+/** Waits for the finger. */
 export const isBlow = (d: Deed): boolean => d !== 'set' && d !== 'go';
-/** How the numbers of a part stand before it: only what this part mends is 1. */
+/** The wrench stays where it is and moves what it holds, with an even hand. */
+export const isPull = (d: Deed): boolean => d === 'turn' || d === 'heave';
+/** The shortest time from one beat to a blow. */
+export const leastGap = (before: Deed, next: Deed): number => (before === 'turn' ? (next === 'turn' ? BLOW.turned.least : BLOW.turned.tap) : before === 'heave' ? BLOW.turned.least : isBlow(before) ? BLOW.least : next === 'turn' ? 0.36 : BLOW.first[before as 'set' | 'go']);
+/** How the numbers of a part stand before it: only what this part mends is 1. What is left of the dust after the last part waits for the test fire. */
 export function valuesAt(stage: ShipStage, part: number): Values {
   const h = hurtAt(stage);
-  return { lean: h.lean, terminal: h.terminal, nose: h.nose, loose: h.loose, fin110: h.fin110, finL: h.finL, dust: DUST.at[stage], part };
+  return { lean: h.lean, terminal: h.terminal, nose: h.nose, loose: h.loose, fin110: h.fin110, finL: h.finL, ajar110: h.fin110, ajarL: h.finL, cover: stage < 4 ? 1 : 0, dust: stage < 4 ? DUST.at[stage] : DUST.at[3], part, sleep: part };
 }
 /** From the numbers to the pose of her joints. */
-export const hurtOf = ({ lean, terminal, nose, loose, fin110, finL }: Values): Hurt => ({ lean, terminal, nose, loose, fin110, finL, upright: 0 });
+export const hurtOf = ({ lean, terminal, nose, loose, fin110, finL, ajar110, ajarL, cover }: Values): Hurt => ({ lean, terminal, nose, loose, fin110, finL, ajar110, ajarL, cover, upright: 0 });
 
 const ground = new THREE.Matrix4();
 /** From the ship's `outer` frame to the world (as rocket.ts sets it). */
@@ -47,9 +58,17 @@ export function onShip(at: readonly [number, number, number], joint: Aim['joint'
 /** A place [az, r] and a height above the soil under her middle, in the world. */
 export const place = (az: number, r: number, h = 0): THREE.Vector3 => pol(az, r, h).applyMatrix4(outer());
 
+/** On her hull: how far his hips are from it, and how high up his feet's origin the point of the hull is he hangs before. */
+export const CLING = { wall: 0.6, up: 0.95 } as const;
+function hang([az, y]: readonly [number, number], v: Values): { at: THREE.Vector3; q: THREE.Quaternion } {
+  const on = (h: number, r = hullR(h)): THREE.Vector3 => onShip([az, r, h], undefined, v), skin = on(y), up = on(y + 0.6).sub(on(y - 0.6)).normalize(), out = skin.clone().sub(on(y, hullR(y) - 1)).normalize();
+  const z = out.clone().negate().addScaledVector(up, out.dot(up)).normalize(), x = new THREE.Vector3().crossVectors(up, z);
+  return { at: skin.addScaledVector(z, -CLING.wall).addScaledVector(up, -CLING.up), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z)) };
+}
 function stand(spot: Spot, v: Values): THREE.Vector3 {
   let p: THREE.Vector3;
   if ('on' in spot) p = place(...spot.on);
+  else if ('cling' in spot) return hang(spot.cling, v).at;
   else {
     p = onShip(spot.of.at, spot.of.joint, v);
     const k = Math.hypot(p.x, p.z), ux = p.x / k, uz = p.z / k, side = spot.side ?? 0;
@@ -60,12 +79,16 @@ function stand(spot: Spot, v: Values): THREE.Vector3 {
 
 /** Puts a list together: every beat goes on from where the one before has left her. */
 export function prepare(n: Play['n'], score: Score): Play {
-  const after = [valuesAt((n - 1) as ShipStage, 1)], spots = [stand(score.from, after[0]!)];
+  const after = [valuesAt((n - 1) as ShipStage, 1)], spots = [stand(score.from, after[0]!)], turns: Play['turns'] = [null], floats = [0];
   for (const b of score.beats) {
-    spots.push(b.spot ? stand(b.spot, after.at(-1)!) : spots.at(-1)!);
-    after.push({ ...after.at(-1)!, ...b.to });
+    const was = after.at(-1)!, is = { ...was, ...b.to }, spot = b.drive ?? b.spot;
+    Object.assign(is, b.jolt);
+    after.push(is);
+    spots.push(spot ? stand(spot, b.drive || b.ride ? is : was) : spots.at(-1)!);
+    turns.push(!spot ? turns.at(-1)! : 'cling' in spot ? hang(spot.cling, is).q : null);
+    floats.push(spot ? (spot.off ?? 0) : floats.at(-1)!);
   }
-  return { n, score, after, spots };
+  return { n, score, after, spots, turns, floats, low: score.down ? stand(score.down.spot, after.at(-1)!) : null };
 }
 /** When he sets out for beat i, if its moment is at `at` and the one before was at `was`. */
 export function setsOut(b: Beat, at: number, was: number): number {
@@ -85,7 +108,9 @@ export function heldClock({ score }: Play): Clock {
   return c;
 }
 /** The scene is over so long after its last beat (or after the player has left). */
-export const tail = (p: Play, still: boolean): number => (!p.score.wide ? WIDE.after : still ? WIDE.still : WIDE.after + WIDE.secs + WIDE.rest);
+export const tail = (p: Play, still: boolean): number => (!p.score.wide ? WIDE.after : still ? WIDE.still : viewOf(p).after + viewOf(p).secs + viewOf(p).rest);
+/** The times of its wide picture. */
+export const viewOf = (p: Play): { after: number; secs: number; rest: number } => p.score.view ?? WIDE;
 export const heldSecs = (p: Play): number => heldClock(p).at.at(-1)! + tail(p, false);
 
 /** Struck iron: it leaps, goes a little too far, and sits. s: seconds since, secs: until it is home, over: share it goes too far. */
@@ -97,6 +122,15 @@ export function struck(s: number, secs: number, over: number): number {
   const x = Math.exp(-z * w * u) * (Math.cos(Math.PI * u) + (z / Math.sqrt(1 - z * z)) * Math.sin(Math.PI * u));
   return 1 - x * (1 - smooth(1.05, 1.6, u));
 }
+/** A pull: the wrench goes round evenly, a little too far, and what hangs on it sinks back. */
+export const pulled = (s: number, secs: number, over: number): number => (1 + over) * smooth(0, secs, s) - over * smooth(secs, secs + 0.26, s);
+/** How long a way takes when a tap may have hurried it. */
+function onWay(b: Beat, at: number, from: number): number {
+  const w = b.way!;
+  return isBlow(b.do) ? w.secs : ((at - from) * w.secs) / (w.secs + (w.early ?? 0));
+}
+/** Off softly, then evenly: the path of a wing (ship-stance.ts) floats in by itself. */
+const softly = (u: number): number => (u < 0.08 ? (u * u) / 0.16 : u - 0.04) / 0.96;
 /** Something loose that swings on after a stop, and comes to rest. */
 const swing = (s: number): number => (s <= 0 ? 0 : Math.sin(s * 8.5) * Math.exp(-s * 2.6) * (1 - smooth(1.6, 2.4, s)));
 const beat = (s: number, at: number): number => Math.exp(-(((s - at) / 0.1) ** 2));
@@ -108,12 +142,19 @@ export function valuesOf(p: Play, c: Clock, t: number, still = false): Values {
   const out = { ...p.after[0]! }, to = p.after.at(-1)!;
   let hang = 0;
   p.score.beats.forEach((b, i) => {
-    const s = t - c.at[i]!;
-    if (!(s > 0)) return;
-    const k = still ? smooth(0, 0.2, s) : struck(s, b.secs ?? 0.3, b.over ?? 0.04);
+    let s = t - c.at[i]!, k: number;
+    if (b.ride) {
+      // it flies while he is on his way beside it
+      if (!(t > c.from[i]!)) return;
+      k = still ? 1 : softly(Math.min(1, (t - c.from[i]!) / onWay(b, c.at[i]!, c.from[i]!)));
+      s = 0;
+    } else if (!(s > 0)) return;
+    else k = still ? smooth(0, 0.2, s) : isPull(b.do) ? pulled(s, b.secs ?? BLOW.turned.secs, b.over ?? 0.06) : struck(s, b.secs ?? 0.3, b.over ?? 0.04);
     for (const key of Object.keys(b.to ?? {}) as Value[]) out[key] += (p.after[i + 1]![key] - p.after[i]![key]) * (key === 'dust' || key === 'terminal' ? Math.min(1, k) : k);
+    if (b.jolt) for (const [key, to] of Object.entries(b.jolt) as [Value, number][]) out[key] += (to - p.after[i]![key]) * (still ? k : smooth(b.shut ?? 0, (b.shut ?? 0) + 0.75, s));
     if (still) return;
     hang += (b.shake ?? 0) * swing(s);
+    if (b.tremble) out[b.tremble] += 0.012 * Math.sin(s * 41) * smooth(0, 0.12, s) * (1 - smooth(0, 0.1, t - (c.at[i + 1] ?? t)));
     if (b.beats) out.lean -= 0.02 * (beat(s, HEART[0]) + beat(s, HEART[1])) * smooth(0, 0.05, s) * (1 - smooth(1, 1.1, s));
   });
   const home = smooth(0, still ? 0.2 : LEAVE.ease, t - c.left);
@@ -128,14 +169,23 @@ export interface Bolt {
   at: THREE.Vector3;
   /** he is in the air */
   air: boolean;
+  /** he hangs on her: 0..1, and how he is turned then */
+  cling: number;
+  turn: THREE.Quaternion | null;
+  /** 0..1: how deep he crouches before a leap, or while he takes up a load */
+  dip: number;
   /** 0..1 through a way, -1: he stands */
   way: number;
+  /** 0..1: his right palm lies on what he flies along with */
+  grip: number;
   /** the beats whose aim his eyes, his body and the wrench are turned to: his eyes go ahead, his body follows with his feet */
   i: number;
   body: number;
   hand: number;
   /** 0 the wrench on the metal .. 1 raised, a little more before a blow in his rhythm */
   raise: number;
+  /** 0..1: how far a pull at the nut has come */
+  pull: number;
   /** 0..1: how much of him works (0: he walks, leaps, looks) */
   work: number;
   /** 0..1: how far he has brought the part from over his head to its place */
@@ -145,7 +195,7 @@ export interface Bolt {
 function lifted(s: number, d: Deed): number {
   const rest = BLOW.rest[d];
   if (s < rest) return 0;
-  return 0.07 * Math.sin(Math.PI * smooth(rest, rest + 0.1, s)) * (1 - smooth(rest + 0.05, rest + 0.12, s)) + smooth(rest + 0.05, BLOW.up, s);
+  return 0.07 * Math.sin(Math.PI * smooth(rest, rest + 0.1, s)) * (1 - smooth(rest + 0.05, rest + 0.12, s)) + smooth(rest + 0.05, Math.max(BLOW.up, rest + 0.36), s);
 }
 /** How high it is at t, between the beat before (at `was`) and a blow at `at`. */
 function raised(t: number, was: number, before: Deed, at: number, quick: boolean): number {
@@ -153,41 +203,110 @@ function raised(t: number, was: number, before: Deed, at: number, quick: boolean
   const back = quick || at - was < 0.44 ? 0 : 0.16 * smooth(at - BLOW.fall - 0.17, at - BLOW.fall - 0.03, t);
   return up + back;
 }
+/** He floats: he still rises a little, and sinks again. */
+const float = (s: number): number => 0.045 * Math.sin(Math.max(0, s) * 1.25);
+/** A blow in the air pushes him back, his own weight in the leap brings him in again. */
+const recoil = (s: number): number => (s <= 0 ? 0 : 0.09 * (s / 0.13) * Math.exp(1 - s / 0.13));
+const high = (p: THREE.Vector3): number => p.y - heightAt(p.x, p.z);
+/** From a to b round her, `out` m wider in the middle. */
+function round(a: THREE.Vector3, b: THREE.Vector3, k: number, to: THREE.Vector3): THREE.Vector3 {
+  const a0 = Math.atan2(a.x, a.z), a1 = Math.atan2(b.x, b.z), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+  const r = lerp(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z), k) + 0.3 * Math.min(1, Math.abs(d)) * Math.sin(Math.PI * k), w = a0 + d * k;
+  return to.set(Math.sin(w) * r, 0, Math.cos(w) * r);
+}
 export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
   const { beats } = p.score, last = beats.length - 1;
   let n = 0; // the first beat that is still to come
   while (n <= last && c.at[n]! <= t) n++;
-  const gone = t >= c.left, i = Math.min(n, last), b = beats[i]!, was = n ? c.at[n - 1]! : 0, at = n > last ? Infinity : c.at[n]!, from = n > last ? Infinity : c.from[n]!;
+  const gone = t >= c.left, i = Math.min(n, last), b = beats[i]!, was = n ? c.at[n - 1]! : 0, at = n > last ? Infinity : c.at[n]!, from = n > last ? Infinity : c.from[n]!, since = t - was, prior = n ? beats[n - 1]! : null;
   // where he is
-  const to = n > last ? p.spots[last + 1]! : p.spots[n + 1]!, a = p.spots[n]!, pos = (t < from ? a : to).clone();
-  let way = -1, air = false;
+  const to = n > last ? p.spots[last + 1]! : p.spots[n + 1]!, a = p.spots[n]!, pos = (t < from ? a : to).clone(), q0 = p.turns[n]!, q1 = n > last ? q0 : p.turns[n + 1]!;
+  let way = -1, air = p.floats[n]! > 0, cling = q0 ? 1 : 0, turn = q0, dip = 0, grip = 0;
+  if (t < from && prior?.drive && !still) pos.lerpVectors(p.spots[n - 1]!, a, smooth(0, 0.38, since)); // he goes in with what he has struck
   if (n <= last && b.way && t >= from) {
-    const secs = isBlow(b.do) ? b.way.secs : at - (b.way.early ?? 0) * ((at - from) / (b.way.secs + (b.way.early ?? 0))) - from, u = still ? 1 : Math.min(1, (t - from) / secs), high = b.way.high ?? 0;
-    if (u < 1) {
-      way = u;
-      // he pushes off and lands: in the air his way is even
-      const k = high ? lerp(u, smooth(0, 1, u), 0.45) : smooth(0, 1, u), a0 = Math.atan2(a.x, a.z), a1 = Math.atan2(to.x, to.z), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
-      const r = lerp(Math.hypot(a.x, a.z), Math.hypot(to.x, to.z), k) + 0.3 * Math.min(1, Math.abs(d)) * Math.sin(Math.PI * k), w = a0 + d * k;
-      const ground0 = a.y - heightAt(a.x, a.z), ground1 = to.y - heightAt(to.x, to.z);
-      pos.set(Math.sin(w) * r, 0, Math.cos(w) * r);
-      const fly = Math.max(0, Math.min(1, (u - 0.08) / 0.84));
-      pos.y = heightAt(pos.x, pos.z) + lerp(ground0, ground1, k) + 4 * high * fly * (1 - fly);
-      air = high > 0 && fly > 0 && fly < 1;
+    const secs = onWay(b, at, from), all = still ? 1 : Math.min(1, (t - from) / secs), d0 = (b.way.dip ?? 0) / b.way.secs, u = Math.max(0, (all - d0) / (1 - d0));
+    dip = d0 && all < 1 ? smooth(0, d0 * 0.75, all) * (1 - smooth(d0 * 0.9, d0 + 0.12, all)) : 0;
+    air = p.floats[n + 1]! > 0;
+    cling = q1 ? 1 : 0;
+    turn = q1;
+    if (all < 1) {
+      way = all;
+      if (b.ride) {
+        // beside it, wherever it is
+        const spot = b.spot as Extract<Spot, { out: number }>, now = valuesOf(p, c, t, still), { at: point, joint } = spot.of;
+        const deep = onShip(point, joint, p.after[n + 1]!).y - to.y, q = stand({ ...spot, off: 0 }, now), y = Math.max(q.y, onShip(point, joint, now).y - deep);
+        // he sets off with it from where he stood, and comes to its side little by little
+        const q0 = stand({ ...spot, off: 0 }, p.after[n]!), y0 = Math.max(q0.y, onShip(point, joint, p.after[n]!).y - deep), left = 1 - smooth(0, 0.6, u);
+        const r = Math.hypot(q.x, q.z) + (Math.hypot(a.x, a.z) - Math.hypot(q0.x, q0.z)) * left, d = Math.atan2(a.x, a.z) - Math.atan2(q0.x, q0.z), w = Math.atan2(q.x, q.z) + Math.atan2(Math.sin(d), Math.cos(d)) * left;
+        pos.set(Math.sin(w) * r, 0, Math.cos(w) * r);
+        const g = heightAt(pos.x, pos.z), h = Math.max(0, y + (a.y - y0) * left - g);
+        pos.y = g + (h > 1.6 ? 1.6 + 0.65 * (1 - Math.exp((1.6 - h) / 0.65)) : h); // never higher than a leap of his
+        grip = smooth(0.12, 0.28, u) * (1 - smooth(0.88, 1, u));
+        air = high(pos) > 0.03;
+      } else if (q1) {
+        // a bound up her side: hard off, then he floats in to her
+        const k = lerp(1 - (1 - u) ** 2, smooth(0, 1, u), 0.35), out = new THREE.Vector3(to.x, 0, to.z).normalize();
+        pos.lerpVectors(a, to, k).addScaledVector(out, (q0 ? 0.32 : 0.75) * Math.sin(Math.PI * k));
+        air = u > 0;
+        turn = q0 ? q0.clone().slerp(q1, smooth(0, 1, k)) : q1;
+        cling = q0 ? 1 - smooth(0, 0.18, u) * (1 - smooth(0.62, 1, u)) : smooth(0.45, 1, u);
+      } else {
+        const f0 = p.floats[n]!, f1 = p.floats[n + 1]!, leap = f1 > f0 + 0.3, h = b.way.high ?? 0;
+        // he pushes off and lands: in the air his way is even
+        const k = h || leap ? lerp(u, smooth(0, 1, u), 0.45) : smooth(0, 1, u);
+        round(a, to, k, pos);
+        const fly = Math.max(0, Math.min(1, (u - 0.08) / 0.84)), y0 = high(a), y1 = high(to);
+        pos.y = heightAt(pos.x, pos.z) + (leap ? lerp(y0, y1, 1 - (1 - u) ** 2) : lerp(y0, y1, k) + 4 * h * fly * (1 - fly));
+        air = leap ? high(pos) > 0.13 : h > 0 && fly > 0 && fly < 1;
+      }
+    }
+  }
+  // in the air he is never quite still
+  if (n && p.floats[n]! > 0 && !still) {
+    const go = (1 - smooth(0, 0.35, t - from)) * (prior!.cut ? smooth(0, 0.5, since) : 1);
+    pos.y += float(t - floatsFrom(p, c, n)) * go;
+    if (isBlow(prior!.do)) {
+      const w = recoil(since) * go / Math.max(1, Math.hypot(pos.x, pos.z));
+      pos.x += pos.x * w;
+      pos.z += pos.z * w;
+    }
+  }
+  if (n > last && p.low && !still) {
+    const { after, secs } = p.score.down!, u = Math.min(1, Math.max(0, (since - after) / secs));
+    if (u > 0) {
+      const y = pos.y;
+      round(pos.clone(), p.low, smooth(0, 1, u), pos);
+      pos.y = lerp(y, p.low.y, u * lerp(1, u, 0.75));
+      air = u < 1;
     }
   }
   // his hands
-  const before: Deed = n ? beats[n - 1]!.do : 'go', fall = at - BLOW.fall;
-  let raise = 1;
-  if (n <= last && isBlow(b.do)) raise = t < fall ? raised(t, was, before, at, c.quick[n]!) : raised(fall, was, before, at, c.quick[n]!) * (1 - ((t - fall) / BLOW.fall) ** 1.7);
-  else if (n && isBlow(before)) raise = lifted(t - was, before);
+  const before: Deed = prior ? prior.do : 'go', fall = at - BLOW.fall, pulls = (d: Deed): boolean => isPull(d);
+  let raise = 1, pull = 0;
+  if (n <= last && pulls(b.do)) raise = before === 'turn' ? 0 : 1 - smooth(-0.1, 0.26, since); // the jaws go onto the nut, or under the edge, and stay there
+  else if (before === 'turn' && n <= last) raise = 0.55 * smooth(BLOW.turned.secs + 0.12, BLOW.turned.secs + 0.45, since) * (t < fall ? 1 : 1 - ((t - fall) / BLOW.fall) ** 1.7);
+  else if (n <= last && isBlow(b.do)) raise = t < fall ? raised(t, was, before, at, c.quick[n]!) : raised(fall, was, before, at, c.quick[n]!) * (1 - ((t - fall) / BLOW.fall) ** 1.7);
+  else if (n && isBlow(before)) raise = lifted(since, before);
   else if (b.do === 'set') raise = 0; // both hands are at the part, the wrench goes up from there
+  if (n <= last && isPull(b.do)) dip = Math.max(dip, 0.55 * smooth(fall, at, t));
+  if (prior && isPull(before)) {
+    const { secs, back } = BLOW.turned, s = prior.secs ?? secs;
+    dip = Math.max(dip, 0.55 * (1 - smooth(0, s, since)));
+    if (before === 'turn') pull = smooth(0, s, since) * (b.do === 'turn' ? 1 - smooth(s + 0.02, s + 0.02 + back, since) : 1);
+  }
   let work = n <= last && isBlow(b.do) ? 1 : 0;
-  if (n && isBlow(before) && !work) work = 1 - smooth(0.4, 0.75, t - was); // on his way, or done
-  if (n <= last && b.do === 'go') work = Math.max(work, smooth(at - 0.38, at - 0.06, t));
+  if (n && isBlow(before) && !work) work = 1 - (isPull(before) ? smooth(0.6, 0.95, since) : smooth(0.4, 0.75, since)); // on his way, or done
+  if (n <= last && b.do === 'go' && isBlow(beats[n + 1]?.do ?? 'go')) work = Math.max(work, smooth(at - 0.38, at - 0.06, t));
   if (gone) work *= 1 - smooth(0, 0.3, t - c.left);
   const bring = b.do === 'set' && n <= last ? smooth(at - 0.36, at - 0.02, t) : 0;
-  const prev = Math.max(0, n - 1), since = n && isBlow(before) ? t - was : 9;
-  return { at: pos, air, way, i: since < 0.16 ? prev : i, body: n && b.way && t < from ? prev : i, hand: since < 0.3 ? prev : i, raise, work, bring };
+  const prev = Math.max(0, n - 1), struck0 = prior && isBlow(before) ? since : 9;
+  return { at: pos, air, cling, turn, dip, way, grip, i: struck0 < 0.16 ? prev : i, body: n && b.way && t < from ? prev : i, hand: struck0 < (isPull(before) ? 0.56 : 0.3) ? prev : i, raise, pull, work, bring };
+}
+/** Since when he has floated without a stop, before beat n. */
+function floatsFrom(p: Play, c: Clock, n: number): number {
+  let i = n;
+  while (i > 1 && p.floats[i - 1]! > 0) i--;
+  return c.at[i - 1]!;
 }
 
 /** A view in numbers that can be mixed: the eye round her axis, what it looks at straight. */
@@ -201,7 +320,7 @@ const seen = (s: Shot): Seen => ({ az: s.eye[0], r: s.eye[1], h: s.eye[2], look:
 const ease = (x: number): number => { const u = Math.max(0, Math.min(1, x)); return u * u * u * (u * (u * 6 - 15) + 10); };
 /** Where the camera stands at t: it only ever goes on from one view to the next. still: cuts. */
 export function viewAt(p: Play, c: Clock, t: number, still = false): { pos: THREE.Vector3; look: THREE.Vector3 } {
-  const v = seen(p.score.cam), last = c.at.at(-1)!;
+  const v: Seen = seen(p.score.cam), last = c.at.at(-1)!;
   const go = (to: Shot, from: number, secs: number): void => {
     if (!(t > from)) return;
     const k = still ? 1 : ease((t - from) / secs), s = seen(to);
@@ -211,12 +330,16 @@ export function viewAt(p: Play, c: Clock, t: number, still = false): { pos: THRE
     v.look.lerp(s.look, k);
   };
   p.score.beats.forEach((b, i) => {
-    if (!b.cam) return;
     const own = b.way && !isBlow(b.do); // with his way, however fast it goes
     const fast = own ? (c.at[i]! - c.from[i]!) / (b.way!.secs + (b.way!.early ?? 0)) : 1;
-    go(b.cam.to, own ? c.from[i]! - (b.cam.early ?? 0) * fast : c.at[i]!, b.cam.secs * fast);
+    for (const m of ([] as Move[]).concat(b.cam ?? [])) {
+      if (still && m.moving) continue;
+      if (b.cut) {
+        if (t >= c.at[i]!) Object.assign(v, seen(m.to));
+      } else go(m.to, own ? c.from[i]! - (m.early ?? 0) * fast : c.at[i]!, m.secs * fast);
+    }
   });
-  if (c.left === Infinity && p.score.wide) go(p.score.wide, last + (still ? 0.35 : WIDE.after), WIDE.secs);
+  if (c.left === Infinity && p.score.wide) go(p.score.wide, last + (still ? 0.35 : viewOf(p).after), viewOf(p).secs);
   const pos = place(v.az, v.r, v.h);
   pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.5);
   return { pos, look: v.look };
@@ -260,7 +383,7 @@ export function decide(p: Play, c: Clock, o: Course, f: Finger, t: number): bool
     return t >= c.at[o.n]! - fall;
   }
   if (t >= c.at[o.n]! - fall) return true;
-  const least = was + (isBlow(before) ? BLOW.least : BLOW.first[before as 'set' | 'go']);
+  const least = was + leastGap(before, b.do);
   if (c.quick[o.n]) return false; // called already; one more tap is kept for the next one
   let at = Infinity, quick = false;
   if (f.taps) {
@@ -269,7 +392,7 @@ export function decide(p: Play, c: Clock, o: Course, f: Finger, t: number): bool
     quick = true;
     o.alone = false;
   } else if (f.held) (at = was + b.gap), (o.alone = false);
-  else at = o.alone ? was + (isBlow(before) ? BLOW.alone : b.gap) : Math.max(was, f.let) + BLOW.wait;
+  else at = o.alone ? was + (isBlow(before) ? Math.max(BLOW.alone, b.gap) : b.gap) : Math.max(was, f.let) + BLOW.wait;
   c.at[o.n] = Math.max(at, t + (quick || at > t + fall ? 0 : fall), least);
   c.quick[o.n] = quick;
   c.from[o.n] = setsOut(b, c.at[o.n]!, was);

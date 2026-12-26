@@ -225,8 +225,47 @@ const STEEL: RGB = [0.4, 0.375, 0.33];
       tube([on(m - 0.05), on(m + 0.05)], 0.31, BRIGHT, 1);
     });
 }
+/** A block: its middle, half as long to the right, up and out at azimuth az. */
+function block(c: THREE.Vector3, az: number, hx: number, hy: number, hz: number, color: RGB): void {
+  const o = pol(az, 1, 0), s = pol(az + 90, 1, 0), q = (x: number, y: number, z: number): THREE.Vector3 => c.clone().addScaledVector(s, x * hx).add(e2.set(0, y * hy, 0)).addScaledVector(o, z * hz);
+  quad(q(-1, -1, 1), q(1, -1, 1), q(1, 1, 1), q(-1, 1, 1), color);
+  quad(q(1, -1, 1), q(1, -1, -1), q(1, 1, -1), q(1, 1, 1), shade(color, 0.8));
+  quad(q(-1, -1, -1), q(-1, -1, 1), q(-1, 1, 1), q(-1, 1, -1), shade(color, 0.8));
+  quad(q(-1, 1, 1), q(1, 1, 1), q(1, 1, -1), q(-1, 1, -1), color);
+  quad(q(-1, -1, -1), q(1, -1, -1), q(1, -1, 1), q(-1, -1, 1), shade(color, 0.6));
+}
+// three lugs at the root of each wing, over its old brackets, the lowest first
+for (const [name, az] of WINGS)
+  [4.35, 5.5, 6.65].forEach((y, i) =>
+    piece(`lug_${name}_${i}`, false, () => {
+      const r = hullR(y);
+      for (const s of [-1, 1]) {
+        block(pol(az + s * 6.5, r + 0.05, y), az + s * 6.5, 0.12, 0.105, 0.03, STEEL);
+        block(pol(az + s * 2.9, r + 0.13, y), az, 0.028, 0.13, 0.15, STEEL);
+        for (const v of [-1, 1]) block(pol(az + s * 7.2, r + 0.095, y + v * 0.07), az, 0.03, 0.03, 0.025, BRIGHT);
+      }
+    }),
+  );
+// three clamps round her neck
+[30, -12, 118].forEach((az, i) =>
+  piece(`clamp${i}`, false, () => {
+    const r = hullR(NECK);
+    block(pol(az, r + 0.05, NECK), az, 0.13, 0.2, 0.05, STEEL);
+    for (const v of [-1, 1]) block(pol(az, r + 0.12, NECK + v * 0.12), az, 0.035, 0.035, 0.03, BRIGHT);
+  }),
+);
+// the axle of the hinge in her neck, and the nut on its end that his wrench turns: always there
+piece('nut', true, () => {
+  const { az } = POSE.nose.hinge, c = pol(az, hullR(NECK) + 0.05, NECK), ax = pol(az - 90, 1, 0), at = (k: number): THREE.Vector3 => c.clone().addScaledVector(ax, k);
+  tube([at(-0.45), at(0.5)], 0.055, RIB, 1);
+  tube([at(0.42), at(0.62)], 0.13, STEEL, 1);
+  tube([at(0.58), at(0.66)], 0.07, BRIGHT, 1);
+});
+const lugs = (wing: string): string[] => [0, 1, 2].map((i) => `lug_${wing}_${i}`);
 /** The new steel of each repair, in the order in which he makes it. */
-export const NEW_STEEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = { 1: ['cuff0', 'cuff1', 'cuff2'], 2: [], 3: [], 4: [] };
+export const NEW_STEEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = { 1: ['cuff0', 'cuff1', 'cuff2'], 2: [...lugs('fin110'), ...lugs('finL')], 3: ['clamp0', 'clamp1', 'clamp2'], 4: lugs('fin222') };
+/** What a piece of new steel sits on: her hull, or the low leg. */
+export const steelOn = (name: string): 'leg' | null => (name.startsWith('cuff') ? 'leg' : null);
 
 /* ---------- the mesh ---------- */
 const g = new THREE.BufferGeometry(), position = new THREE.BufferAttribute(new Float32Array(pos), 3), normal = new THREE.BufferAttribute(new Float32Array(nor), 3), heat = new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1);

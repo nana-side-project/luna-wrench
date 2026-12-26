@@ -9,8 +9,7 @@ import { RABBIT, SKIP_START, azOf } from '../world/layout';
 import { applyPower, resetIgnite, setRepaired } from '../world/rocket';
 import { shipPose } from '../world/ship-pose';
 import type { ShipStage } from '../config/ship';
-import { heal } from '../story/ship-heal';
-import { canMend, mend, mending } from '../story/mending';
+import { mend, mending } from '../story/mending';
 import { aimLamp } from '../world/lamp';
 import { setSun, sunState } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
@@ -302,22 +301,15 @@ function seatPart(): void {
   autosave(); // as fitted: whoever closes the page now finds her mended, with the reward
 }
 /**
- * The part is fitted: he mends the ship with it by hand, from the press on (story/mending.ts), or, where that is not made yet, the
- * hold is over and she mends herself (story/ship-heal.ts); puzzle 4: the test fire; then the reward.
+ * The press on the button: he mends the ship with the part by hand (story/mending.ts; the save is made when it sits); puzzle 4: the
+ * test fire; then the reward.
  */
 export async function finishInstall(): Promise<void> {
   dropLines(); // whatever she still had to say about the search is behind them
   G.holdKind = null;
   const P = curPuzzle(), n = S.p;
-  if (canMend(n)) {
-    if (!(await mend(n, seatPart))) return; // the game was started again meanwhile
-    S.phase = 'reward';
-  } else {
-    S.phase = 'reward';
-    seatPart();
-    cueMusic('installed', n);
-    await heal(n as 2 | 3 | 4);
-  }
+  if (!(await mend(n as 1 | 2 | 3 | 4, seatPart))) return; // the game was started again meanwhile
+  S.phase = 'reward';
   if (S.p !== n || S.phase !== 'reward') return;
   await P.install?.();
   await reward();

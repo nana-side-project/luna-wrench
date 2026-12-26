@@ -1,5 +1,5 @@
 // What Bolt can do where he stands: talk to Mira at the rocket, dig anywhere (holding E), install a part at the
-// rocket (holding E). Holds use real elapsed time so they last the same on slow devices.
+// rocket (one press: story/mending.ts does the rest). Holds use real elapsed time so they last the same on slow devices.
 import { IRON } from '../config/tuning';
 import { cueMusic } from '../audio/music';
 import { audioInit, cue } from '../audio/sfx';
@@ -9,14 +9,13 @@ import { addHole } from '../fx/ground-marks';
 import { aimLamp } from '../world/lamp';
 import { heightAt } from '../world/terrain';
 import { B } from '../actors/bolt';
-import { cam } from '../camera/state';
 import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { bench, benchHere, pressBench } from './bench';
 import { needOf } from './holds';
 import { rocketName } from './names';
-import { canMend, mending } from '../story/mending';
+import { mending } from '../story/mending';
 import { lookAgain } from '../ui/sight';
 import { goOn, miraLine } from '../ui/text';
 import { darkUnder, ironLeft, richAt } from '../world/iron-dug';
@@ -84,7 +83,7 @@ export function actDown(): void {
     return;
   }
   press.let = false;
-  if (G.inter.type === 'install' && canMend(S.p)) {
+  if (G.inter.type === 'install') {
     void finishInstall(); // the press decides, his hands do the rest
     return;
   }
@@ -199,13 +198,12 @@ export function updateInteract(dt: number): void {
     if (richAt(x, z) >= IRON.strollRich) IN.eHeld = true;
   }
   if (IN.eHeld && !G.holdKind && inter && inter.type !== 'talk' && inter.type !== 'ask' && inter.type !== 'bench' && S.phase === 'play' && (inter.type !== 'dig' || B.ground)) G.holdKind = inter.type;
-  if (G.holdKind === 'install' && canMend(S.p)) {
+  if (G.holdKind === 'install') {
     // he came to her with the button held
     G.holdKind = null;
     void finishInstall();
     G.inter = null;
   }
-  if (G.holdKind === 'install' && cam.fp) cam.fp = false;
   if (press.let && G.holdKind === 'give' && pour.out > 0 && pour.t >= IRON.pourLeast) G.holdKind = null;
   if (!G.holdKind) press.let = false;
   if (G.holdKind !== 'give') endPour(); // he let go, or was taken away: the rest stays on his back
@@ -218,19 +216,16 @@ export function updateInteract(dt: number): void {
       G.inter = findInteract();
     }
   }
-  if (G.holdKind === 'dig' || G.holdKind === 'install') {
+  if (G.holdKind === 'dig') {
     const need = needOf(G.holdKind, !!inter?.iron), u0 = G.holdT / need;
     G.holdT += dt;
-    if (G.holdKind === 'dig') digSound(u0, G.holdT / need, !!inter?.iron && !isFull());
+    digSound(u0, G.holdT / need, !!inter?.iron && !isFull());
     if (G.holdT >= need) {
-      const k = G.holdKind;
+      const held = IN.eHeld;
       G.holdKind = null;
       G.holdT = 0;
-      if (k === 'dig') {
-        const held = IN.eHeld;
-        IN.eHeld = false;
-        finishDig(held);
-      } else void finishInstall();
+      IN.eHeld = false;
+      finishDig(held);
       G.inter = S.phase === 'play' ? findInteract() : null; // the prompt goes with it: the line about the find stands low
     }
   } else G.holdT = 0;

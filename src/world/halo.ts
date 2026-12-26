@@ -20,6 +20,8 @@ export function halo(hex: string, scale: number, opacity?: number): THREE.Sprite
 }
 
 let displayMat: THREE.MeshBasicMaterial | null = null;
+/** How bright the core's display is, 1 as always: it wakes with Bolt's blow. */
+export const displayLight = (k: number): void => void displayMat?.color.set(col('#7ef3ff')).multiplyScalar(2 * k);
 /** Give a flat, upright screen mesh its picture: a level trace over a grid. Brighter than 1, so it blooms a little. */
 export function litDisplay(mesh: THREE.Mesh): void {
   if (!displayMat) {

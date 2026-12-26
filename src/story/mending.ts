@@ -6,6 +6,7 @@
 import '../styles/mend.css';
 import * as THREE from 'three';
 import { BLOW, LEAVE, MENDS, SEAT, STEEL, WIDE, type Beat } from '../config/mend';
+import { DUST } from '../config/ship';
 import { cueMusic } from '../audio/music';
 import { audio, cue } from '../audio/sfx';
 import { note } from '../audio/synth';
@@ -19,17 +20,18 @@ import { dust, emit, sparks } from '../fx/particles';
 import { OP, S, reduced } from '../game/state';
 import { IN, joy } from '../input/controls';
 import { FLASH, flash } from '../render/renderer';
+import { displayLight } from '../world/halo';
 import { azOf } from '../world/layout';
 import { stutterWindows } from '../world/mira-lights';
-import { rocket, ship } from '../world/rocket';
-import { heatPiece, showPieces, snapPiece } from '../world/ship-mend';
-import { joints, pose, setDust, shipPose } from '../world/ship-pose';
-import { pol } from '../world/ship-stance';
+import { rocket, setRepaired, ship } from '../world/rocket';
+import { heatPiece, showPieces, snapPiece, steelOn } from '../world/ship-mend';
+import { dustWaits, joints, pose, setDust, shipPose } from '../world/ship-pose';
+import { pol, type Joint } from '../world/ship-stance';
 import { heightAt } from '../world/terrain';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
-import { HEART, boltAt, decide, heldClock, hurtOf, isBlow, newClock, onShip, passed, place, prepare, tail, valuesOf, viewAt, type Clock, type Course, type Finger, type Play } from './mend-score';
-import { billow, home, lowFoot, puffAt, shed } from './ship-heal';
+import { CLING, HEART, boltAt, decide, heldClock, hurtOf, isBlow, isPull, newClock, onShip, passed, place, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Course, type Finger, type Play, type Values } from './mend-score';
+import { VOICES, billow, home, lowFoot, onHull, puffAt, shed } from './ship-feel';
 import { fastText } from './timing';
 
 export type Part = 1 | 2 | 3 | 4;
@@ -52,7 +54,11 @@ interface Run {
   /** last frame: where he was, and in the air */
   was: THREE.Vector3 | null;
   air: boolean;
+  /** what of her is seen, as last set */
   said: string;
+  shown: string;
+  /** the wrench on its way from one point to the next: the beat, and since when */
+  hand: { i: number; t: number; aim: THREE.Vector3; dir: THREE.Vector3; up: THREE.Vector3 };
   ends: Ends;
   done: (whole: boolean) => void;
 }
@@ -82,7 +88,6 @@ const standAt = (p: Play): THREE.Vector3 => {
   const g = place(...p.score.end);
   return g.setY(heightAt(g.x, g.z));
 };
-export const canMend = (n: number): n is Part => !!MENDS[n as Part];
 
 /* ---------- the finger ---------- */
 const down = new Set<string | number>(), ways = new Set<string>(), WAYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
@@ -142,6 +147,7 @@ function feel(r: Run, dt: number): void {
 /* ---------- what a beat does ---------- */
 function seat(r: Run): void {
   r.seated = true;
+  r.shown = '';
   r.ends.seat();
   OP.actLabel = '叩く';
 }
@@ -154,7 +160,11 @@ function sounds(b: Beat, at: number): void {
   if (b.do === 'ten') cue('tapIron', { hz, level: 1.6, at }); // the higher the note, the thinner it sounds
   if (b.do === 'kan') (cue('tapIron', { hz, level: 1.6, at }), cue('shipSeat', { at: at + 0.02 }));
   if (b.do === 'tap') cue('tapWood', { hz, level: 0.5, at });
+  if (b.do === 'turn') (cue('tapIron', { hz, level: 0.9, at }), cue('shipLift', { level: 0.45, at }), cue('ratchet', { at: at + BLOW.turned.secs + 0.03 }));
+  if (b.do === 'heave') (cue('shipLift', { level: 0.6, at }), cue('tonk', { level: 0.6, at: at + (b.shut ?? 0) }), cue('tapIron', { hz, level: 0.8, at: at + (b.shut ?? 0) }));
+  if (b.voices) for (const v of VOICES) cue('shipVoice', { hz: note(v), at: at + 0.12 });
   if (b.to?.lean != null && b.do !== 'kan') cue('shipLift', { level: b.do === 'ton' ? 0.5 : 0.36, at });
+  if (b.do === 'ton' && (b.to?.fin110 != null || b.to?.finL != null)) cue('shipLift', { level: 0.7, at: at + 0.05 });
 }
 /** Metal meets metal. */
 function strike(p: THREE.Vector3, n: number): void {
@@ -166,14 +176,16 @@ function strike(p: THREE.Vector3, n: number): void {
 function moment(r: Run, i: number): void {
   const b = r.p.score.beats[i]!, at = r.c.at[i]!, calm = reduced();
   if (b.do === 'set') seat(r);
-  if (isBlow(b.do) && b.aim) strike(onShip(b.aim.at, b.aim.joint, r.p.after[i]!), b.do === 'kan' ? 16 : b.do === 'tap' ? 5 : 11);
-  for (const [s, n, v, clouds] of b.soil ?? []) r.later.push({ at: at + s, run: () => (puffAt(lowFoot(), n, v), billow(lowFoot(), clouds, v * 0.7)) });
+  if (isBlow(b.do) && !isPull(b.do) && b.aim) strike(onShip(b.aim.at, b.aim.joint, r.p.after[i]!), b.do === 'kan' ? 16 : b.do === 'tap' ? 5 : 11);
+  if (b.do === 'heave' && b.aim) r.later.push({ at: at + (b.shut ?? 0), run: () => strike(onShip(b.aim!.at, b.aim!.joint, r.p.after[i + 1]!), 11) });
+  const soilAt = (): THREE.Vector3 => (b.at ? place(...b.at) : lowFoot());
+  for (const [s, n, v, clouds] of b.soil ?? []) r.later.push({ at: at + s, run: () => { const p = soilAt(); p.y = heightAt(p.x, p.z); puffAt(p, n, v); billow(p, clouds, v * 0.7); } });
   if (b.shed) r.later.push({ at: at + 0.05, run: () => shed(b.shed!) });
   if (b.beats) {
     for (const s of HEART) r.later.push({ at: at + s - 0.04, run: () => (cue('shipBeat', { level: 0.85 }), shed(2)) });
     if (!calm) r.later.push({ at: at + HEART[0], run: () => stutterWindows(40, 0.6) });
   }
-  if (i === r.p.score.beats.length - 1) r.later.push({ at: at + (calm ? 0.35 : WIDE.after), run: () => sing(r) });
+  if (i === r.p.score.beats.length - 1) r.later.push({ at: at + (calm ? 0.35 : viewOf(r.p).after), run: () => sing(r) });
 }
 function sing(r: Run): void {
   if (r.sung) return;
@@ -201,99 +213,170 @@ function show(r: Run, dt: number): void {
     pose(hurtOf(v));
     setDust(v.dust);
     if (p.score.seat) partOut(p.n, p.score.seat.az, v.part);
+    if (p.score.wide) wake(p.n, v.sleep);
   }
+  dressed(r);
   // new steel snaps round her, glows, and once more in the wide picture
   const last = c.at.at(-1)!;
   let nth = 0;
   p.score.beats.forEach((b, i) => {
-    for (const name of b.hold ?? []) {
-      const s = t - Math.min(c.at[i]!, c.left + 0.2 + 0.1 * nth), again = t - (last + WIDE.after + 0.5 + WIDE.apart * nth);
+    for (const [k, name] of (b.hold ?? []).entries()) {
+      const s = t - Math.min(c.at[i]! + (still ? 0 : (b.apart ?? 0) * k), c.left + 0.2 + 0.1 * nth), again = t - (last + viewOf(p).after + 0.5 + WIDE.apart * nth);
       nth++;
       showPieces({ [name]: s >= 0 });
       if (s < 0) continue;
-      snapPiece(name, b.aim?.joint ? joints[b.aim.joint] : null, still ? 1 : 1 + 0.35 * (1 - smooth(0, STEEL.snap, s)));
+      const on = steelOn(name);
+      snapPiece(name, on && joints[on], still ? 1 : 1 + 0.35 * (1 - smooth(0, STEEL.snap, s)));
       heatPiece(name, Math.max(STEEL.hot * (1 - smooth(0, STEEL.cool, s)), again > 0 && c.left === Infinity ? WIDE.again * smooth(0, 0.25, again) * (1 - smooth(0.25, WIDE.cool, again)) : 0));
     }
   });
-  showBolt(r, dt, still);
+  showBolt(r, dt, still, v);
   const { pos, look } = viewAt(p, c, t, still);
   OP.tween = OP.release = null;
   OP.cineCam = { pos, look, move: { t0: 0, dur: 0, from: pos, fromLook: look } };
 }
-function showBolt(r: Run, dt: number, still: boolean): void {
-  const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), v = p.after[Math.min(r.o.n, beats.length)]!, last = c.at.at(-1)!;
-  const jump = !r.was || dt <= 0;
+/** The new part wakes with his blow: the antenna unfolds, the core's screen lights up. (The two lamps are parts of her: `show` in the list.) */
+function wake(n: Part, sleep: number): void {
+  if (n === 2) ship.bones.dish.scale.set(1 - 0.72 * sleep, 1 - 0.72 * sleep, 1);
+  if (n === 3) displayLight(1 - 0.93 * Math.max(0, sleep));
+}
+/** What is on her at this second and what not yet: the new cover from the first picture on, the torn wires until it is shut. */
+function dressed(r: Run): void {
+  const { p, c, t } = r, now = { ...p.score.begin };
+  p.score.beats.forEach((b, i) => t >= Math.min(c.at[i]! + (b.shut ?? 0), c.left + 0.25) && Object.assign(now, b.show));
+  if (p.score.begin && p.n === 4) now.cover = true;
+  const said = JSON.stringify(now);
+  if (said === r.shown) return;
+  r.shown = said;
+  ship.show(now);
+}
+const yaw = new THREE.Quaternion(), from = V(0, 0, 0), hang = new THREE.Quaternion(), LIFT = 0.55;
+function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
+  const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), n = Math.min(r.o.n, beats.length), v = beats[n]?.ride ? now : p.after[n]!, last = c.at.at(-1)!;
+  const jump = !r.was || dt <= 0 || !!(beats[n - 1]?.cut && r.was.distanceTo(b.at) > 0.8);
   // his feet and his way
   if (b.way >= 0 && !jump && !still) B.vel.set((b.at.x - r.was!.x) / dt, 0, (b.at.z - r.was!.z) / dt);
   else B.vel.set(0, 0, 0);
-  const vy = jump ? 0 : (b.at.y - r.was!.y) / dt;
+  const vy = jump ? 0 : (b.at.y - r.was!.y) / dt, sets = beats[n - 1]?.note, tok = { hz: note(sets ?? 'D4'), level: 0.7 };
   if (b.air && !r.air && !jump) {
-    cue('jump', { level: 0.5 });
-    puffAt(b.at, 10, 0.8, 0.4);
-  } else if (!b.air && r.air) {
-    landSound(1);
-    puffAt(b.at, 14, 1, 0.4);
+    cue('jump', { level: b.turn && b.cling > 0.4 ? 0.35 : 0.5 });
+    if (heightAt(b.at.x, b.at.z) > b.at.y - 0.5) puffAt(b.at, 12, 0.9, 0.4);
+  } else if (!b.air && r.air && !jump) {
+    if (b.turn) {
+      // his palm and his soles find her: a soft tok, a note higher each time
+      cue('tapWood', tok);
+      cue('snapOn', { level: 0.35 });
+      puffAt(pt.set(0, 1, 0.55).applyQuaternion(b.turn).add(b.at), 5, 0.3, 0);
+    } else {
+      landSound(1);
+      puffAt(b.at, 14, 1, 0.4);
+    }
   }
-  if (b.air) B.vy = vy;
-  B.ground = !b.air;
+  if (b.air || b.turn) B.vy = vy;
+  B.ground = !b.air && !b.turn;
   r.air = b.air;
   r.was = b.at.clone();
   B.pos.copy(b.at);
   B.moveAmt = Math.min(1, Math.hypot(B.vel.x, B.vel.z) / 7);
   // his body faces what he works at; on the way he is half turned to where he goes
   const work = beats[b.body]!, eyes = beats[b.i]!, face = work.aim && onShip(work.aim.at, work.aim.joint, v);
-  if (face) {
+  if (b.turn) {
+    // he climbs with his face to her
+    const f = Math.atan2(-b.at.x, -b.at.z);
+    B.face = jump ? f : angLerp(B.face, f, 1 - Math.exp(-9 * dt));
+  } else if (face) {
     let f = Math.atan2(face.x - b.at.x, face.z - b.at.z);
-    if (b.way >= 0 && Math.hypot(B.vel.x, B.vel.z) > 1) f = angLerp(f, Math.atan2(B.vel.x, B.vel.z), 0.6 * Math.sin(Math.PI * b.way));
+    if (b.way >= 0 && Math.hypot(B.vel.x, B.vel.z) > 1) f = angLerp(f, Math.atan2(B.vel.x, B.vel.z), (work.ride ? 0.25 : 0.6) * Math.sin(Math.PI * b.way));
     B.face = jump ? f : angLerp(B.face, f, 1 - Math.exp(-13 * dt));
   }
+  yaw.setFromAxisAngle(UP, B.face);
+  B.hang = b.turn ? hang.copy(yaw).slerp(b.turn, p.turns[n] ? 1 : b.cling) : null;
   // his hands
-  inv.copy(frame.compose(B.pos, turn.setFromAxisAngle(UP, B.face), ONE)).invert();
-  const hand = beats[b.hand]!, a = hand.aim;
+  inv.copy(frame.compose(B.pos, B.hang ?? yaw, ONE)).invert();
+  const inHis = (at: readonly [number, number, number], joint: Joint | undefined, o: THREE.Vector3): THREE.Vector3 => o.copy(rocket.inner.localToWorld(joint ? pol(...at).applyMatrix4(joints[joint]) : pol(...at))).applyMatrix4(inv);
+  const h = beats[b.hand]!, a = h.aim;
+  M.cut = jump;
   M.work = b.work;
   M.raise = b.raise;
+  M.cling = b.cling;
+  M.dip = b.dip;
+  M.pull = b.pull;
+  M.grip = Math.max(b.grip, b.cling);
+  M.wall = CLING.wall;
   if (a) {
-    // the wrench goes for the point as it moves; to another point it swings over while it is raised
-    const k = jump || b.raise < 0.5 ? 1 : 1 - Math.exp(-14 * dt), d = a.dir ?? DIR;
-    pt.copy(rocket.inner.localToWorld(a.joint ? pol(...a.at).applyMatrix4(joints[a.joint]) : pol(...a.at))).applyMatrix4(inv);
-    M.aim.lerp(pt, k);
-    M.dir.lerp(pt.set(d[0], d[1], d[2]), k);
-    M.up.lerp(a.up ? pt.set(a.up[0], a.up[1], a.up[2]) : pt.set(0, 1, 0.1), k);
-    M.high += ((a.high ?? 0) - M.high) * k;
-    M.crouch += ((a.crouch ?? 0) - M.crouch) * k;
-    M.twist += ((a.twist ?? 0) - M.twist) * k;
+    // the wrench goes for the point as it moves; to another point it swings over while it is off the metal
+    const d = a.pull ? pullDir(a.pull, b.pull) : (a.dir ?? DIR), u = a.up ?? [0, 1, 0.1], q = r.hand;
+    if (q.i !== b.hand) Object.assign(q, { i: b.hand, t: jump ? -9 : t, aim: M.aim.clone(), dir: M.dir.clone(), up: M.up.clone() });
+    const k = jump ? 1 : Math.max(smooth(0, 0.24, t - q.t), isPull(h.do) ? 0 : smooth(0, LIFT, 1 - b.raise));
+    M.aim.lerpVectors(q.aim, inHis(a.at, a.joint, pt), k);
+    M.dir.lerpVectors(q.dir, pt.set(d[0], d[1], d[2]), k);
+    M.up.lerpVectors(q.up, pt.set(u[0], u[1], u[2]), k);
+    const e = jump ? 1 : 1 - Math.exp(-14 * dt);
+    M.high += ((a.high ?? 0) - M.high) * e;
+    M.crouch += ((a.crouch ?? 0) - M.crouch) * e;
+    M.twist += ((a.twist ?? 0) - M.twist) * e;
   }
+  const ride = beats[n]?.ride ? beats[n]!.aim : null;
+  if (b.cling > 0.02) M.palm = (M.palm ?? V(0, 0, 0)).set(-0.42, 1.45, CLING.wall);
+  else if (ride?.palm) M.palm = inHis(ride.palm, ride.joint, M.palm ?? V(0, 0, 0));
+  else if (!M.grip) M.palm = null;
   M.bring = b.bring;
   const { seat: s } = p.score;
   if (s) M.part.copy(rocket.inner.localToWorld(pol(...s.at).addScaledVector(pol(s.az, 1, 0), SEAT.out))).applyMatrix4(inv);
-  // his eyes: on the piece; when it is done, up to her
+  // his eyes: on the piece; while he climbs, up to where he goes; when it is done, up to her
   const over = t > last + 0.4 || t > c.left + 0.2;
-  if (over || !eyes.aim) pt.set(0, heightAt(0, 0) + 7, 0).applyMatrix4(inv);
+  if (over || !eyes.aim) pt.set(0, heightAt(0, 0) + (p.score.gaze ?? 7), 0).applyMatrix4(inv);
   else pt.copy(onShip(eyes.aim.at, eyes.aim.joint, v)).applyMatrix4(inv);
   M.look = [Math.max(-0.55, Math.min(0.5, -Math.atan2(pt.y - 1.55, Math.hypot(pt.x, pt.z)))), Math.max(-1, Math.min(1, Math.atan2(pt.x, pt.z)))];
   B.mend = M;
-  B.proud = t > last + 0.95;
+  B.proud = t > last + 0.95 && B.ground;
+  if (b.turn && t > last + 0.5) B.gladT = 0.2; // he stays with her up there, and is content
+}
+const pullTo: [number, number, number] = [0.1, 0, 0];
+/** Which way the wrench points: its handle hangs below the nut, and comes up with the pull. */
+function pullDir([low, up]: readonly [number, number], k: number): [number, number, number] {
+  const a = rad(low + (up - low) * k);
+  pullTo[1] = Math.sin(a);
+  pullTo[2] = Math.cos(a);
+  return pullTo;
 }
 
 /* ---------- from the press to the end ---------- */
 /**
- * Mends part n (canMend). seat: called once, when the part sits: the save. Ends true when it is over (also by the stick), false
+ * Mends part n. seat: called once, when the part sits: the save. Ends true when it is over (also by the stick), false
  * when another game or save has begun meanwhile. S.phase is 'cine' until then; whoever called sets what comes next. It never rejects.
  */
 export function mend(n: Part, sat: () => void): Promise<boolean> {
   shipPose((n - 1) as 0 | 1 | 2 | 3);
-  return play(prepare(n, MENDS[n]!), {
+  return play(prepare(n, MENDS[n]), {
     seat: sat,
     // two notes that come home, a voice for every part, and the piano
     sing: () => (home(n), cueMusic('installed', n)),
-    settle: () => shipPose(n),
+    settle: () => {
+      setRepaired(n);
+      shipPose(n);
+      if (!MENDS[n].goesOn) return;
+      setDust(DUST.at[3]);
+      dustWaits(); // the test fire shakes it off
+    },
+  }).then((whole) => {
+    if (whole) stands(n);
+    return whole;
   });
 }
+/** He is put on the ground: under the cut to whatever comes next, never in the picture. */
+function stands(n: Part): void {
+  const { goesOn, end } = MENDS[n], at = place(...end);
+  if (!goesOn) return;
+  B.pos.copy(at.setY(heightAt(at.x, at.z)));
+  B.face = Math.atan2(-at.x, -at.z);
+}
+const hand0 = (): Run['hand'] => ({ i: -1, t: -9, aim: V(0, 0, 0), dir: V(0, 0, 1), up: V(0, 1, 0) });
 /** Any list of beats, from how she stands now. The plates of the line can come through here too: a Play of their own, without `seat` and `wide`. */
 export function play(p: Play, ends: Ends): Promise<boolean> {
   return new Promise((done) => {
     S.phase = ends.phase ?? 'cine';
-    run = { p, c: newClock(p), o: { n: 0, alone: false, hurried: -1 }, f: { held: IN.eHeld, taps: 0, let: 0 }, t: 0, seated: false, ordered: -1, sung: false, later: [], free: Math.hypot(joy.x, joy.y) < LEAVE.off, pushed: 0, was: null, air: false, said: '', ends, done };
+    run = { p, c: newClock(p), o: { n: 0, alone: false, hurried: -1 }, f: { held: IN.eHeld, taps: 0, let: 0 }, t: 0, seated: false, ordered: -1, sung: false, later: [], free: Math.hypot(joy.x, joy.y) < LEAVE.off, pushed: 0, was: null, air: false, said: '', shown: '', hand: hand0(), ends, done };
     listen(true);
     hideHint();
     D.prompt.hidden = true;
@@ -343,10 +426,11 @@ function finish(r: Run): void {
   sing(r);
   close(r, true);
   r.ends.settle();
-  B.pos.copy(standAt(r.p));
   B.vel.set(0, 0, 0);
   B.vy = B.moveAmt = 0;
   B.ground = true;
+  if (r.p.score.goesOn) return r.done(true); // the next scene makes the cut, with the next picture
+  B.pos.copy(standAt(r.p));
   B.face = Math.atan2(-B.pos.x, -B.pos.z);
   Object.assign(cam, { fp: false, yaw: -rad(azOf(-B.pos.x, -B.pos.z)), pitch: 0.16, dist: 7.5 });
   OP.cineCam = null;
@@ -363,6 +447,8 @@ function close(r: Run, whole: boolean): void {
   B.hang = null;
   B.proud = false;
   if (r.p.score.seat) partOut(r.p.n, r.p.score.seat.az, 0);
+  if (r.p.score.wide) wake(r.p.n, 0);
+  M.cling = M.grip = M.dip = M.pull = 0;
   if (whole) return;
   r.done(false);
 }
@@ -370,8 +456,8 @@ function close(r: Run, whole: boolean): void {
 /* ---------- for the tests and the still pictures ---------- */
 /** Second t of part n in a player's hand that never lets go, in one jump: nothing sounds, nothing is saved. Call close() of it when done. */
 export function seek(n: Part, t: number, c?: Clock): Play {
-  const p = prepare(n, MENDS[n]!), clock = c ?? heldClock(p), i = clock.at.findIndex((x) => x > t);
-  const r: Run = { p, c: clock, o: { n: i < 0 ? clock.at.length : i, alone: false, hurried: -1 }, f: { held: true, taps: 0, let: 0 }, t, seated: true, ordered: 99, sung: true, later: [], free: false, pushed: 0, was: null, air: false, said: '', ends: { seat: () => {}, sing: () => {}, settle: () => {} }, done: () => {} };
+  const p = prepare(n, MENDS[n]), clock = c ?? heldClock(p), i = clock.at.findIndex((x) => x > t);
+  const r: Run = { p, c: clock, o: { n: i < 0 ? clock.at.length : i, alone: false, hurried: -1 }, f: { held: true, taps: 0, let: 0 }, t, seated: true, ordered: 99, sung: true, later: [], free: false, pushed: 0, was: null, air: false, said: '', shown: '', hand: hand0(), ends: { seat: () => {}, sing: () => {}, settle: () => {} }, done: () => {} };
   show(r, 0);
   return p;
 }
@@ -381,5 +467,7 @@ export const mendState = (): object | null => run && { n: run.p.n, t: run.t, bea
 export function unseek(): void {
   B.mend = B.hang = null;
   B.proud = false;
+  B.ground = true;
+  M.cling = M.grip = M.dip = M.pull = 0;
   OP.cineCam = null;
 }

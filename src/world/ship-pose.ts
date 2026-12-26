@@ -1,5 +1,5 @@
 // How the ship lies or stands in each stage of her repair: takes the numbers of ship-stance.ts to her bones, the mesh behind
-// her skin, the dust, the soil under her feet and the colliders. The healings (story/ship-heal.ts) move her with pose().
+// her skin, the dust, the soil under her feet and the colliders. Bolt's mending (story/mending.ts) moves her with pose().
 import * as THREE from 'three';
 import { DUST, POSE, type ShipStage } from '../config/ship';
 import { dust, emit } from '../fx/particles';
@@ -12,7 +12,7 @@ import { stepPlates } from './ship-plates';
 import { hullR, hurtAt, pol, stance, type Hurt, type Joint } from './ship-stance';
 
 /** What is wrong with her now. Read it; change it with pose(). */
-export const hurt: Hurt = { lean: 0, terminal: 0, nose: 0, loose: 0, fin110: 0, finL: 0, upright: 0 };
+export const hurt: Hurt = { lean: 0, terminal: 0, nose: 0, loose: 0, fin110: 0, finL: 0, ajar110: 0, ajarL: 0, cover: 0, upright: 0 };
 
 /** The wings on the ground: he walks round the one that stands (away: far outside the world). And her low leg while it is thrown out: he cannot walk through it between hull and foot. */
 const AWAY = 1e5, wings: Collider[] = POSE.torn.map((t) => ({ x: AWAY, z: AWAY, r: t.r })), shin: Collider = { x: AWAY, z: AWAY, r: 0.4 }, v = new THREE.Vector3();

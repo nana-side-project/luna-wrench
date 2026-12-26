@@ -24,7 +24,6 @@ export const PLATE_AT = { given: [60, 200, 500, 1000, 1700, 2600, 3800, 5200, 68
 
 /** The holds to come (s). */
 export const HOLDS = {
-  fit: { all: 2.4, marks: [0.9, 1.4, 1.9] },
   pale: 0.85,
   dark: [0.7, 0.7, 0.6, 0.55],
   /** times this by level of the teeth */
