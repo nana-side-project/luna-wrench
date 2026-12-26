@@ -17,9 +17,13 @@ const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
 export async function enterCabin(): Promise<boolean> {
   if (!(await needPack('cabin', PACK.late, frame, playNow))) return false;
   resetCabin();
-  stage.now = cabin;
+  goCabin();
   return true;
 }
+/** Back inside after a shot from outside: the cabin as it is by now. */
+export const goCabin = (): void => {
+  stage.now = cabin;
+};
 
 /** A point given in the ship's own frame (it leans), in the world. */
 export const shipPoint = (x: number, y: number, z: number): THREE.Vector3 => {

@@ -395,7 +395,11 @@ export const P4 = { sparkEvery: 1.1, sparkHear: 45 } as const;
 
 /* ---------- the opening (story/opening.ts): waits in ms ---------- */
 export const OPENING = {
-  start: 700,
+  flightIn: 1200, // the first picture comes out of the dark
+  flightOut: 250,
+  flightLast: 800, // the falling ship goes into the dark with 「3、2……」
+  dark: 1500, // the dark ship falls in silence, then the alarm
+  start: 700, // the same without the pictures
   afterImpact: 2600,
   peek: 800,
   peekGap: 380,
@@ -404,8 +408,9 @@ export const OPENING = {
   sitUp: 3200,
   afterSitUp: 3500,
   tilt: 2200, // he recognises the rocket
-  pullOut: 4000,
-  afterPull: 4600,
+  zoom: { wait: 250, in: 450, hold: 1050, out: 400, fov: 30, pitch: 0.065 }, // within `tilt`: he looks closer at the wreck
+  /** the view over the plain (ms, m): behind and to the right of Bolt; it looks ahead of him, a little to the left and below his ground (further right the rabbit rock would stand in the picture) */
+  overview: { rise: 2600, hold: 1000, fall: 2600, still: 1600, back: 17, right: 6, up: 15, ahead: 24, aim: -2, below: 3, eyes: 3600 }, // eyes: his sight closes and meets his head
   walkHint: 4, // m walked before the walk hint goes
   rocketReach: 6.5,
   ridgeHint: 9, // m from the ridge to show the jump hint

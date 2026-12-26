@@ -130,8 +130,17 @@ const PARTS = {
       await page.keyboard.up('r');
     }
   },
-  /** What the movies draw, on the Moon and in their sets, about every second. */
+  /** What the movies draw, on the Moon and in their sets, about every second; first each shot in space at three moments, and the view over the plain. */
   async movies() {
+    for (const [name, ...at] of [['O1', 0.2, 2.6, 5], ['O2', 0, 3.5, 7], ['B0', 0, 2, 4], ['B2', 1, 2.2, 4.2], ['B5', 0.1, 1.2, 2.2], ['B7', 0, 1, 2]]) for (const t of at) {
+      if (!(await page.evaluate(([n, t]) => window.__lw.spaceAt(n, t), [name, t]))) throw new Error('no space set');
+      await frames(2);
+      await measure(`in space, ${name} at ${t} s`);
+    }
+    await page.evaluate(() => { const L = window.__lw; L.spaceAt(); L.teleport(11.6, -43.5); L.cam({ free: { pos: [10.4, 15, -61.5], look: [7.3, -3, -19.8] } }); }); // world/config: OPENING.overview, from where he wakes
+    await frames(4);
+    await measure('over the plain, in the opening');
+    await page.evaluate(() => window.__lw.cam({ free: null }));
     await page.evaluate(() => { const L = window.__lw; L.toGather(3); L.maxStep = 0.12; });
     if (!(await page.evaluate(() => window.__lw.pack()))) throw new Error('no cabin');
     await dugUp();
@@ -141,7 +150,7 @@ const PARTS = {
       for (;;) {
         const m = await page.evaluate(() => window.__lw.movie());
         if (m.id !== id) break;
-        await measure(`movie ${id}, ${m.t.toFixed(0)} s, ${m.cabin ? 'a set' : 'the Moon'}`);
+        await measure(`movie ${id}, ${m.t.toFixed(0)} s, ${m.cabin ? 'in the cabin' : m.space ? 'in space, ' + m.space : 'the Moon'}`);
         await frames(4);
       }
       await until(() => window.__lw.S().phase === 'play', 'back in play');

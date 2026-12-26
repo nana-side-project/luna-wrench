@@ -14,7 +14,7 @@ import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
 import { IN } from '../input/controls';
 import { ghost } from '../ui/cards';
-import { G, OP, SETTINGS, reduced } from '../game/state';
+import { G, OP, SETTINGS, playNow, reduced } from '../game/state';
 import { cam } from './state';
 
 export { cam };
@@ -44,8 +44,28 @@ const tmpV = V(0, 0, 0), tmpV2 = V(0, 0, 0);
 
 /** Leave Bolt's eyes: rise over his head and pull back to the third-person spot over `ms`. */
 export function pullOut(ms: number): void {
+  high = null;
   OP.pull = { t0: performance.now(), dur: RM ? 400 : ms, p0: cam.fpPitch, u: 0 };
   swoosh(RM ? 0.4 : ms / 1000);
+}
+
+/** Where the view stops on its way out of his eyes, high over the plain; null: right behind him. */
+let high: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
+/** Leave Bolt's eyes for a scripted shot high up, over his head: it stands there as OP.cineCam until releaseCine(). Reduced motion: a cut. */
+export function craneOut(ms: number, pos: THREE.Vector3, look: THREE.Vector3): void {
+  if (reduced()) {
+    cam.fp = false;
+    cineShot(pos, look, 0);
+    return;
+  }
+  pullOut(ms);
+  high = { pos, look };
+}
+/** A lens over the usual one: the view closes in to `fov` degrees over `ms`; null: back again. A cut with reduced motion. */
+const lens = { on: false, back: false, from: 0, to: 0, t0: 0, dur: 0 };
+export function zoomCam(fov: number | null, ms: number): void {
+  if (fov === null && !lens.on) return;
+  Object.assign(lens, { on: true, back: fov === null, from: camera.fov, to: fov ?? CAMERA.fov, t0: playNow(), dur: reduced() ? 0 : ms });
 }
 
 /** Ease part of the camera state (yaw, pitch, dist, fpPitch) to new values over `dur` ms. yields: the player's own look round ends it. */
@@ -68,16 +88,17 @@ export function cineShot(pos: THREE.Vector3, look: THREE.Vector3, dur: number): 
 
 /**
  * Leave a scripted shot for the camera behind Bolt in a true ease of `dur` ms, round him and never through him (0, or
- * reduced motion: a cut). Turn `cam` to where it shall look first.
+ * reduced motion: a cut). Turn `cam` to where it shall look first. level: from high up, the gaze goes evenly to where it ends,
+ * and not down to Bolt on the way: what stands far off stays in the picture.
  */
-export function releaseCine(dur: number): void {
+export function releaseCine(dur: number, level = false): void {
   OP.cineCam = null;
   if (reduced() || dur <= 0 || cam.fp) {
     OP.snap = true;
     return;
   }
   const d = camera.getWorldDirection(V(0, 0, 0));
-  OP.release = { t0: performance.now(), dur, from: camera.position.clone(), yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y) };
+  OP.release = { t0: performance.now(), dur, from: camera.position.clone(), yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y), level };
 }
 const turn = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 /** The way back of releaseCine(): from where the shot stood to `want`, looking from there more and more at `at`. */
@@ -89,7 +110,7 @@ function stepRelease(w: NonNullable<typeof OP.release>, want: THREE.Vector3, at:
   p.set(at.x + Math.sin(a) * r, lerp(w.from.y, want.y, k), at.z + Math.cos(a) * r);
   clear(p);
   tmpV.copy(at).sub(p).normalize();
-  const yaw = turn(w.yaw, Math.atan2(tmpV.x, tmpV.z), k), pitch = lerp(w.pitch, Math.asin(tmpV.y), k);
+  const yaw = turn(w.yaw, Math.atan2(tmpV.x, tmpV.z), k), pitch = lerp(w.pitch, w.level ? Math.atan2(at.y - want.y, Math.hypot(bx, bz)) : Math.asin(tmpV.y), k);
   camera.lookAt(p.x + Math.sin(yaw) * Math.cos(pitch), p.y + Math.sin(pitch), p.z + Math.cos(yaw) * Math.cos(pitch));
 }
 /** Out of the big things that stand about, and off the ground. */
@@ -166,7 +187,12 @@ export function updateCamera(dt: number): void {
   }
   // speed FOV kick (not while the memory ghost is over the view)
   const fovW = CAMERA.fov + (cam.fp ? CAMERA.fovKickFp : CAMERA.fovKickTp) * smooth(0.45, 1, B.moveAmt) * (1 - Math.min(1, ghost.op * 5));
-  if (Math.abs(camera.fov - fovW) > 0.02) {
+  if (lens.on) {
+    const k = lens.dur > 0 ? Math.min(1, (playNow() - lens.t0) / lens.dur) : 1;
+    camera.fov = lerp(lens.from, lens.to, smooth(0, 1, k));
+    camera.updateProjectionMatrix();
+    if (k >= 1 && lens.back) lens.on = false;
+  } else if (Math.abs(camera.fov - fovW) > 0.02) {
     camera.fov += (fovW - camera.fov) * Math.min(1, CAMERA.fovLerp * dt);
     camera.updateProjectionMatrix();
   }
@@ -179,9 +205,9 @@ export function updateCamera(dt: number): void {
     w.u = u;
     const eye = V(B.pos.x, B.pos.y + lerp(CAMERA.eyeHeight, 0.55, B.lie), B.pos.z);
     const off = V(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(cam.dist);
-    const tp = target.clone().add(off), tgh = heightAt(tp.x, tp.z) + CAMERA.groundClear;
+    const tp = high ? high.pos.clone() : target.clone().add(off), tgh = heightAt(tp.x, tp.z) + CAMERA.groundClear;
     if (tp.y < tgh) tp.y = tgh;
-    const c1 = eye.clone().add(V(0, 2.8, 0)), a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+    const c1 = eye.clone().add(V(0, high ? 6 : 2.8, 0)), a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
     camera.position.set(eye.x * a + c1.x * b + tp.x * c, eye.y * a + c1.y * b + tp.y * c, eye.z * a + c1.z * b + tp.z * c);
     for (const q of COLLIDERS) {
       if (q.r < 1.5) continue;
@@ -192,10 +218,11 @@ export function updateCamera(dt: number): void {
       }
     }
     const far = eye.clone().add(V(-Math.sin(cam.yaw) * Math.cos(w.p0), Math.sin(w.p0), -Math.cos(cam.yaw) * Math.cos(w.p0)).multiplyScalar(40));
-    camera.lookAt(far.lerp(V(target.x, target.y + CAMERA.lookAbove, target.z), smooth(0.12, 1, u)));
+    camera.lookAt(far.lerp(high ? high.look : V(target.x, target.y + CAMERA.lookAbove, target.z), smooth(0.12, 1, u)));
     if (k >= 1) {
       OP.pull = null;
       cam.fp = false;
+      if (high) OP.cineCam = { pos: high.pos, look: high.look, move: { t0: w.t0, dur: 0, from: high.pos, fromLook: high.look } };
     }
   } else if (cam.fp) {
     const bob = B.ground ? Math.sin(B.walkT * 2) * 0.028 * B.moveAmt : 0, shk = G.holdKind === 'dig' ? 0.025 : 0;

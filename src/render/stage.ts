@@ -8,6 +8,8 @@ export interface Stage {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   look: Look;
+  /** it moves as a whole, and its light with it: draw its shadows anew in every frame (an old shadow map would lie beside it) */
+  shadows?: boolean;
   /** once a frame, before it is drawn */
   update(rdt: number): void;
 }
@@ -21,5 +23,5 @@ export function drawNow(shadows?: boolean): void {
     s.camera.aspect = camera.aspect;
     s.camera.updateProjectionMatrix();
   }
-  renderFrame(s.scene, s.camera, shadows, s.look);
+  renderFrame(s.scene, s.camera, shadows ?? (s.shadows || undefined), s.look);
 }
