@@ -142,11 +142,14 @@ try {
   if (!REF) {
     const shots = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => JSON.parse(e.v).shot).filter((s, i, a) => s !== a[i - 1]));
     check(shots.filter(Boolean).join() === 'O1,O2' && !shots.at(-1), `the ship is seen lit, then dark and falling, and is gone before the crash (${shots.join()})`);
-    const first = await page.evaluate((t) => ({ cue: window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown'))?.t - t, crash: window.__tl.filter((e) => e.k === 'state' && JSON.parse(e.v).shot).at(-1)?.t - t }), tStart);
-    log(`the first press is asked for ${(first.cue / 1000).toFixed(1)} s in`);
-    // 13.4 s by the clock, and up to a frame for each of its 30 letters and waits
-    const slow = await page.evaluate(() => { const e = window.__tl[0].t; return (performance.now() - e) / window.__frames.n / 1000; }), most = 15 + 30 * slow;
-    if (!RM) check(first.cue / 1000 < most, `not too long before the first press (at most ${most.toFixed(1)} s at ${(1 / slow).toFixed(1)} fps)`);
+    // this test taps the moment the page is there, so the set is finished behind a black picture (SPACE_READY.late at most);
+    // from the first picture it is 13.4 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
+    const t = await page.evaluate((t) => {
+      const lit = window.__tl.find((e) => e.k === 'state' && JSON.parse(e.v).shot).t, cue = window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown')).t;
+      return { black: (lit - t) / 1000, cue: (cue - lit) / 1000, frame: (performance.now() - window.__tl[0].t) / window.__frames.n / 1000 };
+    }, tStart), most = 15 + 30 * t.frame;
+    log(`black for ${t.black.toFixed(1)} s, then ${t.cue.toFixed(1)} s to the first press (at most ${most.toFixed(1)} s at ${(1 / t.frame).toFixed(1)} fps)`);
+    if (!RM) check(t.cue < most && t.black < 10, 'not too long before the first press');
   }
   await until(() => document.querySelector('#lids').classList.contains('open'), null, 'eyes open');
   log('eyes open');
