@@ -76,8 +76,8 @@ export interface Robot {
   beam: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; // scan cone while digging: apex at its origin, along -y
 }
 
-/** Most triangles he draws into the shadow map. */
-const CAST_TRIS = 10000;
+/** Most triangles he draws into the shadow map (a phone's has not the room to show more). */
+const CAST_TRIS = tier.name === 'phone' ? 6000 : 10000;
 
 export function buildRobot(): Robot {
   const R = new THREE.Group(), model = getModel('bolt'), anim = new BoltAnim(heightAt);

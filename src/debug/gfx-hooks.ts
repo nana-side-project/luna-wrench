@@ -2,6 +2,7 @@
 // __lw.cam({ yaw, pitch, dist, fp, fpPitch, face, free }): place the game's camera at once (radians); free: { pos, look }
 // looks from anywhere, null gives the camera back. __lw.freeze(on): hold the game still while a picture is taken.
 // __lw.meshes(): [name, triangles, casts] of everything visible, before frustum culling, largest first.
+// __lw.drawn(): what one frame really draws, shadow pass included: { name: [triangles, calls, of them in the shadow map] }.
 // __lw.boltPose(): 0..1, how far he is into digging and welding.
 // __lw.fx(kind, x, y, z): fire an effect by hand: 'sparks' (with flash and glow), 'dust', 'hole', 'prints'; 'fire' starts
 // or stops the engine of the test fire.
@@ -58,6 +59,22 @@ addHooks({
       out.push([m.name || m.type, Math.round(n * (m.isInstancedMesh ? m.count! : 1)), m.castShadow]);
     });
     return out.sort((a, b) => b[1] - a[1]);
+  },
+  drawn: () => {
+    const R = getRenderer(), out: Record<string, [number, number, number]> = {}, draw = R.renderBufferDirect;
+    R.renderBufferDirect = (camera, sc, geometry, material, object, group) => {
+      const was = R.info.render.triangles;
+      draw.call(R, camera, sc, geometry, material, object, group);
+      let o: THREE.Object3D | null = object;
+      while (o && !o.name) o = o.parent;
+      const n = R.info.render.triangles - was, e = (out[o?.name || object.type] ??= [0, 0, 0]);
+      e[0] += n;
+      e[1]++;
+      if (!sc) e[2] += n;
+    };
+    drawNow(true);
+    R.renderBufferDirect = draw;
+    return out;
   },
   gfx: () => {
     const { info } = getRenderer();

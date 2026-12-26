@@ -34,7 +34,7 @@ export const LAMP: Lamp = (() => {
   scene.add(stand);
   hg.add(getNode(src, 'Lamp_Head').clone());
   for (const g of [hg, stand]) g.traverse((o) => (o.castShadow = o.receiveShadow = true));
-  for (const g of [hg, stand]) limitCasters(g, { Lamp_Head: 500, Lamp_Stand: 700 });
+  for (const g of [hg, stand]) limitCasters(g, { Lamp_Head_Mesh: 500, Lamp_Stand_Mesh: 700 });
   const lensGeo = new THREE.PlaneGeometry(0.38, 0.26);
   lensGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(4), 3)); // above 1: it blooms while it is on
   const lensMat = new THREE.MeshBasicMaterial({ color: col('#fff2d8'), vertexColors: true });

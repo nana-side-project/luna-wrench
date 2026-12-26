@@ -117,6 +117,7 @@ printMat.onBeforeCompile = (sh) => {
     .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse *= tread.r; float open = mix(1., tread.r, .4); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open;');
 };
 export const prints = marks(new THREE.PlaneGeometry(0.3, 0.42).rotateX(-Math.PI / 2), printMat, FP_N);
+prints.name = 'Prints';
 prints.renderOrder = 1;
 
 let printI = 0; // ring-buffer cursor
@@ -196,6 +197,7 @@ holeMat.onBeforeCompile = (sh) => {
       normal = normalize(normal + (viewMatrix * vec4(gN.x, 0., gN.y, 0.)).xyz);`);
 };
 export const holes: THREE.InstancedMesh = marks(holeGeometry(), holeMat, HOLE_N);
+holes.name = 'Holes';
 const holeMarks = { i: 0 };
 
 /** share: a hole that is there already, near enough, will do (dark sand, where he digs many times on one spot and the ground itself shows the hollow). */

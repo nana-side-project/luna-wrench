@@ -6,7 +6,7 @@ import { getModel, getNode } from '../core/models';
 import { V, col } from '../core/three-helpers';
 import { PAINT } from '../config/tuning';
 import { addBroadNormals } from './broad';
-import { limitCasters } from './casters';
+import { limitCasters, type Thin } from './casters';
 import { tier } from '../render/quality';
 import { keyDir, scene } from '../render/renderer';
 import { shrinkTexture, shrinkTextures } from '../render/shrink';
@@ -41,12 +41,13 @@ class RockSet {
   n = 0;
   /** How many from the front cast; -1: all. */
   cast = -1;
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, shadows: boolean) {
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, shadows: boolean, name: string) {
     const g = geo.clone();
     this.rock = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
     this.rock.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aRock', this.rock);
     this.mesh = new THREE.InstancedMesh(g, mat, max);
+    this.mesh.name = name;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.count = 0;
     this.mesh.castShadow = shadows;
@@ -157,17 +158,18 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
   // full: near ones; far: simplified; quiet: simplified, out of the sun's shadow box or too small to matter in it
   const full: RockSet[] = [], far: RockSet[] = [], quiet: RockSet[] = [];
   for (let k = 0; k < SHAPES; k++) {
-    full.push(new RockSet(rockGeo(`Rock_${k}`), rockMat, 90, true));
-    far.push(new RockSet(rockGeo(`Rock_${k}_far`), rockMat, 150, true));
-    quiet.push(new RockSet(rockGeo(`Rock_${k}_far`), rockMat, 600, false));
+    full.push(new RockSet(rockGeo(`Rock_${k}`), rockMat, 90, true, 'Rocks_Full'));
+    far.push(new RockSet(rockGeo(`Rock_${k}_far`), rockMat, 150, true, 'Rocks_Far'));
+    quiet.push(new RockSet(rockGeo(`Rock_${k}_far`), rockMat, 600, false, 'Rocks_Quiet'));
   }
   // and the smallest of the company as gravel stones, a third of the triangles
-  far.push(new RockSet(rockGeo('Rock_3'), rockMat, 260, true));
-  quiet.push(new RockSet(rockGeo('Rock_3'), rockMat, 700, false));
+  far.push(new RockSet(rockGeo('Rock_3'), rockMat, 420, true, 'Pebbles_Far'));
+  quiet.push(new RockSet(rockGeo('Rock_3'), rockMat, 1300, false, 'Pebbles_Quiet'));
 
   // whether each stone may cast (shadowHolds), asked once per direction of the key light
   const castFor = new Int16Array(total), castOk = new Uint8Array(total), sunAt = V(0, 0, 0), aside = new Int32Array(90);
   let sunNo = 0;
+  const TINY = tier.name === 'phone' ? 0.013 : 0; // a stone that looks no larger than this (its size by its distance: some 4 pixels) is as good as a pebble
   // refilled when the camera has moved or turned a little, or the light has; what is behind it stays only while it can cast a shadow into view
   let lx = 1e9, lz = 1e9, ldx = 0, ldz = 0;
   beforeRender((cam, fx, fz) => {
@@ -203,7 +205,7 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
         if (castIn) full[k].push(mats, data, i, 1, up);
         else if (still < aside.length) aside[still++] = i;
       }
-      else (castIn ? far : quiet)[big || s > 0.13 ? k : SHAPES].push(mats, data, i, 1, up);
+      else (castIn ? far : quiet)[(big || s > 0.13) && s * s > TINY * TINY * d2 ? k : SHAPES].push(mats, data, i, 1, up);
     }
     for (const r of full) r.cast = r.n;
     for (let j = 0; j < still; j++) full[aside[j] % SHAPES].push(mats, data, aside[j], 1, lift(list[aside[j]].x, list[aside[j]].z, own[aside[j]]));
@@ -215,8 +217,8 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
 
 /* ---------- gravel round Bolt: the same stones in the same places every time, one 2 m cell at a time ---------- */
 {
-  const CELL = 2, SIDE = tier.density > 0.9 ? 16 : 12, PER = Math.round(14 * (0.4 + 0.6 * tier.density)), REACH = (SIDE / 2 - 1) * CELL, count = SIDE * SIDE * PER;
-  const set = new RockSet(rockGeo('Rock_3'), rockMat, count, false);
+  const CELL = 2, SIDE = tier.density > 0.9 ? 16 : 12, PER = Math.round(14 * (0.4 + 0.6 * tier.density)), TINY = tier.name === 'phone' ? 0.0022 : 0, /* smaller than a pixel: not drawn */ REACH = (SIDE / 2 - 1) * CELL, count = SIDE * SIDE * PER;
+  const set = new RockSet(rockGeo('Rock_3'), rockMat, count, false, 'Gravel');
   const base = new Float32Array(count * 16), data = new Float32Array(count * 4), size = new Float32Array(count), gx = new Float32Array(count), gz = new Float32Array(count), here = new Int32Array(SIDE * SIDE * 2).fill(1 << 30);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V(1, 1, 1), ps = V(0, 0, 0);
   const keepOut = (x: number, z: number): boolean => Math.hypot(x - RABBIT.x, z - RABBIT.z) < 3 || Math.hypot(x, z) < 1.2;
@@ -261,6 +263,7 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
         for (let j = slot * PER, e = j + PER; j < e; j++) {
           if (!size[j]) continue;
           // stones shrink away towards the edge of the patch, the finest ones first, so none pops up
+          if (TINY && size[j] ** 2 < TINY * TINY * ((gx[j] - E[12]) ** 2 + (gz[j] - E[14]) ** 2)) continue;
           const f = Math.min(1, (REACH * Math.min(1, 0.45 + size[j] * 9) - Math.max(Math.abs(gx[j] - fx), Math.abs(gz[j] - fz))) / 3);
           if (f > 0) set.push(base, data, j, f);
         }
@@ -281,6 +284,7 @@ wallMat.normalScale.setScalar(0.45);
 markMat.shadowSide = wallMat.shadowSide = THREE.DoubleSide; // thin slabs leak light along their edges when only their back faces cast
 function landmark(name: string, mat = markMat): THREE.Mesh {
   const m = new THREE.Mesh(getNode<THREE.Mesh>(markSrc, name).geometry, mat);
+  m.name = name;
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -314,9 +318,10 @@ for (let k = -2; k <= 2; k++) {
 }
 
 /* ---------- base ruins ---------- */
-const CASTERS = { Base_Mesh: 6000, Dish_Mesh: 2000, Debris_Mesh: 1200, Toolbox_Mesh: 2500, ToolMat_Mesh: 2000, BatteryCase_Mesh: 700 };
+const PHONE = tier.name === 'phone';
+const CASTERS = { Base_Mesh: PHONE ? 3000 : 6000, Dish_Mesh: 2000, Debris_Mesh: 1200, Toolbox_Mesh: 2500, ToolMat_Mesh: 2000, BatteryCase_Mesh: 700 };
 /** What is drawn of them from so many metres away. */
-const THIN = { Base_Mesh: [8000, 28], Dish_Mesh: [3000, 24], Debris_Mesh: [1500, 24], Toolbox_Mesh: [3500, 11], ToolMat_Mesh: [2500, 11], BatteryCase_Mesh: [1200, 13] } as const;
+const THIN: Record<string, readonly Thin[]> = { Base_Mesh: [[8000, 28]], Dish_Mesh: PHONE ? [[3000, 24], [1400, 50]] : [[3000, 24]], Debris_Mesh: PHONE ? [[1500, 24], [700, 50]] : [[1500, 24]], Toolbox_Mesh: [[3500, PHONE ? 8 : 11]], ToolMat_Mesh: [[2500, PHONE ? 7 : 11]], BatteryCase_Mesh: [[1200, PHONE ? 8 : 13]] };
 function buildBase(p: GP, seed: number): void {
   const g = new THREE.Group(), y = heightAt(p.x, p.z), rng = mulberry32(seed);
   g.position.set(p.x, y, p.z);
@@ -414,6 +419,7 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
   mound.setAttribute('position', new THREE.Float32BufferAttribute(MOUND.pos, 3));
   mound.setIndex(MOUND.idx);
   const mounds = new THREE.InstancedMesh(mound, soilMaterial('mound'), heaps.x.length), out = mounds.instanceMatrix.array as Float32Array;
+  mounds.name = 'Mounds';
   mounds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mounds.receiveShadow = true;
   mounds.frustumCulled = false;

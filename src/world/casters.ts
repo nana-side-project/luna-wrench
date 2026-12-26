@@ -3,27 +3,32 @@
 // biggest parts first), so there are no proxy models to maintain.
 import * as THREE from 'three';
 
+/** From `far` metres on (from the mesh's origin to the camera) a mesh is drawn with no more than `tris`: its largest parts. */
+export type Thin = readonly [tris: number, far: number];
 /**
  * caps: most triangles each mesh under `root` may draw into the shadow map, by mesh name. Meshes not listed cast in full.
- * thin: [triangles, distance]: from that far away (m from the mesh's origin) the mesh itself is drawn with no more than so many.
+ * thin: what is drawn of the mesh itself from farther off, one step or more, the nearest first. Where a mesh reaches past
+ * the camera from behind (his back is to the ship) the first step does as well: only its rim is in the picture.
  */
-export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string, number>>, thin: Readonly<Record<string, readonly [number, number]>> = {}): void {
+export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string, number>>, thin: Readonly<Record<string, readonly Thin[]>> = {}): void {
   root.traverse((o) => {
     const m = o as THREE.Mesh, cap = caps[o.name];
     if (!m.isMesh || !cap || !m.geometry.index || m.geometry.index.count <= cap * 3) return;
-    const t = thin[o.name], [n, some] = biggestPartsFirst(m.geometry, cap, t ? t[0] : cap);
-    m.onBeforeShadow = () => m.geometry.setDrawRange(0, n);
+    const steps = thin[o.name] ?? [], tris = [cap, ...steps.map((t) => t[0])], n = biggestPartsFirst(m.geometry, tris);
+    m.onBeforeShadow = () => m.geometry.setDrawRange(0, n[0]!);
     m.onAfterShadow = () => m.geometry.setDrawRange(0, Infinity);
-    if (!t) return;
+    if (!steps.length) return;
     m.onBeforeRender = (_r, _s, cam) => {
-      const a = m.matrixWorld.elements, b = cam.matrixWorld.elements;
-      m.geometry.setDrawRange(0, (a[12] - b[12]) ** 2 + (a[13] - b[13]) ** 2 + (a[14] - b[14]) ** 2 > t[1] * t[1] ? some : Infinity);
+      const a = m.matrixWorld.elements, b = cam.matrixWorld.elements, x = a[12] - b[12], y = a[13] - b[13], z = a[14] - b[14], d2 = x * x + y * y + z * z;
+      let k = x * b[8] + z * b[10] > 0 ? 1 : 0; // behind it: a camera looks along its own -z
+      while (k < steps.length && d2 > steps[k]![1] ** 2) k++;
+      m.geometry.setDrawRange(0, k ? n[k]! : Infinity);
     };
   });
 }
 
-/** Sorts the index by connected part, largest surface first; returns how many indices fit under each of two caps. */
-function biggestPartsFirst(g: THREE.BufferGeometry, cap: number, more: number): [number, number] {
+/** Sorts the index by connected part, largest surface first, so that for each cap a range from the start holds what fits under it; returns the ranges. */
+function biggestPartsFirst(g: THREE.BufferGeometry, caps: readonly number[]): number[] {
   const pos = g.getAttribute('position'), index = g.index!, n = index.count / 3;
   // Vertices are split along seams and hard edges, so join them by position first.
   const parent = new Int32Array(pos.count), seen = new Map<number, number>();
@@ -54,17 +59,17 @@ function biggestPartsFirst(g: THREE.BufferGeometry, cap: number, more: number): 
     p.area += b.sub(a).cross(c.sub(a)).length();
     p.tris.push(t);
   }
-  const old = index.array.slice(), cast: number[] = [], some: number[] = [], rest: number[] = [], sorted = [...parts.values()].sort((x, y) => y.area - x.area);
-  for (const p of sorted) if (cast.length + p.tris.length <= cap) {
-    for (const t of p.tris) cast.push(t);
-    p.tris = [];
-  }
-  for (const p of sorted) {
-    const into = cast.length + some.length + p.tris.length <= more ? some : rest;
-    for (const t of p.tris) into.push(t);
-  }
+  const old = index.array.slice(), sorted = [...parts.values()].sort((x, y) => y.area - x.area), upTo = new Map<number, number>();
   let w = 0;
-  for (const list of [cast, some, rest]) for (const t of list) for (let i = 0; i < 3; i++) index.array[w++] = old[t * 3 + i]!;
+  const put = (p: { tris: number[] }): void => {
+    for (const t of p.tris) for (let i = 0; i < 3; i++) index.array[w++] = old[t * 3 + i]!;
+    p.tris = [];
+  };
+  for (const cap of [...caps].sort((x, y) => x - y)) {
+    for (const p of sorted) if (w / 3 + p.tris.length <= cap) put(p);
+    upTo.set(cap, w);
+  }
+  for (const p of sorted) put(p);
   index.needsUpdate = true;
-  return [cast.length * 3, (cast.length + some.length) * 3];
+  return caps.map((c) => upTo.get(c)!);
 }

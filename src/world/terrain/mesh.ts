@@ -1,5 +1,6 @@
 // Draws the ground: the plain (nested grids round Bolt, mesh-clip.ts), and the rim landscape beyond it (rim.glb).
-// Both draw only the arc of the compass a camera can see, by moving one range over an index sorted by direction.
+// Both draw only what a camera can see: the plain the blocks in its view, gathered into one index when the view has moved,
+// the rim an arc of the compass, by moving one range over an index sorted by direction.
 import * as THREE from 'three';
 import { getModel, getNode } from '../../core/models';
 import { shrinkTextures } from '../../render/shrink';
@@ -75,30 +76,42 @@ function sectorIndex(tris: ArrayLike<number>, az: (t: number) => number, sectors
 }
 
 /* ---------- the plain ---------- */
-const NEAR_LEVELS = 4; // these surround Bolt and the camera, and are always drawn whole
-const SECTORS = 24;
-
-function clipGeometry(from: number, to: number): { g: THREE.BufferGeometry; starts: Uint32Array } {
-  const pos: number[] = [], tris: number[] = [], ids = new Map<number, number>();
-  for (let L = from; L < to; L++) {
-    const t = levelTriangles(L);
-    for (let q = 0; q < t.length; q += 2) {
-      const key = (L * 256 + t[q] + 128) * 256 + t[q + 1] + 128;
-      let id = ids.get(key);
-      if (id === undefined) {
-        ids.set(key, (id = pos.length / 3));
-        pos.push(t[q], L, t[q + 1]);
+/** Cells along the side of a block: the plain is drawn block by block, those the camera can see. */
+const BLOCK = 6;
+interface Block {
+  level: number;
+  /** its middle, in cells from the centre of its level */
+  i: number;
+  k: number;
+  index: Uint16Array;
+}
+function clipGeometry(): { g: THREE.BufferGeometry; blocks: Block[] } {
+  const pos: number[] = [], ids = new Map<number, number>(), of = new Map<number, number[]>(), side = N / BLOCK;
+  let n = 0;
+  for (let L = 0; L < LEVELS; L++) {
+    const t = levelTriangles(L), at = (v: number): number => Math.floor((v + N / 2) / BLOCK);
+    for (let q = 0; q < t.length; q += 6) {
+      const b = (L * side + at(Math.min(t[q + 1], t[q + 3], t[q + 5]))) * side + at(Math.min(t[q], t[q + 2], t[q + 4]));
+      let list = of.get(b);
+      if (!list) of.set(b, (list = []));
+      for (let j = q; j < q + 6; j += 2) {
+        const key = (L * 256 + t[j] + 128) * 256 + t[j + 1] + 128;
+        let id = ids.get(key);
+        if (id === undefined) {
+          ids.set(key, (id = pos.length / 3));
+          pos.push(t[j], L, t[j + 1]);
+        }
+        list.push(id);
       }
-      tris.push(id);
+      n += 3;
     }
   }
-  const g = new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(n), 1);
   g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(pos), 3));
-  const mid = (t: number, c: number): number => pos[tris[t * 3] * 3 + c] + pos[tris[t * 3 + 1] * 3 + c] + pos[tris[t * 3 + 2] * 3 + c];
-  const { index, starts } = sectorIndex(tris, (t) => Math.atan2(mid(t, 0), -mid(t, 2)), SECTORS);
-  g.setIndex(new THREE.BufferAttribute(index, 1));
-  g.setDrawRange(0, tris.length);
-  return { g, starts };
+  index.setUsage(THREE.DynamicDrawUsage);
+  g.setIndex(index);
+  const mid = (v: number): number => (v + 0.5) * BLOCK - N / 2;
+  return { g, blocks: [...of].map(([b, list]) => ({ level: Math.floor(b / side / side), k: mid(Math.floor(b / side) % side), i: mid(b % side), index: Uint16Array.from(list) })) };
 }
 
 // the same arithmetic as ClipField.vertexHeight()
@@ -174,15 +187,30 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
     vertex: CLIP_VERTEX, pars: CLIP_PARS, defines: { ...CLIP_DEFINES },
     uniforms: { uHeights: { value: heights }, uCentre: { value: field.centre }, uFocus: { value: focus } },
   });
-  const near = clipGeometry(0, NEAR_LEVELS), far = clipGeometry(NEAR_LEVELS, LEVELS), farSeen = new Uint8Array(SECTORS);
-  for (const [name, c] of [['Plain_Near', near], ['Plain_Far', far]] as const) {
-    const m = new THREE.Mesh(c.g, mat);
-    m.name = name;
-    m.receiveShadow = true;
-    m.frustumCulled = false;
-    m.matrixAutoUpdate = false;
-    ground.add(m);
-  }
+  const { g: pg, blocks } = clipGeometry(), plainMesh = new THREE.Mesh(pg, mat);
+  plainMesh.name = 'Plain';
+  plainMesh.receiveShadow = true;
+  plainMesh.frustumCulled = false;
+  plainMesh.matrixAutoUpdate = false;
+  ground.add(plainMesh);
+  const drawn = { x: 1e9, z: 1e9, dx: 0, dz: 0, cos: 2 };
+  /** Gather the index of the blocks in view anew, unless hardly anything has moved since. */
+  const gatherBlocks = (moved: boolean): void => {
+    if (!moved && (view.x - drawn.x) ** 2 + (view.z - drawn.z) ** 2 < 0.09 && view.dx * drawn.dx + view.dz * drawn.dz > 0.99985 && Math.abs(view.cos - drawn.cos) < 0.002) return;
+    Object.assign(drawn, view);
+    const index = pg.index!, a = index.array as Uint16Array;
+    let n = 0;
+    for (const b of blocks) {
+      const c = cellOf(b.level);
+      if (!inView((field.centre[b.level * 2] + b.i) * c, (field.centre[b.level * 2 + 1] + b.k) * c, BLOCK * c * 0.75)) continue;
+      a.set(b.index, n);
+      n += b.index.length;
+    }
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, n);
+    index.needsUpdate = true;
+    pg.setDrawRange(0, n);
+  };
 
   /* ---------- the rim landscape ---------- */
   const { src, pos } = rimMeshData(), sm = src.material as THREE.MeshStandardMaterial, idx = src.geometry.index!;
@@ -219,15 +247,17 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
       x = follow.x;
       z = follow.z;
     }
+    let far = false;
     if (field.moveTo(x, z)) {
       for (let L = 0; L < LEVELS; L++) {
         if (!field.dirty[L]) continue;
         heights.addLayerUpdate(L);
+        far ||= L > 2; // the finest grids move in small steps, close to the camera, where nothing is left out
       }
       heights.needsUpdate = true;
     }
     focus.set(x, z);
-    drawArc(far.g, far.starts, farSeen, x, z, (N / 4 - 2) * cellOf(NEAR_LEVELS), 290);
+    gatherBlocks(far);
     drawArc(rg, rim.starts, rimSeen, 0, 0, 140, 640);
     for (const f of prepares) f(cam, x, z);
   };
