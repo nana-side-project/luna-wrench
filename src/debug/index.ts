@@ -10,4 +10,7 @@ import './sight-hooks'; // sight, headWords, words, lampAt, lastHint
 import './ground-hooks'; // the dark sand and the signs of puzzles 1 to 3: iron, filings, scars, pipe, reply, noticed
 import './gather-hooks'; // the gathering time: gather, toGather, askMira, giveIron, scoop, dug
 import './tool-hooks'; // the workbench, throwing and raking: tools, giveShip, raiseBench, openBench, make, remindIn, rakeTo
+import './ship-hooks'; // the ship that heals: shipStage, shipParts, plates, testFire
+import './line-hooks'; // the first iron and the holds: needOf
+import './space-hooks'; // the space set of the movies: space
 import './feel-hooks'; // what is seen of the load and the hand-in: feel, intake

@@ -9,6 +9,7 @@ import { DUG_CELL, dug, eachCombed, rakeOut } from '../world/iron-dug';
 import { shadowAmt } from '../world/terrain';
 import { absorbed, canGather } from './gather';
 import { isFull, kit, sift, siftRoom } from './iron';
+import { carriesInArms } from './carry';
 import { G, S } from './state';
 import { onTools, tools } from './tools';
 
@@ -29,7 +30,7 @@ export function placeRake(): void {
 /** Its teeth may touch the ground here: not beside the ship, nor in the cold. */
 export const rakeable = (x: number, z: number): boolean => Math.hypot(x, z) > RAKE.up && shadowAmt(x, z) < RAKE.cold;
 /** With magnets and no rake yet the grains beside him come along all the same, and no lines are drawn. */
-const wanted = (): boolean => (kit.rake > 0 || kit.pull > 0) && canGather() && S.phase === 'play' && B.ground && !isFull() && !S.carry && !B.carryMesh && !S.waiting && G.holdKind !== 'install' && G.holdKind !== 'give' && rakeable(rake.at.x, rake.at.z);
+const wanted = (): boolean => (kit.rake > 0 || kit.pull > 0) && canGather() && S.phase === 'play' && B.ground && !isFull() && !carriesInArms() && !B.carryMesh && !S.waiting && G.holdKind !== 'install' && G.holdKind !== 'give' && rakeable(rake.at.x, rake.at.z);
 
 /** Once a frame in play, after he has moved. */
 export function stepRake(dt: number): void {

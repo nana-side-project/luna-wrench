@@ -1,0 +1,37 @@
+// The ship that heals (docs/design/healing-ship/build.md, section 2): how she lies, stands and is patched. Whoever builds
+// the ship owns this file. Azimuths are degrees in the ship's own frame (0 = the porthole, +z), heights and distances metres.
+
+/** 0 the wreck, 1 to 4 after each part of chapter 1, 5 as she stands at the end of the story. */
+export type ShipStage = 0 | 1 | 2 | 3 | 4 | 5;
+
+/** Poses (world/ship-pose.ts). `until`: the last stage in which it is so. */
+export const POSE = {
+  /** she leans so many degrees more, about the line through these two feet [az, r] */
+  lean: { deg: 10, until: 0, axis: [[-42, 2.47], [222, 2.45]] },
+  /** the low leg is thrown out at its shoulder; its foot lies flat at this place of the world [x, z] */
+  leg: { az: 110, out: 67, until: 0, shoulder: { r: 1.75, y: 3.45 }, foot: [3.85, -2.7] },
+  /** the terminal has slid up the hull */
+  terminal: { up: 0.28, until: 0 },
+  /** the nose hangs over a hinge */
+  nose: { above: 9.9, deg: 104, until: 2, hinge: { az: 75, y: 9.95 } },
+  /** one wing half off, about its top hinge */
+  loose: { az: 222, out: 26, skew: 30, until: 3, hingeY: 6.9 },
+  /** two wings on the ground: where [az, r], and whether it stands on its broken root or lies flat */
+  torn: [{ az: 110, until: 1, at: [227, 6.5], flat: false }, { az: -42, until: 1, at: [317, 5.5], flat: true }],
+} as const;
+/** Dust over her paint, by stage. */
+export const DUST = [0.72, 0.62, 0.5, 0.38, 0, 0] as const;
+
+/** The holes: az from and to, y from and to. 0 is the tear, the first one to be mended. */
+export const HOLES = [[82, 130, 6.11, 7.52], [72, 144, 8.83, 9.92], [-76, -31, 6.11, 7.52], [-174, -124, 6.11, 7.52], [0, 72, 8.83, 9.92], [-144, -72, 8.83, 9.92]] as const;
+/** Plates (world/ship-plates.ts): plate n lies on hole floor(n / each); a plate is one bit of a number of 24 bits. */
+export const PLATES = { each: 4, all: 24, fly: 1.6, cool: 2, gap: 0.5, color: [0.15, 0.1, 0.075], roughness: 0.55, metalness: 0.5 } as const;
+
+/** Healings (story/ship-heal.ts), by part: how long, camera [az, r, height, look y] and Bolt's azimuth. */
+export const HEAL = {
+  1: { secs: 4.5, cam: [12, 16, 2, 4.9], bolt: 30 },
+  2: { secs: 4, cam: [12, 16, 2, 4.9], bolt: 30 },
+  3: { secs: 4, cam: [12, 16, 2, 4.9], bolt: 30 },
+  4: { secs: 4, cam: [150, 16, 2.2, 5], bolt: 168 },
+  boltR: 7,
+} as const;

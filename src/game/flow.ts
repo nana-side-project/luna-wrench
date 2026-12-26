@@ -7,6 +7,9 @@ import { rad } from '../core/math';
 import { heightAt } from '../world/terrain';
 import { RABBIT, SKIP_START, azOf } from '../world/layout';
 import { applyPower, resetIgnite, setRepaired } from '../world/rocket';
+import { shipPose } from '../world/ship-pose';
+import type { ShipStage } from '../config/ship';
+import { heal } from '../story/ship-heal';
 import { aimLamp } from '../world/lamp';
 import { setSun, sunState } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
@@ -284,8 +287,8 @@ export function updatePuzzle(rdt: number, now: number): void {
   stepLookThere(rdt);
 }
 
-/** The part is in: (puzzle 4: the test fire), then the reward. */
-export function finishInstall(): void {
+/** The part is in: the ship mends herself with it, (puzzle 4: the test fire), then the reward. */
+export async function finishInstall(): Promise<void> {
   dropLines(); // whatever she still had to say about the search is behind them
   S.phase = 'reward';
   G.holdKind = null;
@@ -296,11 +299,13 @@ export function finishInstall(): void {
     B.carryMesh = null;
   }
   setRepaired(S.p); // the part now shows on the ship (the test fire needs the igniter in place)
-  autosave();
+  autosave(); // as fitted: whoever closes the page now finds her mended, with the reward
   cueMusic('installed', S.p);
-  const P = curPuzzle();
-  if (P.install) void P.install().then(() => reward());
-  else void reward();
+  const P = curPuzzle(), n = S.p;
+  await heal(n as 1 | 2 | 3 | 4);
+  if (S.p !== n || S.phase !== 'reward') return; // the game was started again meanwhile
+  await P.install?.();
+  await reward();
 }
 
 /** Mira's lines first; when she has said them and what came back stands there, the piano takes over. */
@@ -493,6 +498,7 @@ export function resetGame(withOpening: boolean): void {
   PUZZLES.forEach((p) => p.reset());
   resetIgnite();
   setRepaired(0);
+  shipPose(0);
   dishFollows();
   OP.cineCam = OP.release = null;
   endShot();
@@ -556,6 +562,7 @@ export function restoreGame(raw: SaveData): void {
   const data = mendCh1(raw);
   resetState(stateOf(data));
   setRepaired(fitted(data)); // rw: installed, reward not yet dismissed
+  shipPose(fitted(data) as ShipStage);
   dishFollows();
   if (data.B) B.pos.set(data.B.x, data.B.y, data.B.z);
   if (['reward', 'op', 'cold', 'cine'].includes(S.phase)) S.phase = S.done ? 'end' : 'play';
@@ -645,6 +652,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   S.done = true;
   S.p = PUZZLES.length;
   setRepaired(PUZZLES.length);
+  shipPose(PUZZLES.length as ShipStage);
   dishFollows();
   S.phase = 'cine';
   if (s.ch1) {

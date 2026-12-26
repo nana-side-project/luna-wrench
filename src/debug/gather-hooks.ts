@@ -10,6 +10,8 @@ import { G, S } from '../game/state';
 import { STREAKS } from '../world/iron';
 import { dug, dugAt, ironLeft, richAt } from '../world/iron-dug';
 import { setRepaired } from '../world/rocket';
+import { shipPose } from '../world/ship-pose';
+import type { ShipStage } from '../config/ship';
 import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
@@ -19,6 +21,7 @@ addHooks({
   toGather: (k: number): void => {
     S.p = Math.max(1, Math.min(3, k));
     setRepaired(S.p);
+    shipPose(S.p as ShipStage);
     startGather();
   },
   askMira: (): Promise<void> => {

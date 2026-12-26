@@ -1,0 +1,46 @@
+// Debug hooks for the ship that heals (window.__lw): __lw.shipStage(n) her fitted parts and her pose as in stage n (0..4), at
+// once; without n, how many parts are on her. __lw.shipParts() every part of her with its bone and group.
+// __lw.shipBone(name, { deg, axis, x, y, z }) turn or move one bone from its rest, __lw.shipShow({ torn: false }) groups of parts,
+// __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.plates(bits) the plates on her, and exactly these.
+import * as THREE from 'three';
+import type { ShipStage } from '../config/ship';
+import { markShadowsDirty, scene } from '../render/renderer';
+import { igniteCine } from '../story/test-fire';
+import { setRepaired, ship } from '../world/rocket';
+import { partList, type Bone, type Group } from '../world/ship-parts';
+import { pastShip } from '../world/ship-past';
+import { plates, setPlates } from '../world/ship-plates';
+import { shipPose } from '../world/ship-pose';
+import { addHooks } from './hooks';
+
+addHooks({
+  shipStage: (n?: ShipStage): number => {
+    if (n != null) {
+      setRepaired(Math.min(4, n));
+      shipPose(n);
+    }
+    return (['rep1', 'rep2', 'rep3', 'rep4'] as const).filter((g) => ship.shown[g]).length;
+  },
+  shipParts: partList,
+  shipBone: (name: Bone, { deg = 0, axis = [0, 1, 0], x = 0, y = 0, z = 0 }: { deg?: number; axis?: [number, number, number]; x?: number; y?: number; z?: number } = {}): void => {
+    ship.home();
+    const b = ship.bones[name];
+    b.position.add(new THREE.Vector3(x, y, z));
+    b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis).normalize(), THREE.MathUtils.degToRad(deg)));
+    markShadowsDirty();
+  },
+  shipShow: (what: Partial<Record<Group, boolean>>): void => {
+    ship.show(what);
+    markShadowsDirty();
+  },
+  pastShip: (x: number | null, y = 0, z = 0): void => {
+    if (x === null) return void pastShip().root.removeFromParent();
+    pastShip().root.position.set(x, y, z);
+    scene.add(pastShip().root);
+  },
+  testFire: (): void => void igniteCine(),
+  plates: (bits?: number): number => {
+    if (bits != null) setPlates(bits);
+    return plates.bits;
+  },
+});

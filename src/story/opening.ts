@@ -10,6 +10,7 @@ import { cue, hush, impact, rumble } from '../audio/sfx';
 import { cueMusic, hushMusic } from '../audio/music';
 import { col } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
+import { shipPose } from '../world/ship-pose';
 import { LAMP } from '../world/lamp';
 import { dust, emit } from '../fx/particles';
 import { B } from '../actors/bolt';
@@ -52,6 +53,7 @@ export function primeOpening(): void {
   cam.dist = 7;
   OP.lock = true;
   applyPower(0);
+  shipPose(0);
   resetWindows();
   speechReset();
   D.photo.hidden = true;

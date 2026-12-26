@@ -15,6 +15,8 @@ import { RABBIT, RIDGE_C, SHADOWZ, T2, VIEW, WALL_C, Z4, P4 } from './world/layo
 import { buildTerrain, heightAt } from './world/terrain';
 import { ignite, updateIgnite, updateRocketGlow } from './world/rocket';
 import { updateMiraLights } from './world/mira-lights';
+import { stepShip } from './world/ship-pose';
+import { stepLine } from './game/line';
 import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
 import { stepFilings, stirIron } from './fx/filings';
@@ -223,6 +225,7 @@ if (!renderer) {
     stepThrow(rdt);
     updatePuzzle(rdt, now);
     stepGather(rdt);
+    stepLine(rdt);
     stepRakeFeel(dt, rdt);
     stepThrowFeel(dt, rdt);
     stepGatherFeel(rdt);
@@ -272,6 +275,7 @@ if (!renderer) {
     updateSky(T);
     updateRocketGlow(T);
     updateMiraLights(rdt);
+    stepShip(rdt);
     updateMovies(rdt);
     updateHud();
     updateAmounts(rdt);

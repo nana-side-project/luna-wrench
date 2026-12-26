@@ -31,6 +31,8 @@ export interface Ball {
   hits: boolean;
 }
 export const balls: Ball[] = [];
+/** A ball of sand is in the air just now (thrown, or on its last way to the hatch). */
+export const ballUp = (): boolean => balls.some((b) => b.way === 'fly' || b.way === 'home');
 /**
  * aiming: the button is down, or his arm is still moving: no other interaction begins meanwhile (interact.ts). drawn: he
  * stands drawn back, and the line is shown. lined: what a throw would do now, facing as he does (null: he has nothing to

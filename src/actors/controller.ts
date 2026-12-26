@@ -9,6 +9,7 @@ import { emit, dust } from '../fx/particles';
 import { heightAt } from '../world/terrain';
 import { COLLIDERS } from '../world/props';
 import { cam } from '../camera/state';
+import { carriesInArms } from '../game/carry';
 import { G, OP, S } from '../game/state';
 import { IN, joy, keys, standStill } from '../input/controls';
 import { rocketName } from '../game/names';
@@ -41,7 +42,7 @@ export function moveBolt(dt: number): void {
     iy /= il;
   }
   const fw = { x: -Math.sin(cam.yaw), z: -Math.cos(cam.yaw) }, rt = { x: Math.cos(cam.yaw), z: -Math.sin(cam.yaw) };
-  const mx = fw.x * iy + rt.x * ix, mz = fw.z * iy + rt.z * ix, spd = S.carry ? MOVE.run * MOVE.carryFactor : MOVE.run;
+  const mx = fw.x * iy + rt.x * ix, mz = fw.z * iy + rt.z * ix, spd = carriesInArms() ? MOVE.run * MOVE.carryFactor : MOVE.run;
   const a = B.ground ? MOVE.accelGround : MOVE.accelAir;
   B.vel.x += (mx * spd - B.vel.x) * Math.min(1, a * dt);
   B.vel.z += (mz * spd - B.vel.z) * Math.min(1, a * dt);
@@ -80,7 +81,7 @@ export function moveBolt(dt: number): void {
   if (B.ground) {
     B.pos.y = gh;
     if (wantJump) {
-      B.vy = S.carry ? MOVE.jumpCarry : MOVE.jump;
+      B.vy = carriesInArms() ? MOVE.jumpCarry : MOVE.jump;
       B.ground = false;
       IN.jumpBuf = 0;
       B.air = 0;
@@ -88,7 +89,7 @@ export function moveBolt(dt: number): void {
         OP.jumped = true;
         hideHint();
       }
-      cue('jump', { level: S.carry ? 0.7 : 1 });
+      cue('jump', { level: carriesInArms() ? 0.7 : 1 });
       for (let i = 0; i < 14; i++) {
         const an = Math.random() * 6.28, v = 0.4 + Math.random() * 1;
         emit(dust, B.pos.x, gh + 0.05, B.pos.z, Math.cos(an) * v, 0.3 + Math.random() * 0.8, Math.sin(an) * v, 1.6 + Math.random(), 0.78, 0.74, 0.68);
@@ -104,7 +105,7 @@ export function moveBolt(dt: number): void {
       B.ground = true;
       B.vy = 0;
       landSound(impact);
-      if (B.air > MOVE.stumbleAir && !S.carry) {
+      if (B.air > MOVE.stumbleAir && !carriesInArms()) {
         B.stumble = 1;
         cue('stumble', { at: 0.12 });
       }

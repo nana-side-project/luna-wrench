@@ -17,6 +17,7 @@ import { heightAt, shadowAmt } from '../world/terrain';
 import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
 import { speech } from '../story/speech';
+import { carriesInArms } from '../game/carry';
 import { G, OP, S, sig } from '../game/state';
 import { BoltAnim, JOINTS, type BoltInput, type Pose } from './bolt-anim';
 
@@ -466,7 +467,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.strike = B.strikeT;
   I.dig = holdKind === 'dig';
   I.weld = weld;
-  I.carry = S.carry;
+  I.carry = carriesInArms();
   I.reveal = !!c && !S.carry;
   I.look = listens || B.proud || t % 7 > 4.5 ? look : null;
   I.heave = B.heaveT;

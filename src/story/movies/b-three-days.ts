@@ -128,7 +128,7 @@ async function body(q: SeqCtx): Promise<void> {
   boltAt(55, 5.8);
   turnDish(0);
   lightWindows(litSet(9), 0.01);
-  lookUpAt(shipPoint(0.8, 6.2, 2.2)); // the antenna; then where it looks
+  lookUpAt(shipPoint(0.25, 5.3, 2.4)); // the antenna; then where it looks
   // from behind him, a little above: the ship, the antenna, and the Earth low over the rim
   const eye = V(4.2, heightAt(0, 0) + 2.7, 8.4);
   moonShot(eye, V(1.9, eye.y + 0.15, 0), eye.clone().add(V(-0.25, 0.05, -0.4)), 15);

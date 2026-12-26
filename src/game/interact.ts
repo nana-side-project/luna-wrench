@@ -1,6 +1,6 @@
 // What Bolt can do where he stands: talk to Mira at the rocket, dig anywhere (holding E), install a part at the
 // rocket (holding E). Holds use real elapsed time so they last the same on slow devices.
-import { HOLD, IRON } from '../config/tuning';
+import { IRON } from '../config/tuning';
 import { cueMusic } from '../audio/music';
 import { audioInit, cue } from '../audio/sfx';
 import { note } from '../audio/synth';
@@ -14,6 +14,7 @@ import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { bench, benchHere, pressBench } from './bench';
+import { needOf } from './holds';
 import { rocketName } from './names';
 import { lookAgain } from '../ui/sight';
 import { goOn, miraLine } from '../ui/text';
@@ -88,7 +89,7 @@ export function actDown(): void {
 export function actUp(): void {
   IN.eHeld = press.down = false;
   // sand that is on its way comes up, or in: a hand-in runs a moment at least, a scoop more than half done is one
-  if (G.holdKind === 'give' || (G.holdKind === 'dig' && G.inter?.iron && G.holdT >= HOLD.dig * IRON.scoopLeast)) {
+  if (G.holdKind === 'give' || (G.holdKind === 'dig' && G.inter?.iron && G.holdT >= needOf('dig', true) * IRON.scoopLeast)) {
     press.let = true;
     return;
   }
@@ -207,7 +208,7 @@ export function updateInteract(dt: number): void {
     }
   }
   if (G.holdKind === 'dig' || G.holdKind === 'install') {
-    const need = HOLD[G.holdKind], u0 = G.holdT / need;
+    const need = needOf(G.holdKind, !!inter?.iron), u0 = G.holdT / need;
     G.holdT += dt;
     if (G.holdKind === 'dig') digSound(u0, G.holdT / need, !!inter?.iron && !isFull());
     if (G.holdT >= need) {
@@ -218,11 +219,11 @@ export function updateInteract(dt: number): void {
         const held = IN.eHeld;
         IN.eHeld = false;
         finishDig(held);
-      } else finishInstall();
+      } else void finishInstall();
       G.inter = S.phase === 'play' ? findInteract() : null; // the prompt goes with it: the line about the find stands low
     }
   } else G.holdT = 0;
-  updatePrompt(gather.calm || bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / HOLD[G.holdKind] : 0, gathering() ? '' : curPart().name);
+  updatePrompt(gather.calm || bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(G.holdKind, !!G.inter?.iron) : 0, gathering() ? '' : curPart().name);
   if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
     D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
