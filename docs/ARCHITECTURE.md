@@ -165,7 +165,7 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 Numbers: `config/ship.ts` (ship), `config/line.ts` (line), `config/space.ts` (movies), not `tuning.ts`. Debug hooks: `debug/ship-hooks.ts`, `line-hooks.ts`, `space-hooks.ts`, each side its own. `heal()` and `playSpace()` never reject.
 
-**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
+**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `mend` (a mending, played), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
 
 ## The workbench, throwing and raking
 
