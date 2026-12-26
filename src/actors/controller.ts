@@ -74,7 +74,6 @@ export function moveBolt(dt: number): void {
     cam.pitch += (CAMERA.pitchRest - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
   }
   if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
-  if (holdKind === 'install') B.face = angLerp(B.face, Math.atan2(-B.pos.x, -B.pos.z), Math.min(1, MOVE.installTurn * dt));
   const gh = heightAt(B.pos.x, B.pos.z);
   const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && free;
   IN.jumpQueued = false;

@@ -93,8 +93,7 @@ async function digAndInstall(p, { carry = false, sparks = false } = {}) {
   }
   await stand(0.9, 4.4, azTo(0.9, 4.4, 0, 0), { off: 38, dist: 5, pitch: 0.16, settle: 3 });
   await hold('e', () => window.__lw.S().phase !== 'play', 'installed', sparks && want('install-sparks') ? async () => {
-    await until(() => window.__lw.boltPose().weld > 0.75, 'welding');
-    await frames(10);
+    await until(() => window.__lw.mending()?.beat >= 3, 'the first blows');
     await shot('install-sparks');
   } : null);
 }

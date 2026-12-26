@@ -39,7 +39,7 @@ describe('his wrench at the bench', () => {
 describe('what he wears changes how he goes', () => {
   const lean = (o: Partial<BoltInput>, v = 6): { pitch: number; roll: number } => {
     const A = new BoltAnim(() => 0);
-    const i: BoltInput = { dt: 1 / 60, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: v, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null, dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false, ...o };
+    const i: BoltInput = { dt: 1 / 60, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: v, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null, dig: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false, ...o };
     let pitch = 0, lo = 9, hi = -9, n = 0;
     for (let k = 0; k < 240; k++) {
       i.t += i.dt;
@@ -67,7 +67,7 @@ describe('what he wears changes how he goes', () => {
   });
   it('the wrench goes up and down over the piece', () => {
     const A = new BoltAnim(() => 0), at = (work: number): number => {
-      const i = { dt: 1 / 60, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null, dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false, work };
+      const i = { dt: 1 / 60, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null, dig: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false, work };
       for (let k = 0; k < 60; k++) A.update(i);
       return A.joints.HandL.p.y;
     };

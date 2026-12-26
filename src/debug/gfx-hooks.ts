@@ -3,7 +3,7 @@
 // looks from anywhere, null gives the camera back. __lw.freeze(on): hold the game still while a picture is taken.
 // __lw.meshes(): [name, triangles, casts] of everything visible, before frustum culling, largest first.
 // __lw.drawn(): what one frame really draws, shadow pass included: { name: [triangles, calls, of them in the shadow map] }.
-// __lw.boltPose(): 0..1, how far he is into digging and welding.
+// __lw.boltPose(): 0..1, how far he is into digging.
 // __lw.fx(kind, x, y, z): fire an effect by hand: 'sparks' (with flash and glow), 'dust', 'hole', 'prints'; 'fire' starts
 // or stops the engine of the test fire.
 import type * as THREE from 'three';
@@ -33,7 +33,7 @@ addHooks({
     else if (cam.fp) camera.position.set(B.pos.x, heightAt(B.pos.x, B.pos.z) + CAMERA.eyeHeight, B.pos.z);
     else OP.snap = true;
   },
-  boltPose: () => ({ dig: bolt.anim.dig, weld: bolt.anim.weld }),
+  boltPose: () => ({ dig: bolt.anim.dig }),
   freeze: (on: boolean) => setPaused('debug', on),
   fx: (kind: 'sparks' | 'dust' | 'hole' | 'prints' | 'fire', x: number, y: number, z: number) => {
     if (kind === 'fire') {

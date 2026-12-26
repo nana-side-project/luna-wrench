@@ -1,15 +1,14 @@
-// Turns what Bolt is doing into sound: his steps, the torch, a crackle for every spark flash, and now and then a small
+// Turns what Bolt is doing into sound: his steps, a crackle for every spark flash, and now and then a small
 // round murmur when he sets off or turns. When he stands still, nothing sounds.
 import { FILINGS } from '../config/tuning';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { hintState } from '../game/hints';
 import { G, S } from '../game/state';
-import { arc } from '../fx/weld';
 import { FLASH, flash } from '../render/renderer';
 import { inShadow } from '../world/terrain';
 import { Attention, sayAgain, unsaid } from './repeat';
-import { cue, prepareVoice, setWeld } from './sfx';
+import { cue, prepareVoice } from './sfx';
 
 /** Closer to the rocket than this (m) the ground sounds different. */
 const NEAR_ROCKET = 5.2;
@@ -67,9 +66,8 @@ export function followBolt(dt: number, rdt: number): void {
   }
   wasMoving = moving;
 
-  // the torch is heard for as long as its arc is seen; a wrench strike throws a burst of its own
-  const welding = arc.level > 0.02, bright = flash.intensity / FLASH.strike;
-  setWeld(welding ? arc.level : 0);
-  if (!welding && G.holdKind !== 'install' && bright > 0.5 && bright > lastFlash + 0.15) cue('spark', { level: Math.min(1, bright) });
+  // a wrench strike throws a burst of sparks
+  const bright = flash.intensity / FLASH.strike;
+  if (bright > 0.5 && bright > lastFlash + 0.15) cue('spark', { level: Math.min(1, bright) });
   lastFlash = bright;
 }

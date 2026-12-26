@@ -22,7 +22,7 @@ export const THIGH = 0.24, SHIN = 0.25, UPPER = 0.305, FORE = 0.31;
 /** How far the wrists can slide out of the forearms. */
 const TELE_MAX = 0.42;
 const TORCH = new Vector3(-0.445, 1.02, -0.575), WRENCH_CLIP = new Vector3(0.425, 1.0, -0.575);
-const HOSE = [new Vector3(-0.36, 0.76, -0.6), new Vector3(-0.4, 0.62, -0.64), new Vector3(-0.52, 0.56, -0.66), new Vector3(-0.6, 0.72, -0.68), new Vector3(-0.6, 0.98, -0.68)];
+const HOSE = [new Vector3(-0.4, 0.62, -0.64), new Vector3(-0.52, 0.56, -0.66), new Vector3(-0.6, 0.72, -0.68), new Vector3(-0.6, 0.98, -0.68)];
 /** Toe and heel edges of the sole, from the ankle. */
 const TOE = 0.24, HEEL = -0.17;
 
@@ -55,9 +55,6 @@ export interface BoltInput {
   dig: boolean;
   /** 0..1 of a dig in pale soil: a long stroke and a shorter one (HOLDS.second); null: his hand only sifts */
   stroke?: number | null;
-  weld: boolean;
-  /** 0..1: he leans into a part he fits, as it sits and with each fastening */
-  press?: number;
   carry: boolean;
   reveal: boolean; // a part is floating up out of the hole
   look: { yaw: number; pitch: number } | null; // where to look (model space), or null for his own idea
@@ -186,9 +183,7 @@ interface Arm {
 const newArm = (): Arm => ({ t: new Vector3(), hinge: new Vector3(1, 0, 0), q: new Quaternion(), free: 1, tele: 0, curl: 0.5 });
 
 const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), v4 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), e1 = new Euler();
-const TORCH_IN_HAND = new Quaternion().setFromEuler(new Euler((-35 * Math.PI) / 180, 0, 0));
 const CLIP_WRENCH = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0)); // head up
-const HOSE_DIR = [1, 2, 3, 4].map((i) => new Vector3().subVectors(HOSE[i + 1] ?? new Vector3(-0.5, 1.22, -0.63), HOSE[i - 1]).normalize());
 
 export class BoltAnim {
   readonly joints: Record<JointName, Pose>;
@@ -199,14 +194,12 @@ export class BoltAnim {
   load = { h: 0.25, w: 0.3 };
   /** Eye shape: open 0..1.2, happy (arched), worry (slanted), focus (narrow), and a small shift toward what he looks at. */
   readonly eyes = { open: 1, happy: 0, worry: 0, focus: 0, x: 0, y: 0 };
-  /** 1 while the torch is in his hand and at work. */
-  weld = 0;
   dig = 0;
   /** Called when a foot takes his weight: world position, heading and side (+1 left). */
   onStep: ((x: number, z: number, yaw: number, side: number) => void) | null = null;
 
   private readonly heightAt: (x: number, z: number) => number;
-  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0, give: 0, throw: 0, pack: 0, haul: 0, work: 0, proud: 0, mend: 0 };
+  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, tuck: 0, reach: 0, load: 0, give: 0, throw: 0, pack: 0, haul: 0, work: 0, proud: 0, mend: 0 };
   /** his last work on the ship: he comes out of the pose he was in */
   private mended: Mending | null = null;
   /** where the last throw stood: called off, he comes out of the pose he was in */
@@ -262,7 +255,6 @@ export class BoltAnim {
     const lieSit = smooth(0, 0.5, i.lie), back = smooth(0.42, 1, i.lie), sit = Math.max(lieSit, smooth(0, 1, i.wait));
     const digging = i.dig || (i.reveal && still);
     this.dig = damp(this.dig, digging ? 1 : 0, digging ? 20 : v > 0.6 ? 18 : 8, dt);
-    this.weld = damp(this.weld, i.weld ? 1 : 0, i.weld ? 16 : 10, dt);
     w.move = damp(w.move, i.ground ? smooth(0.1, 1.6, v) : 0, 14, dt);
     w.run = damp(w.run, i.ground ? smooth(2, 6.5, v) : 0, 12, dt);
     w.air = damp(w.air, i.ground ? 0 : 1 - (i.mend?.cling ?? 0), i.ground ? 13 : 11, dt);
@@ -285,8 +277,7 @@ export class BoltAnim {
     const T = thrown(this.threw), back2 = T.back * w.throw, over = T.over * w.throw;
     const st = i.strike;
     w.strike = damp(w.strike, st != null && st < 0.72 ? 1 : 0, st != null && st < 0.72 ? 30 : 8, dt);
-    w.wrench = damp(w.wrench, i.weld || i.carry || i.reveal ? 1 : 0, i.weld || i.carry || i.reveal ? 18 : 10, dt);
-    w.torch = damp(w.torch, i.weld ? 1 : 0, i.weld ? 20 : 9, dt);
+    w.wrench = damp(w.wrench, i.carry || i.reveal ? 1 : 0, i.carry || i.reveal ? 18 : 10, dt);
     // in the air: how close the ground is (s)
     const fall = i.ground ? 0 : (i.y - this.heightAt(i.x, i.z)) / Math.max(0.3, -i.vy);
     w.tuck = damp(w.tuck, !i.ground && i.vy < 1.7 && (i.vy > -0.4 || fall > 0.38) ? 1 : 0, 7, dt);
@@ -366,13 +357,11 @@ export class BoltAnim {
     let bp = hp + w.run * 0.10 + this.lean.x * 0.45 + squash * 0.22 + stum * 0.42 + breath * 0.006 + this.dig * 0.30 - w.tuck * 0.02 + w.air * 0.08 - w.reach * 0.06;
     bp += (0.10 * hit - 0.10 * wind) * 1.4;
     bp = lerp(bp, 0.02 + this.lean.x * 0.4 + squash * 0.1 + w.run * 0.05, w.carry * (1 - sit) * (1 - this.dig));
-    bp = lerp(bp, 0.10, this.weld);
     bp += 0.46 * w.give + (0.05 + 0.04 * w.pack) * w.load * (1 - this.dig) * (1 - sit) * (1 - w.give) - 0.16 * heave + 0.09 * tow + (0.1 + 0.07 * (i.work ?? 0)) * w.work - 0.17 * w.proud;
     bp += 0.22 * over - 0.12 * back2;
-    bp += 0.16 * (i.press ?? 0) * this.weld + 0.07 * stroke.reach * this.dig;
+    bp += 0.07 * stroke.reach * this.dig;
     let by = -legYaw * 0.75 + this.lean.yaw + 0.5 * wind - 0.42 * hit + 0.1 * this.dig - 0.42 * back2 + 0.5 * over;
-    by = lerp(by, legYaw * 0.15, w.carry * (1 - this.weld));
-    by = lerp(by, 0.16, this.weld) - 0.2 * heave + (0.12 - 0.2 * (i.work ?? 0)) * w.work;
+    by = lerp(by, legYaw * 0.15, w.carry) - 0.2 * heave + (0.12 - 0.2 * (i.work ?? 0)) * w.work;
     if (this.mended) {
       bp = lerp(bp, mendPitch(this.mended), w.mend);
       by = lerp(by, mendYaw(this.mended), w.mend);
@@ -505,7 +494,7 @@ export class BoltAnim {
       hz = f.side * -0.15 - 0.02;
       hyaw = f.side * 0.16;
       rate = 6.5;
-    } else if (i.weld || (i.strike != null && i.strike < 0.9)) hz = f.side * (i.weld ? 0.12 : -0.10);
+    } else if (i.strike != null && i.strike < 0.9) hz = f.side * -0.10;
 
     const other = this.feet[f.side > 0 ? 1 : 0];
     if (f.down) {
@@ -627,7 +616,7 @@ export class BoltAnim {
 
   private moveHead(i: BoltInput, dt: number, bp: number, by: number, sit: number, back: number, v: number, laz: number, lax: number): void {
     const h = this.head, w = this.w, E = this.eyes;
-    const idle = !i.mend && i.work == null && v < 0.4 && !i.dig && !i.give && !i.weld && i.strike == null && i.throw == null && i.lie < 0.3;
+    const idle = !i.mend && i.work == null && v < 0.4 && !i.dig && !i.give && i.strike == null && i.throw == null && i.lie < 0.3;
     let yaw = 0, pitch = 0;
     if (i.look && idle) {
       yaw = i.look.yaw * 0.8;
@@ -647,12 +636,8 @@ export class BoltAnim {
     if (i.work != null) (yaw = 0.05), (pitch = 0.26); // down on the piece
     if (i.give) (yaw = 0), (pitch = -0.3); // up at the intake
     if (i.throw != null) (yaw = 0), (pitch = -0.14); // where it shall go
-    if (i.weld) {
-      yaw = 0.05;
-      pitch = 0.12;
-    }
     if (i.mend) [pitch, yaw] = i.mend.look;
-    if (i.carry && !i.weld) pitch += 0.05;
+    if (i.carry) pitch += 0.05;
     if (!i.ground && !i.mend) pitch += i.vy > 0 ? -0.16 : 0.22;
     if (i.strike != null) pitch += 0.08;
     const roll = i.tilt > 0 ? 0.36 : i.proud ? 0.16 : i.stumble > 0 && i.stumble < 0.5 ? Math.sin(i.t * 34) * 0.2 : 0;
@@ -663,7 +648,7 @@ export class BoltAnim {
     const J = this.joints, nod = this.hip.v * 0.018;
     J.Head.q.setFromEuler(e1.set(clamp(bp * 0.38 + h.pitch - nod, -0.6, 0.75), by * 0.25 + h.yaw, this.lean.z * 0.5 + h.roll, 'YXZ'));
     if (back > 0) J.Head.q.slerp(q1.copy(this.bodyQ).multiply(q2.setFromEuler(e1.set(0.18, 0, 0))), back);
-    this.onBody(HEAD.x, HEAD.y - 0.035 * w.carry * (1 - this.weld) + clamp(this.hip.y * 0.12, -0.02, 0.01), HEAD.z, J.Head.p);
+    this.onBody(HEAD.x, HEAD.y - 0.035 * w.carry + clamp(this.hip.y * 0.12, -0.02, 0.01), HEAD.z, J.Head.p);
     // antenna: a whip on a spring
     const a = this.ant, n = 3, k = dt / n;
     for (let m = 0; m < n; m++) {
@@ -674,13 +659,13 @@ export class BoltAnim {
     }
     J.Antenna.p.subVectors(ANTENNA, HEAD).applyQuaternion(J.Head.q).add(J.Head.p);
     // folded back while a part is overhead
-    J.Antenna.q.setFromEuler(e1.set(a.x - 1.25 * w.carry * (1 - 0.6 * this.weld), 0, a.z, 'XYZ')).premultiply(J.Head.q);
+    J.Antenna.q.setFromEuler(e1.set(a.x - 1.25 * w.carry, 0, a.z, 'XYZ')).premultiply(J.Head.q);
 
     // eyes
     const c = (i.t + 1.3 * Math.floor(i.t / 9)) % 4.3, blink = i.blink || i.lie > 0.9 ? 0.08 : smooth(0, 0.07, Math.abs(c - 4.1)) * 0.92 + 0.08;
-    const busy = (!!i.mend && i.mend.work > 0.4) || i.work != null || i.weld || i.dig || i.give || (i.throw != null && i.throw < 0.3) || (i.strike != null && i.strike < 0.5);
+    const busy = (!!i.mend && i.mend.work > 0.4) || i.work != null || i.dig || i.give || (i.throw != null && i.throw < 0.3) || (i.strike != null && i.strike < 0.5);
     E.focus = damp(E.focus, busy ? 1 : 0, 14, dt);
-    E.happy = damp(E.happy, i.glad || i.proud || i.reveal || (i.carry && !i.weld && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
+    E.happy = damp(E.happy, i.glad || i.proud || i.reveal || (i.carry && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
     E.worry = damp(E.worry, i.tilt > 0 || i.stumble > 0 ? 1 : 0, 12, dt);
     this.wide = damp(this.wide, i.ground ? 1 : 1.12, 10, dt);
     E.open = this.wide * blink;
@@ -709,11 +694,9 @@ export class BoltAnim {
   private moveArms(i: BoltInput, dt: number, ph: number, d: number, sit: number, back: number, st: number, wind: number, hit: number, stum: number, squash: number): void {
     const w = this.w, J = this.joints, breath = Math.sin(i.t * 2.1 + 0.5);
     const load = this.load, cw = clamp(load.w + 0.03, 0.2, 0.45);
-    // the part: over his head, or held against the rocket while he welds
+    // the part: over his head
     const up = w.carry;
-    this.onBody(0, 1.93 + load.h, 0.1, v3); // resting on his head
-    this.onBody(0.1, 1.08, 0.98 + load.w, v4);
-    this.anchor.p.copy(v3).lerp(v4, smooth(0, 1, this.weld));
+    this.onBody(0, 1.93 + load.h, 0.1, this.anchor.p); // resting on it
     const M = this.mended, wm = w.mend, set = i.mend ? brought(i.mend) : 0;
     if (set > 0) {
       // from over his head, a little out and round, to its place on her
@@ -765,7 +748,7 @@ export class BoltAnim {
       }
       // the part comes to his hands, then goes over his head
       this.armTo(a, s, w.receive * (1 - up), 0.34, 1.12, 0.52, 0.2, -1.5, 0, 0.9, 0.1, 0);
-      this.armTo(a, s, up * (1 - this.weld), cw, 1.93 + Math.min(0.2, load.h), 0.1, 0.85, 0, 0, -0.35, 0.36, 0.1);
+      this.armTo(a, s, up, cw, 1.93 + Math.min(0.2, load.h), 0.1, 0.85, 0, 0, -0.35, 0.36, 0.1);
 
       // handing in: both hands behind him, on the rim of the tray he tips
       this.armTo(a, s, w.give, 0.44, 1.12, -0.34, 0.75, -2.4, 0, 0.25, 0.1, n === 0 ? 1 : 0.4);
@@ -791,13 +774,6 @@ export class BoltAnim {
         if (n === 1) this.armTo(a, s, w.throw, lerp(lerp(0.92, 0.44, e), 0.02, f), lerp(lerp(1.56, 1.74, e), 0.86, f), lerp(-0.2, 0.52, e), lerp(0.95, 0.3, e), lerp(-2.5, -1.2, e) + 0.9 * f, 0, 0, 0.05 + 0.14 * e * (1 - f), lerp(0.75, 0.05, e));
         else this.armTo(a, s, w.throw * (1 - w.wrench) * 0.85, lerp(0.42, 0.62, e), lerp(1.06, 0.72, e), lerp(0.5, -0.12, e), 0.35, lerp(-1.2, 0.2, e), 0, 0.2, 0, 1);
       }
-      // weld: torch in the right hand, the left one steadies the part
-      if (this.weld > 0.001) {
-        const press = i.press ?? 0, jit = 0.004 * Math.sin(i.t * 31), draw = Math.sin(i.t * 5.2) * 0.022;
-        if (n === 1) this.armTo(a, s, this.weld, 0.30 - draw, 1.0 + jit, 0.46, 0.2, -0.93, -0.34, 0, 0, 1);
-        else this.armTo(a, s, this.weld, 0.42, 1.03 - 0.05 * press, 0.78 + 0.07 * press, 0.25, -1.5, 0, 0, 0.26, 0.35);
-      }
-
       // he brings the part to its place with both hands
       if (set > 0) {
         a.t.lerp(v1.set(this.anchor.p.x + s * cw, this.anchor.p.y - 0.04, this.anchor.p.z - 0.05), set);
@@ -836,7 +812,7 @@ export class BoltAnim {
       // solve
       const arm = n === 0 ? J.ArmL : J.ArmR, fo = n === 0 ? J.ForearmL : J.ForearmR, te = n === 0 ? J.TeleL : J.TeleR;
       const ha = n === 0 ? J.HandL : J.HandR, fi = n === 0 ? J.FingersL : J.FingersR;
-      const shrug = 0.045 * up * (1 - this.weld) + 0.02 * wind * (n === 0 ? 1 : 0);
+      const shrug = 0.045 * up + 0.02 * wind * (n === 0 ? 1 : 0);
       this.onBody(s * ARM_X, SHOULDER_Y + shrug, 0, v3);
       const fore = FORE + clamp(a.tele, 0, TELE_MAX);
       twoBone(v3, a.t, UPPER, fore, a.hinge, -1, fo, arm, te.p);
@@ -850,17 +826,18 @@ export class BoltAnim {
     }
   }
 
-  /* ---------- torch, wrench, hose ---------- */
+  /* ---------- wrench, and what hangs on his pack ---------- */
 
   private moveTools(): void {
-    const J = this.joints, w = this.w, k = smooth(0, 1, w.torch), kw = 1 - smooth(0, 1, w.wrench);
-    // torch: clip -> hand, swinging clear of the pack on the way
-    this.onBody(TORCH.x, TORCH.y, TORCH.z, v1);
-    v2.set(0, -0.06, 0).applyQuaternion(J.HandR.q).add(J.HandR.p);
-    J.Torch.p.copy(v1).lerp(v2, k);
-    J.Torch.q.copy(this.bodyQ).slerp(q1.copy(J.HandR.q).multiply(TORCH_IN_HAND), k);
-    v3.set(-0.16 * Math.sin(k * Math.PI), 0, 0).applyQuaternion(this.bodyQ);
-    J.Torch.p.add(v3);
+    const J = this.joints, kw = 1 - smooth(0, 1, this.w.wrench);
+    // the torch stays in its clip, and its hose in a loop beside it
+    this.onBody(TORCH.x, TORCH.y, TORCH.z, J.Torch.p);
+    J.Torch.q.copy(this.bodyQ);
+    HOSE.forEach((h, k) => {
+      const n = HOSE_NAMES[k]!;
+      this.onBody(h.x, h.y, h.z, J[n].p);
+      J[n].q.copy(this.bodyQ);
+    });
     // wrench: hand -> clip
     this.onBody(WRENCH_CLIP.x, WRENCH_CLIP.y, WRENCH_CLIP.z, v1);
     v2.set(0, -0.06, 0).applyQuaternion(J.HandL.q).add(J.HandL.p);
@@ -868,20 +845,6 @@ export class BoltAnim {
     J.Wrench.q.copy(this.bodyQ).multiply(CLIP_WRENCH).slerp(J.HandL.q, kw);
     v3.set(0.16 * Math.sin(kw * Math.PI), 0, 0).applyQuaternion(this.bodyQ);
     J.Wrench.p.add(v3);
-    // hose: its modelled loop when stowed, a hanging curve to the torch's tail in use
-    this.onBody(HOSE[0].x, HOSE[0].y, HOSE[0].z, v1);
-    v2.set(-0.22, -0.2, 0.02).applyQuaternion(this.bodyQ).add(v1);
-    v4.set(0, 0.2, 0).applyQuaternion(J.Torch.q).add(J.Torch.p);
-    v3.set(0, 0.42, 0).applyQuaternion(J.Torch.q).add(J.Torch.p);
-    v3.y -= 0.16;
-    for (let n = 0; n < 4; n++) {
-      const j = J[HOSE_NAMES[n]], t = (n + 1) / 5, m = 1 - t;
-      _a.copy(v1).multiplyScalar(m * m * m).addScaledVector(v2, 3 * m * m * t).addScaledVector(v3, 3 * m * t * t).addScaledVector(v4, t * t * t);
-      _x.subVectors(v2, v1).multiplyScalar(m * m).addScaledVector(_z.subVectors(v3, v2), 2 * m * t).addScaledVector(_z.subVectors(v4, v3), t * t).normalize();
-      this.onBody(HOSE[n + 1].x, HOSE[n + 1].y, HOSE[n + 1].z, j.p).lerp(_a, k);
-      q1.setFromUnitVectors(HOSE_DIR[n], _x);
-      j.q.copy(this.bodyQ).slerp(q1, k);
-    }
   }
 }
 

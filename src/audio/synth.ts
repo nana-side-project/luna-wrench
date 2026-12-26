@@ -138,24 +138,3 @@ export function bedLoop(seconds: number, r: Rnd): Float32Array {
   for (let i = 0; i < n; i++) d[i] /= p;
   return d;
 }
-
-/** Welding as a glass of soda, or a sparkler far away: many tiny bubbles over a faint breath. Loops without a seam. */
-export function* fizzLoop(seconds: number, r: Rnd): Generator<void, Float32Array> {
-  const n = Math.round(seconds * SR), t = blank(seconds + 0.2);
-  let pause = 0.4;
-  for (let at = 0; at < seconds; at += 0.006 + 0.05 * r() * r()) {
-    drop(t, at, 620 + 1500 * r() * r(), 0.12 + 0.5 * r() * r(), 0.005 + 0.012 * r());
-    if (at > pause) {
-      pause += 0.4;
-      yield;
-    }
-  }
-  const d = bedLoop(seconds, r);
-  yield;
-  for (let i = 0; i < n; i++) d[i] = d[i] * 0.16 + t[i];
-  for (let i = n; i < t.length; i++) d[i - n] += t[i];
-  let p = 0;
-  for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(d[i]));
-  for (let i = 0; i < n; i++) d[i] /= p;
-  return d;
-}

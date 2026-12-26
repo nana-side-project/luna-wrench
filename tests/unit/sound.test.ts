@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeUp, roomSlice, softClip } from '../../src/audio/mixer';
 import { CUE_NAMES, renderCue } from '../../src/audio/sfx';
-import { SCALE, SR, bedLoop, fizzLoop, note, snap } from '../../src/audio/synth';
+import { SCALE, SR, bedLoop, note, snap } from '../../src/audio/synth';
 import { VOICES, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Vowel } from '../../src/audio/voice';
 import { mulberry32 } from '../../src/core/math';
 
@@ -55,11 +55,9 @@ describe('cues', () => {
     expect(highShare(d, 3000)).toBeLessThan(0.12);
     expect(d.length / SR).toBeLessThan(name === 'crash' ? 4.3 : 3.3);
   });
-  it('loops have no seam', () => {
-    const g = fizzLoop(1, mulberry32(3));
-    let x = g.next();
-    while (!x.done) x = g.next();
-    for (const d of [bedLoop(1, mulberry32(3)), x.value]) expect(Math.abs(d[0] - d[d.length - 1])).toBeLessThan(maxStep(d) + 1e-6);
+  it('the loop has no seam', () => {
+    const d = bedLoop(1, mulberry32(3));
+    expect(Math.abs(d[0] - d[d.length - 1])).toBeLessThan(maxStep(d) + 1e-6);
   });
 });
 

@@ -8,7 +8,7 @@ const flat = (): number => 0;
 const hills = (x: number, z: number): number => 0.35 * (Math.sin(x * 0.9) + Math.cos(z * 1.1 + 1));
 const start = (h: (x: number, z: number) => number): BoltInput => ({
   dt: 1 / 60, t: 0, x: 0, y: h(0, 0), z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0,
-  strike: null, dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false,
+  strike: null, dig: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false,
 });
 const pose = (): Pose => ({ p: new Vector3(), q: new Quaternion() });
 
@@ -214,7 +214,6 @@ describe('poses', () => {
         speed = rnd() < 0.5 ? 0 : rnd() * 7.8;
         face += (rnd() - 0.5) * 5;
         i.dig = a === 1;
-        i.weld = a === 2;
         i.carry = a === 2 || a === 3;
         i.reveal = a === 4;
         i.wait = a === 5 ? 1 : 0;

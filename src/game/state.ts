@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import { RM } from '../core/env';
 
 export type Phase = 'cold' | 'op' | 'play' | 'cine' | 'reward' | 'end';
-export type HoldKind = 'dig' | 'install' | 'give';
+export type HoldKind = 'dig' | 'give';
 
 /** Progress through the chapter (the prototype's `S`). */
 export interface GameState {
@@ -107,7 +107,6 @@ export const G = {
   /** what E is being held for, and for how long (real seconds) */
   holdKind: null as HoldKind | null,
   holdT: 0,
-  repairing: 0,
   /** 1 while text is typing */
   speaking: 0,
   /** puzzle 3: 0..1, how far Bolt has settled down to wait (crouch, camera pulls back) */

@@ -1,11 +1,11 @@
-// The game's sounds by name: cue('found'), blip() for the voices, and the few that last (welding, the opening's rumble,
+// The game's sounds by name: cue('found'), blip() for the voices, and the few that last (the opening's rumble,
 // the test fire). The instruments are in synth.ts and voice.ts; here is what each moment plays, how loud, and into which
 // input of mixer.ts. Owns the AudioContext and the mute choice (localStorage 'lw-muted').
 import { mulberry32 } from '../core/math';
 import { cueIn, reverbIn, setMixerMuted, startMixer, voiceIn, worldIn } from './mixer';
 import { speech } from '../story/speech';
 import { sayAgain, unsaid } from './repeat';
-import { SCALE, SR, bedLoop, bell, blank, drop, dustPuff, finish, fizzLoop, glide, gourd, mode, murmur, note, puff, snap, wood, type Rnd } from './synth';
+import { SCALE, SR, bedLoop, bell, blank, drop, dustPuff, finish, glide, gourd, mode, murmur, note, puff, snap, wood, type Rnd } from './synth';
 import { VOICES, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
 
 /** Audio context and the player's mute choice. */
@@ -398,7 +398,7 @@ export function renderCue(name: CueName, seed = 1, hz = 440, variant = 0): Float
     if (x.done) return x.value;
   }
 }
-const bed: Make = (r) => bedLoop(2.4, r), fizz: Make = (r) => fizzLoop(2.4, r);
+const bed: Make = (r) => bedLoop(2.4, r);
 
 /** The bands of sand running into the ship (Hz, for `pourSand`): they rise as it runs faster. */
 export const SAND_BANDS = [800, 1100, 1450] as const;
@@ -426,7 +426,6 @@ function* plan(): Generator<void> {
   for (const hz of SCALE.slice(2, 12)) for (const n of ['tapIron', 'tapWood'] as const) yield* cueJobs(n, hz);
   for (const hz of SAND_BANDS) yield* cueJobs('rakeSand', hz);
   for (const hz of HULL_NOTES) yield* cueJobs('hullBell', hz);
-  yield* job('fizz', fizz);
 }
 /** Work for idle time, the most urgent first. It also runs before the first tap, while the title waits. */
 const todo: Generator<void>[] = [plan()];
@@ -698,23 +697,6 @@ function hold(ctx: BaseAudioContext, key: string, make: Make, wet: Wet, lowpass 
       s.src.stop(t + fade * 1.6);
     },
   };
-}
-
-let weld: Held | null = null, weldK = -1;
-/** The torch: 0 is off (nothing runs), 1 at full. Safe to call every frame. */
-export function setWeld(k: number): void {
-  if (k <= 0) {
-    weld?.end(0.18);
-    weld = null;
-    weldK = -1;
-    return;
-  }
-  const ctx = live();
-  if (!ctx) return;
-  if (!weld) weld = hold(ctx, 'fizz', fizz, 'near');
-  if (Math.abs(k - weldK) < 0.08) return;
-  weldK = k;
-  weld.gain.gain.setTargetAtTime(0.05 * (0.55 + 0.45 * k), ctx.currentTime, 0.05);
 }
 
 let rumbling: Held | null = null;

@@ -90,9 +90,9 @@ export const earthshine = new THREE.DirectionalLight(col(LIGHTS.earthshine.color
 earthshine.position.copy(EARTH_DIR);
 scene.add(earthshine);
 
-/** Spark flash at the wrench tip. Set FLASH.strike / FLASH.repair and let fadeFlash bring it down. */
+/** Spark flash at the wrench tip. Set it to FLASH.strike and let fadeFlash bring it down. */
 const FL = LIGHTS.flash, flashK = legacyLightFactor(FL.range, FL.decay, FL.matchAt, FL.newDecay);
-export const FLASH = { strike: FL.r128Strike * flashK, repair: FL.r128Repair * flashK, fadePerSecond: FL.r128FadePerSecond * flashK };
+export const FLASH = { strike: FL.r128Strike * flashK, fadePerSecond: FL.r128FadePerSecond * flashK };
 export const flash = new THREE.PointLight(col('#ffb469'), 0, FL.range, FL.newDecay);
 scene.add(flash);
 

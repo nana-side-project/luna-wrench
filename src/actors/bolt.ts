@@ -1,4 +1,4 @@
-// BOLT-7: the robot model, his state `B`, and his per-frame animation (pose, eyes, wrench strikes, welding, antenna tip,
+// BOLT-7: the robot model, his state `B`, and his per-frame animation (pose, eyes, wrench strikes, antenna tip,
 // the part he carries). The poses come from actors/bolt-anim.ts; movement and collisions live in actors/controller.ts.
 import * as THREE from 'three';
 import { lerp, smooth } from '../core/math';
@@ -74,8 +74,6 @@ export interface Robot {
   tipMat: THREE.MeshBasicMaterial; // antenna tip
   tipGlow: THREE.Sprite;
   tipMarker: THREE.Object3D; // wrench head, where sparks fly from
-  torchTip: THREE.Object3D; // where the arc burns
-  arc: THREE.Sprite;
   beam: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; // scan cone while digging: apex at its origin, along -y
 }
 
@@ -110,10 +108,6 @@ export function buildRobot(): Robot {
   const tipGlow = glowSprite('#ff4d3d', 0.35, 0.8);
   tipGlow.position.copy(tip.position);
   tip.parent!.add(tipGlow);
-  const torchTip = getNode(model, 'Torch_Tip'), arc = glowSprite('#ffd9a0', 0.5, 1);
-  arc.material.color.setRGB(1.7, 1.05, 0.5);
-  arc.visible = false;
-  torchTip.add(arc);
   const beam = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
     new THREE.ConeGeometry(0.42, 1, 24, 1, true).translate(0, -0.5, 0),
     new THREE.MeshBasicMaterial({ color: col('#7ef3ff'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
@@ -121,7 +115,7 @@ export function buildRobot(): Robot {
   beam.visible = false;
   R.add(beam);
   const joints = JOINTS.map((n) => ({ o: getNode(model, 'Bolt_' + n), pose: anim.joints[n] }));
-  return { group: R, head, joints, anim, skin, eyes, tipMat, tipGlow, tipMarker: getNode(model, 'Wrench_Tip'), torchTip, arc, beam };
+  return { group: R, head, joints, anim, skin, eyes, tipMat, tipGlow, tipMarker: getNode(model, 'Wrench_Tip'), beam };
 }
 
 export const bolt = buildRobot();
@@ -217,7 +211,7 @@ export function withoutBolt<T>(take: () => T): T {
   return r;
 }
 
-/** Where a carried part sits: on his hands over his head, or held out in front of him while he welds it in. */
+/** Where a carried part sits: on his hands over his head. */
 export const carryAnchor = new THREE.Object3D();
 carryAnchor.position.set(0, 2.3, 0.1);
 bolt.group.add(carryAnchor);
@@ -309,7 +303,7 @@ const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
 const look = { yaw: 0, pitch: 0 };
 const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
-  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false, pack: 0, haul: 0, work: null, proud: false,
+  dig: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false, pack: 0, haul: 0, work: null, proud: false,
 };
 bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
 
@@ -367,13 +361,11 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
   if (held.k < 0.002) held.k = 0;
   c.m.position.copy(held.offset).multiplyScalar(cam.fp ? 0 : held.k);
   c.m.scale.setScalar(cam.fp ? 0.5 : 1);
-  c.gl.material.opacity = cam.fp ? 0 : 0.35 * (1 - bolt.anim.weld);
+  c.gl.material.opacity = cam.fp ? 0 : 0.35;
   c.m.rotation.set(0, cam.fp ? 0.7 + Math.sin(t * 1.5) * 0.05 : held.spin * held.k + Math.sin(t * 1.5) * 0.06, 0);
 }
 
 /* ---------- per frame ---------- */
-let burst = 0, sparkT = 0;
-
 /** The wrench meets metal: sparks, flash and a warm tonk. */
 function hit(): void {
   bolt.tipMarker.getWorldPosition(tmpV);
@@ -382,32 +374,6 @@ function hit(): void {
   flash.intensity = FLASH.strike;
   cue('tonk');
   boltHooks.onHit(tmpV);
-}
-
-/** The welding arc: a flickering point of light and bursts of sparks. audio/follow.ts turns `flash` into sound. */
-function weldArc(on: boolean, dt: number): void {
-  const R = bolt;
-  R.arc.visible = on;
-  if (!on) {
-    burst = 0;
-    return;
-  }
-  R.torchTip.getWorldPosition(tmpV);
-  const f = 0.55 + 0.45 * Math.random();
-  R.arc.scale.setScalar(0.16 + 0.2 * f);
-  R.arc.material.rotation = Math.random() * 6.28;
-  flash.position.copy(tmpV);
-  flash.intensity = Math.max(flash.intensity, FLASH.repair * 0.55 * f);
-  sparkT += dt * 60;
-  const n = Math.floor(sparkT);
-  sparkT -= n;
-  spray(tmpV, Math.min(4, n), 2, 0.5);
-  burst -= dt;
-  if (burst <= 0) {
-    burst = 0.12 + Math.random() * 0.12;
-    spray(tmpV, 9, 3, 0.7);
-    flash.intensity = FLASH.repair;
-  }
 }
 
 /** Where he turns his head: a point seen from his own head and heading. */
@@ -423,12 +389,12 @@ export function palmOf(o: THREE.Vector3): THREE.Vector3 {
 /** He turns his head to the ship when Mira speaks and he has nothing else to do. */
 function listening(hold: typeof G.holdKind): boolean {
   if (speech.who === 'mira' ? speech.t < 0.4 : speech.quiet > 0.6) return false;
-  return speech.who !== 'ship' && speech.who !== 'yui' && B.ground && B.moveAmt < 0.05 && B.lie < 0.01 && !hold && !S.carry && G.waitK < 0.05 && !G.repairing && Math.hypot(B.pos.x, B.pos.z) > 3;
+  return speech.who !== 'ship' && speech.who !== 'yui' && B.ground && B.moveAmt < 0.05 && B.lie < 0.01 && !hold && !S.carry && G.waitK < 0.05 && Math.hypot(B.pos.x, B.pos.z) > 3;
 }
 
 /** Per-frame animation. dt = physics step (max 0.05 s), t = game time, rdt = real elapsed time. */
 export function animateBolt(dt: number, t: number, rdt: number): void {
-  const R = bolt, A = R.anim, holdKind = G.holdKind, weld = holdKind === 'install' || G.repairing > 0;
+  const R = bolt, A = R.anim, holdKind = G.holdKind;
   boltRoot.position.copy(B.pos);
   if (B.hang) boltRoot.quaternion.copy(B.hang);
   else boltRoot.rotation.set(0, B.face, 0);
@@ -474,7 +440,6 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.strike = B.strikeT;
   I.dig = holdKind === 'dig';
   I.stroke = I.dig && !G.inter?.iron ? G.holdT / needOf() : null;
-  I.weld = weld;
   I.carry = carriesInArms();
   I.reveal = !!c && !S.carry;
   I.look = listens || B.proud || t % 7 > 4.5 ? look : null;
@@ -522,7 +487,6 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
       B.struck = false;
     }
   }
-  weldArc(weld && A.weld > 0.72, dt);
 
   // scan beam: from the visor to the spot he digs
   R.beam.visible = A.dig > 0.03 && !c;

@@ -88,7 +88,7 @@ export const LIGHTS = {
    * the spark flash when Bolt's wrench hits metal. newDecay: the r187 light's decay, chosen so its fall-off follows
    * r128's (1 - d/7)^2 within about 25% from 1 to 4 m (with decay 2 it was 6x too bright at 0.5 m and half as bright at 3 m)
    */
-  flash: { r128Strike: 5, r128Repair: 4, r128FadePerSecond: 28, range: 7, decay: 2, newDecay: 1, matchAt: 1.5 },
+  flash: { r128Strike: 5, r128FadePerSecond: 28, range: 7, decay: 2, newDecay: 1, matchAt: 1.5 },
   /** test-fire flame light: matched to r128 3 m out, warm to about 8 m and gone by 16 m */
   flame: { r128: 9, range: 46, decay: 1.6, newDecay: 1.4, newRange: 16, matchAt: 3 },
   /**
@@ -122,7 +122,6 @@ export const MOVE = {
   accelGround: 16, // how quickly velocity follows the stick on the ground (1/s)
   accelAir: 4.5, // ... and in the air
   turn: 16, // how quickly Bolt turns to face where he is going (1/s)
-  installTurn: 8, // turning to face the rocket while installing
   arrowTurn: 2.4, // rad/s, left/right arrow keys turn the view
   jump: 2.7, // m/s, take-off speed
   jumpCarry: 1.3, // take-off speed while carrying

@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { heldClock, prepare }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -56,9 +56,19 @@ async function render(name) {
   };
   const found = () => (sfx.cue('found', { at: 0.12 }), music.cueMusic('found'));
   const install = (t, n) => {
-    for (let i = 0; i < 16; i++) on(t + (i * HOLDS.fit.all) / 16, () => sfx.setWeld(0.8 + 0.1 * Math.sin(i)), i ? '' : 'install');
-    on(t + HOLDS.fit.all, () => (sfx.setWeld(0), Object.assign(st, { phase: 'opening', carrying: false, place: 'rocket' }), music.cueMusic('installed', n)));
-    return t + HOLDS.fit.all;
+    // Bolt mends her (story/mending.ts, for whoever holds the button; the whole of it with its picture: npm run film:mend)
+    const { beats } = MENDS[n], at = heldClock(prepare(n, MENDS[n])).at, last = t + at.at(-1);
+    beats.forEach((b, i) => {
+      const hz = note(b.note ?? 'D5'), blow = { ton: [['tonk', 0.6], ['tapIron', 0.55]], ten: [['tapIron', 1.6]], kan: [['tapIron', 1.6], ['shipSeat', 1]], tap: [['tapWood', 0.5]], turn: [['tapIron', 0.9], ['ratchet', 1]], heave: [['shipLift', 0.3], ['tapIron', 0.8]], set: [['snapOn', 0.8]] }[b.do] ?? [];
+      on(t + at[i], () => blow.forEach(([name, level]) => sfx.cue(name, name.startsWith('tap') ? { hz, level } : { level })), i ? '' : 'install');
+    });
+    set(t, { phase: 'opening', carrying: false, place: 'rocket' });
+    on(last + 0.25, () => {
+      sfx.cue('shipHome');
+      for (const v of ['D4', 'A3', 'F#4', 'A4'].slice(0, n)) sfx.cue('shipVoice', { hz: note(v), at: 0.34 });
+      music.cueMusic('installed', n);
+    });
+    return last + 2.5;
   };
   const reward = (t, lines, speed, lv) => {
     t += R.before / 1000;
