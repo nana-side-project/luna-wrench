@@ -19,6 +19,7 @@ import { bars, clearMovieUi, tickMovieUi, veil } from '../../ui/movie-ui';
 import { clearSub, mline } from '../../ui/text';
 import { D } from '../../ui/dom';
 import { leaveCabin } from '../../world/cabin';
+import { leaveSpace, tickSpace } from '../../world/space';
 import { resetWindows } from '../../world/mira-lights';
 import { setSun, sunState } from '../../world/sky';
 import { cast } from '../../game/names';
@@ -84,6 +85,7 @@ async function play(m: Movie, again: boolean): Promise<void> {
   // whatever the movie was doing: the Moon, Bolt on it, the usual lights and sounds
   stage.now = null;
   leaveCabin();
+  leaveSpace();
   returnBolt();
   gaze.at = null;
   cast.stage = null;
@@ -130,6 +132,8 @@ export function updateMovies(rdt: number): void {
   if (isPaused()) return;
   const reward = S.phase === 'reward';
   if (!seqState.id) tickPacks(rdt, S.opened && S.phase === 'play', reward || (B.moveAmt < 0.05 && B.ground), reward);
+  // the space set is needed right after the first tap: it is made ready behind the start screen, and what is left of it in quiet moments
+  tickSpace(!stage.now && !seqState.id && (S.phase === 'cold' || reward || (S.phase === 'play' && B.moveAmt < 0.05 && B.ground)));
   tickMovieUi(rdt);
   if (stage.now) {
     updateActor(rdt);

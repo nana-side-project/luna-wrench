@@ -6,28 +6,31 @@ import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { rad } from '../core/math';
-import { cue, hush, impact, rumble } from '../audio/sfx';
+import { cue, hush, impact, lampChord, lampChordLeft, rumble } from '../audio/sfx';
 import { cueMusic, hushMusic } from '../audio/music';
-import { col } from '../core/three-helpers';
+import { col, V } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
 import { shipPose } from '../world/ship-pose';
 import { LAMP } from '../world/lamp';
 import { dust, emit } from '../fx/particles';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
-import { pullOut } from '../camera/rig';
-import { G, OP, S } from '../game/state';
+import { craneOut, releaseCine, zoomCam } from '../camera/rig';
+import { SPACE_SHOTS } from '../config/space';
+import { leaveSpace, spaceReady, spaceShot } from '../world/space';
+import { G, OP, S, reduced } from '../game/state';
 import { joy, keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { showPhoto } from '../ui/cards';
 import { hideCue, hideHint, renderGoal, showCue, showHint } from '../ui/hud';
 import { clearSub, say } from '../ui/text';
+import { veil } from '../ui/movie-ui';
 import { lightWindows, resetWindows } from '../world/mira-lights';
 import { endShot, firstWord, shipView } from './first-word';
 import { speechReset } from './speech';
 import { earthSight, sitUpSight, tiltSight, wakeSight } from './bolt-sight';
 import { robotView } from '../ui/robot-view';
-import { OPSKIP, opCtl, opWait, step, until } from './timing';
+import { OPSKIP, opCtl, opHold, opWait, step, until } from './timing';
 
 /** Bolt makes a wrench strike, facing the rocket. */
 function strike(): void {
@@ -36,11 +39,48 @@ function strike(): void {
   B.struck = false;
 }
 
+/** What is seen before the crash is over, or never was: his closed eyes again. */
+function shutEyes(): void {
+  leaveSpace();
+  veil(0, 0);
+  D.lids.hidden = false;
+}
+
+/** The ship on her way, all windows lit; then the same ship dark, turning and sinking. `false`: this device cannot show it, and it stays black. */
+async function flight(): Promise<boolean> {
+  veil(1, 0);
+  const up = await spaceReady();
+  await step(Promise.resolve());
+  if (!up) {
+    veil(0, 0);
+    return false;
+  }
+  D.lids.hidden = true; // he does not dream it: it is seen from outside
+  spaceShot('O1');
+  lampChord(2.4);
+  veil(0, O.flightIn / 1000);
+  await step(opHold(SPACE_SHOTS.O1.secs * 1000 - O.flightOut));
+  lampChordLeft(0, 0.5); // her voices go with her light
+  veil(1, O.flightOut / 1000);
+  await step(opHold(O.flightOut + 120));
+  spaceShot('O2');
+  veil(0, 0.35);
+  return true;
+}
+/** Over the plain, behind Bolt and above him: the ship he saw lies there, and the black streaks run from her. */
+function overview(): { pos: ReturnType<typeof V>; look: ReturnType<typeof V> } {
+  const o = O.overview, d = Math.hypot(B.pos.x, B.pos.z), ux = B.pos.x / d, uz = B.pos.z / d; // from the ship to Bolt; to his left: (uz, -ux)
+  const at = (back: number, left: number, up: number): ReturnType<typeof V> => V(B.pos.x + ux * back + uz * left, B.pos.y + up, B.pos.z + uz * back - ux * left);
+  return { pos: at(o.back, o.left, o.up), look: at(-o.ahead, o.aim, -o.below) };
+}
+
 /** Set the scene for the opening: Bolt lying on his back far from the rocket, seen through his eyes, power off. */
 export function primeOpening(): void {
   S.phase = 'cold';
   D.stage.classList.add('op');
   D.cold.hidden = false;
+  shutEyes();
+  zoomCam(null, 0);
   D.lids.classList.remove('open', 'peek');
   B.pos.set(OPENING_START.x, 0, OPENING_START.z);
   B.pos.y = heightAt(B.pos.x, B.pos.z);
@@ -66,11 +106,18 @@ export async function runOpening(): Promise<void> {
   S.phase = 'op';
   D.skip.hidden = false;
   try {
-    await step(opWait(O.start));
+    const outside = await flight();
+    await step(opWait(outside ? O.dark : O.start));
     cue('alarm');
     await step(say('ケイコク……ケイコク……', 85, 350, { who: 'ship' }));
     rumble(3.4);
-    await step(say('ショウトツ マデ……ザザッ……3、2……', 80, 250, { who: 'ship' }));
+    const last = 'ショウトツ マデ……ザザッ……3、2……', count = last.indexOf('3');
+    // the picture goes with the count; with reduced motion the line stands there whole, and it goes after it
+    await step(say(last, 80, 250, { who: 'ship', onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
+    if (outside) {
+      veil(1, 0);
+      shutEyes();
+    }
     impact();
     clearSub();
     const fl = D.flash;
@@ -114,11 +161,21 @@ export async function runOpening(): Promise<void> {
     B.tilt = 1.2;
     cue('huh');
     tiltSight();
-    await step(opWait(O.tilt));
-    // leave his eyes: the view rises out of his head and pulls back until we see him
-    pullOut(O.pullOut);
-    robotView.leave(O.pullOut);
-    await step(opWait(O.afterPull));
+    // ... and looks closer
+    const z = O.zoom;
+    await step(opWait(z.wait));
+    zoomCam(z.fov, z.in);
+    OP.tween = { from: { fpPitch: cam.fpPitch }, to: { fpPitch: z.pitch }, t0: performance.now(), dur: RM ? 1 : z.in };
+    await step(opHold(z.in + z.hold));
+    zoomCam(null, z.out);
+    await step(opWait(O.tilt - z.wait - z.in - z.hold));
+    // leave his eyes: the view rises out of his head, high over the plain, and comes down behind him
+    const v = O.overview, { pos, look } = overview();
+    craneOut(v.rise, pos, look);
+    robotView.leave(v.eyes);
+    await step(opHold(reduced() ? v.still : v.rise + v.hold));
+    releaseCine(v.fall);
+    await step(opWait(v.fall + 100));
     OP.lock = false;
     OP.canMove = true;
     OP.touchOK = true;
@@ -233,6 +290,8 @@ export function finishOpening(skipped: boolean): void {
   D.stage.classList.remove('op');
   D.skip.hidden = true;
   D.cold.hidden = true;
+  shutEyes();
+  zoomCam(null, 0);
   robotView.off();
   D.lids.classList.remove('peek');
   D.lids.classList.add('open');
