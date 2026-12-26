@@ -83,9 +83,9 @@ export const BLOW = {
 /** The stick: pushed over `on` for `secs` it ends the scene; one that is pushed already must come back under `off` first. ease: what is left eases home, then: until the reward. */
 export const LEAVE = { on: 0.5, off: 0.2, secs: 0.25, ease: 0.5, then: 0.45 } as const;
 /** After the last blow: the picture rests, draws back, rests. A tap ends it only after `tap`. still: with reduced motion. again: the new pieces glow once more, `apart` s from one to the next. */
-export const WIDE = { after: 0.45, secs: 1.8, rest: 0.6, tap: 1.2, still: 1.5, apart: 0.15, again: 0.33, cool: 2.4 } as const;
+export const WIDE = { after: 0.45, secs: 1.8, rest: 0.6, tap: 1.2, still: 1.5, apart: 0.15, again: 0.7, cool: 2.4 } as const;
 /** New steel: how hot it comes, and how long it cools. */
-export const STEEL = { hot: 0.4, cool: 2, snap: 0.09 } as const;
+export const STEEL = { hot: 0.75, cool: 2, snap: 0.09 } as const;
 /** How far a new part stands out before he drives it in. */
 export const SEAT = { out: 0.09 } as const;
 
