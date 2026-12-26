@@ -56,10 +56,10 @@ const PARTS = {
   /** Bolt mends her: as many pictures of it as the machine draws, with its dust and sparks, on dug up ground. */
   async mend() {
     await evening(ALL);
-    for (const n of [1]) {
+    for (const n of [1, 2, 3, 4]) {
       await page.evaluate((n) => { const L = window.__lw; L.maxStep = 0.2; L.shipStage(n - 1); void L.mendPlay(n); }, n);
       await until(() => window.__lw.mending(), 'the mending');
-      for (let m; (m = await page.evaluate(() => window.__lw.mending())); ) { await measure(`mending ${n}, ${m.t.toFixed(1)} s`); await until((f) => window.__lw.frames > f, 'a frame', await page.evaluate(() => window.__lw.frames)); }
+      for (let m; (m = await page.evaluate(() => window.__lw.mending())); ) { await measure(`mending ${n}, ${m.t.toFixed(1)} s`, n === 4 ? MAX.fire : undefined); await until((f) => window.__lw.frames > f, 'a frame', await page.evaluate(() => window.__lw.frames)); }
     }
   },
   async work() {

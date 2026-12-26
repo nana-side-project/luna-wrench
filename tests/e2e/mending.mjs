@@ -1,16 +1,25 @@
 // Bolt mends the ship (story/mending.ts) in the real game: a save with the part in his arms, the part fitted with a finger or a key,
-// and then every way a player can go through it. However it goes, it must end in the same state. The page's clock is
-// moved by hand (clock.mjs), so a slow machine plays it like a phone. LW_URL as in run-all; numbers as arguments: only these cases.
+// and then every way a player can go through it, for each of the four parts. However it goes, a part must end in the same state. The page's
+// clock is moved by hand (clock.mjs), so a slow machine plays it like a phone. LW_URL as in run-all; numbers as arguments: only these
+// cases, LW_PART=3 or 2,4: only these parts.
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/';
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const save = (p, at) => ({ 'lw-save-v2': JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: at[0], y: 0, z: at[1] }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } }) });
+/** What is known of each: how many beats, which of them wait for the finger, how long he takes when nobody helps (s), and how long the wide picture stands at least. */
+const PARTS = {
+  1: { beats: 7, blows: [1, 2, 4, 5, 6], alone: [6, 10], wide: 2.4 },
+  2: { beats: 11, blows: [1, 3, 5, 6, 8, 10], alone: [9, 14], wide: 2.4 },
+  3: { beats: 9, blows: [1, 5, 6, 7, 8], alone: [7, 12], wide: 2.4 },
+  4: { beats: 6, blows: [1, 3, 5], alone: [5, 9], wide: 2.4 },
+};
+let part = 1;
 const SIDES = [[3.4, 0.4], [-4.2, 1.5], [0.5, -4.8], [1, 5]];
 const say = (o) => JSON.stringify(o), fail = (why) => { throw new Error(why); };
 
 /** A game at the moment before the press. */
-async function game({ side = 0, reduced = false, n = 1 } = {}) {
+async function game({ side = 0, reduced = false, n = part } = {}) {
   const ctx = await b.newContext({ viewport: { width: 640, height: 300 }, hasTouch: true, isMobile: true, reducedMotion: reduced ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((s) => { for (const k in s) if (!sessionStorage.getItem('put')) localStorage.setItem(k, s[k]); sessionStorage.setItem('put', '1'); }, save(n, SIDES[side]));
@@ -31,6 +40,7 @@ async function game({ side = 0, reduced = false, n = 1 } = {}) {
     key: (k, type = 'keydown') => page.evaluate(([k, type]) => window.dispatchEvent(new KeyboardEvent(type, { key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), bubbles: true })), [k, type]),
     async load() {
       await page.waitForFunction(() => window.__lw?.frames > 1, null, { timeout: 120000 });
+      await page.evaluate(() => (window.__film.blind = true)); // it is drawn in budget.mjs and heal.mjs
       await page.evaluate(() => document.querySelector('#continue').click());
       await page.waitForFunction(() => window.__lw.S().opened, null, { timeout: 120000 });
       await page.waitForFunction((x) => window.__lw.frames >= x, (await page.evaluate(() => window.__lw.frames)) + 2, { timeout: 120000 });
@@ -40,9 +50,17 @@ async function game({ side = 0, reduced = false, n = 1 } = {}) {
       return { phase: s.phase, carry: s.carry, pose: [p.lean, p.terminal, p.fin110, p.finL, p.nose, p.loose], parts: p.parts, dust: Math.round(p.dust * 100) / 100, steel: lw.steel(), bolt: at(lw.boltAt()), cine: !!lw.op().cineCam, label: lw.op().actLabel || '', cls: document.querySelector('#stage').className.includes('mending'), mending: lw.mending(), saved: { p: c.p, rw: c.rw, carry: c.carry, B: at(c.B) }, reward: !document.querySelector('#reward').hidden };
     }),
     async rewarded() {
-      await g.until((s) => !s.m && s.phase === 'reward', 'the end', 0.1);
+      if (n === 4) {
+        // the test fire comes first: she stands mended, the last dust still lies on her, and he is on the ground beside her
+        await g.until((s) => !s.m, 'the end of the mending', 0.1);
+        const dust = await page.evaluate(() => window.__lw.shipPose().dust);
+        if (!(dust > 0.3)) fail('the dust is gone before the fire: ' + dust);
+        await page.waitForFunction(() => { window.__film.on && window.__film.step(100); const f = window.__lw.ignite(); if (f.on) window.__fire = true; return window.__fire && !f.on && window.__lw.shipPose().dust === 0; }, null, { timeout: 120000, polling: 60 });
+        await page.waitForFunction(() => { window.__film.on && window.__film.step(100); return window.__lw.S().phase === 'reward'; }, null, { timeout: 60000, polling: 60 });
+      } else await g.until((s) => !s.m && s.phase === 'reward', 'the end', 0.1);
       await g.step(0.1, 2);
       await page.waitForFunction(() => { window.__film.on && window.__film.step(100); return !document.querySelector('#reward').hidden; }, null, { timeout: 60000, polling: 200 });
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('lw-save-v2')).ch1.rw, null, { timeout: 20000, polling: 100 }).catch(() => fail('not saved')); // it is written a moment after it is asked for
       return g.end();
     },
   };
@@ -54,41 +72,47 @@ async function game({ side = 0, reduced = false, n = 1 } = {}) {
   if (await page.evaluate(() => document.querySelector('#prompt').hidden)) fail('no prompt at the ship');
   return Object.assign(g, { close: () => ctx.close() });
 }
-let same = null;
-const compare = (e, how) => { const s = say(e); same ??= s; if (s !== same) fail(`${how} ends as\n  ${s}\nnot\n  ${same}`); };
+const same = {};
+const compare = (e, how) => { const s = say(e); same[part] ??= s; if (s !== same[part]) fail(`${how} ends as\n  ${s}\nnot\n  ${same[part]}`); };
+const all = () => Array.from({ length: PARTS[part].beats + 1 }, (_, i) => i);
 /** The button itself, as a thumb finds it. */
 const act = (g) => g.page.evaluate(() => { const r = document.querySelector('#tAct').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 
 const CASES = {
-  async 'the button held; every blow lands on her'() {
-    const g = await game(), [x, y] = await act(g);
+  async 'the button held'() {
+    const g = await game(), [x, y] = await act(g), mine = PARTS[part];
     await g.touch('touchStart', [x, y]);
     let beat = 0, least = 9, saw = 0, wide = 0;
-    const LANDS = [null, [[36, 1.6, 2.75]], [[36, 1.6, 2.75]], null, ...Array(3).fill([[104, 2.55, 1.62], 'leg'])], far = [];
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 460; i++) {
       const s = await g.step(1 / 30);
-      if (i === 1) {
-        const ui = await g.page.evaluate(() => Object.fromEntries(['tAct', 'joy', 'tJump', 'tEye', 'goal'].map((k) => [k, document.getElementById(k) ? getComputedStyle(document.getElementById(k)).opacity : '-'])));
-        saw = ui;
-      }
+      if (i === 1) saw = await g.page.evaluate(() => Object.fromEntries(['tAct', 'joy', 'tJump', 'tEye', 'goal'].map((k) => [k, document.getElementById(k) ? getComputedStyle(document.getElementById(k)).opacity : '-'])));
       if (!s.m) break;
-      if (s.m.beat > beat) {
-        const l = LANDS[beat];
-        // it lies on the metal in the picture of the blow
-        if (l && beat < 4) far.push(await g.page.evaluate(([p, j]) => window.__lw.mendTip(p, j), l));
-        beat = s.m.beat;
-      }
+      beat = s.m.beat;
       least = Math.min(least, await g.page.evaluate(() => window.__lw.boltFeet()));
       wide = Math.max(wide, s.m.wide || 0);
     }
     await g.touch('touchEnd');
     const e = await g.rewarded();
     compare(e, 'holding');
-    if (beat !== 7 || wide < 2.4) fail(`beats ${beat}, wide picture ${wide}`);
-    if (far.some((d) => d > 0.08)) fail('the wrench misses: ' + say(far));
+    if (beat !== mine.beats || wide < mine.wide) fail(`beats ${beat}, wide picture ${wide}`);
     if (least < -0.03) fail('a foot in the soil: ' + least);
-    if (e.saved.p !== 1 || !e.saved.rw || e.carry) fail('saved: ' + say(e.saved));
-    return [g, `wrench ${far.map((d) => (d * 100).toFixed(1)).join(' ')} cm from the point, lowest foot ${(least * 100).toFixed(1)} cm, screen ${say(saw)}`];
+    if (e.saved.p !== part || !e.saved.rw || e.carry) fail('saved: ' + say(e.saved));
+    return [g, `lowest foot ${(least * 100).toFixed(1)} cm, screen ${say(saw)}`];
+  },
+  async 'every blow lands on her'() {
+    const g = await game(), far = [];
+    await g.key('e');
+    const wait = async (t) => { for (;;) { const now = (await g.state()).m.t; if (t - now < 1e-6) return; await g.step(Math.min(1 / 30, t - now)); } };
+    await g.step(1 / 30);
+    for (const b of await g.page.evaluate((n) => window.__lw.mendBlows(n), part)) {
+      // the last moment before it: her steel has not moved yet, and the wrench lies on it
+      await wait(b.t - 0.0003);
+      far.push(await g.page.evaluate(([p, j]) => window.__lw.mendTip(p, j), [b.at, b.joint]));
+    }
+    await g.key('e', 'keyup');
+    if (far.length !== PARTS[part].blows.length) fail(far.length + ' blows');
+    if (far.some((d) => !(d < 0.08))) fail('the wrench misses: ' + say(far));
+    return [g, `${far.map((d) => (d * 100).toFixed(1)).join(' ')} cm from the point`];
   },
   async 'one tap for every blow'() {
     const g = await game({ side: 1 });
@@ -96,12 +120,14 @@ const CASES = {
     let taps = 0, last = -1, slow = 0;
     const first = await g.until((s) => s.m, 'the scene');
     if (first.m.held) fail('a tap holds');
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 300; i++) {
       const s = await g.step(0.05);
-      if (!s.m || s.m.beat > 6) break;
-      if (s.m.beat !== last && ![0, 3].includes(s.m.beat)) {
+      if (!s.m || s.m.beat >= PARTS[part].beats) break;
+      if (s.m.beat !== last && PARTS[part].blows.includes(s.m.beat)) {
         last = s.m.beat;
-        await g.step(0.05, 5); // a moment later than he could
+        // a moment later than he could; a pull at the nut first has to go back
+        const wait = part === 3 && last > 5 ? 20 : part === 4 && last === 5 ? 8 : 5;
+        await g.step(0.05, wait);
         const t = (await g.state()).m.t;
         await g.tap();
         taps++;
@@ -109,7 +135,7 @@ const CASES = {
         slow = Math.max(slow, hit.m.t - t);
       }
     }
-    if (taps !== 5) fail(taps + ' taps for five blows');
+    if (taps !== PARTS[part].blows.length) fail(`${taps} taps for ${PARTS[part].blows.length} blows`);
     if (slow > 0.18) fail(`a blow ${slow} s after its tap`);
     compare(await g.rewarded(), 'tapping');
     return [g, `slowest answer ${slow.toFixed(3)} s`];
@@ -117,8 +143,8 @@ const CASES = {
   async 'a short press, then hands off'() {
     const g = await game({ side: 2 });
     await g.tap(...(await act(g)));
-    const s = await g.until((x) => x.m?.beat === 7, 'the last blow by himself');
-    if (s.m.t < 6 || s.m.t > 10) fail('alone he takes ' + s.m.t);
+    const s = await g.until((x) => x.m?.beat === PARTS[part].beats, 'the last blow by himself');
+    if (s.m.t < PARTS[part].alone[0] || s.m.t > PARTS[part].alone[1]) fail('alone he takes ' + s.m.t);
     compare(await g.rewarded(), 'hands off');
     return [g, `last blow at ${s.m.t.toFixed(1)} s`];
   },
@@ -126,9 +152,9 @@ const CASES = {
     const g = await game({ side: 3 });
     await g.key('e');
     await g.key('e', 'keyup');
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 300; i++) {
       const s = await g.step(0.05);
-      if (!s.m || s.m.beat > 6) break;
+      if (!s.m || s.m.beat >= PARTS[part].beats) break;
       i % 2 ? await g.tap() : (await g.key('e'), await g.key('e', 'keyup'));
     }
     const s = await g.state();
@@ -146,10 +172,10 @@ const CASES = {
   },
   async 'the stick after every beat'() {
     const out = [];
-    for (const beat of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    for (const beat of all()) {
       const g = await game({ side: beat % 4 });
       await g.key('e');
-      await g.until((s) => s.m?.beat === beat, 'beat ' + beat, 0.05);
+      await g.until((s) => (s.m?.beat ?? -1) >= beat, 'beat ' + beat, 0.05);
       const t = (await g.state()).m.t;
       if (beat % 2) await g.key('w');
       else {
@@ -166,15 +192,15 @@ const CASES = {
       compare(await g.rewarded(), 'the stick after beat ' + beat);
       if (g.errors.length) fail(g.errors.join());
       out.push((last - t).toFixed(2));
-      if (beat < 7) await g.close();
+      if (beat < PARTS[part].beats) await g.close();
       else return [g, 'over after ' + out.join(' ') + ' s'];
     }
   },
   async 'the page closed after every beat'() {
-    for (const beat of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    for (const beat of all()) {
       const g = await game({ side: beat % 4 });
       await g.key('e');
-      await g.until((s) => s.m?.beat === beat, 'beat ' + beat, 0.05);
+      await g.until((s) => (s.m?.beat ?? -1) >= beat, 'beat ' + beat, 0.05);
       if (beat) await g.step(0.05, 3); // in the air, on the way
       await g.page.reload({ timeout: 120000 });
       await g.load();
@@ -182,14 +208,14 @@ const CASES = {
       await g.page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 90000 });
       compare(await g.end(), 'closed after beat ' + beat);
       if (g.errors.length) fail(g.errors.join());
-      if (beat < 7) await g.close();
+      if (beat < PARTS[part].beats) await g.close();
       else return [g, ''];
     }
   },
   async 'the page hidden in the middle'() {
     const g = await game();
     await g.key('e');
-    await g.until((s) => s.m?.beat === 4, 'the first blow on the foot', 0.05);
+    await g.until((s) => s.m?.beat === 4, 'the middle of it', 0.05);
     const hide = (v) => g.page.evaluate((v) => { Object.defineProperty(document, 'hidden', { get: () => v, configurable: true }); Object.defineProperty(document, 'visibilityState', { get: () => (v ? 'hidden' : 'visible'), configurable: true }); document.dispatchEvent(new Event('visibilitychange')); if (v) window.dispatchEvent(new Event('blur')); }, v);
     const t = (await g.state()).m.t;
     await hide(true);
@@ -204,34 +230,40 @@ const CASES = {
   async 'reduced motion'() {
     const g = await game({ reduced: true });
     await g.key('e');
-    let most = 0, before = null;
+    let most = 0, before = null, was = null;
+    const places = new Set();
     for (let i = 0; i < 400; i++) {
       const s = await g.step(0.05);
       if (!s.m) break;
-      most = Math.max(most, s.m.high);
+      // no leap, no climb, no flight: from one picture to the next he is there, and there he stays
+      const now = s.m.bolt.map((v) => v.toFixed(2)).join();
+      if (was !== null && now !== was) most++;
+      places.add((was = now));
       before = s.m;
     }
-    if (most > 0.05) fail('he leaps ' + most);
+    if (most !== places.size - 1 || places.size > PARTS[part].beats) fail(`he moves ${most} times between ${places.size} places`);
     if (before.wide < 1.3) fail('the wide picture stands only ' + before.wide);
     compare(await g.rewarded(), 'reduced motion');
-    return [g, `wide picture ${before.wide.toFixed(1)} s`];
+    return [g, `${places.size} places, wide picture ${before.wide.toFixed(1)} s`];
   },
 };
-const only = process.argv.slice(2).map(Number);
+const only = process.argv.slice(2).map(Number), only4 = (process.env.LW_PART || '1,2,3,4').split(',').map(Number);
 let bad = 0;
-for (const [i, [name, run]] of Object.entries(CASES).entries()) {
-  if (only.length && !only.includes(i)) continue;
-  const t0 = Date.now();
-  try {
-    const [g, note] = await run();
-    if (g.errors.length) fail('errors on the page: ' + g.errors.join(' | '));
-    await g.close();
-    console.log('ok', i, name, note && `(${note})`, Math.round((Date.now() - t0) / 1000) + ' s');
-  } catch (e) {
-    bad++;
-    console.log('FAIL', i, name, '-', e.message);
+for (part of only4)
+  for (const [i, [name, run]] of Object.entries(CASES).entries()) {
+    if (only.length && !only.includes(i)) continue;
+    const t0 = Date.now();
+    try {
+      const [g, note] = await run();
+      if (g.errors.length) fail('errors on the page: ' + g.errors.join(' | '));
+      await g.close();
+      console.log('ok', part, i, name, note && `(${note})`, Math.round((Date.now() - t0) / 1000) + ' s');
+    } catch (e) {
+      bad++;
+      console.log('FAIL', part, i, name, '-', e.message);
+      for (const c of b.contexts()) await c.close();
+    }
   }
-}
-if (same) console.log('the end:', same);
+for (const n in same) console.log('the end of', n, same[n]);
 await b.close();
 process.exitCode = bad ? 1 : 0;

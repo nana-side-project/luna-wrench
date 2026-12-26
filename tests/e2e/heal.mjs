@@ -1,6 +1,7 @@
-// The healings (story/ship-heal.ts; the first is made by Bolt's hands, every way through it: mending.mjs) in the real game: a save with the part in Bolt's arms, the part fitted with E, and the
-// healing left to its end or ended by a tap, a key, a push of the stick, or cut off by closing the page. However it ends,
-// she must stand as the parts on her say, the game must go on to its reward, and nothing of the scene may stay. LW_URL as in run-all.
+// The four repairs (story/mending.ts; every way through each of them, on a held clock: mending.mjs) in the real game on the real clock: a
+// save with the part in Bolt's arms, the part fitted with E, and he is left to his work, helped with a tap, sent off with a key or the
+// stick, or cut off by closing the page. However it ends, she must stand as the parts on her say, the game must go on to its reward
+// (after the fourth: through the test fire, which shakes the last dust off her), and nothing of the scene may stay. LW_URL as in run-all.
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/';
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -11,10 +12,13 @@ const CASES = [
   [1, 'to its end', null, 'no-preference'],
   [3, 'the stick', (p) => p.touchscreen.tap(80, 220)],
   [1, 'the page closed', 'close'],
-  [2, 'a tap', (p) => p.touchscreen.tap(400, 60)],
+  [2, 'the stick', (p) => p.touchscreen.tap(80, 220)],
   [3, 'a key', (p) => p.keyboard.press('w')],
-  [4, 'a tap, then the fire', (p) => p.touchscreen.tap(400, 60)],
+  [4, 'the stick, then the fire', (p) => p.touchscreen.tap(80, 220)],
   [2, 'to its end, with reduced motion', null, 'reduce'],
+  [4, 'the page closed', 'close'],
+  [3, 'to its end', null, 'no-preference'],
+  [4, 'to its end, and the fire', null, 'no-preference'],
 ].filter((_, i) => !only.length || only.includes(i));
 let bad = 0;
 for (const [n, how, act, motion = 'reduce'] of CASES) {
@@ -34,7 +38,7 @@ for (const [n, how, act, motion = 'reduce'] of CASES) {
     if ((await ship()).is !== POSE[n - 1]) throw new Error('before it: ' + JSON.stringify(await ship()));
     await until(() => !document.querySelector('#touch').hidden && window.__lw.S().carry, 'the part in his arms');
     await page.keyboard.down('e');
-    await until(() => window.__lw.S().phase === 'cine', 'the healing');
+    await until(() => window.__lw.S().phase === 'cine', 'the mending');
     await page.keyboard.up('e');
     if (act === 'close') {
       await until((x) => window.__lw.frames >= x, 'a few pictures', (await page.evaluate(() => window.__lw.frames)) + 3);
@@ -53,7 +57,7 @@ for (const [n, how, act, motion = 'reduce'] of CASES) {
       const ms = await page.evaluate(() => Math.round(window.__out - window.__in));
       if (!(ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how}`);
     }
-    if (n === 4) {
+    if (n === 4 && act !== 'close') {
       const s = await ship();
       if (s.dust === 0) throw new Error('the dust is gone before the fire');
       await until(() => window.__lw.ignite().on, 'the fire');

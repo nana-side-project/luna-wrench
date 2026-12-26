@@ -126,7 +126,7 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 ## The ship that heals
 
-`docs/design/healing-ship/plan.md` (what), `build.md` (how). The ship's own part stands (stages, healings, plates, torn line, memory ship); what still waits for the line and the movies is in the table.
+`docs/design/healing-ship/plan.md` (what), `build.md` (how). The ship's own part stands (stages, repairs by hand, plates, torn line, memory ship); what still waits for the line and the movies is in the table.
 
 **One ship, few meshes.** `world/ship-parts.ts` takes `rocket.glb` apart at load into its connected parts (about 1,600 near by, 240 far off) and puts them together as `Rocket_Hull` (with the crew door), `Rocket_Mech` (with all repairs, the dish and the torn wires), `Repair_Lamps`, `Far_Hull` and `Far_Mech`: skinned meshes, one bone a vertex (`render/rigid.ts`: one matrix a vertex instead of four, asked for with `material.defines.RIGID`; `customDepthMaterial` for the shadow map). The picture is the same as with plain meshes, and near the ship with three repairs it saves 10 draw calls.
 - `sort(part)` decides for each part which **bone** it hangs on and which **group** it comes and goes with. It gets the part's azimuth, height and radius in the ship's frame. New bones go into `BONES` (and `PIVOT` or `rest` for the joint), new groups into `GROUPS`. `__lw.shipParts()` lists all parts.
@@ -140,9 +140,12 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 - `world/ship-mend.ts` is `Hull_Mend`, one mesh and one draw call for all that the model does not have: the holes with ribs and pipes, the torn line and its two ends, 24 plates with bolts, the stump under the nose, the seams where the wings sat, the longer foot. Its pieces are stretches of the index (`showPieces`), moved on the CPU (`movePiece`) and heated (`heatPiece`).
 - The hull panels over the six holes (group `panels`) are never seen again, but they stay in the shadow map, or the sun would shine through her.
 - Dust (`world/ship-dust.ts`, `setDust`) lies on her until the first test fire shakes it off from the top down (`dustWaits`).
-- A healing (`story/ship-heal.ts`) is a pose for every moment and a list of moments for sounds and dust. It starts from the pose of the stage before and ends with `shipPose(n)`, however it ends. `__lw.heal(n, t)` shows one moment of it. The torn wings go home round the hull (`between()`, a unit test holds it); heavy soil is `soilCloud()` of `rocket.ts`, the clouds of the test fire. `tests/e2e/heal.mjs` plays every healing from a save to its reward: to its end, ended by stick, tap and key, and with the page closed in it.
 - What lies on the ground must lie on it: `__lw.shipSoil(bone)` says how high a wing or the foot is above the soil. `__lw.shipPose()` says what is wrong with her now.
-- **He mends her by hand** (`story/mending.ts`; the first part so far, the others still hold the button and heal by themselves). A repair is a list of beats in `config/mend.ts` (`MENDS[n]`): what he does (`set`, `go`, `ton`, `ten`, `kan`, `turn`, `tap`), where he stands, where the wrench lands, what she comes to with it, which new steel holds it, the note, the soil, the view. `story/mend-score.ts` makes every picture out of the list, the moments of the beats and one second `t`, without memory; `mending.ts` decides the moments (held: `gap`; a tap: 0.12 s; nobody: 1.2 s, then every 0.95 s), orders the sounds while the wrench falls, and gives everything back. `actors/bolt-mend.ts` is his pose: the jaws lie exactly on `aim`. The save is made when the part sits; the rest only shows. `canMend(n)` is true as soon as the list is there: `interact.ts` then starts it at the press and `flow.finishInstall()` waits for it. New steel is a piece in `ship-mend.ts`, named in `NEW_STEEL`. `__lw.mendSeek(n, t)` shows one moment, `npm run film:mend -- <folder>` films it with its sound.
+- **He mends her by hand** (`story/mending.ts`). A repair is a list of beats in `config/mend.ts` (`MENDS[n]`): what he does (`set`, `go`, `ton`, `ten`, `kan`, `turn`, `heave`, `tap`), where he stands, floats or hangs, where the wrench lands, what she comes to with it, which new steel holds it, what of her is seen from then on (`show`), the note, the soil, the view. `story/mend-score.ts` makes every picture out of the list, the moments of the beats and one second `t`, without memory; `mending.ts` decides the moments (held: `gap`; a tap: 0.12 s; nobody: 1.2 s, then every 0.95 s), orders the sounds while the wrench falls, and gives everything back. `actors/bolt-mend.ts` is his pose: the jaws lie exactly on `aim`. The save is made when the part sits; the rest only shows. `interact.ts` starts it at the press, `flow.finishInstall()` waits for it; what is seen and heard round it (soil, dust, home notes) is in `story/ship-feel.ts`.
+  - Four ways to be somewhere (`Spot`): `on` the ground; `out` of a point of her, with `off` so high in the air (he floats at the top of a leap until the next `go` or `down`); `cling` on her hull (`turns` has how he is turned, `Mending.cling` blends his soles and his palm to her); `ride`: beside a wing that flies, wherever it is, his palm on its edge. A `cut` puts him and the view elsewhere with one picture.
+  - The torn wings fly round the hull (`between()` in `ship-stance.ts`, a unit test holds it) and stop `ajar`, a hand's breadth off below; his blows close that gap. Part 4 ends with `goesOn`: the test fire makes the next cut, and the last dust waits for it (`dustWaits`).
+  - With reduced motion he is simply there: no leap, no climb, no flight, one still view for each place, and the blows stay.
+  - New steel is a piece in `ship-mend.ts`, named in `NEW_STEEL`. `__lw.mendSeek(n, t)` shows one moment, `npm run film:mend -- <folder> --part n` films it with its sound (part 4 with the first seconds of the fire). `tests/e2e/mending.mjs` plays all four in every way a player can, `tests/e2e/heal.mjs` again on the real clock.
 - `closePlate()` counts at once (`plates.bits`) and flies afterwards, out of the hatch `hatchAz()`. `PLATE_ORDER` and `platesFor(n)` are for saves that know only how many.
 
 **Who fills what.** All of it is called already, so nobody has to touch another side's files for it. Empty, they leave the game as it was.
@@ -151,8 +154,7 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 |---|---|---|---|
 | `shipPose(stage, k = 1)` | `world/ship-pose.ts` | works | `primeOpening`, `resetGame`, `restoreGame`, `continueGame`, `__lw.toGather`, `__lw.shipStage` |
 | `stepShip(rdt)` | `world/ship-pose.ts` | works | `main.ts`, each frame |
-| `heal(n)`, 2 to 4 | `story/ship-heal.ts` | works; goes when `MENDS[n]` is there | `flow.finishInstall()`, after the save, before the test fire and the reward |
-| `mend(n, seat)`, `play(list, ends)` | `story/mending.ts` | works for 1 | `flow.finishInstall()`; the plates of the line (nobody yet) |
+| `mend(n, seat)`, `play(list, ends)` | `story/mending.ts` | works for the parts | `flow.finishInstall()`; the plates of the line (nobody yet) |
 | `setPlates(bits)`, `closePlate(hole?)`, `plates.bits` | `world/ship-plates.ts` | works | the line (nobody yet) |
 | `tearSpeak(how)` | `world/ship-plates.ts` | works | the line (nobody yet) |
 | `holeAt(hole)` | `world/ship-plates.ts` | works | the line (nobody yet) |
@@ -163,9 +165,9 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 | `ballUp()` | `game/throwing.ts` | works | puzzle 2 (nobody yet) |
 | `carriesInArms()` | `game/carry.ts` | puzzles (step 3) | `controller.ts`, `bolt.ts`, `raking.ts` |
 
-Numbers: `config/ship.ts` (ship), `config/line.ts` (line), `config/space.ts` (movies), not `tuning.ts`. Debug hooks: `debug/ship-hooks.ts`, `line-hooks.ts`, `space-hooks.ts`, each side its own. `heal()` and `playSpace()` never reject.
+Numbers: `config/ship.ts` (ship), `config/line.ts` (line), `config/space.ts` (movies), not `tuning.ts`. Debug hooks: `debug/ship-hooks.ts`, `line-hooks.ts`, `space-hooks.ts`, each side its own. `playSpace()` never rejects.
 
-**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `mend` (a mending, played), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
+**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `mend` (the four repairs, played), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
 
 ## The workbench, throwing and raking
 

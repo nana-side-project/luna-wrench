@@ -106,7 +106,7 @@ One mesh `Hull_Mend`: ribs, plates, stump and underside of the nose, cables, hin
 - Keep free: porthole, 12 windows, crew door and its rails (keep the panel az 62–110, y 5.06), four names, three hatches, meteor hole (az 180), chapter 2's fuel crack (az 74).
 
 ### 2.4 Healings
-**Overtaken for part 1:** Bolt mends her by hand (`story/mending.ts`, see "The ship that heals" in `docs/ARCHITECTURE.md`). The rest follows.
+**Overtaken:** Bolt mends her by hand, all four parts (`story/mending.ts`, see "The ship that heals" in `docs/ARCHITECTURE.md`). What follows was the first plan and is no longer in the game.
 
 `heal(n)` in phase `cine`. **It replaces any free view after fitting.** Order in `finishInstall()`: `setRepaired`, `autosave()` with `rw` (a closed page opens healed), `await heal(n)`, `P.install`, reward, movie.
 
