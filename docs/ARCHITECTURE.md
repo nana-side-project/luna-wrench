@@ -15,7 +15,7 @@ The game started as one 1,840-line HTML file (`reference/prototype-v13.html`). T
 | --- | --- | --- |
 | `config/tuning.ts` | Every approved feel number: run speed, carry factor, jump, gravity rise/fall, accelerations, holds, camera follow, FOV kick, text tempo, hint timings | constants spread through `moveBolt`, `updateCamera`, `HOLD`, `miraLine`, hint ladders |
 | `core/` | `math.ts` (rad, smooth, lerp, angLerp, mulberry32, hash/noise/fbm), `env.ts` (reduced motion, DPR, delay, `$`), `three-helpers.ts` (col, V, canvasTex, glowSprite, legacyLightFactor), `models.ts` (getModel, getTexture, getNode: see "Models and textures"), `packs.ts` (the later packs of assets: when they are fetched and made ready) | top of the script |
-| `world/` | `layout.ts` (W, azOf, dirAzEl, ED2/EP2, all named places: RABBIT, VIEW, CRATERS, SHADOWZ, ROCKF, BASES, RILLES, T2, decorative craters), `terrain.ts` (heightAt, shadowAmt, inShadow, albedo: the rules), `terrain/mesh*.ts` (the drawn ground: nested grids round Bolt, soil and rock materials), `iron.ts` (dark sand: `ironAt(x, z)`, pure; see "Dark iron sand") with `terrain/iron-map.ts` (the same for the ground's shader), `props.ts` (rocks, gravel, rabbit rock + EAR_TOP, ridge, base ruins, wall rock, COLLIDERS), `rocket.ts` (rocket near and far, power, `setRepaired`, test-fire flame), `lamp.ts` (work lamp, aimLamp), `banks.ts` (soil banked against landmarks), `clutter.ts` (small stones without colliders), `broad.ts` (large-scale normals of a landmark), `casters.ts` (limitCasters: caps a mesh's triangles in the shadow map and at a distance), `halo.ts` (glow of a lamp), `dish.ts` (the mended antenna turns to the Earth), `cabin.ts` (the inside of the ship: a set of its own), `mira-lights.ts` and `mira-panes.ts` (the twelve windows that follow Mira's voice; the second is pure), `sky.ts` (dome with the sun, stars, Earth, sun path: sunAt/setSun/sunEl/lunarClock) | world, terrain, rocks, rabbit, ridge, bases, rocket, lamp, sky, puzzle-3 sun path |
+| `world/` | `layout.ts` (W, azOf, dirAzEl, ED2/EP2, all named places: RABBIT, VIEW, CRATERS, SHADOWZ, ROCKF, BASES, RILLES, T2, decorative craters), `terrain.ts` (heightAt, shadowAmt, inShadow, albedo: the rules), `terrain/mesh*.ts` (the drawn ground: nested grids round Bolt, soil and rock materials), `iron.ts` (dark sand: `ironAt(x, z)`, pure; see "Dark iron sand") with `terrain/iron-map.ts` (the same for the ground's shader), `props.ts` (rocks, gravel, rabbit rock + EAR_TOP, ridge, base ruins, wall rock, COLLIDERS), `rocket.ts` (rocket near and far, power, `setRepaired`, test-fire flame), `lamp.ts` (work lamp, aimLamp), `banks.ts` (soil banked against landmarks), `clutter.ts` (small stones without colliders), `broad.ts` (large-scale normals of a landmark), `casters.ts` (limitCasters: caps a mesh's triangles in the shadow map and at a distance), `halo.ts` (glow of a lamp), `ship-parts.ts` (the ship taken apart into bones and groups, drawn as a few skinned meshes: see "The ship that heals"), `dish.ts` (the mended antenna turns to the Earth), `cabin.ts` (the inside of the ship: a set of its own), `mira-lights.ts` and `mira-panes.ts` (the twelve windows that follow Mira's voice; the second is pure), `sky.ts` (dome with the sun, stars, Earth, sun path: sunAt/setSun/sunEl/lunarClock) | world, terrain, rocks, rabbit, ridge, bases, rocket, lamp, sky, puzzle-3 sun path |
 | `render/` | `renderer.ts` (renderer, scene, camera, lights, resize, shadow box), `stage.ts` (what a frame shows: the Moon or a set), `post.ts` (renderFrame / renderPhoto: float buffer, bloom, grading, governor), `lighting.ts` (light by the sun's height, environment map), `haze.ts` (distance tint and horizon), `cold.ts` (permanent shadow on every lit material), `paint.ts` (holds back the sun's highlight on paint in front light), `quality.ts` (tiers), `shrink.ts` (smaller textures on touch devices), `memory-photo.ts` (photoCam, grab43, amberize, photo capture helpers) | renderer, lights, capture |
 | `actors/` | `bolt.ts` (robot model, `B` state, animateBolt, eyes, `boltHooks`), `bolt-anim.ts` (BoltAnim: gait, IK, poses; pure, tested), `bolt-stage.ts` (Bolt as an actor inside a set: place, look, mood, a hand that reaches), `controller.ts` (moveBolt: movement, jump buffer, collisions, auto camera follow) | Bolt, moveBolt, animateBolt |
 | `camera/` | `rig.ts` (`cam` state, updateCamera: third person, first person, opening pull-out, cutscene camera, tweens, shake, FOV kick) | updateCamera, pullOut |
@@ -122,7 +122,40 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 **Dug ground.** `showDug()` uploads the map when `dug.version` changed; the soil loses its iron down to `STAIN`, lies a little lower, and is hidden with `uLanded` for the memory photos. Whoever takes the soil's colour asks `ironNow()`, not `ironAt()`. `turnSoil()` clears the prints where he digs.
 
-**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`, `quietFor(s)`; `feel()`, `intake(x, z)`. `npm run audio:check` has a scene `gather`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself, `gather-reload.mjs` leaves the page in every state of it and goes on, and `budget.mjs` fills every hole and print the plain keeps and fails over 300,000 triangles or 120 calls on a phone, `run-all.mjs` goes through the chapter without a grain, or with `LW_GATHER=1` gathering before and in every puzzle from the second on.
+**Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`, `quietFor(s)`; `feel()`, `intake(x, z)`. `npm run audio:check` has a scene `gather`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself, `gather-reload.mjs` leaves the page in every state of it and goes on, and `budget.mjs` fills every hole and print the plain keeps and fails over the budget of a phone, `run-all.mjs` goes through the chapter without a grain, or with `LW_GATHER=1` gathering before and in every puzzle from the second on.
+
+## The ship that heals
+
+`docs/design/healing-ship/plan.md` (what), `build.md` (how). Laid so far: the ship's bones, the empty functions, the budget test.
+
+**One ship, few meshes.** `world/ship-parts.ts` takes `rocket.glb` apart at load into its connected parts (about 1,600 near by, 240 far off) and puts them together as `Rocket_Hull` (with the crew door), `Rocket_Mech` (with all repairs, the dish and the torn wires), `Repair_Lamps`, `Far_Hull` and `Far_Mech`: skinned meshes, one bone a vertex (`render/rigid.ts`: one matrix a vertex instead of four, asked for with `material.defines.RIGID`; `customDepthMaterial` for the shadow map). The picture is the same as with plain meshes, and near the ship with three repairs it saves 10 draw calls.
+- `sort(part)` decides for each part which **bone** it hangs on and which **group** it comes and goes with. It gets the part's azimuth, height and radius in the ship's frame. New bones go into `BONES` (and `PIVOT` or `rest` for the joint), new groups into `GROUPS`. `__lw.shipParts()` lists all parts.
+- `ship.show({ torn: false })` leaves a group out of the index: no call, no triangle, no shadow. Call `markShadowsDirty()` whenever a bone or a group changes.
+- Bones stand in the frame of `rocket.inner`. The windows, the porthole pane, the lamps' glows, `Hole_Ember`, `Bell_Exit` and the intakes hang on `rocket.inner` itself, not on the bone `body`: lean her as a whole by turning `rocket.inner`.
+- A hull material may still get an `onBeforeCompile`. The materials of `buildRig('past')` are clones, so set such things for each rig.
+- She is culled as one with a sphere set by hand (`AROUND`, 9 m).
+- The crew door opens about Y, 0 to 112 degrees (`ship.bones.door`). It may open only while the cabin stands behind it, and only one of the two doors (this, or `Door` of the cabin) may be seen: hide the other (`ship.show({ door: false })`). `Name_Tail` and `Name_Tail_Dust` stay hidden until movie C.
+
+**Who fills what.** All of it is called already, so nobody has to touch another side's files for it. Empty, they leave the game as it was.
+
+| Function | File | Filled by | Called from |
+|---|---|---|---|
+| `shipPose(stage, k = 1)` | `world/ship-pose.ts` | ship | `primeOpening`, `resetGame`, `restoreGame`, `continueGame`, `__lw.toGather`, `__lw.shipStage` |
+| `stepShip(rdt)` | `world/ship-pose.ts` | ship | `main.ts`, each frame |
+| `heal(n)` | `story/ship-heal.ts` | ship | `flow.finishInstall()`, after the save, before the test fire and the reward |
+| `setPlates(bits)`, `closePlate(hole?)`, `plates.bits` | `world/ship-plates.ts` | ship | the line (nobody yet) |
+| `tearSpeak(how)` | `world/ship-plates.ts` | ship | the line (nobody yet) |
+| `holeAt(hole)` | `world/ship-plates.ts` | works | the line (nobody yet) |
+| `pastShip()` | `world/ship-past.ts` | works in a first version; ship finishes it | movies (nobody yet) |
+| `playSpace(shot)` | `world/space.ts` | movies | movies (nobody yet) |
+| `needOf(kind, iron)` | `game/holds.ts` | line | `interact.ts`, every hold but handing in |
+| `stepLine(rdt)` | `game/line.ts` | line | `main.ts`, each frame |
+| `ballUp()` | `game/throwing.ts` | works | puzzle 2 (nobody yet) |
+| `carriesInArms()` | `game/carry.ts` | puzzles (step 3) | `controller.ts`, `bolt.ts`, `raking.ts` |
+
+Numbers: `config/ship.ts` (ship), `config/line.ts` (line), `config/space.ts` (movies), not `tuning.ts`. Debug hooks: `debug/ship-hooks.ts`, `line-hooks.ts`, `space-hooks.ts`, each side its own. `heal()` and `playSpace()` never reject.
+
+**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
 
 ## The workbench, throwing and raking
 
@@ -247,7 +280,7 @@ Between the puzzles of chapter 1 the past is told in short movies (`docs/design/
 - **Reduced motion**: shots cut, the camera, the shake and the ring stand still, the stars turn in stills; no time is shortened (`q.hold`).
 - A hidden page pauses a movie. Everything runs on the game's frames, so the pause menu holds it too. Phones have a faint pause button for it at the top left (`.mv-pause`).
 - As built against the storyboard: A lasts about 17 s (13 in the storyboard) and B about 45 s (35), because every line keeps its full reading time; the lamps go out in one look from below that holds the ring of lamps, Bolt and the porthole; Bolt takes the grip by himself after about 1.5 s if nobody holds. The lower bar of a memory is about 17 % high and carries the words and the offer. The knock is also seen: a thin ring on the wall and one dip of the lamps.
-- `world/dish.ts` cuts the dish off the mast of the present model; a model with the empties `Repair_2_Dish` (+Z is the dish's axis) and `Repair_2_Aim` is used as it is.
+- `world/dish.ts` turns the bone `dish` (joint: the empty `Repair_2_Dish`, +Z is the dish's axis) to `Repair_2_Aim`: the Earth itself stands behind the hull from there, so use a camera like movie B's that does not show the true angle.
 - Debug: `__lw.movie()`, `__lw.recall(id)`, `__lw.pack()`. `tests/e2e/movies.mjs` plays, presses, reloads in the middle, skips (also in the middle of a line), watches again, closes the page in one watched again, starts one from the end card, opens a save already past them, and goes without the cabin.
 
 ## Models and textures
@@ -257,7 +290,7 @@ Between the puzzles of chapter 1 the past is told in short movies (`docs/design/
 - **The single file holds only the first pack**: `vite.single.config.ts` puts `packs-none.ts` in the place of `packs.ts`. Its movies keep their words, sounds and shots on the Moon; the shots in the cabin are words in the dark.
 - The normal build may lie in any folder: the addresses of its own files are relative. The one thing from elsewhere is the web fonts in `index.html` (Google Fonts); a page policy that allows only the same origin refuses them, and the game goes on with the device's own fonts.
 - The single-file build inlines every file as a data URL. Loading must therefore never use `fetch` on `data:` or `blob:` URLs, and there is no KTX2, Draco or meshopt.
-- The models and textures of the first pack must stay under 10 MB, the sounds under 800 KB, and `dist-single/index.html` under 15,900,000 bytes. Everything in it is generated by `art/build.mjs`, `art/game_earth.py` and `art/audio/piano.py`; sources and licences are in `docs/art/CREDITS.md`.
+- The models and textures of the first pack must stay under 10 MB (with the second export of the ship they are 10,149,744 bytes: 9.68 MiB, no room left), the sounds under 800 KB, and `dist-single/index.html` under 15,900,000 bytes. Everything in it is generated by `art/build.mjs`, `art/game_earth.py` and `art/audio/piano.py`; sources and licences are in `docs/art/CREDITS.md`.
 
 ## Deliberate changes from the prototype
 

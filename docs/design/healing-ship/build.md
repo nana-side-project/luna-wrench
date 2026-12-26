@@ -38,6 +38,13 @@ Settled contradictions:
 4. Honest budget test: `toGather(k)` calls `setRepaired(k)`; test every stage 0 to 4; the fire test plays the real `igniteCine()` with all four parts, rake and basket owned.
 5. Agree empty functions (section 8) and add `config/ship.ts`, `config/line.ts`, `config/space.ts`, so that nobody shares `tuning.ts`.
 
+**Step 0 is done** (branch `h-base`); how it was built, the functions and who fills them: `docs/ARCHITECTURE.md`, "The ship that heals". Where the code proved this plan wrong:
+- A part that is not on her leaves the index instead of having a bone at scale 0: it then costs no triangle either.
+- `igniteCine()` already put rake and basket away (all gear is hidden in phase `cine`); the 123 calls of the hand-set picture still had them.
+- `heal(n)` lives in `story/ship-heal.ts` (it is a scene, not world), `tearSpeak()` and `holeAt()` beside the plates.
+- Quantized vertices keep the box of their own source mesh; the bones' inverse matrices undo it, one slot for each pair of bone and source. Nothing is quantized twice.
+- `Repair_4` parts: 31 connected ones, so igniter, cables and cover can be told apart by `sort()`.
+
 ## 2. The ship
 
 ### 2.1 Taking her apart at load
