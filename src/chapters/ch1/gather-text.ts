@@ -52,6 +52,8 @@ export function registerGatherText(): void {
     shelf: '船が直ると、作業台に棚が1つ増える',
     lead: { dig: '黒い砂を掘る', bring: 'ロケットへ砂を投げる', raise: '作業台をつくる', open: '作業台で、道具をつくる' },
     throwButton: '投げる',
+    ball: '投げた砂',
+    centre: 'まんなか',
     view: '視点',
     viewBehind: 'うしろから',
     viewEyes: 'ボルトの目',

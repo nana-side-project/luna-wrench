@@ -14,12 +14,14 @@ import { lampNote, pourNote, pourRun, pourSand } from '../audio/gather';
 import { cue } from '../audio/sfx';
 import { getNode } from '../core/models';
 import { V } from '../core/three-helpers';
+import { RAKE_FEEL } from '../config/throwing';
 import { cam } from '../camera/state';
 import { iron, kit, onIron, pour } from '../game/iron';
 import { S, reduced } from '../game/state';
 import { seqState } from '../story/sequencer';
 import { closeIntake, feedIntake, gaugeIntake, openIntake, stepIntake, warmIntake } from '../world/intake';
 import { callOut } from '../world/mira-lights';
+import { uncomb } from '../world/comb-lines';
 import { heightAt } from '../world/terrain';
 import { showDug } from '../world/terrain/iron-map';
 import { clearGrains, fly, stepGrains, type Goal } from './grains';
@@ -36,8 +38,10 @@ function toTray(o: THREE.Vector3): void {
 const near = (size: number): number => (bolt.group.visible ? size : size * 0.5);
 const rnd = (w: number): number => (Math.random() - 0.5) * w;
 
-/** Scoops on their way to his back: s until they land, grains. */
-const coming: { t: number; n: number }[] = [];
+/** What is on its way to his back: s until it lands, grains; rake: a few at a time, off the rake or out of his hand. */
+const coming: { t: number; n: number; rake?: boolean }[] = [];
+/** Grains a second the rake brings, evened out. */
+let rate = 0;
 let empty = 9, lamp = 0, spill = 0, steps = 0;
 const flow = { sent: 0, all: 0, run: [] as number[], note: 0, sand: 0, whole: 0, done: false };
 /** With reduced motion only some of the specks fly. */
@@ -52,6 +56,7 @@ const inTray = (): number => Math.max(0, iron.back - coming.reduce((a, c) => a +
 const lampsOf = (n: number): number => Math.floor((n / kit.cap) * F.lamps + 1e-6);
 
 function scooped(e: { x: number; z: number; got: number; full: boolean }): void {
+  uncomb(e.x, e.z, IRON.reach);
   turnSoil(e.x, e.z, IRON.reach);
   const y = heightAt(e.x, e.z);
   if (!e.got) {
@@ -81,13 +86,26 @@ function drip(wait: number, side: number): void {
   const c = Math.cos(B.face), s = Math.sin(B.face), x = at.x + side * c * 0.3 - s * 0.1 + rnd(0.2), z = at.z - side * s * 0.3 - c * 0.1 + rnd(0.2), y = heightAt(x, z);
   fly({ from: at, to: (o) => o.set(x, y, z), secs: 0.75, wait, arc: 0.12, size: near(0.03) });
 }
-function arrived(): void {
+/** soft: only what the rake brings: it sounds by itself (fx/rake-feel.ts), here only the lamps do. */
+function arrived(soft: boolean): void {
   const l = lampsOf(inTray()), full = iron.back >= kit.cap && !coming.length;
-  landed(l > lamp ? l - 1 : -1);
-  cue('ironLand');
+  if (!soft || l > lamp) landed(l > lamp ? l - 1 : -1, soft ? 0.4 : 1);
+  if (!soft) cue('ironLand');
   if (full && lamp < F.lamps) cue('trayFull');
-  else if (l > lamp) lampNote(l);
+  else if (l > lamp && !(soft && kit.cap < rate * RAKE_FEEL.quick)) lampNote(l);
+  else if (l >= 5 && lamp < 5) lampNote(5); // his back fills in a moment: not a run of notes each time
   lamp = l;
+}
+/** A ball leaves his back. */
+function tossed(): void {
+  coming.length = lamp = 0;
+  landed(-1, 1);
+}
+/** Sand he has picked up again goes over his shoulder. */
+function pickedUp(e: { n: number }): void {
+  handR.getWorldPosition(at);
+  for (let i = 0; i < few(10); i++) fly({ from: at, to: toTray, secs: 0.4, wait: 0.02 * i, arc: 0.25, size: near(0.055) });
+  coming.push({ t: 0.42, n: e.n });
 }
 
 function pourBegins(e: { whole: number }): void {
@@ -136,14 +154,22 @@ function shipAnswers(): void {
   B.gladT = F.look;
 }
 
-let frame = 0;
+let frame = 0, dugT = 0;
 export function initGatherFeel(): void {
   onIron('scoop', scooped);
   onIron('pourStart', pourBegins);
   onIron('pour', (e) => pours(e, frame));
   onIron('pourEnd', pourEnds);
+  onIron('comb', (e) => {
+    rate += e.n; // of this second: it fades below
+    coming.push({ t: 0.7, n: e.n, rake: true });
+  });
+  onIron('toss', tossed);
+  onIron('back', pickedUp);
+  onIron('land', showGiven);
   onIron('set', () => {
     clearGrains();
+    rate = 0;
     coming.length = answer.n = answer.shut = 0;
     closeIntake();
     showGiven();
@@ -163,17 +189,20 @@ export function loadStep(): void {
   if (steps++ % 2 === 0) cue('loadSway', { level: Math.max(0.35, 0.9 ** steps) });
 }
 
+/** The movies, the opening and the test fire know him without gear. */
+export const geared = (): boolean => S.phase !== 'op' && S.phase !== 'cold' && S.phase !== 'cine' && !seqState.movie;
 /** Once a frame, with the frame's real time (not while the game is paused). */
 export function stepGatherFeel(rdt: number): void {
   frame = rdt;
-  showDug();
-  let hit = false;
+  if ((dugT -= rdt) <= 0 && showDug()) dugT = 0.1; // the rake changes it in every frame
+  let hit = false, soft = true;
+  rate *= Math.exp(-rdt);
   for (let i = coming.length - 1; i >= 0; i--)
     if ((coming[i]!.t -= rdt) <= 0) {
-      coming.splice(i, 1);
+      soft &&= !!coming.splice(i, 1)[0]!.rake;
       hit = true;
     }
-  if (hit) arrived();
+  if (hit) arrived(soft);
   const full = iron.back >= kit.cap;
   if (pour.on && pour.t > IRON.pourLead && (flow.sand -= rdt) <= 0) {
     const k = pour.out / Math.max(1, pour.whole);
@@ -195,10 +224,9 @@ export function stepGatherFeel(rdt: number): void {
   load.share = Math.min(1, n / kit.cap);
   load.tip = pour.on;
   load.out = empty < F.rest;
-  // the movies, the opening and the test fire know him without gear
-  const geared = S.phase !== 'op' && S.phase !== 'cold' && S.phase !== 'cine' && !seqState.movie;
-  stepLoad(rdt, geared);
-  stepGear(rdt, geared);
+  const g = geared();
+  stepLoad(rdt, g);
+  stepGear(rdt, g);
   stepGrains(rdt);
   stepIntake(rdt);
 }

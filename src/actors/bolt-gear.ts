@@ -11,10 +11,9 @@ import { onTools, tools } from '../game/tools';
 import { tier } from '../render/quality';
 import { B, bolt } from './bolt';
 import { basketSpot, setBasket } from './bolt-load';
+import { HITCH, fitRake } from './bolt-rake';
 
 const { orange, cream, dark, steel, copper, black } = HUE;
-/** Where the rake's rod is hooked in, from the joint of his body: at the foot of his pack, behind him. */
-export const HITCH = { x: 0, y: -0.24, z: -0.7 } as const;
 
 /* ---------- the pieces ---------- */
 /** Width 1..5: an eye on a bracket; a bar on two springs; stays to his hips; a second bar; a winch. */
@@ -70,20 +69,27 @@ function make(m: typeof low, g: THREE.BufferGeometry[]): void {
   m.geometry = g.length ? merge(g) : new THREE.BufferGeometry();
   m.userData.any = g.length > 0;
 }
+/** The hitch, the coils and the rake behind him as worn. */
+function wearBehind(snap: boolean): void {
+  make(low, [...hitch(worn.width), ...coils(worn.pull)]);
+  fitRake(worn.width, worn.pull, worn.teeth, snap);
+  if (snap) pop.low = 1;
+}
 /** Put on the level he has now. snap: it jumps on. */
 export function wear(id: ToolId, snap: boolean): void {
   worn[id] = tools.lv[id];
   if (id === 'basket') setBasket(worn.basket, snap);
-  else if (id === 'width' || id === 'pull') {
-    make(low, [...hitch(worn.width), ...coils(worn.pull)]);
-    if (snap) pop.low = 1;
-  } else if (id === 'throw') {
+  else if (id === 'width' || id === 'pull' || id === 'teeth') wearBehind(snap);
+  else if (id === 'throw') {
     make(arm, sling(worn.throw));
     if (snap) pop.arm = 1;
   }
 }
 export function wearAll(): void {
-  for (const k of TOOL_IDS) wear(k, false);
+  Object.assign(worn, tools.lv);
+  setBasket(worn.basket, false);
+  wearBehind(false);
+  make(arm, sling(worn.throw));
 }
 /** Where on him the piece of a tool sits (world). */
 export function wornAt(id: ToolId, o: THREE.Vector3): THREE.Vector3 {
@@ -102,6 +108,6 @@ export function stepGear(dt: number, shown: boolean): void {
   arm.scale.setScalar(1 + 0.2 * pop.arm);
   // what they do to his gait (bolt-anim.ts)
   B.pack = shown ? worn.basket / 4 : 0;
-  B.haul = shown && rake.down ? 0.5 + 0.1 * worn.width : 0;
+  B.haul = shown && rake.down && worn.width ? 0.5 + 0.1 * worn.width : 0;
 }
 onTools('set', wearAll);

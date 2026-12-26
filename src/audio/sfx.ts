@@ -202,6 +202,39 @@ const CUES = {
   /** The bench stands. */
   benchUp: { level: 0.06, wet: 'mid', make: (r) => into(1.6, (d) => (dustPuff(d, 0, r, 0.8, 520, 0.07), gourd(d, 0, note('D4'), 0.9, r, 0.08), bell(d, 0.1, note('A4'), 0.6, 0.3), bell(d, 0.24, note('D5'), 0.6, 0.42))) },
 
+  /* --- the rake and the throw (fx/rake-feel.ts, fx/throw-feel.ts) --- */
+  /** Teeth go through dark sand: a short breath of it, many of which make a walk; hz is the top of its band. */
+  rakeSand: { level: 0.03, vary: 70, make: (r, hz) => into(0.4, (d) => {
+    puff(d, 0, r, hz * 0.45, hz, 0.05, 0.05, 0.06, 1);
+    for (let i = 0; i < 3; i++) puff(d, 0.02 + 0.13 * r(), r, 700, 1800, 0.005, 0, 0.006, 0.2 + 0.2 * r());
+  }) },
+  /** One coarse grain taps against the bar. */
+  rakeGrain: { level: 0.014, n: 6, vary: 40, make: (r, _hz, i) => into(0.15, (d) => gourd(d, 0, note(['A4', 'B4', 'D5', 'E5', 'F#5', 'A5'][i]!) * jit(r, 0.01), 1, r, 0.016)) },
+  /** The rake springs open. */
+  rakeOpen: { level: 0.05, wet: 'near', make: (r) => into(0.6, (d) => (wood(d, 0, note('A3'), 0.7, r, 0.05), wood(d, 0.09, note('D4'), 0.9, r, 0.06), bell(d, 0.1, note('A4'), 0.35, 0.12))) },
+  /** He draws back, sand pressed together in his hand. */
+  throwDraw: { level: 0.03, n: 2, vary: 40, make: (r) => into(0.4, (d) => (puff(d, 0, r, 300, 1100, 0.07, 0.04, 0.05, 1), puff(d, 0.12, r, 250, 700, 0.03, 0.01, 0.03, 0.5))) },
+  /** It leaves his hand: air is what one hears, though there is none. */
+  throwOff: { level: 0.055, n: 2, vary: 40, make: (r) => into(0.6, (d) => (puff(d, 0, r, 220, 950, 0.05, 0.02, 0.09, 1), glide(d, 0, note('D4') * 0.9, note('A4'), 0.05, 0.05, 0.18, 0.02))) },
+  /** Facing the hatch: dry, hardly there. */
+  aimTick: { level: 0.018, make: (r) => into(0.2, (d) => wood(d, 0, note('D5'), 1, r, 0.03)) },
+  /** A ball comes down on soft soil. */
+  ballDown: { level: 0.06, n: 3, vary: 30, make: (r) => into(0.5, (d) => (dustPuff(d, 0, r, 1, 480, 0.07), gourd(d, 0.004, note('A3'), 0.4, r, 0.05), dustPuff(d, 0.24, r, 0.3, 420, 0.04))) },
+  ballUp: { level: 0.045, n: 2, vary: 20, make: (r) => into(0.4, (d) => (puff(d, 0, r, 350, 1200, 0.03, 0.02, 0.05, 0.7), wood(d, 0.03, note('F#4'), 0.7, r, 0.05))) },
+  /** It goes into the ship: a round knock in the throat, sand that runs on inside. */
+  ballIn: { level: 0.06, n: 2, vary: 10, wet: 'near', make: (r) => into(1.2, (d) => {
+    gourd(d, 0, note('D4'), 0.9, r, 0.08);
+    puff(d, 0.04, r, 350, 1200, 0.05, 0.14, 0.14, 0.5);
+    bell(d, 0.09, note('A4'), 0.5, 0.2);
+    bell(d, 0.18, note('D5'), 0.45, 0.28);
+  }) },
+  /** Into the very middle: her hull rings, once, low and warm. */
+  hullBell: { level: 0.052, wet: 'mid', make: (_r, hz) => into(3, (d) => {
+    mode(d, 0, hz, 0.62, 1, 0.012);
+    mode(d, 0, hz * 2.32, 0.4, 0.26, 0.01);
+    if (hz * 3.9 < 1900) mode(d, 0, hz * 3.9, 0.2, 0.08, 0.008);
+  }) },
+
   /* --- puzzles --- */
   /** A clue clicks into place. */
   match: { level: 0.08, wet: 'mid', make: (r) => into(2, (d) => (wood(d, 0, note('D5'), 0.7, r, 0.04), bell(d, 0.06, note('F#5'), 0.8, 0.3), bell(d, 0.2, note('B5'), 0.8, 0.42), bell(d, 0.2, note('B4'), 0.4, 0.4))) },
@@ -350,6 +383,8 @@ const bed: Make = (r) => bedLoop(2.4, r), fizz: Make = (r) => fizzLoop(2.4, r);
 
 /** The bands of sand running into the ship (Hz, for `pourSand`): they rise as it runs faster. */
 export const SAND_BANDS = [800, 1100, 1450] as const;
+/** Her hull, struck into the middle again and again: a step higher each time. */
+export const HULL_NOTES = ['A3', 'B3', 'D4', 'E4'].map(note);
 /** Everything the game will want, in the order it will want it, in small bites. */
 function* plan(): Generator<void> {
   const cueJobs = function* (name: CueName, hz = 0): Generator<void> {
@@ -363,13 +398,15 @@ function* plan(): Generator<void> {
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'tapIron', 'tapWood'].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood'].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
   for (const hz of SCALE.slice(5, 14)) yield* cueJobs('ironLamp', hz);
   for (const hz of SCALE.slice(5, 12)) yield* cueJobs('pourNote', hz);
   for (const hz of SAND_BANDS) yield* cueJobs('pourSand', hz);
   for (const hz of SCALE.slice(2, 12)) for (const n of ['tapIron', 'tapWood'] as const) yield* cueJobs(n, hz);
+  for (const hz of SAND_BANDS) yield* cueJobs('rakeSand', hz);
+  for (const hz of HULL_NOTES) yield* cueJobs('hullBell', hz);
   yield* job('fizz', fizz);
 }
 /** Work for idle time, the most urgent first. It also runs before the first tap, while the title waits. */

@@ -6,6 +6,7 @@ import { V } from '../core/three-helpers';
 import { B, notice } from '../actors/bolt';
 import { camera } from '../render/renderer';
 import { gather, gatherText, gathering, isOccupied } from '../game/gather';
+import { balls } from '../game/throwing';
 import { benchStage, leadToBench } from '../game/tools';
 import { benchAt } from '../world/bench';
 import { iron, isFull } from '../game/iron';
@@ -23,7 +24,7 @@ import { p3State } from '../puzzles/p3-shadow';
 import { photo } from '../ui/cards';
 import { sightHooks, sightThings } from '../ui/sight';
 
-const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0) };
+const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0), ball: V(0, 0, 0) };
 
 /** The dark sand he has his eye on: the same place as long as it lies before him. */
 const eye = { on: false };
@@ -110,6 +111,18 @@ export function initSight(): void {
       },
       near: 3.2,
       far: 60,
+    },
+    {
+      // a ball of sand that came down short of the ship: he may take it up again
+      id: 'ball',
+      name: () => gatherText.ball,
+      at: () => {
+        const b = gathering() ? balls.filter((o) => o.way === 'lie' && o.t > 0.8).sort((p, q) => Math.hypot(p.at.x - B.pos.x, p.at.z - B.pos.z) - Math.hypot(q.at.x - B.pos.x, q.at.z - B.pos.z))[0] : undefined;
+        return b ? v.ball.set(b.at.x, b.at.y + 0.15, b.at.z) : null;
+      },
+      r: 0.4,
+      near: 2.2,
+      far: 40,
     },
     {
       // where the sand goes: until the first hand-in, and when his back is full. Only between puzzles, so that nothing pushes

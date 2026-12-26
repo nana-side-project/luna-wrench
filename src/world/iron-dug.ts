@@ -4,6 +4,7 @@
 // the sand lies there as on the first day and only the amounts are kept.
 import { IRON } from '../config/tuning';
 import { decodeCells, encodeCells } from './cell-map';
+import { combCover } from './comb-lines';
 import { IRON_HALF, ironAt } from './iron';
 
 /** m: one cell of the map */
@@ -25,16 +26,19 @@ export function dugAt(x: number, z: number): number {
 export const goneAt = (x: number, z: number): number => Math.min(1, dugAt(x, z) / IRON.layers);
 /** Of the darkness of the soil this much is left for good: the last fine grains stay, and a dug place never looks like fresh snow. */
 export const STAIN = 0.3;
-/** ironAt() of the ground as it is now, dug or not: for everything that takes the soil's colour. */
+/** ironAt() of the ground as it is now, dug, raked or neither: for everything that takes the soil's colour. */
 export function ironNow(x: number, z: number): number {
   const k = ironAt(x, z);
-  return k && k * (1 - (1 - STAIN) * goneAt(x, z));
+  return k && k * (1 - (1 - STAIN) * Math.max(goneAt(x, z), combCover(x, z)));
 }
 /** Cells along each side of the map. */
 export const DUG_SIDE = SIZE;
 /** The map as bytes for the ground's shader, 0 untouched .. 255 empty, row by row from -x, -z. */
 export function dugBytes(out: Uint8Array): void {
-  for (let i = 0; i < map.length; i++) out[i] = map[i] ? Math.min(255, Math.round((255 * map[i]!) / IRON.layers)) : 0;
+  for (let i = 0; i < map.length; i++) {
+    const n = map[i]! - (lines[i] ? 1 : 0); // what the rake took there shows in its own fine lines (comb-lines.ts)
+    out[i] = n > 0 ? Math.min(255, Math.round((255 * n) / IRON.layers)) : 0;
+  }
 }
 /** Is this dark sand with something left in it? */
 export const ironLeft = (x: number, z: number): boolean => ironAt(x, z) >= IRON.dark && dugAt(x, z) < IRON.layers;
@@ -103,14 +107,15 @@ function sweep(x0: number, z0: number, x1: number, z1: number, w: number, at: (k
 /**
  * The rake is pulled from (x0, z0) to (x1, z1), w m wide, and reaches `layers` deep. draw: its teeth touch the ground and
  * leave lines (not beside the rake, where a magnet only draws the grains). Returns the m² of dark sand it took,
- * counted once for each layer; at most `most` of them (the rest stays in the ground: his back is full).
+ * counted once for each layer. With `most` of them his back is full and the rest stays in the ground; the last piece may
+ * go a little over it, or the last grain would never come.
  */
 export function rakeOut(x0: number, z0: number, x1: number, z1: number, w: number, layers = 1, draw = true, most = Infinity): number {
   const A = DUG_CELL * DUG_CELL, dir = 1 + (Math.round((((Math.atan2(z1 - z0, x1 - x0) / Math.PI) % 1) + 1) * COMB_DIRS) % COMB_DIRS);
   let took = 0, drew = false;
   sweep(x0, z0, x1, z1, w, (k, x, z) => {
     const n = Math.min(layers, IRON.layers) - map[k]!; // all of them at once: a cell passed twice in a turn gives nothing more
-    if (n > 0 && took + A * n <= most + 1e-9 && ironLeft(x, z)) {
+    if (n > 0 && took < most - 1e-9 && ironLeft(x, z)) {
       map[k]! += n;
       took += A * n;
     }

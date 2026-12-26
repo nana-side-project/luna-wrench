@@ -49,6 +49,30 @@ try {
     await frames(2);
     await measure(`${r} m from the ship, bearing ${i * 30}`);
   }
+  // the widest rake of chapter 1 with its magnets, at work on fresh dark sand, and a throw with a dozen balls lying about
+  for (const [y, r] of [[2.8, 10], [Math.PI, 14], [4.2, 10]]) {
+    await page.evaluate(([y, r]) => { const L = window.__lw; L.maxStep = 0.1; L.setTools({ width: 3, pull: 2, basket: 3, throw: 2 }); L.toIron(r); L.cam({ yaw: y, face: y + Math.PI }); }, [y, r]);
+    await page.keyboard.down('w');
+    for (let i = 0; i < 5; i++) { await frames(2); await measure(`raking, looking ${y}`); }
+    await page.keyboard.up('w');
+  }
+  for (let i = 0; i < 12; i++) {
+    await page.evaluate((i) => { const L = window.__lw; L.maxStep = 0.25; L.teleport(Math.sin(i / 3) * 52, Math.cos(i / 3) * 52); L.giveIron(20); L.throwNow(); }, i);
+    await until((n) => window.__lw.balls().length > n, 'a ball', i);
+  }
+  for (const a of [0.6, 2.4, 4.69]) {
+    await page.evaluate((a) => { const L = window.__lw; L.teleport(Math.sin(a) * 9, Math.cos(a) * 9); L.cam({ yaw: a, face: a + Math.PI }); L.giveIron(40); }, a);
+    await frames(2);
+    await page.keyboard.down('r');
+    await until(() => window.__lw.lined()?.drawn, 'drawn back');
+    await frames(2);
+    await measure(`aiming, bearing ${a}`);
+    await page.evaluate(() => { window.__lw.maxStep = 0.1; });
+    await page.keyboard.up('r');
+    for (let i = 0; i < 4; i++) { await frames(3); await measure(`a ball in the air, bearing ${a}`); }
+    await page.evaluate(() => { window.__lw.maxStep = 0.25; });
+    await until(() => !window.__lw.balls().some((b) => b.way === 'fly'), 'in');
+  }
   // handing in
   for (const a of [0, Math.PI, 4.69, 5.2]) {
     await page.evaluate((a) => { const L = window.__lw; L.maxStep = 0.25; L.teleport(Math.sin(a) * 5.2, Math.cos(a) * 5.2); L.cam({ yaw: a, face: a + Math.PI }); L.giveIron(40); }, a);

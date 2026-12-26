@@ -115,6 +115,19 @@ export function combUp(n: number, x: number, z: number): number {
   return got;
 }
 
+/** The rake brings parts of a grain at a time: what is not a whole one yet. */
+let part = 0;
+/** Grains (and parts of one) the rake may still bring until his back is full. */
+export const siftRoom = (): number => room() - part;
+/** The rake brought n grains, or a part of one, up at (x, z). */
+export function sift(n: number, x: number, z: number): void {
+  part += n;
+  const whole = Math.floor(part + 1e-6); // ten tenths are one, also for a computer
+  if (whole) part = Math.max(0, part - combUp(whole, x, z));
+  if (isFull()) part = 0;
+}
+onIron('set', () => (part = 0));
+
 /* ---------- into the ship ---------- */
 
 /** The hand-in under way. Any amount takes the same time; letting go leaves the rest on his back. */
