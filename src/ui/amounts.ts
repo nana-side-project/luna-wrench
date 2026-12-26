@@ -10,10 +10,10 @@ import { D } from './dom';
 
 let el: HTMLElement | null = null, was = '';
 /** What went over in this hand-in, and s it is still told. */
-const gone = { n: 0, t: 0 };
-onIron('pourStart', () => Object.assign(gone, { n: 0, t: IRON_FEEL.told }));
+const gone = { n: 0, t: 0, centre: false };
+onIron('pourStart', () => Object.assign(gone, { centre: false, n: 0, t: IRON_FEEL.told }));
 onIron('pour', (e) => Object.assign(gone, { n: gone.n + e.n, t: IRON_FEEL.told }));
-onIron('land', (e) => Object.assign(gone, { n: e.n + e.extra, t: IRON_FEEL.told }));
+onIron('land', (e) => Object.assign(gone, { centre: e.extra > 0, n: e.n + e.extra, t: IRON_FEEL.told }));
 const n = (v: number): string => v.toLocaleString('en-US');
 
 /** Once a frame. */
@@ -34,7 +34,7 @@ export function updateAmounts(rdt: number): void {
   el.hidden = false;
   D.stage.classList.add('iron-on');
   gone.t = Math.max(0, gone.t - rdt);
-  const now = [gatherText.back, `${n(iron.back)}／${n(kit.cap)}`, gatherText.ship, n(iron.ship), gone.t && gone.n ? `＋${n(gone.n)}` : ''];
+  const now = [gatherText.back, `${n(iron.back)}／${n(kit.cap)}`, gatherText.ship, n(iron.ship), gone.t && gone.n ? `＋${n(gone.n)}${gone.centre ? `　${gatherText.centre}` : ''}` : ''];
   if (now.join() === was) return;
   was = now.join();
   now.forEach((t, i) => (el!.children[i]!.textContent = t));

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { getTexture } from '../../core/models';
 import { shrinkTexture } from '../../render/shrink';
 import { tier } from '../../render/quality';
+import { COMB_FRAGMENT, COMB_PARS, combUniforms } from './comb-map';
 import { IRON_FRAGMENT, IRON_PARS, IRON_SPARK, ironUniforms } from './iron-map';
 import { WALK_EDGE } from './mesh-clip';
 
@@ -87,7 +88,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
   mat.customProgramCacheKey = () => `soil-${kind}`;
   const steep = kind !== 'mound'; // the land itself: rock faces read their maps from the side
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, groundMaps(), own, opt.uniforms, { uContacts }, kind === 'plain' ? ironUniforms() : {});
+    Object.assign(sh.uniforms, groundMaps(), own, opt.uniforms, { uContacts }, kind === 'plain' ? { ...ironUniforms(), ...combUniforms } : {});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'attribute vec4 aHorizon; varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : ''}\n${opt.pars ?? ''}`)
       .replace('#include <shadowmap_vertex>', SOIL_SHADOW)
@@ -98,7 +99,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         #endif
         vW = (modelMatrix * vWp).xyz; ${kind === 'rim' ? 'vRim = uv; vHorizon = aHorizon;' : kind === 'mound' ? 'vFoot = smoothstep(.95, .3, length(position.xz));' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}${kind === 'plain' ? IRON_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}${kind === 'plain' ? IRON_PARS + COMB_PARS : ''}`)
       .replace('#include <map_fragment>', `
         vec2 mUv = ${kind === 'rim' ? 'vRim' : `vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5`};
         vec3 mN = texture2D(uMacroN, mUv).xyz;
@@ -141,6 +142,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
           graze = gS * smoothstep(.45, .15, gN);
           dn *= 1. - .5 * graze;
         #endif
+        ${COMB_FRAGMENT}
         ${IRON_FRAGMENT}` : ''}
         diffuseColor.rgb = soil * dA;`)
       .replace('#include <normal_fragment_maps>', `

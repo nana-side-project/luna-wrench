@@ -64,6 +64,9 @@ import { initMovies, updateMovies } from './story/movies';
 import { updateSpeech } from './story/speech';
 import { registerCommonLines } from './chapters/common/lines';
 import { registerGatherText } from './chapters/ch1/gather-text';
+import { initRakeLook } from './actors/bolt-rake';
+import { initRakeFeel, stepRakeFeel } from './fx/rake-feel';
+import { initThrowFeel, stepThrowFeel } from './fx/throw-feel';
 import { initGatherFeel, loadStep, stepGatherFeel } from './fx/gather-feel';
 import { updateAmounts } from './ui/amounts';
 import { finishOpening, primeOpening, runOpening } from './story/opening';
@@ -171,6 +174,9 @@ if (!renderer) {
   initBench();
   initThrow();
   initRake();
+  initRakeLook();
+  initRakeFeel();
+  initThrowFeel();
   onAudioStart(startMusic);
   initInput();
   initFramework();
@@ -219,6 +225,8 @@ if (!renderer) {
     stepThrow(dt);
     updatePuzzle(rdt, now);
     stepGather(rdt);
+    stepRakeFeel(dt, rdt);
+    stepThrowFeel(dt, rdt);
     stepGatherFeel(rdt);
     // chapter 2 on: the chapter, hints, the widget slot and the save clock
     const later = inLaterChapter();

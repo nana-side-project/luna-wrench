@@ -1,7 +1,7 @@
 // Debug hooks for the workbench, throwing and raking (window.__lw): __lw.tools() how things stand, __lw.giveShip(n) n
 // grains into the ship as if handed in, __lw.toBench() Bolt before it, __lw.raiseBench(), __lw.openBench(on),
-// __lw.make(id) one level of a tool, __lw.setTools({ id: level }) levels without paying, __lw.throwNow() a throw at the
-// ship from where he stands, __lw.rakeTo(x, z) pull the rake there in a straight line, __lw.remindIn(s) as if the bench
+// __lw.make(id) one level of a tool, __lw.setTools({ id: level }) levels without paying, __lw.throwNow(deg) a throw at the
+// ship from where he stands, or so many degrees beside it, __lw.balls() where the balls are, __lw.combed(x, z) 0..1, __lw.rakeTo(x, z) pull the rake there in a straight line, __lw.remindIn(s) as if the bench
 // had been forgotten until s seconds before the reminder.
 import { BENCH, REMIND, type ToolId } from '../config/tools';
 import { RAKE } from '../config/throwing';
@@ -11,9 +11,10 @@ import { bench, benchHere, closeBench, openBench } from '../game/bench';
 import { leadStep, remind, reminder } from '../game/gather';
 import { combUp, iron, kit, land } from '../game/iron';
 import { rake } from '../game/raking';
-import { canThrow, throwDown, throwUp, throwing } from '../game/throwing';
+import { balls, canThrow, throwDown, throwUp, throwing } from '../game/throwing';
 import { benchStage, loadTools, madeCount, make, offers, raiseBench, saveTools, tools } from '../game/tools';
 import { scene } from '../render/renderer';
+import { combCover } from '../world/comb-lines';
 import { rakeOut } from '../world/iron-dug';
 import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
@@ -35,11 +36,16 @@ addHooks({
   openBench: (on = true): void => (on ? openBench() : closeBench()),
   make: (id: ToolId): boolean => make(id),
   setTools: (lv: Partial<Record<ToolId, number>>): void => loadTools({ ...saveTools(), up: true, lv: { ...tools.lv, ...lv } }),
-  throwNow: (): void => {
-    cam.yaw = Math.atan2(B.pos.x, B.pos.z);
+  throwNow: (deg = 0): void => {
+    B.face = Math.atan2(-B.pos.x, -B.pos.z) + (deg * Math.PI) / 180;
+    cam.yaw = B.face + Math.PI;
     throwDown();
     throwUp();
   },
+  balls: () => balls.map((b) => ({ way: b.way, n: b.n, x: b.at.x, y: b.at.y, z: b.at.z, t: b.t, secs: b.arc?.secs ?? 0, hits: b.hits, centre: b.centre })),
+  lined: () => throwing.lined && { ...throwing.lined, drawn: throwing.drawn },
+  combed: combCover,
+  rakeAt: () => ({ ...rake.at, up: rake.up, down: rake.down }),
   rakeTo: (x: number, z: number): number => {
     const m2 = rakeOut(B.pos.x, B.pos.z, x, z, kit.rake || 0.8, kit.layers);
     B.pos.set(x, heightAt(x, z), z);

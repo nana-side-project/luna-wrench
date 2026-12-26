@@ -36,7 +36,9 @@ export const gatherText = { goal: { t: '', p: '' } as Goal, dig: '', digButton: 
   /** the one line under the goal until the first tool is made */
   lead: { dig: '', bring: '', raise: '', open: '' } as Record<LeadStep, string>,
   /** the button that throws, and the row of the view in the pause menu with its two choices */
-  throwButton: '', view: '', viewBehind: '', viewEyes: '',
+  throwButton: '',
+  /** the circle on a ball that lies about, and what stands beside the amount of one thrown into the middle */
+  ball: '', centre: '', view: '', viewBehind: '', viewEyes: '',
   call: (_next: number): GatherCall | null => null };
 
 /** The way to the first tool: dig, bring it to the ship, put the bench together, open it. */

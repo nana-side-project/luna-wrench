@@ -71,7 +71,7 @@ export function beforeLanding<T>(take: () => T): T {
 }
 
 export const IRON_PARS = '\nuniform sampler2D uIron, uDug; uniform float uLanded; float iSpark = 0.;';
-/** After the soil's detail (dF, dM: fine and middle grain, dA: albedo factor) and before the colour is put together. */
+/** After the soil's detail (dF, dM: fine and middle grain, dA: albedo factor) and the rake's lines (kC, kLow: comb-map.ts), before the colour is put together. */
 export const IRON_FRAGMENT = `
   if (max(abs(vW.x), abs(vW.z)) < ${(IRON_HALF - 1).toFixed(1)}) {
     vec2 iUv = vW.xz / ${(2 * IRON_HALF).toFixed(1)} + .5, iT = texture2D(uIron, iUv).rg;
@@ -90,6 +90,8 @@ export const IRON_FRAGMENT = `
         dn += uLanded * .42 * smoothstep(0., .3, iDug) * vec2(texture2D(uDug, iUv + iE.xy).r - texture2D(uDug, iUv - iE.xy).r, texture2D(uDug, iUv + iE.yx).r - texture2D(uDug, iUv - iE.yx).r);
         dA *= 1. - .16 * iOpen * (1. - iFar) * dM.z;
       }
+      // the rake has taken the dark away; in its furrows what lies deeper still shows
+      iron *= mix(1., mix(.10, .46 * (1. - iDug * uLanded), kLow), kC);
       soil = mix(soil, vec3(dot(soil, vec3(.3, .55, .15))) * vec3(1.14, 1., .84), .97 * iron);
       dA *= 1. - .83 * iron * (.93 + .14 * dM.z);
       // a few flat grains throw the sun back, only close by and only where it shines (see iSpark below)

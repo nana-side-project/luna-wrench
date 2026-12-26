@@ -59,6 +59,16 @@ export function turnSoil(x: number, z: number, r: number): void {
     }
   }
 }
+/** The rake has passed: prints and holes under its bar (half m to each side of (x, z), `reach` m along its way) take the colour the ground has now. The prints stay on top of its lines. */
+export function tintUnder(x: number, z: number, hx: number, hz: number, half: number, reach: number): void {
+  for (const mesh of [holes, prints]) {
+    const m = mesh.instanceMatrix.array;
+    for (let i = 0; i < mesh.count; i++) {
+      const dx = m[i * 16 + 12]! - x, dz = m[i * 16 + 14]! - z;
+      if (Math.abs(dx * hz - dz * hx) < half && Math.abs(dx * hx + dz * hz) < reach) tintMark(mesh, i, x + dx, z + dz);
+    }
+  }
+}
 /** Marks cast nothing, so they read the sun's shadow where they lie, as the soil does: no gap, no speckle at its edge. */
 const flatShadow = (sh: THREE.WebGLProgramParametersWithUniforms): void => {
   sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias', '0.'));

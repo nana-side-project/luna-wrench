@@ -248,6 +248,7 @@ export interface BoltState {
   struck: boolean;
   tilt: number; // head tilt ("huh?")
   blinkT: number;
+  throwT: number | null; // seconds into a throw (game/throwing.ts)
   heaveT: number | null; // seconds since a scoop of dark sand came up
   load: number; // 0..1 how full the tray on his back is, as it is seen
   gladT: number; // > 0: pleased, he looks up at the ship
@@ -271,6 +272,7 @@ export const B: BoltState = {
   struck: false,
   tilt: 0,
   blinkT: 0,
+  throwT: null,
   heaveT: null,
   load: 0,
   gladT: 0,
@@ -292,7 +294,7 @@ const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
 const look = { yaw: 0, pitch: 0 };
 const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
-  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false,
+  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false,
 };
 bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
 
@@ -398,6 +400,11 @@ function lookAt(x: number, y: number, z: number): void {
   look.yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(x, z)));
   look.pitch = Math.max(-0.5, Math.min(0.5, -Math.atan2(y, Math.hypot(x, z))));
 }
+/** The palm of his right hand (world). */
+export function palmOf(o: THREE.Vector3): THREE.Vector3 {
+  const h = bolt.anim.joints.HandR;
+  return o.set(0, -0.13, 0.02).applyQuaternion(h.q).add(h.p).applyMatrix4(boltRoot.matrix);
+}
 /** He turns his head to the ship when Mira speaks and he has nothing else to do. */
 function listening(hold: typeof G.holdKind): boolean {
   if (speech.who === 'mira' ? speech.t < 0.4 : speech.quiet > 0.6) return false;
@@ -455,6 +462,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.reveal = !!c && !S.carry;
   I.look = listens || t % 7 > 4.5 ? look : null;
   I.heave = B.heaveT;
+  I.throw = B.throwT;
   I.give = holdKind === 'give';
   I.load = B.load;
   I.glad = glad;
