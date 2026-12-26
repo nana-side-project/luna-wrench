@@ -32,8 +32,8 @@ try {
     for (let i = 0; i < 70; i++) L.fx('prints', -10 + (i % 20), 0, 6 + Math.floor(i / 20));
   });
   await frames(3);
-  // digging near by
-  for (const [y, r] of [[3.5, 7], [2.8, 7.6], [Math.PI, 7.6], [3.5, 7.6], [4.2, 7.6], [4.71, 7.6]]) {
+  // digging near by; each dig moves him on to the next untouched sand, and the third is the dearest view known
+  for (const [y, r] of [[2.8, 7], [Math.PI, 7], [3.5, 7], [2.8, 7.6], [Math.PI, 7.6], [3.5, 7.6], [4.2, 7.6], [4.71, 7.6]]) {
     await page.evaluate(([y, r]) => { const L = window.__lw; L.maxStep = 0.25; L.toIron(r); L.cam({ yaw: y }); }, [y, r]);
     await until(() => window.__lw.gather().dark, 'dark sand before him');
     await page.evaluate(() => { const L = window.__lw; L.maxStep = 0.1; });
