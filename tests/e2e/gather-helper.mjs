@@ -99,6 +99,9 @@ export async function gatherSome(page, scoops = 3, timeout = 240000) {
     await at(page, ([w, s]) => window.__lw.gather().scoops >= w + s || !window.__lw.gather().dark, [was.scoops, scoops], 'scoops', timeout);
     await page.keyboard.up('e');
   }
+  // a scoop more than half done when he let go still comes up
+  const f = await page.evaluate(() => window.__lw.frames);
+  await at(page, (f) => window.__lw.frames > f + 3, f, 'the last scoop', timeout);
   const back = (await g()).back;
   await page.evaluate(() => window.__lw.teleport(0, 4.6));
   await at(page, () => window.__lw.gather().inter === 'give' && !document.querySelector('#prompt').hidden, null, 'the prompt to hand in', timeout);
