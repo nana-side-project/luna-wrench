@@ -4,6 +4,7 @@
 // shadow map: the balls are one mesh, the line and the glow round what flies one cloud of points.
 import * as THREE from 'three';
 import { THROW, THROW_FEEL as F } from '../config/throwing';
+import { IRON } from '../config/tuning';
 import { B, bolt, palmOf } from '../actors/bolt';
 import { overTray } from '../actors/bolt-load';
 import { HULL_NOTES, cue } from '../audio/sfx';
@@ -183,9 +184,9 @@ function drawLine(dt: number, shown: boolean): void {
   if (marks.visible) spot.needsUpdate = look.needsUpdate = true;
 }
 
-/** The hatch knows when iron is held towards it, and stays open for what is on its way. */
+/** The hatch knows when iron is held towards it, and stays open for what is on its way. Right beside her, where he hands in, it waits for that. */
 function hatch(dt: number): void {
-  const j = throwing.lined, on = j?.kind === 'in', coming = balls.find((b) => b.hits && b.arc && b.arc.secs - b.t < 0.9);
+  const j = throwing.lined, on = j?.kind === 'in' && (throwing.drawn || Math.hypot(B.pos.x, B.pos.z) > IRON.giveR), coming = balls.find((b) => b.hits && b.arc && b.arc.secs - b.t < 0.9);
   now.faced = Math.max(0, Math.min(1, now.faced + (on ? dt : -dt) / 0.2));
   if (coming) hailIntake(coming.arc!.to.x, coming.arc!.to.z, 0.7);
   else if (!pour.on) hailIntake(B.pos.x, B.pos.z, now.faced > 0.6 ? (j?.centre ? 0.95 : 0.6) : 0);

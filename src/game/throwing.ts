@@ -29,8 +29,6 @@ export interface Ball {
   centre: boolean;
   /** goes into the hatch at the end of its flight */
   hits: boolean;
-  /** beside the ship, not short of her */
-  wide: boolean;
 }
 export const balls: Ball[] = [];
 /**
@@ -113,7 +111,7 @@ const judged = (): Judged => judge(B.pos.x, B.pos.z, B.face, kit.reach, kit.aim)
 function send(): void {
   const j = judged(), from = fromHand(), n = toss();
   if (!n) return;
-  const b: Ball = { n, way: 'fly', at: { ...from }, t: 0, arc: wayOf(j, from), centre: j.centre, hits: j.kind === 'in', wide: j.kind === 'wide' };
+  const b: Ball = { n, way: 'fly', at: { ...from }, t: 0, arc: wayOf(j, from), centre: j.centre, hits: j.kind === 'in' };
   balls.push(b);
   throwHooks.off(b);
 }
