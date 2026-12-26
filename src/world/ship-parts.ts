@@ -19,7 +19,7 @@ export type Bone = keyof typeof BONES;
 const PIVOT: Partial<Record<Bone, string>> = { door: 'Crew_Door', dish: 'Repair_2_Dish' };
 
 /** What can be on the ship or not. A new group needs its name here and parts in sort(). */
-export const GROUPS = ['ship', 'door', 'torn', 'rep1', 'rep2', 'rep3', 'rep4', 'cover', 'panels'] as const;
+export const GROUPS = ['ship', 'door', 'torn', 'rep1', 'rep2', 'rep3', 'rep4', 'cover', 'panels', 'holed'] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** One connected part of the model, for sort(): in the ship's own frame, azimuth in degrees (0 = the porthole, +z), metres. */
@@ -58,6 +58,7 @@ export function sort(p: PartShape): readonly [Bone, Group] {
   if (p.source.endsWith('Hull')) {
     if (p.y0 > POSE.nose.above) return ['nose', 'ship'];
     for (const [az, bone] of FINS) if (off(p.az, az) < 7 && p.y0 > 3.78 && p.y1 < 7.4 && p.rMax > hullR((p.y0 + p.y1) / 2) + 0.06 && p.az1 - p.az0 < 20) return [bone, 'ship'];
+    if (off(p.az, 180) < 4 && p.y1 < 2 && p.y1 > 1.9 && p.y0 < 1) return ['body', 'holed'];
     return onLostPlate(p) ? ['sunk', 'panels'] : ['body', 'ship'];
   }
   if (off(p.az, 0) < 17 && p.y0 > 0.6 && p.y1 < 1.45 && p.r > 1.2 && p.r < 1.62) return ['terminal', 'ship'];
@@ -87,6 +88,7 @@ const NAMES: Record<ShipMesh, string> = { hull: 'Rocket_Hull', mech: 'Rocket_Mec
 /* ---------- taken apart once, for every rig ---------- */
 
 interface Part {
+  shape: PartShape;
   group: Group;
   /** 0: always drawn, also into the shadow map. 1: drawn, but casts nothing. 2: only near by */
   level: 0 | 1 | 2;
@@ -170,7 +172,7 @@ function takeApart(model: THREE.Object3D): Record<ShipMesh, Stock> {
         let slot = slots.findIndex((s, i) => s.bone === b && i >= first);
         if (slot < 0) slot = slots.push({ bone: b, inverse: rest[b].world.clone().invert().multiply(own) }) - 1;
         for (const v of verts) bone[(at + v) * 4] = slot;
-        return { n: p.tris.length, part: { group, level: 2, index: verts.map((v) => v + at) } as Part };
+        return { n: p.tris.length, part: { shape, group, level: 2, index: verts.map((v) => v + at) } as Part };
       });
       // the largest parts first: those that fit under the first cap, then those that fit under the second
       for (const p of list) if (casts + p.n <= cast) (casts += p.n), (p.part.level = 0);
@@ -187,6 +189,22 @@ function takeApart(model: THREE.Object3D): Record<ShipMesh, Stock> {
     out[name] = { attributes, parts, slots, material: meshes[0]!.material, anchor: new THREE.Vector3().setFromMatrixPosition(inShip(meshes[0]!)), triangles: parts.reduce((a, p) => a + p.index.length / 3, 0) };
   }
   return out;
+}
+
+/** One part of a mesh by itself, in the ship's frame: to make another one like it. */
+export function copyPart(mesh: ShipMesh, which: (p: PartShape) => boolean): THREE.BufferGeometry {
+  const s = stock![mesh], i = s.parts.findIndex((p) => which(p.shape)), p = s.parts[i]!, a = s.attributes, slot = s.slots[a.skinIndex!.getX(p.index[0]!)]!;
+  const m = rest[slot.bone].world.clone().multiply(slot.inverse), n = new THREE.Matrix3().getNormalMatrix(m), g = new THREE.BufferGeometry(), v = new THREE.Vector3(), N = p.index.length;
+  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2);
+  p.index.forEach((x, k) => {
+    v.fromBufferAttribute(a.position!, x).applyMatrix4(m).toArray(pos, k * 3);
+    v.fromBufferAttribute(a.normal!, x).applyMatrix3(n).normalize().toArray(nor, k * 3);
+    uv.set([a.uv!.getX(x), a.uv!.getY(x)], k * 2);
+  });
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
 }
 
 /* ---------- put together ---------- */

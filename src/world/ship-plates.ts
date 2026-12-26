@@ -1,21 +1,37 @@
 // The holes in the ship and the iron plates Bolt's sand becomes (numbers: config/ship.ts). How many are closed is a matter of
 // the game's rules; which one comes next, how it flies there and how it looks is a matter of this file.
 import * as THREE from 'three';
-import { HOLES, PLATES, PLATE_ORDER } from '../config/ship';
+import { HOLES, PLATES, PLATE_ORDER, TEAR } from '../config/ship';
+import { cue } from '../audio/sfx';
+import { note } from '../audio/synth';
+import { smooth } from '../core/math';
+import { emit, sparks } from '../fx/particles';
+import { reduced } from '../game/state';
+import { camera } from '../render/renderer';
+import { hatchAz } from './intake';
+import { callOut, stutterWindows } from './mira-lights';
 import { rocket } from './rocket';
 import { hullR, pol } from './ship-stance';
-import { heatPiece, movePiece, showPieces } from './ship-mend';
+import { heatPiece, movePiece, plateAt, showPieces } from './ship-mend';
 
 /** The plates that are on her: bit n for plate n (config/ship.ts, PLATES). Read it for the save; do not write it. */
 export const plates = { bits: 0 };
 
 const has = (n: number, bits = plates.bits): boolean => ((bits >> n) & 1) === 1;
-const closed = (hole: number): boolean => Array.from({ length: PLATES.each }, (_, i) => hole * PLATES.each + i).every((n) => has(n));
+const ofHole = (hole: number): number[] => Array.from({ length: PLATES.each }, (_, i) => hole * PLATES.each + i);
+/** Plates on their way (t: seconds since they left, below 0 still waiting; from: the hatch) and those that still cool. */
+const flying = new Map<number, { t: number; from: number }>(), cooling = new Map<number, number>();
+const seated = (n: number): boolean => has(n) && !flying.has(n);
+/** Nothing of hole 0 is open any more, to the eye. */
+const tearShut = (): boolean => ofHole(0).every(seated);
 function show(): void {
   const on: Record<string, boolean> = {};
-  for (let n = 0; n < PLATES.all; n++) on[`plate${n}`] = on[`bolts${n}`] = has(n);
-  HOLES.forEach((_, i) => (on[`hole${i}`] = !closed(i)));
-  on.line = on.ends = !closed(0);
+  for (let n = 0; n < PLATES.all; n++) {
+    on[`plate${n}`] = has(n) && (flying.get(n)?.t ?? 0) >= 0;
+    on[`bolts${n}`] = seated(n);
+  }
+  HOLES.forEach((_, i) => (on[`hole${i}`] = !ofHole(i).every(seated)));
+  on.line = on.ends = !tearShut();
   showPieces(on);
 }
 
@@ -25,6 +41,10 @@ export const platesFor = (n: number): number => PLATE_ORDER.slice(0, n).reduce<n
 /** Exactly these plates are on her, at once and without a sound (a loaded game, a restart). */
 export function setPlates(bits: number): void {
   plates.bits = bits & (2 ** PLATES.all - 1);
+  flying.clear();
+  cooling.clear();
+  Object.assign(tear, { t: 9, soft: 0, rise: 0, light: 0 });
+  heatPiece('ends', 0);
   for (let n = 0; n < PLATES.all; n++) {
     movePiece(`plate${n}`, null);
     movePiece(`bolts${n}`, null);
@@ -32,11 +52,113 @@ export function setPlates(bits: number): void {
   }
   show();
 }
-export function closePlate(_hole?: number): number {
-  return -1;
+/**
+ * One more plate: it leaves the hatch, climbs up and seats itself. Several on end queue by themselves. It counts from the call on
+ * (`plates.bits`), so that a save made meanwhile has it. hole: only on this one; without it the open hole best seen.
+ * Returns the plate's number, or -1 when there is nothing left to close.
+ */
+export function closePlate(hole = bestHole()): number {
+  const n = hole < 0 ? undefined : ofHole(hole).find((x) => !has(x));
+  if (n === undefined) return -1;
+  plates.bits |= 1 << n;
+  const last = Math.min(PLATES.gap, ...[...flying.values()].map((f) => f.t));
+  flying.set(n, { t: last - PLATES.gap, from: hatchAz() });
+  show();
+  return n;
 }
-export function tearSpeak(_how: 'call' | 'again' | 'rise'): void {}
-export function stepPlates(_rdt: number): void {}
+const eye = new THREE.Vector3(), turn = (a: number): number => a - 360 * Math.round(a / 360);
+/** The open hole that faces the camera and the hatch he stands at; one that is begun goes first. */
+function bestHole(): number {
+  rocket.inner.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld));
+  const seen = THREE.MathUtils.radToDeg(Math.atan2(eye.x, eye.z)), side = hatchAz();
+  let best = -1, most = -Infinity;
+  HOLES.forEach(([a0, a1], i) => {
+    const open = ofHole(i).filter((n) => !has(n)).length, az = (a0 + a1) / 2;
+    const s = Math.cos(THREE.MathUtils.degToRad(turn(az - seen))) + 0.5 * Math.cos(THREE.MathUtils.degToRad(turn(az - side))) + (open < PLATES.each ? 0.3 : 0);
+    if (open && s > most) (most = s), (best = i);
+  });
+  return best;
+}
+
+const M = (): THREE.Matrix4 => new THREE.Matrix4(), HATCH = 4.54;
+/** Where plate n is t seconds after it left: out of the hatch, up along the hull rib by rib, onto its place. */
+function onItsWay(n: number, t: number, from: number): THREE.Matrix4 {
+  const { az, y } = plateAt[n]!, k = t / PLATES.fly, up = Math.max(0, Math.min(1, (k - 0.14) / 0.62));
+  const rung = up * 4, i = Math.floor(rung), climbed = Math.min(1, (i + smooth(0, 0.72, rung - i)) / 4); // four pulls, a short hold after each
+  const a = from + turn(az - from) * smooth(0, 1, up), h = HATCH + (y - HATCH) * climbed;
+  const out = 0.1 + 0.16 * smooth(0, 0.14, k) + 0.05 * Math.abs(Math.sin(Math.PI * rung)) - 0.26 * smooth(0.8, 1, k) ** 2, size = 0.35 + 0.65 * smooth(0, 0.3, k);
+  const R = (d: number): THREE.Matrix4 => M().makeRotationY(THREE.MathUtils.degToRad(d)), home = pol(az, hullR(y), y);
+  return M().makeTranslation(pol(a, hullR(h) + out, h)).multiply(R(a)).multiply(M().makeRotationX(0.5 * (1 - smooth(0.7, 1, k)) * Math.sin(3 + 2.2 * rung) * 0.4))
+    .multiply(M().makeScale(size, size, size)).multiply(R(-az)).multiply(M().makeTranslation(-home.x, -home.y, -home.z));
+}
+function seat(n: number): void {
+  flying.delete(n);
+  movePiece(`plate${n}`, null);
+  cooling.set(n, 0);
+  show();
+  cue('tapIron', { hz: note(['D5', 'E5', 'F#5', 'A5'][ofHole(Math.floor(n / PLATES.each)).filter(seated).length - 1] ?? 'D5'), level: 0.8 });
+}
+
+/* ---------- the torn line ---------- */
+/** t: seconds into the attempt to speak; soft: how strongly; rise: how much its light stays up; light: what it shows now. */
+const tear = { t: 9, soft: 0, rise: 0, light: 0 }, SPARKS = [0.45, 0.62, 0.95, 1.2];
+/**
+ * The torn line in hole 0. call: her windows swell as if to speak, sparks jump, the nearest three stutter, no word comes.
+ * again: the same, softly. rise: its light grows, for whoever does not know what to do. Nothing happens once the tear is closed.
+ */
+export function tearSpeak(how: 'call' | 'again' | 'rise'): void {
+  if (ofHole(0).every((n) => has(n))) return;
+  if (how === 'rise') return void (tear.rise = 1);
+  tear.t = 0;
+  tear.soft = how === 'call' ? 1 : 0.55;
+  callOut(0.9 * tear.soft);
+}
+const at = new THREE.Vector3();
+function stepTear(rdt: number): void {
+  if (tear.t >= 9 && !tear.rise && tear.light < 0.01) return;
+  if (tearShut()) return void Object.assign(tear, { t: 9, rise: 0, light: 0 });
+  const was = tear.t;
+  tear.t = Math.min(9, tear.t + rdt);
+  tear.light = Math.max(0, tear.light - rdt * 5, tear.rise * (0.42 + 0.08 * Math.sin(tear.t * 2)));
+  for (const s of SPARKS) {
+    if (was > s || tear.t <= s) continue;
+    if (s === SPARKS[0]) {
+      cue('spark', { level: tear.soft });
+      stutterWindows(TEAR.at[0], tear.soft);
+    }
+    if (reduced()) {
+      tear.light = 0.7 * tear.soft; // a light, and no flicker
+      continue;
+    }
+    tear.light = 1.6 * tear.soft;
+    rocket.inner.localToWorld(at.copy(pol(TEAR.at[0], hullR(TEAR.at[1]) + 0.13, TEAR.at[1] - 0.05)));
+    for (let i = Math.round(9 * tear.soft); i > 0; i--) emit(sparks, at.x, at.y, at.z, (Math.random() - 0.5) * 1.6 + 0.5, Math.random() * 1.1, (Math.random() - 0.5) * 1.6 - 0.3, 0.35 + Math.random() * 0.5, 1.7, 1, 0.45);
+  }
+  heatPiece('ends', tear.light);
+}
+
+/** Once a frame (stepShip). */
+export function stepPlates(rdt: number): void {
+  for (const [n, f] of [...flying]) {
+    const waits = f.t < 0;
+    f.t += rdt;
+    if (f.t < 0) continue;
+    heatPiece(`plate${n}`, 1);
+    if (f.t >= PLATES.fly || (reduced() && f.t >= 0)) {
+      seat(n);
+      continue;
+    }
+    movePiece(`plate${n}`, onItsWay(n, f.t, f.from));
+    if (waits) show();
+  }
+  for (const [n, t0] of [...cooling]) {
+    const t = t0 + rdt, k = Math.max(0, 1 - t / PLATES.cool);
+    heatPiece(`plate${n}`, k * k);
+    if (k > 0) cooling.set(n, t);
+    else cooling.delete(n);
+  }
+  stepTear(rdt);
+}
 
 /** The middle of a hole on the hull, in the world as she stands now: for a look at it. */
 export function holeAt(hole: number, out = new THREE.Vector3()): THREE.Vector3 {

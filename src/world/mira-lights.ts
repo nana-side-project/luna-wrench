@@ -108,6 +108,13 @@ export function callOut(level = 1): void {
   swellWindows(level, 0.7);
   script.back = 1.5;
 }
+/** The three windows nearest to an azimuth of the ship (degrees) stutter: two soft dips. k: how deep. */
+export function stutterWindows(az: number, k: number): void {
+  Object.assign(stutter, { t: 0, k, list: nearest((az * Math.PI) / 180).slice(0, 3) });
+}
+const stutter = { t: 9, k: 0, list: [] as number[] };
+/** What is left of a window's light in it: two dips, 0.55 s apart (never over two swings a second). */
+const stuttered = (i: number): number => (stutter.t > 1.2 || !stutter.list.includes(i) ? 1 : 1 - 0.85 * stutter.k * Math.max(0, Math.sin((stutter.t / 0.55) * Math.PI)) ** 2);
 /** A scene holds the picture back to `k` (1 = as always) over `secs`; the panes keep their light. */
 export function dimWorld(k: number, secs: number): void {
   Object.assign(dim, { from: light.hold, to: k, t: 0, dur: secs });
@@ -116,6 +123,7 @@ export function dimWorld(k: number, secs: number): void {
 /** A scene is over or was skipped: the usual windows, no light of its own. */
 export function resetWindows(): void {
   script.boost = script.to = script.dur = script.back = 0;
+  stutter.t = 9;
   dimWorld(1, 0);
   lightWindows(null);
 }
@@ -148,10 +156,11 @@ export function updateMiraLights(rdt: number): void {
     panes.late = speech.hesitate ? nearest(eyeAz(), litNow(panes))[0] ?? -1 : -1;
   }
   stepPanes(panes, rdt);
+  stutter.t = Math.min(9, stutter.t + rdt);
   const level = Math.max(speech.level, script.boost);
   let lit = 0;
   for (let i = 0; i < PANES; i++) {
-    const [a, b] = brightness(panes, i, level, speech.t), on = panes.on[i] > 0;
+    const [a, b] = brightness(panes, i, level, speech.t).map((x) => x * stuttered(i)) as [number, number], on = panes.on[i] > 0;
     lit += panes.on[i];
     if (on !== shown[i]) {
       shown[i] = on;

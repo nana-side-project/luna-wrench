@@ -235,6 +235,23 @@ const CUES = {
     if (hz * 3.9 < 1900) mode(d, 0, hz * 3.9, 0.2, 0.08, 0.008);
   }) },
 
+  /* --- the ship mends herself (story/ship-heal.ts) --- */
+  /** Her pump beats, slow and large: one low knock behind the hull. */
+  shipBeat: { level: 0.075, wet: 'mid', must: true, make: (r) => into(1.3, (d) => (gourd(d, 0, note('D3'), 1, r, 0.14), wood(d, 0.004, note('A3'), 0.5, r, 0.1), gourd(d, 0.006, note('D4'), 0.35, r, 0.09), puff(d, 0.02, r, 180, 620, 0.06, 0.05, 0.12, 0.3))) },
+  /** Large iron moves against its own weight: a low hum that bends upward, sand under it. */
+  shipLift: { level: 0.052, wet: 'mid', must: true, make: (r) => into(1.7, (d) => {
+    glide(d, 0, note('B3') * 0.94, note('D4'), 0.5, 0.45, 0.6, 0.12, 0.25);
+    glide(d, 0.12, note('F#3') * 0.95, note('A3'), 0.55, 0.5, 0.6, 0.16, 0.2);
+    puff(d, 0, r, 220, 900, 0.25, 0.5, 0.25, 0.4);
+    for (let i = 0; i < 4; i++) wood(d, 0.25 + 0.28 * i + 0.1 * r(), note('A3'), 0.12 + 0.1 * r(), r, 0.035);
+  }) },
+  /** It sits: a deep, soft knock, and a latch. */
+  shipSeat: { level: 0.078, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (gourd(d, 0, note('D4'), 1, r, 0.1), mode(d, 0, note('D3'), 0.4, 0.35, 0.01), dustPuff(d, 0, r, 0.7, 480, 0.08), wood(d, 0.13, note('A4'), 0.55, r, 0.03), mode(d, 0.13, note('A4') * 1.003, 0.1, 0.3, 0.006))) },
+  /** The end of every healing: two notes that come home. */
+  shipHome: { level: 0.05, wet: 'mid', must: true, make: () => into(3, (d) => (bell(d, 0, note('A4'), 0.75, 0.4), bell(d, 0.34, note('D5'), 0.9, 0.7), mode(d, 0.34, note('D4'), 0.4, 0.5, 0.05))) },
+  /** ... and one voice more under them with every part (hz). */
+  shipVoice: { level: 0.026, wet: 'mid', must: true, make: (_r, hz) => into(2.4, (d) => (mode(d, 0, hz, 0.7, 0.7, 0.14), mode(d, 0, hz * 2, 0.4, 0.14, 0.1))) },
+
   /* --- puzzles --- */
   /** A clue clicks into place. */
   match: { level: 0.08, wet: 'mid', make: (r) => into(2, (d) => (wood(d, 0, note('D5'), 0.7, r, 0.04), bell(d, 0.06, note('F#5'), 0.8, 0.3), bell(d, 0.2, note('B5'), 0.8, 0.42), bell(d, 0.2, note('B4'), 0.4, 0.4))) },
@@ -398,7 +415,7 @@ function* plan(): Generator<void> {
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood'].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice'].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
   for (const hz of SCALE.slice(5, 14)) yield* cueJobs('ironLamp', hz);

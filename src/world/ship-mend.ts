@@ -197,6 +197,17 @@ piece('rod', false, () => {
   tube([low.clone().addScaledVector(d, -0.55), low.clone().addScaledVector(d, 0.6)], 0.11, CHROME, 1);
 });
 
+/** Where a wing has sat: the dark behind the seam it covered, and what is left of its three brackets. */
+const WINGS = [['fin110', 110], ['finL', -42], ['fin222', 222]] as const;
+for (const [name, az] of WINGS)
+  piece(`scar_${name}`, false, () => {
+    for (const [y0, y1] of [[3.9, 5.05], [5.05, 6.12], [6.12, 7.5]] as const) quad(pol(az - 4, hullR(y0) - 0.085, y0), pol(az + 4, hullR(y0) - 0.085, y0), pol(az + 4, hullR(y1) - 0.085, y1), pol(az - 4, hullR(y1) - 0.085, y1), DARK);
+    for (const [k, y] of [5.35, 6.05, 6.75].entries()) {
+      const h = 0.09 + 0.05 * k, at = (u: number, v: number, d: number): THREE.Vector3 => pol(az + (u - 0.5) * 6, hullR(y) + 0.02 + (0.07 + 0.09 * u * v) * (d ? 0 : 1), y + (v - 0.5) * h);
+      sheet(at, 1, 1, 1, shade(BRIGHT, 0.55), shade(BRIGHT, 0.3));
+    }
+  });
+
 /* ---------- the mesh ---------- */
 const g = new THREE.BufferGeometry(), position = new THREE.BufferAttribute(new Float32Array(pos), 3), normal = new THREE.BufferAttribute(new Float32Array(nor), 3), heat = new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1);
 const index = new THREE.BufferAttribute(new Uint16Array(Object.values(pieces).reduce((a, p) => a + p.index.length, 0)), 1);

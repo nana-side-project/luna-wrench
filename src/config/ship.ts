@@ -8,8 +8,8 @@ export type ShipStage = 0 | 1 | 2 | 3 | 4 | 5;
 export const POSE = {
   /** she leans so many degrees more, about the line through these two feet [az, r] */
   lean: { deg: 10, until: 0, axis: [[-42, 2.47], [222, 2.45]] },
-  /** the low leg is thrown out at its shoulder by about `out`, exactly so far that its foot lies on the soil (near [3.85, -2.7] of the world) */
-  leg: { az: 110, out: 67, until: 0, shoulder: { r: 1.75, y: 3.45 }, ankle: { r: 2.42, y: 1.3 }, clear: 0.36, tilt: 6 },
+  /** the low leg is thrown out at its shoulder by about `out`, exactly so far that its foot lies on the soil, at `foot` (world x, z) */
+  leg: { az: 110, out: 67, until: 0, shoulder: { r: 1.75, y: 3.45 }, ankle: { r: 2.42, y: 1.3 }, clear: 0.27, tilt: 6, foot: [3.85, -2.7] },
   /** the terminal has slid up the hull */
   terminal: { up: 0.28, until: 0 },
   /** the nose hangs over a hinge */
@@ -40,11 +40,11 @@ export const TEAR = { at: [111, 6.72] } as const;
 /** In which order the plates of an old save, or of a debug pose, have come: the tear first, then a few on every side. */
 export const PLATE_ORDER = [0, 1, 2, 3, 4, 5, 8, 12, 16, 6, 20, 9, 13, 7, 17, 21, 10, 14, 18, 22, 11, 15, 19, 23] as const;
 
-/** Healings (story/ship-heal.ts), by part: how long, camera [az, r, height, look y] and Bolt's azimuth. */
+/** Healings (story/ship-heal.ts), by part: how long, camera [az, r, height, look y] and Bolt's azimuth: to the right of her, clear of the low leg and of the wing that comes home. */
 export const HEAL = {
-  1: { secs: 4.5, cam: [12, 16, 2, 4.9], bolt: 30 },
-  2: { secs: 4, cam: [12, 16, 2, 4.9], bolt: 30 },
-  3: { secs: 4, cam: [12, 16, 2, 4.9], bolt: 30 },
-  4: { secs: 4, cam: [150, 16, 2.2, 5], bolt: 168 },
-  boltR: 7,
+  1: { secs: 4.5, cam: [12, 14.8, 2, 5.1], bolt: 72 },
+  2: { secs: 4, cam: [12, 14.8, 2, 5.1], bolt: 72 },
+  3: { secs: 4, cam: [12, 14.8, 2, 5.1], bolt: 72 },
+  4: { secs: 4, cam: [150, 15, 2.2, 5.1], bolt: 168 },
+  boltR: 7.5,
 } as const;

@@ -1,15 +1,18 @@
 // Debug hooks for the ship that heals (window.__lw): __lw.shipStage(n) her fitted parts and her pose as in stage n (0..4, 5: the end of the story; power: her lights on or off), at
 // once; without n, how many parts are on her. __lw.shipParts() every part of her with its bone and group.
 // __lw.shipBone(name, { deg, axis, x, y, z }) turn or move one bone from its rest, __lw.shipShow({ torn: false }) groups of parts,
-// __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.plates(bits) the plates on her, and exactly these.
+// __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.plates(bits) the plates on her, and exactly these,
+// __lw.closePlate(hole) one more, __lw.tearSpeak(how) the torn line. __lw.heal(n) a healing, __lw.heal(n, t) her pose t seconds into it.
 import * as THREE from 'three';
 import type { ShipStage } from '../config/ship';
 import { markShadowsDirty, scene } from '../render/renderer';
+import { S } from '../game/state';
+import { heal, healPose } from '../story/ship-heal';
 import { igniteCine } from '../story/test-fire';
 import { applyPower, setRepaired, ship } from '../world/rocket';
 import { partList, type Bone, type Group } from '../world/ship-parts';
 import { pastShip } from '../world/ship-past';
-import { plates, setPlates } from '../world/ship-plates';
+import { closePlate, plates, setPlates, tearSpeak } from '../world/ship-plates';
 import { pose, shipPose } from '../world/ship-pose';
 import { addHooks } from './hooks';
 
@@ -40,6 +43,17 @@ addHooks({
     pastShip().root.position.set(x, y, z);
     scene.add(pastShip().root);
   },
+  /** The healing after part n, as in the game (ends as it does there); with t: only her pose t seconds into it. */
+  heal: async (n: 1 | 2 | 3 | 4, t?: number): Promise<void> => {
+    if (t != null) return healPose(n, t);
+    S.p = n;
+    S.phase = 'reward';
+    setRepaired(n);
+    await heal(n);
+    S.phase = 'play';
+  },
+  closePlate,
+  tearSpeak,
   testFire: (): void => void igniteCine(),
   plates: (bits?: number): number => {
     if (bits != null) setPlates(bits);

@@ -10,7 +10,7 @@ import { camera } from '../render/renderer';
 import { rocket } from './rocket';
 
 /** In the ship's own frame: azimuth (degrees, 0 = +z, midway between the feet) and height (m). */
-const PLACES = [[34, 4.54], [166, 4.54], [270, 4.54]] as const;
+const PLACES = [[34, 4.54], [148, 4.54], [270, 4.54]] as const;
 const R = 0.27;
 /** The sight glass: width and height (m), and how far beside the hatch (degrees). */
 const GLASS = { w: 0.12, h: 0.56, aside: 17 };
@@ -137,6 +137,8 @@ export function warmIntake(k: number): void {
   warm.t = 0;
 }
 const warm = { k: 0, t: 9 };
+/** The azimuth of the last one used, in the ship's own frame: there the plates come out. */
+export const hatchAz = (): number => PLACES[last]![0];
 /** How far the last one used is open. */
 export const intakeOpen = (): number => ports[last]!.open;
 /** Once a frame. */

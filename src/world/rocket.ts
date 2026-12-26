@@ -1,6 +1,7 @@
 // HOMEWARD-7: the rocket model (art/blender/game_rocket.py), its repairs, its power state (hatch, porthole, beacon),
 // the opening flicker, and the test-fire visuals (flame, blast on the ground, flare, flame light, dust).
 import * as THREE from 'three';
+import { POSE } from '../config/ship';
 import { LIGHTS, PAINT } from '../config/tuning';
 import { getModel, getNode } from '../core/models';
 import { V, canvasTex, col, legacyLightFactor } from '../core/three-helpers';
@@ -168,6 +169,8 @@ export function groundSheet(cx: number, cz: number, radius: number, at: (x: numb
 
 /* ---------- the sky's light that the ship keeps off the soil under it ---------- */
 const padAt = pads.map((p) => new THREE.Vector2(p.x, p.z));
+/** Where the wreck's low foot lay when Bolt found her (config/ship.ts, POSE.leg.foot). */
+const dragged = new THREE.Vector2(...POSE.leg.foot);
 /** Her low foot stands here now (world): shade and collider follow. */
 export function lowFootAt(x: number, z: number, r: number): void {
   Object.assign(pads[1]!, { x, z, r });
@@ -176,12 +179,15 @@ export function lowFootAt(x: number, z: number, r: number): void {
 {
   const m = new THREE.Mesh(groundSheet(0, 0, 5.6, (_x, _z, r) => [0.012, r]), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { uPads: { value: padAt } },
+    uniforms: { uPads: { value: padAt }, uFrom: { value: dragged } },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vP; uniform vec2 uPads[3];
+    fragmentShader: `varying vec2 vP; uniform vec2 uPads[3], uFrom;
       void main(){
         float a = .5 * pow(1. - min(1., length(vP) / 4.), 1.5);
         for (int i = 0; i < 3; i++) { float k = 1. - clamp((distance(vP, uPads[i]) - .35) / .5, 0., 1.); a = max(a, .75 * k * k); }
+        // the furrow her low foot has drawn, from where it lay to where it stands
+        vec2 d = uPads[1] - uFrom, q = vP - uFrom;
+        a = max(a, .42 * (1. - smoothstep(.1, .3, distance(q, d * clamp(dot(q, d) / max(dot(d, d), 1e-4), 0., 1.)))));
         gl_FragColor = vec4(.010, .009, .012, a);
       }`,
   }));
