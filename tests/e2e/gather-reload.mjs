@@ -149,7 +149,8 @@ try {
   await until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, 'the reward of the pump');
   await page.evaluate(() => document.querySelector('#rwNext').click());
   await until(() => window.__lw.line().mode === 'work', 'the first iron');
-  await toShip(null);
+  await page.evaluate(() => window.__lw.teleport(0, 4.4));
+  await until(() => window.__lw.gather().inter === null, 'the ship offers nothing');
   for (let i = 0; i < 3; i++) { await page.keyboard.press('e'); await frames(2); }
   must((await S()).gather && (await S()).p === 2 && (await page.isHidden('#sig')) && (await g()).given === 0, 'the pump on: the first iron, and nothing at the ship begins the next puzzle');
   must(!errors.length, 'no errors on the page ' + errors.join(' | '));

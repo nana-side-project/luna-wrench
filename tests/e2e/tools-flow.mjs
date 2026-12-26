@@ -134,6 +134,8 @@ try {
 
   /* ---------- the reminder, shown and not shown ---------- */
   const soon = () => L(() => window.__lw.remindIn(0.05));
+  // a hint of the puzzle that stands has the place of the reminder, and this part takes long enough for one
+  await L(() => { window.__lw.hintSpeed('off'); document.querySelector('#hint').hidden = true; });
   await L(() => { window.__lw.openBench(false); window.__lw.teleport(0, 16); window.__lw.setTools({ width: 1, basket: 0, throw: 0, pull: 0 }); });
   await frames(2);
   await soon();
@@ -175,6 +177,7 @@ try {
   await L(() => window.__lw.teleport(0, 16));
   await at(() => document.querySelector('.bench-remind.on'), null, 'the words that waited').then(() => check(true, 'and comes when the picture is clear'), (e) => check(false, e.message));
   await at(() => !document.querySelector('.bench-remind.on'), null, 'it goes again');
+  await L(() => window.__lw.hintSpeed('normal'));
   await L(() => window.__lw.teleport(0, 30));
   await soon();
   check(!(await reminded(4)), 'none far from the ship');

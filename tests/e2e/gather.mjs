@@ -189,11 +189,12 @@ try {
   must(!!(await page.evaluate(() => window.__lw.op().cineCam)) && end.inter === null, 'the view is on the tear once more');
   await frames(6);
   await page.screenshot({ path: OUT + '/closed.png' });
+  await page.evaluate(() => { window.__said = ''; const s = document.querySelector('#sub'); new MutationObserver(() => { if (s.textContent.length > 3) window.__said += s.textContent + '|'; }).observe(s, { childList: true, characterData: true, subtree: true }); });
   await page.keyboard.up('e');
   await page.evaluate(() => { window.__lw.maxStep = 0.25; });
-  await until(() => window.__lw.S().p === 2 && !window.__lw.S().gather, 'puzzle 2 by itself');
+  await until(() => !window.__lw.S().gather, 'puzzle 2 by itself');
   await until(() => !document.querySelector('#sig').hidden && window.__lw.line().mode === 'off' && !window.__lw.op().cineCam, 'the signal of puzzle 2, and the view behind him');
-  await until(() => document.querySelector('#sub').textContent.includes('アンテナ'), 'she speaks');
+  await until(() => window.__said.includes('アンテナ'), 'she speaks');
   must((await goal()).join() === '通信アンテナを探す,' && !(await page.evaluate(() => document.querySelector('#tThrow').hidden && document.querySelector('#kThrow').hidden)), 'puzzle 2 has begun by itself, she speaks, and he can throw');
   must(await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage['lw-save-v2']).ch1.lined === 1; }), 'and so it is saved');
   await page.screenshot({ path: OUT + '/p2.png' });
