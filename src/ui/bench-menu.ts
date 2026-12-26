@@ -12,6 +12,7 @@ import { gatherText, gathering } from '../game/gather';
 import { actDown, actUp } from '../game/interact';
 import { iron, pour } from '../game/iron';
 import { make, offers, shelfToCome, story, tools, valueOf, type Offer } from '../game/tools';
+import { touch } from '../input/controls';
 import { D } from './dom';
 
 /** What the page says of a tool: what it is good for, and what the next level gives (from: what he has, 0: nothing yet). */
@@ -131,7 +132,7 @@ export function showBenchPage(): void {
     void root.offsetWidth;
     root.classList.add('on');
   }
-  if (row.children.length === 1) (row.firstElementChild as HTMLElement).focus({ preventScroll: true }); // the only one: the keys are on it
+  if (!touch.mode && row.children.length === 1) (row.firstElementChild as HTMLElement).focus({ preventScroll: true }); // the only one: the keys are on it
 }
 export function hideBenchPage(): void {
   window.removeEventListener('keydown', keys, true);
