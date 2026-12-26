@@ -13,7 +13,9 @@ import { speech } from '../story/speech';
 import { halo, litDisplay } from './halo';
 import { LAMP } from './lamp';
 import { COLLIDERS } from './props';
+import { dusty } from './ship-dust';
 import { buildRig } from './ship-parts';
+import { OUTER, STANDING } from './ship-stance';
 import { heightAt } from './terrain';
 
 export interface Rocket {
@@ -60,6 +62,7 @@ export const rocket: Rocket = (() => {
     m.receiveShadow = !led;
     m.material.shadowSide = THREE.FrontSide; // faces nobody can see were removed from the model
     if (m.material.name === 'Rocket_Hull' || m.material.name === 'Rocket_Name') m.material.color.setScalar(PAINT);
+    if (m.name === ship.meshes.hull.name || m.name === ship.meshes.farHull.name) dusty(m.material);
     for (const t of [m.material.map, m.material.normalMap, m.material.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
   });
   // the lower half of the name is under dust and soot until movie C wipes it free
@@ -109,31 +112,32 @@ export const rocket: Rocket = (() => {
     g.fillStyle = 'rgba(0,0,0,.22)';
     for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2);
   }), 2.2);
-  screen.position.copy(getNode(model, 'Terminal').position).z += 0.004;
+  screen.position.copy(getNode(model, 'Terminal').position).z += 0.004; // it slides with the terminal
   const hg = halo('#ffb35c', 1.4, 0.7);
   hg.position.copy(screen.position).z += 0.13;
   const beacon = halo('#ff3b2f', 2.2, 1);
   beacon.position.set(0, 12.0, 0);
-  G.add(glass, pg, screen, hg, beacon);
-  G.position.y = -0.5;
-  G.rotation.z = -0.2;
-  G.rotation.x = 0.06;
+  G.add(glass, pg);
+  ship.bones.terminal.add(screen, hg);
+  ship.bones.nose.add(beacon);
+  STANDING.decompose(G.position, G.quaternion, G.scale); // everything below reads her as she stands; how she lies is ship-pose.ts
   outer.position.set(0, heightAt(0, 0), 0);
-  outer.rotation.y = 0.35;
+  outer.rotation.y = OUTER;
   scene.add(outer);
   outer.updateMatrixWorld(true);
   return { outer, inner: G, holeMat, glassMat: glass.material, hatchGlow: hg, hatchMat: screen.material, pg, beacon };
 })();
 COLLIDERS.push({ x: 0, z: 0, r: 2.3 });
-const pads = FEET.map(([az, r]) => {
+/** Her feet: where the soil is pressed and shaded, and where he cannot walk (world). The low one moves with her pose. */
+export const pads = FEET.map(([az, r]) => {
   const a = THREE.MathUtils.degToRad(az) + rocket.outer.rotation.y;
-  return { x: Math.sin(a) * r, z: Math.cos(a) * r };
+  return { x: Math.sin(a) * r, z: Math.cos(a) * r, r: 0.5 };
 });
-for (const p of pads) COLLIDERS.push({ ...p, r: 0.5 });
+COLLIDERS.push(...pads);
 
 /** Show the first n repairs on the ship (0..4): pump, antenna, core, igniter with the patched wiring. */
 export function setRepaired(n: number): void {
-  ship.show({ rep1: n >= 1, rep2: n >= 2, rep3: n >= 3, rep4: n >= 4, torn: n < 4 });
+  ship.show({ rep1: n >= 1, rep2: n >= 2, rep3: n >= 3, rep4: n >= 4, cover: n >= 4, torn: n < 4, panels: false });
   ship.bones.rep3.visible = n >= 3; // its screen is a mesh of its own
   markShadowsDirty();
 }
@@ -163,16 +167,23 @@ export function groundSheet(cx: number, cz: number, radius: number, at: (x: numb
 }
 
 /* ---------- the sky's light that the ship keeps off the soil under it ---------- */
+const padAt = pads.map((p) => new THREE.Vector2(p.x, p.z));
+/** Her low foot stands here now (world): shade and collider follow. */
+export function lowFootAt(x: number, z: number, r: number): void {
+  Object.assign(pads[1]!, { x, z, r });
+  padAt[1]!.set(x, z);
+}
 {
-  const g = groundSheet(0, 0, 4, (x, z, r) => {
-    let a = 0.5 * (1 - Math.min(1, r / 4)) ** 1.5;
-    for (const p of pads) a = Math.max(a, 0.75 * (1 - Math.min(1, Math.max(0, Math.hypot(x - p.x, z - p.z) - 0.35) / 0.5)) ** 2);
-    return [0.012, a];
-  });
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+  const m = new THREE.Mesh(groundSheet(0, 0, 5.6, (_x, _z, r) => [0.012, r]), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: 'attribute float aV; varying float vA; void main(){ vA = aV; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(.010, .009, .012, vA); }',
+    uniforms: { uPads: { value: padAt } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 vP; uniform vec2 uPads[3];
+      void main(){
+        float a = .5 * pow(1. - min(1., length(vP) / 4.), 1.5);
+        for (int i = 0; i < 3; i++) { float k = 1. - clamp((distance(vP, uPads[i]) - .35) / .5, 0., 1.); a = max(a, .75 * k * k); }
+        gl_FragColor = vec4(.010, .009, .012, a);
+      }`,
   }));
   m.renderOrder = 1;
   rocket.outer.attach(m);

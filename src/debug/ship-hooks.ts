@@ -1,4 +1,4 @@
-// Debug hooks for the ship that heals (window.__lw): __lw.shipStage(n) her fitted parts and her pose as in stage n (0..4), at
+// Debug hooks for the ship that heals (window.__lw): __lw.shipStage(n) her fitted parts and her pose as in stage n (0..4, 5: the end of the story; power: her lights on or off), at
 // once; without n, how many parts are on her. __lw.shipParts() every part of her with its bone and group.
 // __lw.shipBone(name, { deg, axis, x, y, z }) turn or move one bone from its rest, __lw.shipShow({ torn: false }) groups of parts,
 // __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.plates(bits) the plates on her, and exactly these.
@@ -6,17 +6,18 @@ import * as THREE from 'three';
 import type { ShipStage } from '../config/ship';
 import { markShadowsDirty, scene } from '../render/renderer';
 import { igniteCine } from '../story/test-fire';
-import { setRepaired, ship } from '../world/rocket';
+import { applyPower, setRepaired, ship } from '../world/rocket';
 import { partList, type Bone, type Group } from '../world/ship-parts';
 import { pastShip } from '../world/ship-past';
 import { plates, setPlates } from '../world/ship-plates';
-import { shipPose } from '../world/ship-pose';
+import { pose, shipPose } from '../world/ship-pose';
 import { addHooks } from './hooks';
 
 addHooks({
-  shipStage: (n?: ShipStage): number => {
+  shipStage: (n?: ShipStage, power?: number): number => {
     if (n != null) {
       setRepaired(Math.min(4, n));
+      if (power != null) applyPower(power);
       shipPose(n);
     }
     return (['rep1', 'rep2', 'rep3', 'rep4'] as const).filter((g) => ship.shown[g]).length;
@@ -24,6 +25,7 @@ addHooks({
   shipParts: partList,
   shipBone: (name: Bone, { deg = 0, axis = [0, 1, 0], x = 0, y = 0, z = 0 }: { deg?: number; axis?: [number, number, number]; x?: number; y?: number; z?: number } = {}): void => {
     ship.home();
+    pose({}); // from where it is in this stage
     const b = ship.bones[name];
     b.position.add(new THREE.Vector3(x, y, z));
     b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis).normalize(), THREE.MathUtils.degToRad(deg)));

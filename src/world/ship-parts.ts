@@ -4,20 +4,22 @@
 // as the model has them (quantized, each source in its own box): the boxes are undone in the bones' inverse matrices.
 // What is not on the ship is left out of the index, so it costs no triangle either; there is no need for bones of size 0.
 import * as THREE from 'three';
+import { HOLES, POSE } from '../config/ship';
 import { getModel, getNode } from '../core/models';
 import { rigid, rigidDepth } from '../render/rigid';
 import { connectedParts } from './casters';
+import { hullR } from './ship-stance';
 
 /* ---------- what there is ---------- */
 
 /** Everything that moves by itself, and what it hangs on. A new bone needs its name here, its joint in PIVOT if it is not the origin, and parts in sort(). */
-export const BONES = { body: null, door: 'body', rep1: 'body', rep2: 'body', rep3: 'body', rep4: 'body', dish: 'rep2' } as const;
+export const BONES = { body: null, door: 'body', rep1: 'body', rep2: 'body', rep3: 'body', rep4: 'body', cover: 'body', dish: 'rep2', nose: 'body', fin110: 'body', fin222: 'body', finL: 'body', leg: 'body', foot: 'body', terminal: 'body', sunk: 'body' } as const;
 export type Bone = keyof typeof BONES;
 /** Where a bone's joint is: an empty of the model that also gives its rest pose (the others: the ship's own origin, upright). */
 const PIVOT: Partial<Record<Bone, string>> = { door: 'Crew_Door', dish: 'Repair_2_Dish' };
 
 /** What can be on the ship or not. A new group needs its name here and parts in sort(). */
-export const GROUPS = ['ship', 'door', 'torn', 'rep1', 'rep2', 'rep3', 'rep4'] as const;
+export const GROUPS = ['ship', 'door', 'torn', 'rep1', 'rep2', 'rep3', 'rep4', 'cover', 'panels'] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** One connected part of the model, for sort(): in the ship's own frame, azimuth in degrees (0 = the porthole, +z), metres. */
@@ -33,11 +35,34 @@ export interface PartShape {
 /** The meshes that are one thing as a whole. */
 const WHOLE: Readonly<Record<string, readonly [Bone, Group]>> = {
   Crew_Door_Mesh: ['door', 'door'], Wires_Torn: ['body', 'torn'], Repair_1_Mesh: ['rep1', 'rep1'], Repair_2_Mesh: ['rep2', 'rep2'], Repair_2_Dish_Mesh: ['dish', 'rep2'],
-  Repair_2_Lamp: ['dish', 'rep2'], Repair_3_Mesh: ['rep3', 'rep3'], Repair_4_Mesh: ['rep4', 'rep4'], Repair_4_Tip: ['rep4', 'rep4'],
+  Repair_2_Lamp: ['dish', 'rep2'], Repair_3_Mesh: ['rep3', 'rep3'], Repair_4_Tip: ['rep4', 'rep4'],
 };
-/** The bone a part hangs on, and the group it comes and goes with. Here the ship is taken apart further (nose, fins, leg, panels). */
+const FINS = [[-42, 'finL'], [110, 'fin110'], [222, 'fin222']] as const;
+const off = (a: number, b: number): number => Math.abs(turn(a - b));
+/** A plate of the hull that is lost where a hole is now, or a small thing that was screwed to it. */
+function onLostPlate(p: PartShape): boolean {
+  return HOLES.some(([a0, a1, y0, y1]) => {
+    const mid = (a0 + a1) / 2, half = (a1 - a0) / 2;
+    if (Math.abs(p.y0 - y0) < 0.03 && Math.abs(p.y1 - y1) < 0.03 && off((p.az0 + p.az1) / 2, mid) < 8) return true;
+    return p.y1 - p.y0 < 0.6 && p.y0 > y0 - 0.05 && p.y1 < y1 + 0.02 && off(p.az, mid) < half + 1; // the hatch, rails and jets on it
+  });
+}
+/**
+ * The bone a part hangs on, and the group it comes and goes with, by where it is on the ship: nose, three wings, low leg and foot,
+ * terminal, the plates that are lost, Bolt's igniter and the cover over the hole. The simplified model is sorted by the same rules.
+ */
 export function sort(p: PartShape): readonly [Bone, Group] {
-  return WHOLE[p.source] ?? ['body', 'ship'];
+  const whole = WHOLE[p.source];
+  if (whole) return whole;
+  if (p.source === 'Repair_4_Mesh') return off(p.az, 146) < 20 ? ['rep4', 'rep4'] : ['cover', 'cover'];
+  if (p.source.endsWith('Hull')) {
+    if (p.y0 > POSE.nose.above) return ['nose', 'ship'];
+    for (const [az, bone] of FINS) if (off(p.az, az) < 7 && p.y0 > 3.78 && p.y1 < 7.4 && p.rMax > hullR((p.y0 + p.y1) / 2) + 0.06 && p.az1 - p.az0 < 20) return [bone, 'ship'];
+    return onLostPlate(p) ? ['sunk', 'panels'] : ['body', 'ship'];
+  }
+  if (off(p.az, 0) < 17 && p.y0 > 0.6 && p.y1 < 1.45 && p.r > 1.2 && p.r < 1.62) return ['terminal', 'ship'];
+  if (off(p.az, POSE.leg.az) < 17 && p.y1 < 3.45 && p.r > 1.72) return [p.y1 < 1.9 && p.r > 2 && p.y0 < 1.5 && p.y1 - p.y0 < 0.75 ? 'foot' : 'leg', 'ship'];
+  return ['body', 'ship'];
 }
 
 /**
@@ -85,7 +110,11 @@ let shapes: PartShape[] = [];
 /** Every part with where it went, for whoever sorts them. */
 export const partList = (): { shape: PartShape; bone: Bone; group: Group }[] => shapes.map((shape) => ({ shape, bone: sort(shape)[0], group: sort(shape)[1] }));
 
-const deg = THREE.MathUtils.radToDeg, turn = (a: number): number => a - 360 * Math.round(a / 360);
+const deg = THREE.MathUtils.radToDeg;
+/** An angle in degrees brought to -180..180. */
+function turn(a: number): number {
+  return a - 360 * Math.round(a / 360);
+}
 
 function shapeOf(source: string, verts: Uint16Array, pos: THREE.BufferAttribute, m: THREE.Matrix4): PartShape {
   const seen = [...new Set(verts)], p = seen.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m)), c = new THREE.Vector3();
@@ -176,7 +205,7 @@ export interface Rig {
   home(): void;
 }
 /** The whole ship, wherever a part of her may stand or lie (the ship's frame): she is culled as one, by hand. */
-const AROUND = new THREE.Sphere(new THREE.Vector3(0.2, 5.4, 0), 9);
+const AROUND = new THREE.Sphere(new THREE.Vector3(0.2, 5.0, 0), 10.5);
 
 /**
  * One more ship out of the same parts: 'now' is the one in the game, 'past' the one of the memories. They share vertices
@@ -187,6 +216,7 @@ export function buildRig(which: 'now' | 'past'): Rig {
   const bones = {} as Rig['bones'], shown = Object.fromEntries(GROUPS.map((g) => [g, true])) as Record<Group, boolean>;
   const home = (): void => {
     for (const b of Object.keys(BONES) as Bone[]) rest[b].local.decompose(bones[b].position, bones[b].quaternion, bones[b].scale);
+    if (which === 'now') bones.sunk.scale.set(0.94, 1, 0.94); // the shadow of the lost plates falls from behind the ribs
   };
   for (const [b, up] of Object.entries(BONES) as [Bone, Bone | null][]) {
     bones[b] = new THREE.Bone();
@@ -197,6 +227,7 @@ export function buildRig(which: 'now' | 'past'): Rig {
   const near = new THREE.Group(), far = new THREE.Group(), meshes = {} as Rig['meshes'], fill: (() => void)[] = [];
   for (const [name, s] of Object.entries(stock) as [ShipMesh, Stock][]) {
     const g = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(s.triangles * 3), 1), upTo: [number, number, number] = [0, 0, 0];
+    let from = 0; // the lost plates come first: they are not seen, but still keep the sun out of her
     for (const [k, a] of Object.entries(s.attributes)) g.setAttribute(k, a);
     g.setIndex(index);
     const lamps = name === 'lamps';
@@ -210,20 +241,22 @@ export function buildRig(which: 'now' | 'past'): Rig {
     fill.push(() => {
       const a = index.array;
       let w = 0;
+      if (which === 'now' && !shown.panels) for (const p of s.parts) if (p.level === 0 && p.group === 'panels') a.set(p.index, w), (w += p.index.length);
+      from = w;
       for (const level of [0, 1, 2] as const) {
         for (const p of s.parts) if (p.level === level && shown[p.group]) a.set(p.index, w), (w += p.index.length);
         upTo[level] = w;
       }
       index.needsUpdate = true;
-      g.setDrawRange(0, w);
+      g.setDrawRange(from, w - from);
     });
     m.onBeforeShadow = () => g.setDrawRange(0, upTo[0]);
-    m.onAfterShadow = () => g.setDrawRange(0, upTo[2]);
+    m.onAfterShadow = () => g.setDrawRange(from, upTo[2] - from);
     // from farther off, or where she reaches past the camera from behind (only her rim is in the picture), her smallest parts stay away
     m.onBeforeRender = (_r, _s, cam) => {
       const b = cam.matrixWorld.elements, p = eye.copy(s.anchor).applyMatrix4(m.matrixWorld);
       p.set(p.x - b[12], p.y - b[13], p.z - b[14]);
-      g.setDrawRange(0, upTo[p.x * b[8] + p.z * b[10] > 0 || p.lengthSq() > FAR_FROM ** 2 ? 1 : 2]);
+      g.setDrawRange(from, upTo[p.x * b[8] + p.z * b[10] > 0 || p.lengthSq() > FAR_FROM ** 2 ? 1 : 2] - from);
     };
     meshes[name] = m;
     (name === 'farHull' || name === 'farMech' ? far : near).add(m);
