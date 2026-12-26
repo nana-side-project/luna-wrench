@@ -5,14 +5,14 @@ import { GATHER_SIGHT } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { B, notice } from '../actors/bolt';
 import { camera } from '../render/renderer';
-import { gatherText, gathering } from '../game/gather';
+import { gather, gatherText, gathering } from '../game/gather';
 import { iron, isFull } from '../game/iron';
 import { S, sig } from '../game/state';
 import { inLaterChapter } from '../game/chapters';
 import { RABBIT } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { LAMP } from '../world/lamp';
-import { ironAhead } from '../world/iron-ahead';
+import { inReach, ironAhead } from '../world/iron-ahead';
 import { ironLeft } from '../world/iron-dug';
 import { intakeFrom } from '../world/intake';
 import { rocket } from '../world/rocket';
@@ -32,7 +32,7 @@ function firstIron(): typeof v.iron | null {
   }
   camera.getWorldDirection(v.dir);
   const dx = v.iron.x - B.pos.x, dz = v.iron.z - B.pos.z, d = Math.hypot(dx, dz);
-  if (eye.on && d > GATHER_SIGHT.ironNear && d < GATHER_SIGHT.ironFar && dx * v.dir.x + dz * v.dir.z > 0 && ironLeft(v.iron.x, v.iron.z)) return v.iron;
+  if (eye.on && d > GATHER_SIGHT.ironNear && d < GATHER_SIGHT.ironFar && inReach(B.pos, v.iron) && dx * v.dir.x + dz * v.dir.z > 0 && ironLeft(v.iron.x, v.iron.z)) return v.iron;
   const p = ironAhead(B.pos, camera.position, v.dir.x, v.dir.z);
   eye.on = !!p;
   return p && v.iron.set(p.x, heightAt(p.x, p.z) + 0.05, p.z);
@@ -103,6 +103,10 @@ export function initSight(): void {
       name: () => gatherText.port,
       at: () => (gathering() && iron.back > 0 && (!iron.given || isFull()) ? hatch() : null),
       r: 0.5,
+      // the first time it waits for him
+      get stays() {
+        return !iron.given;
+      },
       near: GATHER_SIGHT.portNear,
       far: GATHER_SIGHT.portFar,
     },
@@ -119,5 +123,5 @@ export function initSight(): void {
   // in chapter 1 pale blue is also the colour of 「あっている」: no circle while the photo, the signal or the shadow answers
   // (the numbers of the photo stand still once its puzzle is solved: they count only before that)
   const photoAnswers = (): boolean => (S.p === 1 || S.p === 3) && !S.matched && !S.found && (photo.pulse > 0 || photo.hold > 0);
-  sightHooks.busy = () => !S.gather && (photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap);
+  sightHooks.busy = () => gather.calm || (!S.gather && (photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap));
 }

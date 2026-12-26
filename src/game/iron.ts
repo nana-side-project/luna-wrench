@@ -137,13 +137,13 @@ export const saveIron = (): Record<string, unknown> => ({ v: IRON_V, ...iron });
 const grains = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(1e9, Math.floor(v)) : 0);
 /** From a save. Anything unreadable counts as nothing; there is never more on his back than it holds. */
 export function loadIron(v: unknown): void {
-  resetIron();
+  resetIron(iron.old); // known before (flow.ts, from the snapshot), and not lost with a damaged entry
   if (v && typeof v === 'object') {
     const d = v as Record<string, unknown>;
     for (const k of ['ship', 'dug', 'scoops', 'pours'] as const) iron[k] = grains(d[k]);
     iron.back = Math.min(kit.cap, grains(d.back));
     iron.given = Math.max(iron.ship, grains(d.given));
-    iron.old = Math.min(4, grains(d.old));
+    if (typeof d.old === 'number') iron.old = Math.min(4, grains(d.old));
     if (typeof d.id === 'string' && d.id) iron.id = d.id.slice(0, 16);
   }
   tellIron('set', null);

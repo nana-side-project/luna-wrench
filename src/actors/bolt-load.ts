@@ -6,7 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IRON_FEEL as F } from '../config/tuning';
 import { mulberry32 } from '../core/math';
 import { getNode } from '../core/models';
-import { V, col } from '../core/three-helpers';
+import { col } from '../core/three-helpers';
+import { reduced } from '../game/state';
 import { tier } from '../render/quality';
 import { B, bolt } from './bolt';
 
@@ -94,7 +95,7 @@ export function stepLoad(dt: number, shown: boolean): void {
   const o = n.open, spring = o >= 1 ? 1 : 1 - (1 - o) ** 2 * Math.cos(o * 5), dip = Math.sin(n.kick * Math.PI) * n.kick;
   root.position.set(0, TRAY.y - 0.03 * dip - 0.02 * n.sag + 0.34 * n.tip, TRAY.z);
   // while he hands in it leans over his shoulder, and trembles so that the sand runs
-  root.rotation.x = -0.05 * n.sag - 0.05 * dip + n.tip * (0.6 + (load.tip ? 0.035 * Math.sin(n.t * 34) : 0));
+  root.rotation.x = -0.05 * n.sag - 0.05 * dip + n.tip * (0.6 + (load.tip && !reduced() ? 0.035 * Math.sin(n.t * 34) : 0));
   root.scale.set(1, 1, Math.max(0.12, spring));
   const { w, h, d } = TRAY, s = n.share;
   heap.visible = s > 0.012;
@@ -102,7 +103,7 @@ export function stepLoad(dt: number, shown: boolean): void {
     heap.position.set(0, 0.04 + (h - 0.06) * Math.min(1, s / 0.55), -d / 2);
     heap.scale.set(w * 0.95, 0.05 + 0.2 * s, d * 0.95);
   }
-  const lit = s * F.lamps, breath = s > 0.99 ? 0.86 + 0.14 * Math.sin(n.t * 1.9) : 1;
+  const lit = s * F.lamps, breath = s > 0.99 && !reduced() ? 0.86 + 0.14 * Math.sin(n.t * 1.9) : 1;
   for (let i = 0; i < F.lamps; i++) {
     pop[i] = Math.max(0, pop[i]! - dt * 2.6);
     const on = Math.max(0, Math.min(1, lit - i + 0.02)), r = 0.026 * (1 + 0.45 * pop[i]!);

@@ -3,8 +3,8 @@
 // back, __lw.toIron() put him before dark sand, __lw.scoop(x, z) one scoop there,
 // __lw.quietFor(s) as if he had done nothing for so long.
 import { B } from '../actors/bolt';
-import { asking, askNext, startGather } from '../game/flow';
-import { canGather, gather, gathering, scoopAt } from '../game/gather';
+import { askNext, startGather } from '../game/flow';
+import { asking, canGather, gather, gathering, scoopAt } from '../game/gather';
 import { iron, kit, pour, takeUp } from '../game/iron';
 import { G, S } from '../game/state';
 import { STREAKS } from '../world/iron';
@@ -13,7 +13,7 @@ import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
 addHooks({
-  gather: () => ({ on: gathering(), can: canGather(), next: S.gather ? S.p : 0, asking: asking.on, t: gather.t, quiet: gather.quiet, calls: gather.calls, inter: G.inter?.type ?? null, dark: !!G.inter?.iron, pouring: pour.on, held: S.held, misses: G.farDigs, ...iron, cap: kit.cap, dirty: dug.dirty }),
+  gather: () => ({ on: gathering(), can: canGather(), next: S.gather ? S.p : 0, asking: asking.on, t: gather.t, calm: gather.calm, quiet: gather.quiet, calls: gather.calls, inter: G.inter?.type ?? null, dark: !!G.inter?.iron, pouring: pour.on, held: S.held, misses: G.farDigs, ...iron, cap: kit.cap, dirty: dug.dirty }),
   /** As after the reward of puzzle k (1 to 3), without its movie. */
   toGather: (k: number): void => {
     S.p = Math.max(1, Math.min(3, k));

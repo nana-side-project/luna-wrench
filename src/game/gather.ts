@@ -4,14 +4,16 @@
 // flow.ts enters it (startGather) and leaves it (askNext -> startPuzzle); this file holds what goes on meanwhile: the
 // rules of what may be dug, the clock that stands still for the hints, the quiet reminder, and what is saved.
 import { GATHER, IRON } from '../config/tuning';
+import { B } from '../actors/bolt';
+import { cam } from '../camera/state';
 import { setShadowReach } from '../render/renderer';
 import { D } from '../ui/dom';
-import { glowGoal, promptText, showWaitUI, type Goal } from '../ui/hud';
+import { glowGoal, hideHint, promptText, showWaitUI, shipMark, type Goal } from '../ui/hud';
 import { mline, miraLine } from '../ui/text';
 import { pdelay } from '../story/timing';
 import { callOut } from '../world/mira-lights';
 import { decodeDug, digOut, dug, encodeDug, resetDug } from '../world/iron-dug';
-import { iron, isFull, kit, loadIron, onIron, resetIron, saveIron, takeUp } from './iron';
+import { iron, isFull, kit, loadIron, onIron, pour, resetIron, saveIron, takeUp } from './iron';
 import { flushSave, readAside, registerAside, registerSaveExt, requestSave, writeAside } from './save';
 import { G, S } from './state';
 
@@ -21,30 +23,62 @@ export interface GatherCall {
   speed: number;
 }
 /** The words, registered by content (chapters/ch1/gather-text.ts). */
-export const gatherText = { goal: { t: '', p: '' } as Goal, ask: '', askButton: '', give: '', giveButton: '', full: '', back: '', ship: '', iron: '', port: '', call: (_next: number): GatherCall | null => null };
+export const gatherText = { goal: { t: '', p: '' } as Goal, dig: '', digButton: '', ask: '', askButton: '', give: '', giveButton: '', full: '', back: '', ship: '', iron: '', port: '', call: (_next: number): GatherCall | null => null };
 
 /** Between two puzzles. */
 export const gathering = (): boolean => S.gather && S.opened && !S.done;
 /** Dark sand gives iron: from the moment the first part is on the ship. */
 export const canGather = (): boolean => S.opened && !S.done && S.p > 1;
 
-/** t: s since this gathering time began or was gone on with; quiet: s in which he did nothing of it; calls: how often she has called him. */
-export const gather = { t: 0, quiet: 0, calls: 0 };
-/** grace: s the hint clock still stands after a scoop; unsaved: s since the first scoop that is not in the save yet (0: none); gave: s since a hand-in ended. */
-const run = { grace: 0, unsaved: 0, gave: 1e3 };
+/**
+ * t: s since this gathering time began or was gone on with; quiet: s in which he did nothing of it; calls: how often she
+ * has called him; calm: it has only just begun, and nothing is said, framed or offered yet.
+ */
+export const gather = { t: 0, quiet: 0, calls: 0, calm: false };
+/** on: she has been asked, and the picture dips into the dark before the puzzle begins (flow.ts, askNext). */
+export const asking = { on: false };
+/** wide: the view still stands farther off than usual, at this distance (0: not); grace: s the hint clock still stands after a scoop; unsaved: s since the first scoop that is not in the save yet (0: none); gave: s since a hand-in ended. */
+const run = { wide: 0, grace: 0, unsaved: 0, gave: 1e3 };
 /** A hand-in has only just ended: whoever taps the button again has not asked her anything. */
 export const justGave = (): boolean => run.gave < GATHER.afterGive;
 
 /** The picture of the gathering time, begun or gone on with: nothing of a puzzle is on the screen. */
 export function gatherScene(): void {
   Object.assign(gather, { t: 0, quiet: 0, calls: 0 });
-  run.grace = 0;
+  run.grace = run.wide = 0;
+  endCalm();
+  hideHint(); // nor does an old hint outlive its puzzle
   G.mlv = S.p - 1;
   G.waitK = 0;
   showWaitUI(false);
   D.photo.hidden = D.sig.hidden = D.clock.hidden = D.words.hidden = true;
   D.photo.classList.remove('big');
   setShadowReach(false);
+}
+
+/** It has only just begun: what she told him last rings on, and he is seen from farther off (flow.ts, startGather). */
+export function beginCalm(): void {
+  gather.calm = true;
+  D.goal.classList.add('goal-waits');
+  Object.assign(cam, GATHER.first);
+  run.wide = cam.dist;
+}
+/** He has begun something, or a moment has passed: the goal comes up, and the button says what it does. */
+export function endCalm(): void {
+  gather.calm = false;
+  D.goal.classList.remove('goal-waits');
+}
+/** The view comes closer as he walks; whoever sets its distance himself keeps that. */
+function comeCloser(rdt: number): void {
+  if (!run.wide || B.moveAmt < 0.1) return;
+  if (cam.dist !== run.wide || cam.fp) {
+    run.wide = 0;
+    return;
+  }
+  const k = 1 - Math.exp(-GATHER.viewIn * rdt), { dist, pitch } = GATHER.view;
+  cam.dist += (dist - cam.dist) * k;
+  cam.pitch += (pitch - cam.pitch) * k;
+  run.wide = cam.dist - dist < 0.02 ? 0 : cam.dist;
 }
 
 /** He scoops at (x, z) in dark sand: what comes up goes on his back. Returns the grains. */
@@ -59,7 +93,7 @@ export function scoopAt(x: number, z: number): number {
  */
 export function stepGather(rdt: number): void {
   if (!canGather() || S.phase !== 'play') return;
-  const busy = G.holdKind === 'give' || (G.holdKind === 'dig' && !!G.inter?.iron);
+  const busy = pour.on || (G.holdKind === 'dig' && !!G.inter?.iron && !isFull());
   run.gave += rdt;
   run.grace = busy ? GATHER.hintGrace : Math.max(0, run.grace - rdt);
   if (run.unsaved > 0 && (run.unsaved += rdt) >= IRON.saveEvery) {
@@ -75,6 +109,9 @@ export function stepGather(rdt: number): void {
     return;
   }
   gather.t += rdt;
+  if (gather.calm && (gather.t >= GATHER.calm || G.holdKind || B.moveAmt > 0.1)) endCalm();
+  comeCloser(rdt);
+  if (asking.on) return; // he has asked: nobody calls him
   // any hold counts as doing something: a dig in pale sand too
   gather.quiet = G.holdKind ? 0 : gather.quiet + rdt;
   if (gather.quiet >= (gather.calls ? GATHER.quietAgain : GATHER.quiet) && !mline.busy) callHim();
@@ -89,7 +126,7 @@ function callHim(): void {
   if (!line) return;
   void pdelay(GATHER.callLead * 1000, GATHER.callLead * 1000).then(() => {
     // he has begun something meanwhile: it can wait
-    if (gathering() && S.p === next && S.phase === 'play' && !G.holdKind) void miraLine(line.text, line.speed);
+    if (gathering() && S.p === next && S.phase === 'play' && !G.holdKind && !asking.on) void miraLine(line.text, line.speed);
   });
 }
 
@@ -114,8 +151,9 @@ function loadGround(): void {
 export function resetGather(old = 0): void {
   resetIron(old);
   resetDug();
+  endCalm();
   Object.assign(gather, { t: 0, quiet: 0, calls: 0 });
-  Object.assign(run, { grace: 0, unsaved: 0, gave: 1e3 });
+  Object.assign(run, { wide: 0, grace: 0, unsaved: 0, gave: 1e3 });
 }
 export function initGather(): void {
   registerSaveExt('iron', {
@@ -125,9 +163,13 @@ export function initGather(): void {
       loadGround();
     },
   });
+  promptText.dig = () => gatherText.dig;
+  // until the first hand-in the dark sand says what it is for; only between puzzles: in one it would look like a clue
+  promptText.teach = () => gathering() && !iron.given && !isFull();
+  shipMark.home = () => gathering() && isFull();
   promptText.ask = () => gatherText.ask;
   promptText.give = () => gatherText.give;
-  registerAside(GROUND);
+  registerAside(GROUND, () => (dug.dirty = true)); // given up for want of room: to be written again
   onIron('scoop', (e) => {
     if (e.got && !run.unsaved) run.unsaved = 1e-6;
   });

@@ -47,12 +47,16 @@ const live: Grain[] = [];
 /** Standing or on their way (for the tests). */
 export const filingCount = (): number => live.length;
 
-/** A boot came down at (x, z), Bolt stands at (bx, bz): some of the iron round it stirs. How many grains did. */
-export function stirIron(x: number, z: number, bx: number, bz: number): number {
-  if (x * x + z * z < F.clear * F.clear || ironNow(x, z) < 0.5) return 0;
+/**
+ * A boot came down at (x, z), Bolt stands at (bx, bz): some of the iron round it stirs. How many grains did. far: also what
+ * lies a few steps off, beside pale sand he walks on (as long as he has not dug any: the ground itself points to it).
+ */
+export function stirIron(x: number, z: number, bx: number, bz: number, far = false): number {
+  const clear = far ? F.clearFar : F.clear, reach = far ? F.far : F.ring[1];
+  if (x * x + z * z < clear * clear || (!far && ironNow(x, z) < 0.5)) return 0;
   let n = 0;
   for (let i = 0; i < F.perStep && live.length < F.max; i++) {
-    const a = Math.random() * Math.PI * 2, r = F.ring[0] + (F.ring[1] - F.ring[0]) * Math.random(), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    const a = Math.random() * Math.PI * 2, r = F.ring[0] + (reach - F.ring[0]) * Math.random(), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
     if (ironNow(px, pz) < 0.6) continue;
     const d = Math.hypot(bx - px, bz - pz) || 1;
     // the axis they fall and rise about: they lean towards him as they stand

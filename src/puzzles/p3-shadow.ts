@@ -280,11 +280,11 @@ function update(rdt: number, now: number): void {
   photo.clarity += (c - photo.clarity) * Math.min(1, rdt * 4);
   if (S.phase !== 'play') return;
   const el = (performance.now() - S.t0) / 1000;
-  if (!S.waited && !S.wHint && el > H.waitHint) {
+  if (!S.waited && !S.wHint && el - S.held > H.waitHint) {
     S.wHint = true;
     showHint(touch.mode ? '太陽が動けば、影も動く。「待つ」を長押しして、時間を進めよう' : '太陽が動けば、影も動く。<kbd>Q</kbd> 長押しで、時間を進めよう');
   }
-  const hel = hintEl(el); // 「ヒントの早さ」: ふつう = el unchanged (the 「待つ」 instruction above stays on el)
+  const hel = hintEl(el); // 「ヒントの早さ」: ふつう = el unchanged (the 「待つ」 instruction above stays on el, less the time he gathered)
   if (S.hintLv < 1 && hel > H.pulse) {
     S.hintLv = 1;
     S.hints++;

@@ -3,7 +3,8 @@
 // than the numbers, because the specks take their time.
 //   scoop: his hand throws it over his shoulder, specks land in the tray, the heap grows, a lamp comes on with its note
 //   hand-in: he turns to the ship and tips the tray, the intake opens, the sand runs in faster and faster up a scale;
-//   when the last speck is in, the lid closes, the ship hums once, her windows rise, and he looks up, pleased.
+//   when the last speck is in, the throat of the hatch
+//   grows warm and the ship hums once, her windows rise, he looks up, pleased, and the lid closes.
 import * as THREE from 'three';
 import { IRON, IRON_FEEL as F } from '../config/tuning';
 import { B, bolt, turnBolt } from '../actors/bolt';
@@ -13,10 +14,9 @@ import { cue } from '../audio/sfx';
 import { getNode } from '../core/models';
 import { V } from '../core/three-helpers';
 import { cam } from '../camera/state';
-import { asking } from '../game/flow';
 import { iron, kit, onIron, pour } from '../game/iron';
-import { S } from '../game/state';
-import { closeIntake, feedIntake, openIntake, stepIntake, warmIntake } from '../world/intake';
+import { S, reduced } from '../game/state';
+import { closeIntake, feedIntake, gaugeIntake, openIntake, stepIntake, warmIntake } from '../world/intake';
 import { callOut } from '../world/mira-lights';
 import { heightAt } from '../world/terrain';
 import { showDug } from '../world/terrain/iron-map';
@@ -38,8 +38,12 @@ const rnd = (w: number): number => (Math.random() - 0.5) * w;
 const coming: { t: number; n: number }[] = [];
 let empty = 9, lamp = 0, spill = 0, steps = 0;
 const flow = { sent: 0, all: 0, run: [] as number[], note: 0, sand: 0, whole: 0, done: false };
-/** The ship's answer, t s from now; n 0: none. */
-const answer = { t: 0, n: 0, all: false, first: false };
+/** With reduced motion only some of the specks fly. */
+const few = (n: number): number => (reduced() ? Math.ceil(n / 3) : n);
+/** The ship's answer, t s from now; n 0: none. shut: s until the hatch closes after it (0: nothing to close). */
+const answer = { t: 0, n: 0, all: false, first: false, shut: 0 };
+/** The sight glasses beside the hatches: all he has ever brought her. */
+const showGiven = (): void => gaugeIntake(iron.given / (IRON.cap * F.gauge));
 
 /** What lies in the tray, as it is seen: what is still in the air is not in it yet. */
 const inTray = (): number => Math.max(0, iron.back - coming.reduce((a, c) => a + c.n, 0));
@@ -59,7 +63,7 @@ function scooped(e: { x: number; z: number; got: number; full: boolean }): void 
     return;
   }
   B.heaveT = 0;
-  const n = Math.min(F.atMost, e.got * F.perGrain);
+  const n = few(Math.min(F.atMost, e.got * F.perGrain));
   for (let i = 0; i < n; i++)
     fly({ from: look.set(e.x + rnd(0.5), y + 0.05, e.z + rnd(0.5)), via: bolt.group.visible ? toHand : undefined, to: toTray, secs: F.flight * (0.9 + 0.2 * Math.random()), wait: (0.16 * i) / n, arc: 0.22 + Math.random() * 0.3, size: near(0.056) });
   // not all of it finds the way: a little falls back beside him
@@ -87,8 +91,8 @@ function arrived(): void {
 function pourBegins(e: { whole: number }): void {
   coming.length = 0; // whatever was in the air counts as landed
   const share = e.whole / kit.cap, [least, most] = F.stream;
-  answer.n = 0;
-  Object.assign(flow, { sent: 0, all: Math.round(least + (most - least) * Math.min(1, share)), run: pourRun(share), note: 0, sand: 0, whole: e.whole, done: false });
+  answer.n = answer.shut = 0;
+  Object.assign(flow, { sent: 0, all: few(Math.round(least + (most - least) * Math.min(1, share))), run: pourRun(share), note: 0, sand: 0, whole: e.whole, done: false });
   const p = openIntake(B.pos.x, B.pos.z);
   turnBolt(Math.atan2(p.x - B.pos.x, p.z - B.pos.z));
   cue('intakeOpen');
@@ -97,6 +101,7 @@ function pours(e: { n: number; k: number }, rdt: number): void {
   const mouth = openIntake(B.pos.x, B.pos.z), n = Math.max(0, Math.round(flow.all * e.k) - flow.sent);
   flow.sent += n;
   feedIntake();
+  showGiven();
   toTray(at);
   for (let i = 0; i < n; i++)
     fly({ from: look.set(at.x + rnd(0.32), at.y, at.z + rnd(0.32)), to: (o) => o.set(mouth.x, mouth.y, mouth.z), secs: F.run * (0.92 + 0.2 * Math.random()), wait: (rdt * i) / n, arc: 0.4 + Math.random() * 0.75, size: near(0.068), lit: 1 });
@@ -112,13 +117,19 @@ function pourEnds(e: { n: number; all: boolean; first: boolean }): void {
   if (e.n) Object.assign(answer, { t: F.run + 0.06, n: e.n, all: e.all, first: e.first });
   else closeIntake();
 }
-function shipAnswers(): void {
+function shut(): void {
   closeIntake();
   cue('intakeShut', { at: 0.1 });
-  if (!answer.all) return void callOut(0.2); // he let go: the lid only falls to
+}
+function shipAnswers(): void {
+  if (!answer.all) {
+    shut(); // he let go: the lid only falls to
+    return void callOut(0.2);
+  }
+  answer.shut = F.thanks;
   const share = Math.min(1, answer.n / kit.cap);
   cue('shipHum', { level: 0.75 + 0.25 * share, at: 0.16 });
-  warmIntake(0.4 + 0.2 * share); // on a phone her windows are over the edge of the picture: this is where he looks
+  warmIntake(0.8 + 0.2 * share); // on a phone her windows are over the edge of the picture: this is where he looks
   callOut(answer.first ? 0.9 : 0.35 + 0.25 * share);
   B.gladT = F.look;
 }
@@ -131,8 +142,9 @@ export function initGatherFeel(): void {
   onIron('pourEnd', pourEnds);
   onIron('set', () => {
     clearGrains();
-    coming.length = answer.n = 0;
+    coming.length = answer.n = answer.shut = 0;
     closeIntake();
+    showGiven();
     lamp = lampsOf(iron.back);
     Object.assign(load, { share: iron.back / kit.cap, tip: false, out: iron.back > 0 });
     B.heaveT = null;
@@ -166,6 +178,7 @@ export function stepGatherFeel(rdt: number): void {
     flow.sand = 0.12 - 0.05 * k;
     pourSand(k);
   }
+  if (answer.shut > 0 && (answer.shut -= rdt) <= 0) shut();
   if (answer.n && !pour.on && (answer.t -= rdt) <= 0) {
     shipAnswers();
     answer.n = 0;
@@ -181,7 +194,7 @@ export function stepGatherFeel(rdt: number): void {
   load.tip = pour.on;
   load.out = empty < F.rest;
   // the movies, the opening and the test fire know him without gear
-  stepLoad(rdt, S.phase !== 'op' && S.phase !== 'cold' && (S.phase !== 'cine' || asking.on));
+  stepLoad(rdt, S.phase !== 'op' && S.phase !== 'cold' && S.phase !== 'cine');
   stepGrains(rdt);
   stepIntake(rdt);
 }

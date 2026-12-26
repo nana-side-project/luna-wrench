@@ -28,9 +28,10 @@ import { cam } from './camera/state';
 import { applyTurnSpeed, updateCamera } from './camera/rig';
 import { G, OP, S, SETTINGS, isPaused, playNow, reduced, sig } from './game/state';
 import { PUZZLES, continueGame, hintTarget, initFlow, startPuzzle, talkCount, updatePuzzle } from './game/flow';
-import { stepGather } from './game/gather';
+import { gathering, stepGather } from './game/gather';
+import { iron } from './game/iron';
 import { talkHooks, updateInteract } from './game/interact';
-import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, setSafePredicate, tickSave, type SaveLive } from './game/save';
+import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, saveCur, setSafePredicate, tickSave, type SaveLive } from './game/save';
 import { abilities, activePuzzles, chapterRecords, currentChapter, inLaterChapter, tickChapter } from './game/chapters';
 import { ask, canAsk, hintCfg, hintOut, inPlay, tickHints } from './game/hints';
 import { recordTrail } from './game/trail';
@@ -150,7 +151,7 @@ if (!renderer) {
     addPrint(x, z, yaw);
     stepSound(x, z, side);
     loadStep();
-    if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z)) ironSound();
+    if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z, gathering() && !iron.dug)) ironSound();
   };
   boltHooks.onHit = knockRing;
   talkHooks.stage = firstListen;
@@ -251,7 +252,7 @@ if (!renderer) {
     updateMiraLights(rdt);
     updateMovies(rdt);
     updateHud();
-    updateAmounts();
+    updateAmounts(rdt);
     stepHint(rdt);
     updateCompass();
     drawSig();
@@ -308,7 +309,9 @@ if (!renderer) {
       settle();
       goLandscape();
       audioInit();
-      void continueGame(saved);
+      // as it is now: another tab may have gone on with it since this page was opened
+      const now = readSave();
+      void continueGame(now && hasProgress(now) ? now : (saveCur.save = saved));
     });
     anew.addEventListener('click', () => {
       row.hidden = true;

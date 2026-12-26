@@ -304,6 +304,11 @@ export const sightState = (): { away: boolean; calm: number; things: { id: strin
     return { id: t.t.id, there: !!t.p, blocked: t.blocked, framed: framed(t), shown: t.shown, r: at.r, bolt: toBolt(at.x, at.y), panel: Math.min(...panels(t.t).map((b) => gapTo(at.x, at.y, b))) };
   }),
 });
+/** One thing he has read already is framed once more when it is in view. */
+export function lookAgain(id: string): void {
+  const t = tracks.get(id);
+  if (t) t.shown = 0;
+}
 /** He forgets what he has seen (a new game). */
 export function resetSight(): void {
   tracks.clear();

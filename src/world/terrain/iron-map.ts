@@ -85,8 +85,8 @@ export const IRON_FRAGMENT = `
         dn += uLanded * .42 * smoothstep(0., .3, iDug) * vec2(texture2D(uDug, iUv + iE.xy).r - texture2D(uDug, iUv - iE.xy).r, texture2D(uDug, iUv + iE.yx).r - texture2D(uDug, iUv - iE.yx).r);
         dA *= 1. - .16 * iOpen * (1. - iFar) * dM.z;
       }
-      soil = mix(soil, vec3(dot(soil, vec3(.3, .55, .15))) * vec3(1.14, 1., .84), .9 * iron);
-      dA *= 1. - .80 * iron * (.93 + .14 * dM.z);
+      soil = mix(soil, vec3(dot(soil, vec3(.3, .55, .15))) * vec3(1.14, 1., .84), .97 * iron);
+      dA *= 1. - .83 * iron * (.93 + .14 * dM.z);
       // a few flat grains throw the sun back, only close by and only where it shines (see iSpark below)
       vec2 iS = floor(vW.xz / .05), iQ = fract(vW.xz / .05) - .5;
       float iH = fract(sin(dot(iS, vec2(41.31, 289.17))) * 15731.743);

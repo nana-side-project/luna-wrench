@@ -31,17 +31,27 @@ function place(mesh: THREE.InstancedMesh, i: number, x: number, z: number, lift:
 }
 /** The colour of the soil under a mark. Holes read the ground's own maps; the dark sand is laid over both, as the ground's shader does it. */
 function tintMark(mesh: THREE.InstancedMesh, i: number, x: number, z: number): void {
-  const c = mesh === holes ? tint.setRGB(1, 1, 1) : soilTint(x, z), iron = ironNow(x, z), k = 1 - 0.8 * iron;
+  const c = mesh === holes ? tint.setRGB(1, 1, 1) : soilTint(x, z), iron = mesh === holes ? ironNow(x, z) : ironShown(x, z), k = 1 - 0.83 * iron;
   mesh.setColorAt(i, c.setRGB(c.r * k * (1 + 0.12 * iron), c.g * k, c.b * k * (1 - 0.14 * iron)));
   mesh.instanceColor!.needsUpdate = true;
 }
+/** The iron one sees at (x, z): a hole lies over the ground there, all of it as pale as its middle. */
+function ironShown(x: number, z: number): number {
+  let iron = ironNow(x, z);
+  const m = holes.instanceMatrix.array;
+  for (let i = 0; iron > 0 && i < holes.count; i++) {
+    const px = m[i * 16 + 12]!, pz = m[i * 16 + 14]!, d = Math.hypot(px - x, pz - z);
+    if (d < 1) iron += (Math.min(iron, ironNow(px, pz)) - iron) * (1 - smooth(0.6, 1, d));
+  }
+  return iron;
+}
 /** Dark sand was dug up at (x, z): prints within r are gone with it, and the marks round it take the colour the ground has now. */
 export function turnSoil(x: number, z: number, r: number): void {
-  for (const mesh of [prints, holes]) {
+  for (const mesh of [holes, prints]) {
     const m = mesh.instanceMatrix.array;
     for (let i = 0; i < mesh.count; i++) {
       const px = m[i * 16 + 12]!, pz = m[i * 16 + 14]!, d = (px - x) ** 2 + (pz - z) ** 2;
-      if (d > (r + 0.7) ** 2) continue;
+      if (d > (r + 1) ** 2) continue;
       tintMark(mesh, i, px, pz);
       if (mesh === holes || d > r * r) continue;
       for (let k = 0; k < 12; k++) m[i * 16 + k] = 0;
@@ -124,13 +134,14 @@ export function resetPrints(): void {
 }
 
 /* ---------- dig holes: a pit with a bank of thrown-out dust and a few clods ---------- */
-export const HOLE_N = FX.digHoles;
+const SIMPLE = tier.name === 'phone';
+export const HOLE_N = SIMPLE ? FX.digHolesPhone : FX.digHoles;
 /**
  * The ground mesh cannot be opened, so the pit itself is painted: its floor lies flat on the ground, but has the normals
  * and the darkness of a bowl 0.3 m deep. The bank and the clods are real, which is what the low sun catches.
  */
 function holeGeometry(): THREE.BufferGeometry {
-  const SEG = 28, RINGS = [0.12, 0.26, 0.37, 0.46, 0.54, 0.63, 0.78, 1.0], r = mulberry32(31);
+  const SEG = SIMPLE ? 12 : 28, RINGS = SIMPLE ? [0.2, 0.37, 0.46, 0.54, 0.7, 1.0] : [0.12, 0.26, 0.37, 0.46, 0.54, 0.63, 0.78, 1.0], CLODS = SIMPLE ? 4 : 22, r = mulberry32(31);
   const pos: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
   const relief = (d: number): number => (d < 0.45 ? -0.3 * (1 - (d / 0.45) ** 2) : 0) + 0.085 * Math.exp(-(((d - 0.54) / 0.13) ** 2));
   const put = (d: number, a: number): void => {
@@ -151,7 +162,7 @@ function holeGeometry(): THREE.BufferGeometry {
       else index.push(a - SEG, b - SEG, a, b - SEG, b, a);
     }
   });
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < CLODS; i++) {
     const a = r() * Math.PI * 2, d = 0.46 + 0.5 * r() * r() + 0.06 * r(), s = 0.014 + 0.04 * r() * r() * r(), base = pos.length / 3, y = Math.max(0, relief(d)), turn = r() * 6;
     const g = new THREE.OctahedronGeometry(s * 1.4).scale(1, 0.6 + 0.4 * r(), 0.65 + 0.35 * r()).rotateY(turn).rotateX(turn * 0.7), p = g.getAttribute('position'), n = g.getAttribute('normal');
     for (let j = 0; j < p.count; j++) {
@@ -187,7 +198,12 @@ holeMat.onBeforeCompile = (sh) => {
 export const holes: THREE.InstancedMesh = marks(holeGeometry(), holeMat, HOLE_N);
 const holeMarks = { i: 0 };
 
-export function addHole(x: number, z: number): void {
+/** share: a hole that is there already, near enough, will do (dark sand, where he digs many times on one spot and the ground itself shows the hollow). */
+export function addHole(x: number, z: number, share = false): void {
+  if (share) {
+    const m = holes.instanceMatrix.array;
+    for (let i = 0; i < holes.count; i++) if (Math.hypot(m[i * 16 + 12]! - x, m[i * 16 + 14]! - z) < FX.digHoleApart) return;
+  }
   place(holes, holeMarks.i, x, z, 0.02, Math.random() * 6.28, 0.45);
   holeMarks.i = (holeMarks.i + 1) % HOLE_N;
   holes.count = Math.min(HOLE_N, holes.count + 1);

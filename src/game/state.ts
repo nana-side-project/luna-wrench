@@ -112,8 +112,9 @@ export const G = {
   waitK: 0,
   /** what Bolt can do where he stands (recomputed every frame by updateInteract) */
   inter: null as Interaction | null,
-  /** digs far from the answer, for the rotating 「何もなかった」 lines */
+  /** digs far from the answer (a puzzle's own count), and all that brought up nothing, for the rotating 「何もなかった」 lines */
   farDigs: 0,
+  nothings: 0,
   /** game time (s), advanced by the physics step */
   T: 0,
 };

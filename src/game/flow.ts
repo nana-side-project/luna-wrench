@@ -39,7 +39,7 @@ import { resetSight } from '../ui/sight';
 import { veil } from '../ui/movie-ui';
 import { firstLook } from '../world/iron-ahead';
 import { fitted, mendCh1 } from './ch1-save';
-import { gather, gatherScene, gatherText, gathering, initGather, resetGather, saveGround } from './gather';
+import { asking, beginCalm, endCalm, gather, gatherScene, gatherText, gathering, initGather, resetGather, saveGround } from './gather';
 import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
 import {
   CH1_KEYS,
@@ -329,10 +329,11 @@ export function startGather(): void {
   gatherScene();
   dishFollows();
   aimLamp(null);
+  beginCalm();
   // along the streak he stands nearest to, a little aside, so that he does not cover it
   const { face, look } = firstLook(B.pos);
   B.face = Math.PI / 2 - face;
-  Object.assign(cam, { fp: false, yaw: -Math.PI / 2 - look, pitch: 0.24, dist: 8 });
+  Object.assign(cam, { fp: false, yaw: -Math.PI / 2 - look });
   OP.snap = true;
   renderGoal();
   D.canvas.focus();
@@ -341,13 +342,15 @@ export function startGather(): void {
 /** Puzzle n (2 to 4) begins, whatever was before. */
 export function startPuzzle(n: number): void {
   Object.assign(S, { gather: false, held: 0, heldM: 0 });
+  endCalm();
   PUZZLES[n - 1]!.start();
   dishFollows();
   autosave();
 }
-/** on: she has been asked, and the picture dips into the dark before the puzzle begins (its view and its photo are made there). */
-export const asking = { on: false };
-/** Bolt asks Mira about the next part: the gathering time is over. Her answer is the first line of the puzzle. */
+/**
+ * Bolt asks Mira about the next part: the gathering time is over. Her answer is the first line of the puzzle, whose view
+ * and photo are made while the picture is dark.
+ */
 export async function askNext(): Promise<void> {
   if (!gathering() || asking.on || gather.t < GATHER.askAfter) return;
   asking.on = true;
@@ -375,7 +378,13 @@ function onContinue(): void {
   if (S.p < PUZZLES.length) {
     const movie = betweenHooks.play(S.p);
     D.reward.hidden = true;
-    if (!movie) return startGather();
+    if (!movie) {
+      // where the story has no movie, a breath of dark stands between her words and the plain
+      veil(1, 0);
+      startGather();
+      veil(0, GATHER.noMovie);
+      return;
+    }
     between.on = true;
     void movie.finally(() => {
       between.on = false;
@@ -493,7 +502,7 @@ export function resetGame(withOpening: boolean): void {
   D.sig.hidden = true;
   resetPrints();
   resetHoles();
-  G.farDigs = 0;
+  G.farDigs = G.nothings = 0;
   ghost.op = 0;
   B.vel.set(0, 0, 0);
   B.vy = 0;

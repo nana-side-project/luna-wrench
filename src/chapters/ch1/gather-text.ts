@@ -12,10 +12,12 @@ const CALLS: Readonly<Record<number, GatherCall>> = {
 export function registerGatherText(): void {
   Object.assign(gatherText, {
     goal: { t: 'ミラに、次の部品のことを聞く', p: 'ロケットのそばで聞ける' },
+    dig: '鉄を掘る',
+    digButton: '長押しで鉄を掘る',
     ask: '次の部品のことを聞く',
     askButton: '次の部品を聞く',
     give: '砂をわたす',
-    giveButton: '砂をわたす',
+    giveButton: '長押しでわたす',
     full: '背中が、いっぱい',
     back: '背中',
     ship: '船',

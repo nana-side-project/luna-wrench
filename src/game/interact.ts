@@ -12,12 +12,13 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { IN } from '../input/controls';
 import { D } from '../ui/dom';
-import { actionNow, actText, renderGoal, toast, updatePrompt } from '../ui/hud';
+import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { rocketName } from './names';
+import { lookAgain } from '../ui/sight';
 import { goOn, miraLine } from '../ui/text';
-import { darkUnder, ironLeft } from '../world/iron-dug';
-import { askNext, asking, curPart, curPuzzle, finishInstall } from './flow';
-import { canGather, gatherText, gathering, justGave, scoopAt } from './gather';
+import { darkUnder, ironLeft, richAt } from '../world/iron-dug';
+import { askNext, curPart, curPuzzle, finishInstall } from './flow';
+import { asking, canGather, endCalm, gather, gatherText, gathering, justGave, scoopAt } from './gather';
 import { beginPour, endPour, iron, isFull, pour, stepPour } from './iron';
 import { G, OP, S, type Interaction } from './state';
 
@@ -26,22 +27,34 @@ const NOTHING = ['何もなかった', '出てきたのは、ただの石ころ'
 /** What she says to something Bolt did just now. */
 const REACT = { now: true, brief: true } as const;
 
+/**
+ * The button of the hold under way. down: he has dug dark sand with it and it is still held, so he digs on wherever his
+ * hand comes over more of it; let: it was let go, but what he has begun comes to its least end (never an empty press).
+ */
+const press = { down: false, let: false };
+
 /** Where his hand goes into the ground. */
 const hand = (): { x: number; z: number } => ({ x: B.pos.x + Math.sin(B.face) * 0.8, z: B.pos.z + Math.cos(B.face) * 0.8 });
 
 export function findInteract(): Interaction | null {
   if (S.done || asking.on) return null;
   const d = Math.hypot(B.pos.x, B.pos.z);
-  // by the ship, what comes first (gathering.md, D): the part in his arms, [step 3: the workbench], the sand on his
-  // back, and with empty hands her voice. Handing in, once begun, runs on a little farther out.
   if (d < 6.5 && S.carry) return { type: 'install' };
+  const at = hand(), dark = canGather() && !S.carry && !S.found && ironLeft(at.x, at.z);
+  // digging goes on until he lets go: what he has just scooped up is not handed in under the same finger
+  if (dark && !isFull() && (G.holdKind === 'dig' || press.down)) return digHere(true);
+  // by the ship, what comes first (gathering.md, D): the part in his arms (above), [step 3: the workbench], the sand on
+  // his back, and with empty hands her voice; but where he stands on dark sand a few steps off, he may dig it first.
+  // Handing in, once begun, runs on a little farther out.
   if (!S.carry && canGather() && iron.back >= 1 && d < (G.holdKind === 'give' ? IRON.giveKeep : IRON.giveR)) return { type: 'give' };
-  if (d < 6.5) return gathering() ? (justGave() ? null : { type: 'ask' }) : { type: 'talk' };
-  if (S.carry || S.found) return null;
-  const at = hand(), dark = canGather() && ironLeft(at.x, at.z);
-  if (gathering()) return { type: 'dig', iron: dark }; // of the next part nobody has spoken yet
+  if (d < 6.5 && !gathering()) return { type: 'talk' };
+  if (d < IRON.askR || (d < 6.5 && !dark)) return justGave() ? null : { type: 'ask' };
+  return S.carry || S.found ? null : digHere(dark);
+}
+function digHere(iron: boolean): Interaction {
+  if (gathering()) return { type: 'dig', iron }; // of the next part nobody has spoken yet
   const P = curPart();
-  return { type: 'dig', iron: dark, near: Math.hypot(B.pos.x - P.home.x, B.pos.z - P.home.z) < 12 };
+  return { type: 'dig', iron, near: Math.hypot(B.pos.x - P.home.x, B.pos.z - P.home.z) < 12 };
 }
 
 /** E pressed (or the touch action button). */
@@ -53,14 +66,21 @@ export function actDown(): void {
     return;
   }
   if (G.inter.type === 'ask') {
-    if (goOn()) void askNext();
+    if (gather.calm) endCalm(); // the button does not say yet what it would do
+    else if (goOn()) void askNext();
     return;
   }
+  press.let = false;
   G.holdKind = G.inter.type;
 }
 /** E released. */
 export function actUp(): void {
-  IN.eHeld = false;
+  IN.eHeld = press.down = false;
+  // sand that is on its way comes up, or in: a hand-in runs a moment at least, a scoop more than half done is one
+  if (G.holdKind === 'give' || (G.holdKind === 'dig' && G.inter?.iron && G.holdT >= HOLD.dig * IRON.scoopLeast)) {
+    press.let = true;
+    return;
+  }
   G.holdKind = null;
   G.holdT = 0;
 }
@@ -76,14 +96,16 @@ function talkMira(): void {
 
 function finishDig(held: boolean): void {
   const PZ = curPuzzle(), P = curPart(), { x: hx, z: hz } = hand(), gy = heightAt(hx, hz);
-  addHole(hx, hz);
+  press.down = false;
   cue('dug', { level: canGather() && darkUnder(hx, hz) ? 0.55 : 1 });
   for (let i = 0; i < 34; i++) {
     const a = Math.random() * 6.28, v = 0.5 + Math.random() * 1.6;
     emit(dust, hx, gy + 0.1, hz, Math.cos(a) * v, 0.9 + Math.random() * 2, Math.sin(a) * v, 1.8 + Math.random() * 1.4, 0.75, 0.72, 0.66);
   }
-  const d = Math.hypot(hx - P.home.x, hz - P.home.z);
+  const d = Math.hypot(hx - P.home.x, hz - P.home.z), dark = darkUnder(hx, hz);
+  addHole(hx, hz, dark && canGather());
   if (d < P.hit && !gathering()) {
+    hideHint(); // whatever it still said about the search
     S.found = true;
     S.times[S.p - 1] = (performance.now() - S.t0) / 1000;
     PZ.onFound();
@@ -101,7 +123,7 @@ function finishDig(held: boolean): void {
     return;
   }
   // dark sand is never a miss: it gives iron, and only where a part is near as well does the search answer too
-  const dark = darkUnder(hx, hz), got = dark && canGather() ? scoopAt(hx, hz) : 0;
+  const got = dark && canGather() ? scoopAt(hx, hz) : 0;
   if (d < P.near && !gathering()) {
     PZ.onDigNear?.();
     B.tilt = 0.8;
@@ -109,13 +131,16 @@ function finishDig(held: boolean): void {
     toast('ここじゃない。でも、近い気がする', '', 2000);
     void miraLine('……チカイ……', undefined, REACT);
   } else if (got) {
-    IN.eHeld = held && !isFull() && ironLeft(hx, hz); // he keeps holding, he keeps digging, until this place is empty
+    // he keeps holding, he keeps digging; when this place is empty he goes on where his hand comes over more
+    press.down = held && !isFull();
+    IN.eHeld = press.down && ironLeft(hx, hz);
   } else if (dark && canGather() && isFull()) {
     toast(gatherText.full, '', 1600);
   } else {
     B.tilt = 0.9;
     cue('digNothing', { at: 0.1 });
-    toast(NOTHING[G.farDigs % NOTHING.length], '', 1800);
+    toast(NOTHING[G.nothings++ % NOTHING.length], '', 1800);
+    if (gathering() && !iron.dug) lookAgain('iron'); // he is looking for something: his eye goes to the dark sand once more
     if (dark || gathering()) return; // counted for nothing
     G.farDigs++;
     PZ.onDigFar?.(G.farDigs);
@@ -136,10 +161,11 @@ function digSound(u0: number, u1: number, iron: boolean): void {
 }
 
 /** What the button on a touch screen reads. */
-const LABEL: Record<Interaction['type'], () => string> = {
+const LABEL: Record<Interaction['type'], (i: Interaction) => string> = {
   talk: () => `${rocketName()}の声`,
   install: () => '長押しで取付',
-  dig: () => '長押しで掘る',
+  // with a full back there is nothing to dig for, unless a part may lie here
+  dig: (i) => (isFull() && (gathering() || (i.iron && !i.near)) ? '…' : i.iron ? gatherText.digButton : '長押しで掘る'),
   give: () => gatherText.giveButton,
   ask: () => gatherText.askButton,
 };
@@ -149,8 +175,15 @@ export function updateInteract(dt: number): void {
   const inter = (G.inter = S.phase === 'play' ? findInteract() : null);
   if (G.holdKind && (!inter || inter.type !== G.holdKind)) G.holdKind = null;
   if (G.holdKind === 'dig' && !B.ground) G.holdKind = null;
+  if (S.phase !== 'play') press.down = press.let = false;
+  if (press.down && !G.holdKind && inter?.iron && !isFull()) {
+    const { x, z } = hand();
+    if (richAt(x, z) >= IRON.strollRich) IN.eHeld = true;
+  }
   if (IN.eHeld && !G.holdKind && inter && inter.type !== 'talk' && inter.type !== 'ask' && S.phase === 'play' && (inter.type !== 'dig' || B.ground)) G.holdKind = inter.type;
   if (G.holdKind === 'install' && cam.fp) cam.fp = false;
+  if (press.let && G.holdKind === 'give' && pour.out > 0 && pour.t >= IRON.pourLeast) G.holdKind = null;
+  if (!G.holdKind) press.let = false;
   if (G.holdKind !== 'give') endPour(); // he let go, or was taken away: the rest stays on his back
   else {
     beginPour();
@@ -177,7 +210,7 @@ export function updateInteract(dt: number): void {
       G.inter = S.phase === 'play' ? findInteract() : null; // the prompt goes with it: the line about the find stands low
     }
   } else G.holdT = 0;
-  updatePrompt(G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / HOLD[G.holdKind] : 0, gathering() ? '' : curPart().name);
+  updatePrompt(gather.calm ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / HOLD[G.holdKind] : 0, gathering() ? '' : curPart().name);
   if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
     D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
@@ -185,7 +218,7 @@ export function updateInteract(dt: number): void {
   }
   // chapter 2 on, the chapter's interactions name the button (「長押しで　拾う」, 「向ける」, 「…」)
   const ov = actionNow();
-  const lab = ov ? actText(ov) : !G.inter ? '…' : LABEL[G.inter.type]();
+  const lab = ov ? actText(ov) : !G.inter || gather.calm ? '…' : LABEL[G.inter.type](G.inter);
   if (D.tAct.textContent !== lab) {
     D.tAct.textContent = lab;
     D.tAct.classList.toggle('idle', lab === '…'); // on a phone it steps back while there is nothing to do

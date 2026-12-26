@@ -12,7 +12,7 @@ const CASES = [
   ['inside puzzle 2', v2(snap({ p: 2, heard: true })), { p: 2, carry: false, old: 1 }],
   ['inside puzzle 3', v2(snap({ p: 3, tau: 0.2 })), { p: 3, carry: false, old: 2 }],
   ['inside puzzle 4', v2(snap({ p: 4, tau: 0.54 })), { p: 4, carry: false, old: 3 }],
-  ['gathering, with junk for the iron and the ground', { ...v2(snap({ p: 3, gather: true, found: true }), { ext: { iron: 'x', words: 7, seqStarted: 3 }, trail: '%%%', seen: 4 }), 'lw-ground-v1': '{"v":1,"id":' }, { p: 3, carry: false, gather: true, old: 0 }],
+  ['gathering, with junk for the iron and the ground', { ...v2(snap({ p: 3, gather: true, found: true }), { ext: { iron: 'x', words: 7, seqStarted: 3 }, trail: '%%%', seen: 4 }), 'lw-ground-v1': '{"v":1,"id":' }, { p: 3, carry: false, gather: true, old: 2 }],
   ['a damaged snapshot', v2({ opened: true, p: 2, times: null, B: { x: null }, tau: 'x', el: null, extra: 5 }), { p: 2, carry: false, old: 1 }],
 ];
 let bad = 0;

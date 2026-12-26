@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fitted, mendCh1 } from '../../src/game/ch1-save';
 import { hintAfter, hintEl } from '../../src/game/hints';
+import { iron, loadIron, resetIron } from '../../src/game/iron';
 import type { SaveData } from '../../src/game/puzzle';
 import { SAVE_KEY, applyParts, clearSave, hasProgress, migrateV1, readAside, readSave, registerAside, registerSaveExt, saveCur, saveHooks, useStorage, writeAside, writeNow, type KV } from '../../src/game/save';
 import { S, fresh, resetState } from '../../src/game/state';
@@ -91,6 +92,48 @@ describe('storage', () => {
     expect((JSON.parse(kv.getItem(SAVE_KEY)!) as { ext: { iron: typeof v } }).ext.iron.back).toBe(38);
     expect(writeAside('ground', 'g'.repeat(2900))).toBe(false); // no room beside the save: the save stays
     expect(readSave()?.ext.iron).toEqual(v);
+  });
+  it('whoever wrote the ground hears that it was given up, and may write it again', () => {
+    let dropped = 0;
+    let pad = '';
+    registerAside('ground', () => dropped++);
+    registerSaveExt('iron', { save: () => ({ pad }) });
+    writeAside('ground', 'g'.repeat(1800));
+    writeNow();
+    expect(dropped).toBe(0);
+    pad = 'p'.repeat(1200);
+    writeNow();
+    expect(dropped).toBe(1);
+  });
+  it('a page left on its title keeps what another tab has played since', () => {
+    let back = 12;
+    registerSaveExt('iron', { save: () => ({ back }) });
+    writeNow();
+    readSave(); // this page, at its title
+    const mine = saveCur.save;
+    back = 40; // the other one
+    saveCur.save = null;
+    writeNow();
+    saveCur.save = mine;
+    saveHooks.canWrite = () => false;
+    const was = saveHooks.settings;
+    saveHooks.settings = () => ({ ...was(), muted: true });
+    writeNow();
+    saveHooks.settings = was;
+    expect(readSave()?.ext.iron).toEqual({ back: 40 });
+    expect(readSave()?.settings.muted).toBe(true);
+  });
+  it('a damaged entry of the iron does not cost what the snapshot knows of the parts', () => {
+    resetIron(2);
+    loadIron('x');
+    expect(iron.old).toBe(2);
+    resetIron(2);
+    loadIron({ back: 3 });
+    expect([iron.old, iron.back]).toEqual([2, 3]);
+    loadIron({ old: 1 });
+    expect(iron.old).toBe(1);
+    resetIron();
+    expect(iron.old).toBe(0);
   });
   it('はじめから forgets the ground', () => {
     writeAside('ground', 'x');

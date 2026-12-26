@@ -107,6 +107,8 @@ export const FX = {
   sparks: { count: 520, width: 0.02, streak: 0.05 }, // width in metres, streak: seconds of motion drawn as a line
   footprints: 1600, // FP_N: footprints kept on the ground (no wind on the Moon)
   digHoles: 80, // HOLE_N
+  digHolesPhone: 30, // ... there each of them is simpler as well: a plain dug all over must not cost more than the ship
+  digHoleApart: 0.6, // m: scoops of dark sand nearer than this share one hole
 } as const;
 
 /* ======================================================================================================
@@ -185,10 +187,13 @@ export const IRON = {
   dark: 0.5, // ironAt() from which the sand counts as dark: what is seen is what is there
   giveR: 6.5, // m from the ship: he can hand it in, as near as he hears her ...
   giveKeep: 8.4, // ... and once begun it runs on as far as this
+  askR: 4.7, // m: with dark sand under his hand he digs up to here, and asks her nearer by; on pale sand he asks from giveR
   pourSecs: 1, // s for a hand-in, whatever the amount, ...
   pourLead: 0.15, // ... of which he tips it for so long before the first grain runs, ...
   pourRush: 2, // ... then faster and faster (0: evenly)
-  teach: 3, // the first scoops say 「掘る」 over his head (between puzzles only: in a puzzle it would look like a clue)
+  pourLeast: 0.4, // s: however short the press, so long it runs at least, and until one grain is over: no press goes unanswered
+  scoopLeast: 0.5, // of a scoop: let go after this much of it, it comes up all the same
+  strollRich: 0.5, // of a full scoop under his hand: with the button still down he digs on where he comes to so much
   saveEvery: 10, // s between two writes while he digs
 } as const;
 /** How gathering looks (fx/gather-feel.ts, actors/bolt-load.ts, world/intake.ts): seconds, metres. */
@@ -203,21 +208,28 @@ export const IRON_FEEL = {
   stream: [14, 110], // specks of a hand-in, of the smallest and of a full load
   open: 0.16, shut: 0.38, // s: the lid of the intake
   look: 1.5, // s he looks up at the ship when she has it all
+  thanks: 0.55, // s the hatch then stays open, its throat warm, before the lid closes
+  gauge: 10, // full backs until the sight glass beside each hatch is full
+  told: 1.5, // s the amounts stand larger after a hand-in
 } as const;
 /** The time between two puzzles (game/gather.ts). */
 export const GATHER = {
   askAfter: 0.8, // s after it begins in which a press meant for the button before is no question
+  calm: 3.5, // s in which nothing is said, framed or offered yet: what she has just told rings on (over as soon as he moves or presses)
+  view: { dist: 8, pitch: 0.24 }, first: { dist: 9.5, pitch: 0.3 }, // the view, and how it begins, from farther off, until he walks ...
+  viewIn: 1.2, // ... then so fast (1/s) from the one to the other
+  noMovie: 1.6, // s in which the picture comes out of the dark where the story has no movie
   aside: 0.75, // rad the first view looks past the streak before him: the ship stands at the edge of the picture
   dark: 0.35, light: 0.9, // s: the picture dips into the dark as she begins to tell of the next part, and comes back
   quiet: 60, // s without digging or handing in: the ship's windows rise, and she calls him, once in a gathering time ...
   quietAgain: 180, // ... after that only the windows, and seldom: nobody is hurried
   callLead: 0.9, // s from the windows to her words
-  afterGive: 0.9, // s after a hand-in in which a press (letting go and tapping again) is no question
+  afterGive: 2.4, // s after a hand-in in which she is not to be asked: he looks up at her first, and a tap too many is no question
   hintHold: 120, // s the hint clock of one puzzle may stand still for gathering, in all
   hintGrace: 1.5, // s it goes on standing still after a scoop
 } as const;
 /** What Bolt's sight frames of it (story/sight-things.ts): m from him; beside: rad on the picture from him; shipR: m the ship takes. */
-export const GATHER_SIGHT = { ironNear: 3, ironFar: 16, portNear: 7, portFar: 60, beside: 0.2, shipR: 2.6 } as const;
+export const GATHER_SIGHT = { ironNear: 3, ironFar: 16, portNear: 4, portFar: 60, beside: 0.2, shipR: 2.6 } as const;
 export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it
 
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */
@@ -365,7 +377,7 @@ export const LOOK_THERE = {
   wait: 6, // s it waits for him to stand still
 } as const;
 /** Grains of iron that stand up where he steps on dark sand (fx/filings.ts): seconds, metres. */
-export const FILINGS = { max: 60, perStep: 14, ring: [0.24, 0.72], size: 0.125, clear: 7, up: 0.28, stand: 0.45, down: 0.8, soundGap: 0.7 } as const;
+export const FILINGS = { max: 60, perStep: 14, ring: [0.24, 0.72], size: 0.125, clear: 7, far: 2, clearFar: 4.5, up: 0.28, stand: 0.45, down: 0.8, soundGap: 0.7 } as const;
 /** Puzzles 1 and 2: for this long (ms) after the start the repeating signal never steps back, even if Bolt stands still. */
 export const SIGNAL_INSIST = 20000;
 export const P2 = {

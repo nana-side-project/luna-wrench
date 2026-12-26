@@ -1,6 +1,6 @@
 // The thin in-world HUD: status box, mission goal (with chapter 2's 「？ ミラに聞く」 button), toasts, hints, cues, the
 // action prompt with its hold ring, the action/jump button labels, the compass strip and the clock pill.
-import { HOLD_CH2, IRON, TOAST } from '../config/tuning';
+import { HOLD_CH2, TOAST } from '../config/tuning';
 import { azOf } from '../world/layout';
 import { inShadow } from '../world/terrain';
 import { lunarClock, sunEl, sunState } from '../world/sky';
@@ -10,7 +10,6 @@ import { camera } from '../render/renderer';
 import { V } from '../core/three-helpers';
 import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../game/state';
 import { rocketName } from '../game/names';
-import { iron, isFull } from '../game/iron';
 import { touch } from '../input/controls';
 import { D } from './dom';
 import { readMs } from './line-queue';
@@ -187,7 +186,7 @@ export function setJumpLabel(text: string | null, pips = 0): void {
 
 /* ---------- action prompt + hold ring ---------- */
 /** The words for the gathering time, which game/gather.ts has from content. */
-export const promptText = { ask: (): string => '', give: (): string => '' };
+export const promptText = { dig: (): string => '', ask: (): string => '', give: (): string => '', teach: (): boolean => false };
 /** What Bolt can do here is only to listen to her. */
 export const talkPrompt = (): boolean => {
   const ov = actionNow();
@@ -219,14 +218,14 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
     return;
   }
-  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && S.gather && iron.scoops < IRON.teach && !isFull()))) {
+  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && promptText.teach()))) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
     else if (inter.type === 'ask') txt = `${K}${promptText.ask()}`;
     else if (inter.type === 'give') txt = `${K}長押し　${promptText.give()}`;
     else if (inter.type === 'install') txt = `${K}長押し　${partName}を取り付ける`;
-    else txt = inter.near ? `${K}長押し　ここを掘る` : `${K}長押し　掘る`;
+    else txt = `${K}長押し　${inter.near ? 'ここを掘る' : inter.iron ? promptText.dig() : '掘る'}`;
     if (D.promptT.dataset.t !== txt) {
       D.promptT.innerHTML = txt;
       D.promptT.dataset.t = txt;
@@ -269,8 +268,10 @@ export function initCompass(): void {
 }
 /** Pixels between a clamped mark and the end of the strip: the strip's ends fade out over 14 % of it. */
 const EDGE = 62;
-/** 0..1: the rocket's mark is lit because Mira speaks; clock: when it was last stepped; lo, hi: where it may stand. */
-const rk = { lit: 0, clock: 0, side: 0, x: 0, lo: EDGE, hi: 0 };
+/** The way to the ship is wanted for another reason than her voice: its mark is lit then too (game/gather.ts: his back is full). */
+export const shipMark = { home: (): boolean => false };
+/** 0..1: the rocket's mark is lit; w: how wide the strip was when it was measured; clock: when it was last stepped; lo, hi: where it may stand. */
+const rk = { lit: 0, w: 0, clock: 0, side: 0, x: 0, lo: EDGE, hi: 0 };
 /** Where the lit mark may stand: inside the strip's fading ends, and clear of the panels that cover the strip on a phone. */
 function measureMark(w: number): void {
   const c = D.compass.getBoundingClientRect(), half = 42;
@@ -281,11 +282,11 @@ function measureMark(w: number): void {
   rk.lo = Math.max(EDGE, (beside(D.status)?.right ?? -1e3) - c.left + half);
   rk.hi = Math.min(w - EDGE, (beside(D.goal)?.left ?? 1e4) - c.left - half);
 }
-/** While Mira's line is on the screen the rocket's mark glows, and stands at the nearer end of the strip if the ship is out of view. */
+/** While Mira's line is on the screen, or he has something to bring her, the rocket's mark glows, and stands at the nearer end of the strip if the ship is out of view. */
 function lightRocketMark(it: CItem, w: number, d: number, vis: boolean): void {
-  const now = playNow(), dt = Math.min(0.25, (now - rk.clock) / 1000), on = D.sub.dataset.who === 'mira';
+  const now = playNow(), dt = Math.min(0.25, (now - rk.clock) / 1000), on = D.sub.dataset.who === 'mira' || shipMark.home();
   rk.clock = now;
-  if (on && rk.lit === 0) measureMark(w);
+  if (on && (rk.lit === 0 || rk.w !== w)) measureMark((rk.w = w));
   rk.lit = Math.max(0, Math.min(1, rk.lit + (on ? dt / 0.15 : -dt / 0.6)));
   const st = it.el.style, near = Math.hypot(B.pos.x, B.pos.z) < 4, x = w / 2 + (d / 150) * w, in2 = Math.max(rk.lo, Math.min(rk.hi, x));
   const side = near || (rk.lit === 0) || vis ? 0 : d < 0 ? -1 : 1;

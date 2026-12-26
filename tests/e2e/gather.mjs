@@ -36,6 +36,14 @@ try {
   await inGather(page, 2);
   must((await g()).inter !== null && (await line()) === null, 'the gathering time begins, still without amounts');
 
+  const label = () => page.evaluate(() => [document.querySelector('#tAct').textContent, document.querySelector('#prompt').hidden ? '' : document.querySelector('#promptT').textContent]);
+  // it begins calmly
+  await page.evaluate(() => { window.__lw.teleport(5.7, 0.6); window.__lw.maxStep = 0.05; window.__lw.toGather(1); });
+  await frames(3);
+  must((await g()).calm && (await label()).join() === '…,' && (await page.evaluate(() => document.querySelector('#goal').classList.contains('goal-waits') && !window.__lw.sight().length)), 'at first nothing is said, framed or offered');
+  await page.evaluate(() => { window.__lw.maxStep = 0.25; });
+  await until(() => !window.__lw.gather().calm && window.__lw.gather().inter === 'dig' && !document.querySelector('#prompt').hidden, 'the first words');
+  must((await label()).every((t) => t.includes('鉄を掘る')), 'where he stands on dark sand beside the ship, the first words are to dig');
   await until(() => window.__lw.sight().some((m) => m.id === 'iron' && m.text === '鉄' && m.box), 'his sight names the dark sand');
   must(true, 'a circle and one word: 鉄');
   // the next part, of which nobody has spoken: his hand right over it finds nothing
@@ -45,6 +53,16 @@ try {
   await until(() => !document.querySelector('#toast').hidden, 'the answer to that dig');
   await page.keyboard.up('e');
   must(await page.evaluate(() => !window.__lw.S().found && window.__lw.gather().misses === 0), 'no part comes up before she has spoken of it, and it is no miss');
+  // it has been named and read; whoever digs beside it is shown it once more
+  await page.evaluate(() => { const L = window.__lw; L.teleport(15, 6); L.cam({ yaw: 0.6, pitch: 0.24, dist: 8, fp: false, face: 0.6 }); });
+  await until(() => window.__lw.sight().some((m) => m.id === 'iron'), 'named from here');
+  await until(() => !window.__lw.sight().some((m) => m.id === 'iron'), 'read, and gone');
+  const pale = (await g()).inter === 'dig' && !(await g()).dark;
+  await page.keyboard.down('e');
+  await until(() => !document.querySelector('#toast').hidden, 'a dig in pale sand');
+  await page.keyboard.up('e');
+  await until(() => window.__lw.sight().some((m) => m.id === 'iron'), 'named again');
+  must(pale, 'a dig in pale sand brings the circle back');
   // a quiet minute
   await page.evaluate(() => { window.__lw.fastText(false); window.__lw.quietFor(60); });
   await until(() => document.querySelector('#sub').textContent.includes('ト？'), 'she calls him');
@@ -63,15 +81,42 @@ try {
   must(dug.back === dug.dug && dug.back >= 8 && (await line())?.includes(`${dug.back}／40`), `the sand is on his back and on the screen: ${await line()}`);
   await page.screenshot({ path: OUT + '/dug.png' });
 
+  // under the same finger he digs on, and does not hand in what he has just scooped up
+  await page.evaluate(() => { window.__lw.maxStep = 0.05; });
+  const before = await g();
+  // begun a few steps off, gone on with at the ship
+  await page.evaluate(() => window.__lw.toIron(9));
+  await until(() => window.__lw.gather().dark, 'dark sand');
+  await page.keyboard.down('e');
+  await until((n) => window.__lw.gather().scoops > n, 'a scoop', before.scoops);
+  await page.evaluate(() => window.__lw.toIron(5.5));
+  await until((n) => window.__lw.gather().scoops > n + 3, 'he digs on with the button still down', before.scoops);
+  await frames(4);
+  must((await g()).ship === 0 && (await g()).back > before.back, `with the button still down he digs on, place after place, and hands nothing in: ${(await g()).back}`);
+  await page.keyboard.up('e');
+  await page.evaluate(() => { window.__lw.maxStep = 0.25; });
+
   // far from the ship with a full back: where the sand goes
   await page.evaluate(() => { window.__lw.giveIron(99); window.__lw.teleport(9, 20); const az = Math.atan2(-9, 20); window.__lw.cam({ yaw: -az - 0.25, pitch: 0.2, dist: 8, fp: false, face: Math.PI - az }); });
   await until(() => window.__lw.sight().some((m) => m.id === 'port' && m.text && m.box), 'a circle where the sand goes in');
   must(!(await page.evaluate(() => window.__lw.sight().some((m) => m.id === 'iron'))), 'the sand is not named again, the way into the ship is');
+  must((await label())[0] === '…', 'with a full back the button steps back');
+  await page.evaluate(() => { const az = Math.atan2(-9, 20); window.__lw.cam({ yaw: Math.PI - az }); });
+  await until(() => [...document.querySelectorAll('.rk')].some((e) => /ロケット ▶|◀ /.test(e.textContent) && e.parentElement.style.display !== 'none'), 'the way home on the strip');
+  must(true, 'the ship behind him: its mark waits at the edge of the strip');
+  // a tap is a short hand-in, not nothing
+  await page.evaluate(() => { window.__lw.teleport(0, 5); window.__lw.maxStep = 0.05; });
+  await until(() => window.__lw.gather().inter === 'give', 'the prompt to hand in');
+  must((await label())[0].includes('長押し'), 'the button says to hold it');
+  await page.keyboard.press('e');
+  await until(() => window.__lw.gather().ship > 0 && !window.__lw.gather().pouring, 'a little of it is in the ship');
+  await frames(4);
+  must((await g()).ship < 20 && (await g()).ship + (await g()).back === 40, `a tap hands in a little: ${(await g()).ship}`);
   // let go in the middle: it stops there
   await page.evaluate(() => { window.__lw.teleport(0, 5); window.__lw.maxStep = 0.05; });
   await until(() => window.__lw.gather().inter === 'give', 'the prompt to hand in');
   await page.keyboard.down('e');
-  await until(() => window.__lw.gather().ship >= 6, 'some of it is in the ship');
+  await until(() => window.__lw.gather().ship >= 12, 'some of it is in the ship');
   await page.keyboard.up('e');
   await frames(2);
   const part = await g();
