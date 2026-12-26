@@ -14,7 +14,7 @@ export interface PastShip {
   plate: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
 }
 /** Her own plate of that size, from which the lost one is copied: its azimuth and height; and where the copy belongs. */
-const LIKE = { az: -125.2, y: 5.58 }, TAIL = { az: 180, y: 1.445 };
+const LIKE = { az: -171.3, y: 5.58 }, TAIL = { az: 180, y: 1.445 };
 let past: PastShip | null = null;
 /** Made at the first call, then always the same one. All of her: every plate and wing, the igniter in, nothing of Bolt's on her and no dust. */
 export function pastShip(): PastShip {

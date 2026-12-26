@@ -2,7 +2,7 @@
 // once; without n, how many parts are on her. __lw.shipParts() every part of her with its bone and group.
 // __lw.shipBone(name, { deg, axis, x, y, z }) turn or move one bone from its rest, __lw.shipShow({ torn: false }) groups of parts,
 // __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.plates(bits) the plates on her, and exactly these,
-// __lw.closePlate(hole) one more, __lw.tearSpeak(how) the torn line. __lw.heal(n) a healing, __lw.heal(n, t) her pose t seconds into it.
+// __lw.closePlate(hole) one more, __lw.plateInFlight(n, t) one t seconds after it left, __lw.tearSpeak(how) the torn line. __lw.heal(n) a healing, __lw.heal(n, t) her pose t seconds into it.
 import * as THREE from 'three';
 import type { ShipStage } from '../config/ship';
 import { markShadowsDirty, scene } from '../render/renderer';
@@ -12,7 +12,7 @@ import { igniteCine } from '../story/test-fire';
 import { applyPower, setRepaired, ship } from '../world/rocket';
 import { partList, type Bone, type Group } from '../world/ship-parts';
 import { pastShip } from '../world/ship-past';
-import { closePlate, plates, setPlates, tearSpeak } from '../world/ship-plates';
+import { closePlate, plateInFlight, plates, setPlates, tearSpeak } from '../world/ship-plates';
 import { pose, shipPose } from '../world/ship-pose';
 import { addHooks } from './hooks';
 
@@ -53,6 +53,7 @@ addHooks({
     S.phase = 'play';
   },
   closePlate,
+  plateInFlight,
   tearSpeak,
   testFire: (): void => void igniteCine(),
   plates: (bits?: number): number => {

@@ -6,7 +6,7 @@ import { cue } from '../audio/sfx';
 import { note } from '../audio/synth';
 import { smooth } from '../core/math';
 import { emit, sparks } from '../fx/particles';
-import { reduced } from '../game/state';
+import { playNow, reduced } from '../game/state';
 import { camera } from '../render/renderer';
 import { hatchAz } from './intake';
 import { callOut, stutterWindows } from './mira-lights';
@@ -91,6 +91,14 @@ function onItsWay(n: number, t: number, from: number): THREE.Matrix4 {
   return M().makeTranslation(pol(a, hullR(h) + out, h)).multiply(R(a)).multiply(M().makeRotationX(0.5 * (1 - smooth(0.7, 1, k)) * Math.sin(3 + 2.2 * rung) * 0.4))
     .multiply(M().makeScale(size, size, size)).multiply(R(-az)).multiply(M().makeTranslation(-home.x, -home.y, -home.z));
 }
+/** For the debug hooks: plate n stands where it is t seconds after it left the hatch. */
+export function plateInFlight(n: number, t: number): void {
+  setPlates(plates.bits | (1 << n));
+  movePiece(`plate${n}`, onItsWay(n, t, hatchAz()));
+  heatPiece(`plate${n}`, HOT);
+}
+/** How hot a plate comes out of the hatch: dark orange, its bolts and edges still to be seen. */
+const HOT = 0.42;
 function seat(n: number): void {
   flying.delete(n);
   movePiece(`plate${n}`, null);
@@ -119,7 +127,7 @@ function stepTear(rdt: number): void {
   if (tearShut()) return void Object.assign(tear, { t: 9, rise: 0, light: 0 });
   const was = tear.t;
   tear.t = Math.min(9, tear.t + rdt);
-  tear.light = Math.max(0, tear.light - rdt * 5, tear.rise * (0.42 + 0.08 * Math.sin(tear.t * 2)));
+  tear.light = Math.max(0, tear.light - rdt * 5, tear.rise * (2 + 0.6 * Math.sin(playNow() / 700)));
   for (const s of SPARKS) {
     if (was > s || tear.t <= s) continue;
     if (s === SPARKS[0]) {
@@ -143,7 +151,7 @@ export function stepPlates(rdt: number): void {
     const waits = f.t < 0;
     f.t += rdt;
     if (f.t < 0) continue;
-    heatPiece(`plate${n}`, 1);
+    heatPiece(`plate${n}`, HOT);
     if (f.t >= PLATES.fly || (reduced() && f.t >= 0)) {
       seat(n);
       continue;
@@ -153,7 +161,7 @@ export function stepPlates(rdt: number): void {
   }
   for (const [n, t0] of [...cooling]) {
     const t = t0 + rdt, k = Math.max(0, 1 - t / PLATES.cool);
-    heatPiece(`plate${n}`, k * k);
+    heatPiece(`plate${n}`, HOT * k * k);
     if (k > 0) cooling.set(n, t);
     else cooling.delete(n);
   }

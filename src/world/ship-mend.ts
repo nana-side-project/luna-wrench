@@ -235,7 +235,7 @@ float rust( vec3 p ) {
     float n = rust( vAt * 3.4 ) * .6 + rust( vAt * vec3( 11., 7., 11. ) ) * .3 + rust( vAt * 34. ) * .22 - .56;
     diffuseColor.rgb *= 1. + 1.1 * n;
   }`)
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vHeat * vec3( 3.2, .85, .12 );');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vHeat * ( .55 + .9 * rust( vAt * 5. ) ) * mix( vec3( 1.7, .2, .01 ), vec3( 3.2, .95, .16 ), min( 1., vHeat * vHeat ) );');
 };
 export const mend = new THREE.Mesh(g, material);
 mend.name = 'Hull_Mend';

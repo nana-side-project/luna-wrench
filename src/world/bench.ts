@@ -1,4 +1,4 @@
-// The workbench by the ship. Its pieces are the torn skin and a broken landing leg of the ship, which lie in a heap beside
+// The workbench by the ship. Its pieces are the torn skin and a broken landing leg (her spare one, carried outside and torn off: the three she stands on are all hers), which lie in a heap beside
 // her since she came down; when he has brought iron enough he puts the same pieces together. One mesh: every piece keeps
 // two places, in the heap and in the bench, and goes from the one to the other. On its board hangs a small sign for each
 // tool he has made, with a washer for every level. Two draw calls on a phone (shadow included), one more while he works.
