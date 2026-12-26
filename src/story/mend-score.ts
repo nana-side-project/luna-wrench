@@ -85,8 +85,8 @@ export function heldClock({ score }: Play): Clock {
   return c;
 }
 /** The scene is over so long after its last beat (or after the player has left). */
-export const tail = (still: boolean): number => (still ? WIDE.still : WIDE.after + WIDE.secs + WIDE.rest);
-export const heldSecs = (p: Play): number => heldClock(p).at.at(-1)! + tail(false);
+export const tail = (p: Play, still: boolean): number => (!p.score.wide ? WIDE.after : still ? WIDE.still : WIDE.after + WIDE.secs + WIDE.rest);
+export const heldSecs = (p: Play): number => heldClock(p).at.at(-1)! + tail(p, false);
 
 /** Struck iron: it leaps, goes a little too far, and sits. s: seconds since, secs: until it is home, over: share it goes too far. */
 export function struck(s: number, secs: number, over: number): number {
@@ -216,7 +216,7 @@ export function viewAt(p: Play, c: Clock, t: number, still = false): { pos: THRE
     const fast = own ? (c.at[i]! - c.from[i]!) / (b.way!.secs + (b.way!.early ?? 0)) : 1;
     go(b.cam.to, own ? c.from[i]! - (b.cam.early ?? 0) * fast : c.at[i]!, b.cam.secs * fast);
   });
-  if (c.left === Infinity) go(p.score.wide, last + (still ? 0.35 : WIDE.after), WIDE.secs);
+  if (c.left === Infinity && p.score.wide) go(p.score.wide, last + (still ? 0.35 : WIDE.after), WIDE.secs);
   const pos = place(v.az, v.r, v.h);
   pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.5);
   return { pos, look: v.look };

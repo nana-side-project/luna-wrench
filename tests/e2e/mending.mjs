@@ -178,13 +178,9 @@ const CASES = {
       if (beat) await g.step(0.05, 3); // in the air, on the way
       await g.page.reload({ timeout: 120000 });
       await g.load();
-      if (beat === 0) {
-        const s = await g.state();
-        if (!s.carry || s.phase !== 'play') fail('before the part sits he must still carry it: ' + say(s));
-      } else {
-        await g.page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 90000 });
-        compare(await g.end(), 'closed after beat ' + beat);
-      }
+      // also before the part sits: the press has decided it
+      await g.page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 90000 });
+      compare(await g.end(), 'closed after beat ' + beat);
       if (g.errors.length) fail(g.errors.join());
       if (beat < 7) await g.close();
       else return [g, ''];

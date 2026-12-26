@@ -53,8 +53,19 @@ interface Run {
   was: THREE.Vector3 | null;
   air: boolean;
   said: string;
-  seat: () => void;
+  ends: Ends;
   done: (whole: boolean) => void;
+}
+/** What is the game's and not the scene's: story/mending.ts plays, whoever starts it says what counts. */
+export interface Ends {
+  /** the moment from which on it counts: the save. Called once, also when the player leaves before it */
+  seat: () => void;
+  /** the last blow has been: sounds, music. Called once */
+  sing: () => void;
+  /** she shall stand like this now, whatever has been seen */
+  settle: () => void;
+  /** S.phase meanwhile; 'cine' (else) is saved as fitted, so what is no repair (a plate) must stay in 'play' */
+  phase?: 'cine' | 'play';
 }
 let run: Run | null = null;
 /** Read by the save, the button and the tests. */
@@ -131,7 +142,7 @@ function feel(r: Run, dt: number): void {
 /* ---------- what a beat does ---------- */
 function seat(r: Run): void {
   r.seated = true;
-  r.seat();
+  r.ends.seat();
   OP.actLabel = '叩く';
 }
 /** The sounds of a beat, `at` seconds from now: they are ordered while the wrench still falls, so that they meet the blow. */
@@ -164,12 +175,10 @@ function moment(r: Run, i: number): void {
   }
   if (i === r.p.score.beats.length - 1) r.later.push({ at: at + (calm ? 0.35 : WIDE.after), run: () => sing(r) });
 }
-/** Two notes that come home, a voice for every part, and the piano. */
 function sing(r: Run): void {
   if (r.sung) return;
   r.sung = true;
-  home(r.p.n);
-  cueMusic('installed', r.p.n);
+  r.ends.sing();
 }
 
 /* ---------- what is seen ---------- */
@@ -191,7 +200,7 @@ function show(r: Run, dt: number): void {
     r.said = said;
     pose(hurtOf(v));
     setDust(v.dust);
-    partOut(p.n, p.score.seat.az, v.part);
+    if (p.score.seat) partOut(p.n, p.score.seat.az, v.part);
   }
   // new steel snaps round her, glows, and once more in the wide picture
   const last = c.at.at(-1)!;
@@ -255,7 +264,8 @@ function showBolt(r: Run, dt: number, still: boolean): void {
     M.twist += ((a.twist ?? 0) - M.twist) * k;
   }
   M.bring = b.bring;
-  M.part.copy(rocket.inner.localToWorld(pol(...p.score.seat.at).addScaledVector(pol(p.score.seat.az, 1, 0), SEAT.out))).applyMatrix4(inv);
+  const { seat: s } = p.score;
+  if (s) M.part.copy(rocket.inner.localToWorld(pol(...s.at).addScaledVector(pol(s.az, 1, 0), SEAT.out))).applyMatrix4(inv);
   // his eyes: on the piece; when it is done, up to her
   const over = t > last + 0.4 || t > c.left + 0.2;
   if (over || !eyes.aim) pt.set(0, heightAt(0, 0) + 7, 0).applyMatrix4(inv);
@@ -271,16 +281,24 @@ function showBolt(r: Run, dt: number, still: boolean): void {
  * when another game or save has begun meanwhile. S.phase is 'cine' until then; whoever called sets what comes next. It never rejects.
  */
 export function mend(n: Part, sat: () => void): Promise<boolean> {
+  shipPose((n - 1) as 0 | 1 | 2 | 3);
+  return play(prepare(n, MENDS[n]!), {
+    seat: sat,
+    // two notes that come home, a voice for every part, and the piano
+    sing: () => (home(n), cueMusic('installed', n)),
+    settle: () => shipPose(n),
+  });
+}
+/** Any list of beats, from how she stands now. The plates of the line can come through here too: a Play of their own, without `seat` and `wide`. */
+export function play(p: Play, ends: Ends): Promise<boolean> {
   return new Promise((done) => {
-    const p = prepare(n, MENDS[n]!);
-    S.phase = 'cine';
-    run = { p, c: newClock(p), o: { n: 0, alone: false, hurried: -1 }, f: { held: IN.eHeld, taps: 0, let: 0 }, t: 0, seated: false, ordered: -1, sung: false, later: [], free: Math.hypot(joy.x, joy.y) < LEAVE.off, pushed: 0, was: null, air: false, said: '', seat: sat, done };
+    S.phase = ends.phase ?? 'cine';
+    run = { p, c: newClock(p), o: { n: 0, alone: false, hurried: -1 }, f: { held: IN.eHeld, taps: 0, let: 0 }, t: 0, seated: false, ordered: -1, sung: false, later: [], free: Math.hypot(joy.x, joy.y) < LEAVE.off, pushed: 0, was: null, air: false, said: '', ends, done };
     listen(true);
     hideHint();
     D.prompt.hidden = true;
     D.stage.classList.add('mending');
     OP.actLabel = '';
-    shipPose((n - 1) as 0 | 1 | 2 | 3);
     B.vy = B.stumble = B.tilt = 0;
     B.strikeT = null;
     gaze.at = null;
@@ -293,7 +311,7 @@ export function mend(n: Part, sat: () => void): Promise<boolean> {
 export function stepMending(rdt: number): void {
   const r = run;
   if (!r) return;
-  if (S.phase !== 'cine' || S.p !== r.p.n) return close(r, false);
+  if (S.phase !== (r.ends.phase ?? 'cine') || S.p !== r.p.n) return close(r, false);
   try {
     const dt = rdt * (fastText.on && reduced() ? 25 : 1);
     r.t += dt;
@@ -311,7 +329,7 @@ export function stepMending(rdt: number): void {
     if (run !== r) return;
     for (const x of r.later.filter((l) => l.at <= r.t)) x.run();
     r.later = r.later.filter((l) => l.at > r.t);
-    if (r.t >= Math.min(r.c.at.at(-1)! + tail(reduced()), r.c.left + LEAVE.ease + LEAVE.then)) return finish(r);
+    if (r.t >= Math.min(r.c.at.at(-1)! + tail(r.p, reduced()), r.c.left + LEAVE.ease + LEAVE.then)) return finish(r);
     show(r, dt);
   } catch (e) {
     console.error(e);
@@ -321,11 +339,10 @@ export function stepMending(rdt: number): void {
 /** She stands as she shall, he on the ground, and the next picture is a cut. */
 function finish(r: Run): void {
   if (run !== r) return;
-  const { n } = r.p;
   if (!r.seated) seat(r);
   sing(r);
   close(r, true);
-  shipPose(n);
+  r.ends.settle();
   B.pos.copy(standAt(r.p));
   B.vel.set(0, 0, 0);
   B.vy = B.moveAmt = 0;
@@ -345,7 +362,7 @@ function close(r: Run, whole: boolean): void {
   B.mend = null;
   B.hang = null;
   B.proud = false;
-  partOut(r.p.n, r.p.score.seat.az, 0);
+  if (r.p.score.seat) partOut(r.p.n, r.p.score.seat.az, 0);
   if (whole) return;
   r.done(false);
 }
@@ -354,7 +371,7 @@ function close(r: Run, whole: boolean): void {
 /** Second t of part n in a player's hand that never lets go, in one jump: nothing sounds, nothing is saved. Call close() of it when done. */
 export function seek(n: Part, t: number, c?: Clock): Play {
   const p = prepare(n, MENDS[n]!), clock = c ?? heldClock(p), i = clock.at.findIndex((x) => x > t);
-  const r: Run = { p, c: clock, o: { n: i < 0 ? clock.at.length : i, alone: false, hurried: -1 }, f: { held: true, taps: 0, let: 0 }, t, seated: true, ordered: 99, sung: true, later: [], free: false, pushed: 0, was: null, air: false, said: '', seat: () => {}, done: () => {} };
+  const r: Run = { p, c: clock, o: { n: i < 0 ? clock.at.length : i, alone: false, hurried: -1 }, f: { held: true, taps: 0, let: 0 }, t, seated: true, ordered: 99, sung: true, later: [], free: false, pushed: 0, was: null, air: false, said: '', ends: { seat: () => {}, sing: () => {}, settle: () => {} }, done: () => {} };
   show(r, 0);
   return p;
 }

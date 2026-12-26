@@ -144,6 +144,7 @@ function ch1Snapshot(): SaveData {
   const at = mending.ground ?? B.pos; // while he hangs on the ship or flies, the save has him on the ground
   return {
     ...(JSON.parse(JSON.stringify(S)) as GameState),
+    carry: S.carry && !(mending.on && S.phase === 'cine'), // the press has decided it: the part is on her
     B: { x: at.x, y: at.y, z: at.z },
     el: ch1Elapsed(),
     tau: sunState.tau,

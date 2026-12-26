@@ -142,6 +142,7 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 - Dust (`world/ship-dust.ts`, `setDust`) lies on her until the first test fire shakes it off from the top down (`dustWaits`).
 - A healing (`story/ship-heal.ts`) is a pose for every moment and a list of moments for sounds and dust. It starts from the pose of the stage before and ends with `shipPose(n)`, however it ends. `__lw.heal(n, t)` shows one moment of it. The torn wings go home round the hull (`between()`, a unit test holds it); heavy soil is `soilCloud()` of `rocket.ts`, the clouds of the test fire. `tests/e2e/heal.mjs` plays every healing from a save to its reward: to its end, ended by stick, tap and key, and with the page closed in it.
 - What lies on the ground must lie on it: `__lw.shipSoil(bone)` says how high a wing or the foot is above the soil. `__lw.shipPose()` says what is wrong with her now.
+- **He mends her by hand** (`story/mending.ts`; the first part so far, the others still hold the button and heal by themselves). A repair is a list of beats in `config/mend.ts` (`MENDS[n]`): what he does (`set`, `go`, `ton`, `ten`, `kan`, `turn`, `tap`), where he stands, where the wrench lands, what she comes to with it, which new steel holds it, the note, the soil, the view. `story/mend-score.ts` makes every picture out of the list, the moments of the beats and one second `t`, without memory; `mending.ts` decides the moments (held: `gap`; a tap: 0.12 s; nobody: 1.2 s, then every 0.95 s), orders the sounds while the wrench falls, and gives everything back. `actors/bolt-mend.ts` is his pose: the jaws lie exactly on `aim`. The save is made when the part sits; the rest only shows. `canMend(n)` is true as soon as the list is there: `interact.ts` then starts it at the press and `flow.finishInstall()` waits for it. New steel is a piece in `ship-mend.ts`, named in `NEW_STEEL`. `__lw.mendSeek(n, t)` shows one moment, `npm run film:mend -- <folder>` films it with its sound.
 - `closePlate()` counts at once (`plates.bits`) and flies afterwards, out of the hatch `hatchAz()`. `PLATE_ORDER` and `platesFor(n)` are for saves that know only how many.
 
 **Who fills what.** All of it is called already, so nobody has to touch another side's files for it. Empty, they leave the game as it was.
@@ -150,7 +151,8 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 |---|---|---|---|
 | `shipPose(stage, k = 1)` | `world/ship-pose.ts` | works | `primeOpening`, `resetGame`, `restoreGame`, `continueGame`, `__lw.toGather`, `__lw.shipStage` |
 | `stepShip(rdt)` | `world/ship-pose.ts` | works | `main.ts`, each frame |
-| `heal(n)` | `story/ship-heal.ts` | works; 2 to 4 want their last polish | `flow.finishInstall()`, after the save, before the test fire and the reward |
+| `heal(n)`, 2 to 4 | `story/ship-heal.ts` | works; goes when `MENDS[n]` is there | `flow.finishInstall()`, after the save, before the test fire and the reward |
+| `mend(n, seat)`, `play(list, ends)` | `story/mending.ts` | works for 1 | `flow.finishInstall()`; the plates of the line (nobody yet) |
 | `setPlates(bits)`, `closePlate(hole?)`, `plates.bits` | `world/ship-plates.ts` | works | the line (nobody yet) |
 | `tearSpeak(how)` | `world/ship-plates.ts` | works | the line (nobody yet) |
 | `holeAt(hole)` | `world/ship-plates.ts` | works | the line (nobody yet) |
