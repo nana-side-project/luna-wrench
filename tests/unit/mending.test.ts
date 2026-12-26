@@ -138,6 +138,7 @@ describe.each(parts)('repair %i', (n) => {
         expect(Math.hypot(hips.x, hips.z), `on her at ${t}`).toBeGreaterThan(hullR(hips.y) + 0.4);
       } else expect(Math.hypot(b.at.x, b.at.z), `at ${t}`).toBeGreaterThan(hullR(2) + 0.35);
       expect(v.pos.distanceTo(b.at), `camera at ${t}`).toBeGreaterThan(2);
+      expect(Math.hypot(v.pos.x, v.pos.z), `camera at ${t}`).toBeGreaterThan(hullR(2) + 2);
       expect(v.pos.y - heightAt(v.pos.x, v.pos.z)).toBeGreaterThan(0.45);
     }
   });
@@ -184,12 +185,11 @@ describe('what is his own in each of them', () => {
     const p = play(2), c = heldClock(p);
     p.score.beats.forEach((b, i) => {
       if (!b.ride) return;
-      const { at, joint, palm } = b.aim!;
+      const { joint, palm } = b.aim!;
       for (let t = c.from[i]!; t < c.at[i]!; t += DT) {
         const s = boltAt(p, c, t), v = valuesOf(p, c, t), hand = onShip(palm!, joint, v);
         if (s.grip > 0.5) expect(hand.distanceTo(s.at.clone().setY(s.at.y + 1.1)), `beat ${i} at ${t}`).toBeLessThan(1.75);
         expect(Math.hypot(s.at.x, s.at.z)).toBeGreaterThan(3);
-        void at;
       }
     });
   });

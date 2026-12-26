@@ -62,8 +62,9 @@ for (const [n, how, act, motion = 'reduce'] of CASES) {
       await act(page);
       await until(() => window.__out && window.__in, 'its end');
       const ms = await page.evaluate(() => Math.round(window.__out - window.__in));
-      const slow = await page.evaluate(() => `${window.__lw.frames - window.__from.n} pictures, ${(window.__last - window.__from.t).toFixed(2)} s of the game`);
-      if (!(ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how} (${slow})`);
+      const secs = await page.evaluate(() => window.__last - window.__from.t), slow = `${await page.evaluate(() => window.__lw.frames - window.__from.n)} pictures, ${secs.toFixed(2)} s of the game`;
+      // on the wall and on the game's own clock
+      if (!(secs >= 0 && secs < 1.6 && ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how} (${slow})`);
       console.log(`  ${ms} ms, ${slow}`);
     }
     if (n === 4 && act !== 'close') {
