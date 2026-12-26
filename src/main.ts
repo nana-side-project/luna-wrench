@@ -15,7 +15,7 @@ import { RABBIT, RIDGE_C, SHADOWZ, T2, VIEW, WALL_C, Z4, P4 } from './world/layo
 import { buildTerrain, heightAt } from './world/terrain';
 import { ignite, updateIgnite, updateRocketGlow } from './world/rocket';
 import { updateMiraLights } from './world/mira-lights';
-import { stepShip } from './world/ship-pose';
+import { shipPose, stepShip } from './world/ship-pose';
 import { stepLine } from './game/line';
 import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
@@ -373,7 +373,7 @@ if (!renderer) {
     frames: 0,
     maxStep: 0.25, // longest real time one frame may count for (s); gallery.mjs lowers it to catch short poses
     op: () => OP,
-    startP4: () => startPuzzle(4),
+    startP4: () => (shipPose(3), startPuzzle(4)), // a jump: she stands as the parts before have left her
     p4: () => ({ P4, Z4: { x: Z4.x, z: Z4.z, r: Z4.r }, WALL_C, hid: earthHidden(B.pos.x, B.pos.z), words: [...document.querySelectorAll('#words li')].map((l) => l.classList.contains('on')) }),
     zones: () => SHADOWZ.map((z) => ({ x: z.x, z: z.z, r: z.r })),
     ignite: () => ({ ...ignite }),
@@ -386,7 +386,7 @@ if (!renderer) {
     memURL: () => photo.color!.toDataURL('image/png'),
     p3: () => ({ tau: sunState.tau, tau3: TAU3, P3, el: sunEl(), waitK: G.waitK, snap: !!p3State.snap }),
     setSun: (t: number) => setSun(t),
-    startP3: () => startPuzzle(3),
+    startP3: () => (shipPose(2), startPuzzle(3)), // a jump: she stands as the parts before have left her
     shadowTip: (t: number) => shadowTip(sunAt(t)),
     rabbit: () => RABBIT,
     pumpAt: () => ({ ...PUMP_HOME }),
@@ -396,7 +396,7 @@ if (!renderer) {
       B.pos.y = heightAt(B.pos.x, B.pos.z) + 1.6;
     },
     t2: () => T2,
-    startP2: () => startPuzzle(2),
+    startP2: () => (shipPose(1), startPuzzle(2)), // a jump: she stands as the parts before have left her
     sig: () => sig,
     S: () => S,
     teleport: (x: number, z: number) => {
