@@ -69,9 +69,9 @@ async function flight(): Promise<boolean> {
 }
 /** Over the plain, behind Bolt and above him: the ship he saw lies there, and the black streaks run from her. */
 function overview(): { pos: ReturnType<typeof V>; look: ReturnType<typeof V> } {
-  const o = O.overview, d = Math.hypot(B.pos.x, B.pos.z), ux = B.pos.x / d, uz = B.pos.z / d; // from the ship to Bolt; to his left: (uz, -ux)
-  const at = (back: number, left: number, up: number): ReturnType<typeof V> => V(B.pos.x + ux * back + uz * left, B.pos.y + up, B.pos.z + uz * back - ux * left);
-  return { pos: at(o.back, o.left, o.up), look: at(-o.ahead, o.aim, -o.below) };
+  const o = O.overview, d = Math.hypot(B.pos.x, B.pos.z), ux = B.pos.x / d, uz = B.pos.z / d; // from the ship to Bolt; to his right: (uz, -ux)
+  const at = (back: number, right: number, up: number): ReturnType<typeof V> => V(B.pos.x + ux * back + uz * right, B.pos.y + up, B.pos.z + uz * back - ux * right);
+  return { pos: at(o.back, o.right, o.up), look: at(-o.ahead, o.aim, -o.below) };
 }
 
 /** Set the scene for the opening: Bolt lying on his back far from the rocket, seen through his eyes, power off. */

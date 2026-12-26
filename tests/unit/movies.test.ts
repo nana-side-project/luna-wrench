@@ -15,8 +15,8 @@ describe('the words of the movies', () => {
     for (const w of all) expect(story.includes(w), w).toBe(true);
   });
   it('systems hold none', () => {
-    const src = import.meta.glob(['../../src/core/packs.ts', '../../src/world/cabin.ts', '../../src/world/dish.ts', '../../src/ui/movie-ui.ts', '../../src/actors/bolt-stage.ts', '../../src/render/stage.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-    expect(Object.keys(src)).toHaveLength(6);
+    const src = import.meta.glob(['../../src/core/packs.ts', '../../src/world/cabin.ts', '../../src/world/dish.ts', '../../src/ui/movie-ui.ts', '../../src/actors/bolt-stage.ts', '../../src/render/stage.ts', '../../src/world/space.ts', '../../src/world/moon-map.ts', '../../src/config/space.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(src)).toHaveLength(9);
     for (const [f, s] of Object.entries(src)) expect(words(s), f).toEqual([]);
   });
 });

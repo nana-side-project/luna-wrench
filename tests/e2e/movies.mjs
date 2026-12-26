@@ -51,11 +51,14 @@ const next = async (ready = true) => {
 const inPlay = (p) => until((p) => window.__lw.S().phase === 'play' && window.__lw.S().p === p && !window.__lw.movie().id, p, `play at puzzle ${p}`);
 const holdKey = async (key, fn, arg, what) => { await page.keyboard.down(key); await until(fn, arg, what); await page.keyboard.up(key); };
 
+/** Every shot from outside the ship that comes by, in order. */
+const watchSpace = () => lw(() => { const seen = (window.__shots = []); clearInterval(window.__shotT); window.__shotT = setInterval(() => { const n = window.__lw.movie().space; if (n && n !== seen.at(-1)) seen.push(n); }, 20); });
 const parts = {
   async play() {
     await from(1, true);
     await next();
     await until(() => window.__lw.movie().id === 'ch1-A', null, 'movie A');
+    must(!(await movie()).cabin && (await lw(() => window.__lw.mira().litIdx.length)) === 3, 'it begins outside, with three windows');
     await until(() => window.__lw.movie().cabin && window.__lw.movie().lamps === 3, null, 'three lamps in the cabin');
     await until(() => window.__lw.movie().lamps === 6, null, 'six lamps');
     await until(() => document.querySelector('#sub').textContent.includes('ダイジ'), null, 'the line about the box');
@@ -68,13 +71,17 @@ const parts = {
   async press() {
     await from(2, true);
     await next();
+    await watchSpace();
     await until(() => window.__lw.movie().press.on, null, 'the offer to hold on');
+    must((await lw(() => window.__shots.join())) === 'B0,B2', 'before it: on her way, and the stone, from outside');
     must((await page.textContent('.mv-press')).includes('つかまる'), 'the offer says 「つかまる」');
     await holdKey('e', () => window.__lw.movie().press.done && window.__lw.movie().hand > 0.5, null, 'Bolt takes the grip');
     must(true, 'holding E brings his hand to the grip');
     await until(() => window.__lw.movie().press.on && window.__lw.movie().lamps < 6, null, 'the lamps go out after letting go');
     await until(() => window.__lw.movie().lamps === 0, null, 'the last lamp');
+    must((await lw(() => window.__shots.join())) === 'B0,B2,B5' && (await movie()).cabin, 'the dark windows were seen from outside while the lamps went out, and the picture came back inside');
     await inGather(page, 3);
+    must((await lw(() => window.__shots.join())) === 'B0,B2,B5,B7' && !(await movie()).space, 'the fall was seen again, and the Moon is back');
     must((await movie()).seen.includes('ch1-B'), 'movie B goes on after letting go, to its end');
   },
   async reload() {
@@ -190,6 +197,12 @@ const parts = {
     must(!(await movie()).cabin, 'without the cabin the movie tells itself in words');
     await inGather(page, 2);
     must((await movie()).seen.includes('ch1-A'), 'and the story goes on');
+    await from(2, true);
+    await next(false);
+    await watchSpace();
+    await until(() => document.querySelector('.mv-word')?.classList.contains('on'), null, 'the words of movie B in the dark');
+    await inGather(page, 3);
+    must((await lw(() => window.__shots.join())) === 'B0,B2,B5,B7', 'without the cabin movie B still shows what happened outside');
     await page.unroute('**/cabin-*.glb');
   },
 };

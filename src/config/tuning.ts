@@ -418,8 +418,8 @@ export const OPENING = {
   afterSitUp: 3500,
   tilt: 2200, // he recognises the rocket
   zoom: { wait: 250, in: 450, hold: 1050, out: 400, fov: 30, pitch: 0.065 }, // within `tilt`: he looks closer at the wreck
-  /** the view over the plain (ms, m): behind and to the left of Bolt; it looks ahead of him and below his ground */
-  overview: { rise: 2600, hold: 1000, fall: 2600, still: 1600, back: 17, left: 6, up: 15, ahead: 24, aim: -8, below: 3, eyes: 3600 }, // eyes: his sight closes and meets his head
+  /** the view over the plain (ms, m): behind and to the right of Bolt; it looks ahead of him, a little to the left and below his ground (further right the rabbit rock would stand in the picture) */
+  overview: { rise: 2600, hold: 1000, fall: 2600, still: 1600, back: 17, right: 6, up: 15, ahead: 24, aim: -2, below: 3, eyes: 3600 }, // eyes: his sight closes and meets his head
   walkHint: 4, // m walked before the walk hint goes
   rocketReach: 6.5,
   ridgeHint: 9, // m from the ridge to show the jump hint

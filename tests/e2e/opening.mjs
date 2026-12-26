@@ -1,5 +1,5 @@
 // Plays the whole opening at real speed (no reduced motion) and logs a timeline of its beats:
-// cue -> E -> eyes open -> sit-up and pull-out -> walk hint -> (ridge jump) -> near the rocket -> two whacks ->
+// the lit ship -> the dark ship falling -> cue -> E -> eyes open -> sit-up, a closer look, the view over the plain -> walk hint -> (ridge jump) -> near the rocket -> two whacks ->
 // Earth turn -> title (~5.6 s) -> dip to black -> photo card during 「ポンプ」 -> play phase in third person.
 // Needs a server at LW_URL (default http://localhost:4173/). Exits non-zero on failure or any page error.
 // LW_REF=path/to/prototype.html runs the same script against the reference prototype instead (its timeline is the
@@ -101,8 +101,9 @@ const installRecorder = () =>
         add('frame', `long frame ${(gap / 1000).toFixed(2)} s`);
       }
       const lw = window.__lw, O = lw.op(), S = lw.S(), b = lw.bolt();
+      if (O.canMove) window.__shotAt = 0; // the view over the plain, before he can move, is a shot too: Mira's is the first after the walk
       if (O.cineCam && !window.__shotAt) window.__shotAt = now;
-      const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel });
+      const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel, cine: !!O.cineCam, shot: lw.spaceNow?.().shot, near: b.fov < 45 });
       if (s !== prev) add('state', (prev = s));
       requestAnimationFrame(poll);
     };
@@ -138,6 +139,13 @@ try {
   await shot('1-cue');
   await page.keyboard.press('e');
   log('pressed E');
+  if (!REF) {
+    const shots = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => JSON.parse(e.v).shot).filter((s, i, a) => s !== a[i - 1]));
+    check(shots.filter(Boolean).join() === 'O1,O2' && !shots.at(-1), `the ship is seen lit, then dark and falling, and is gone before the crash (${shots.join()})`);
+    const first = await page.evaluate((t) => ({ cue: window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown'))?.t - t, crash: window.__tl.filter((e) => e.k === 'state' && JSON.parse(e.v).shot).at(-1)?.t - t }), tStart);
+    log(`the first press is asked for ${(first.cue / 1000).toFixed(1)} s in`);
+    if (!RM) check(first.cue < 20000, 'not too long before the first press');
+  }
   await until(() => document.querySelector('#lids').classList.contains('open'), null, 'eyes open');
   log('eyes open');
   await until(() => window.__lw.op().pull || window.__lw.op().canMove, null, 'pull-out');
@@ -147,6 +155,12 @@ try {
   const hint = await page.textContent('#hint');
   log('can move; hint:', hint);
   check(!(await page.isHidden('#hint')) && hint.includes('ロケットまで歩こう'), 'walk hint shown');
+  if (!REF) {
+    const st = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => ({ t: e.t, ...JSON.parse(e.v) })));
+    if (!RM) check(st.some((s) => s.near && s.fp), 'he looks closer at the ship');
+    const top = st.find((s) => s.cine), end = top && st.find((s) => s.t > top.t && !s.cine);
+    check(!!top && !!end, `the view stands over the plain${top && end ? ` for ${((end.t - top.t) / 1000).toFixed(2)} s` : ''}`);
+  }
   check((await page.evaluate(() => window.__lw.bolt().fp)) === false, 'third person after the pull-out');
   await shot('3-walkhint');
   // walk off 5 m toward the rocket, then the ridge (jump hint), then near the rocket
