@@ -3,18 +3,23 @@
 Design space is the ship's own frame (rocket.inner in src/world/rocket.ts): Z up along the hull, metres, front -Y (+Z in glTF).
 The ship leans as it landed; SHIP takes this frame to the ground frame (rocket.outer), so footpads and dust follow the real soil.
 The engine bay is modelled in the pilot's units (hull radius 2.5) and scaled by K.
-Args: res=2048 spp=12 (texture bake), maps=dir (use the maps an earlier run left in its tmp), geo=1 (geometry only, no .glb), out=dir, tmp=dir.
+The crew door (Crew_Door) hangs in a real opening that fits the cabin set (game_cabin.py, its root at (0, 5.3, 0) of this frame).
+The name on the tail also exists as two sharp patches, Name_Tail (wiped) and Name_Tail_Dust (sooty), for movie C; lib_name.py paints it.
+Args: res=2048 spp=12 (texture bake), maps=dir (use the maps an earlier run left in its tmp), geo=1 (geometry only, no .glb;
+with look=1 the .blend also gets the paint material, for a preview without a bake), out=dir, tmp=dir.
 """
 import os, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib_game import *
+import lib_name as NAME
 
 A = args()
 RES, SPP = int(A.get('res', 2048)), int(A.get('spp', 12))
 TMP = A.get('tmp') or tempfile.mkdtemp()
 os.makedirs(TMP, exist_ok=True)
 reset()
+CREAM = 38                                     # indoor paint: the inside of the crew door, as in game_cabin.py
 
 # ------------------------------------------------------------------ frames and gameplay data (keep in step with rocket.ts)
 SHIP = T(0, 0, -0.5) @ Matrix.Rotation(0.06, 4, 'X') @ Matrix.Rotation(0.2, 4, 'Y')   # rotation.x = 0.06, rotation.z = -0.2 in three.js
@@ -27,6 +32,14 @@ HOLE = (180, 1.45)                             # meteor hole: azimuth, height
 PORT_Z = 7.0                                   # the porthole that flickers
 K = 0.76
 KZ = 0.017
+# crew door: azimuth, height of its centre, opening, corner radius; the same numbers as DOOR_* and HINGE in game_cabin.py (floor at 5.3)
+DOOR_AZ, DOOR_Z, DOOR_W, DOOR_H, DOOR_K, DOOR_R = 44, 6.05, 1.20, 1.30, 0.15, 1.6
+WINDOW = (0.33, 0.135)                         # its round window: height above the door's centre, radius of the glass
+HINGE = (DOOR_AZ + math.degrees((DOOR_W / 2 + 0.005) / DOOR_R), 1.775, 5.3)   # foot of the hinge line, which is parallel to the ship's axis
+# the name: azimuth, foot, size of a stencil letter; 0 and 3 run round the hull and start at that azimuth, 1 and 2 climb it.
+# Place 3 is the one Bolt wipes. HOME and WARD-7 lie on either side of a seam.
+NAMES = ((-101.6, 5.15, 0.17), (-25, 5.21, 0.30), (157, 5.15, 0.32), (162.9, 2.905, 0.155))
+TAIL = (161.6, 198.6, 2.82, 3.285)             # the patch of the tail with its own texture: azimuths and heights
 
 
 def rad(z):
@@ -76,9 +89,11 @@ for az in LEGS:
 # (staggered plates of different lengths, each with its own stand-off, over a bent frame)
 TA0, TA1 = 159, 199
 H.panel(TA0 - 1, 175, 3.31, B0, rad, t=0.12, off=0.012, step=4)
-H.panel(175, TA1 + 1, 3.16, B0, rad, t=0.12, off=0.034, step=4)
-H.panel(TA0 + 2, 184, 2.34, 3.30, rad, t=0.07, step=4, off=0.004, rivet=0.012)
-H.panel(184, TA1 + 1, lambda a: 2.05 + 0.10 * math.sin(math.radians((a - 184) * 14)), 3.15, rad, t=0.07, off=0.020, step=2.5, rivet=0.012)
+H.panel(175, TA1 + 1, 3.22, B0, rad, t=0.12, off=0.034, step=4)
+P0 = len(H.f)
+H.panel(TA0 + 2, 183.4, 2.34, 3.30, rad, t=0.07, step=4, off=0.004, rivet=0.012)      # its right seam runs between the A and the R of the name
+H.panel(183.4, TA1 + 1, lambda a: 2.05 + 0.10 * math.sin(math.radians((a - 184) * 14)), 3.21, rad, t=0.07, off=0.020, step=2.5, rivet=0.012)
+P1 = len(H.f)
 H.panel(TA0 - 1, 171, lambda a: 1.80 + 0.012 * (a - TA0), 2.56, rad, t=0.06, off=0.046, step=3, rivet=0.011)
 H.panel(171, 184, 1.98, 2.33, rad, t=0.07, step=4, off=-0.012, rivet=0.011)
 for z in (2.02, 2.62, 3.22):      # frame ribs behind them, seen in the gaps and from below
@@ -142,20 +157,24 @@ if (c[1] - c[0]).cross(c[2] - c[0]).dot(pol(cx, 1, 0)) < 0:
 H._add(V, F, T(), {'e': 0.3, 'f1': 0.3, 'f1r': 0.5})
 
 # orange band between the housings, then rows of plates; seams never line up from row to row
-def between(z0, z1, cuts, **k):
+def between(z0, z1, cuts, sharp=(), **k):
+    """sharp: the plates that carry the name; they get more texels."""
+    q = H.uvs
     for i, a in enumerate(cuts):
+        H.uvs = 1.3 if i in sharp else q
         b = cuts[(i + 1) % len(cuts)]
         b += 360 if b <= a else 0
         H.panel(a, b, z0, z1, rad, off=0.010 * (i % 2) + k.get('o', 0), t=k.get('t', TH), step=k.get('step', 6), rivet=k.get('r', 0.012), zstep=k.get('zs', 0.52), rho=k.get('rho', 0.05))
+    H.uvs = q
 
 
 for a0, a1 in ((-20, 34), (34, 88), (132, 166), (166, 200), (244, 296)):
     H.panel(a0, a1, B0 + 0.004, B1, rad, t=TH, off=0.020, step=4, rho=0.05)
 for a0, a1 in ((-20, 88), (132, 200), (244, 296)):
     H.panel(a0, a1, B1 + 0.004, 5.05, rad, t=TH, off=0.004, step=5, rho=0.03, rivet=0.010)
-between(5.06, B2, [-60, -18, 14, 62, 112, 166, 214, 256])
+between(5.06, B2, [-60, -18, 14, 62, 112, 166, 214, 256], sharp=(0, 4, 7))
 H.uvs = 0.85
-between(B2 + 0.004, B3, [-30, 30, 82, 130, 186, 236, 284], step=6, zs=0.48)
+between(B2 + 0.004, B3, [-31, 30, 82, 130, 186, 236, 284], sharp=(0, 3), step=6, zs=0.48)
 between(B3 + 0.004, 8.02, [-64, 8, 80, 152, 224], o=0.012, step=6)         # orange ring under the windows
 H.uvs = 0.7
 between(8.03, 8.82, [-36, 36, 108, 180, 252], o=0.0, step=6, zs=0.4)        # window band
@@ -195,15 +214,11 @@ def pane(az, z, w, h):
 
 for i in range(12):
     pane(15 + i * 30, 8.44, 0.24, 0.32)
-# crew door beside the porthole, handrails, hatches
-DM = onhull(42, 5.72, 0.02)
+# (the crew door follows at the end of the hull) handrails, hatches
+for _ in range(5):          # the small door of the first ship drew five numbers here; without them every later plate would change its tint
+    H.rng.random()
 H.uvs = 0.8
-H.box((0.74, 0.62, 0.05), DM, WHITE, 0.035, 0.010)
-H.box((0.56, 0.44, 0.03), DM @ T(0, 0, 0.03), GREY, 0.03, 0.008)
-H.box((0.24, 0.05, 0.05), DM @ T(0, -0.10, 0.065), STEEL, 0.012)
-for s in (-1, 1):
-    H.box((0.07, 0.16, 0.06), DM @ T(0.38, s * 0.18, 0.02), GUN, 0.012)
-for az in (72, 196):   # rows of grab rails
+for az in (77, 196):   # rows of grab rails, one beside the crew door's hinges
     for z in (5.3, 5.62, 5.94, 6.30, 6.62, 6.94, 7.26):
         M = onhull(az, z, 0.0)
         H.tube([M @ Vector((-0.13, 0, 0)), M @ Vector((-0.13, 0, 0.09)), M @ Vector((0.13, 0, 0.09)), M @ Vector((0.13, 0, 0))], 0.014, STEEL, 6, 0.03, 1, caps=False)
@@ -211,10 +226,13 @@ for az, z, w, h, k in ((-78, 5.6, 0.42, 0.5, WHITE), (128, 5.5, 0.36, 0.42, GREY
     M = onhull(az, z, 0.018)
     H.box((w, h, 0.03), M, k, 0.012, 0.008)
     H.box((0.05, 0.12, 0.03), M @ T(w * 0.32, 0, 0.02), STEEL, 0.008)
-for az in (24, 130, 264):   # attitude thruster blocks above the band
-    M = onhull(az, 6.32, 0.03)
+for az, z in ((36, 7.17), (130, 6.32), (264, 6.32)):   # attitude thruster blocks above the band; the first one sits over the crew door
+    M = onhull(az, z, 0.03)
     H.box((0.34, 0.30, 0.16), M, GREY, 0.035, 0.008)
     for x, y, rx, ry in ((0.17, 0, 0, 90), (-0.17, 0, 0, -90), (0, 0.15, -90, 0), (0, -0.15, 90, 0)):
+        if az == 36 and y < 0:                    # nothing may fire at the door: a cap instead (one lathe either way, so the dice stay in step)
+            H.lathe([(0.066, 0.0), (0.066, 0.018), (0.050, 0.028)], M @ T(x, y, 0.03) @ R('X', rx) @ R('Y', ry), STEEL, 10, cap1=True)
+            continue
         H.lathe([(0.03, 0.0), (0.034, 0.03), (0.062, 0.10), (0.056, 0.10), (0.02, 0.02)], M @ T(x, y, 0.03) @ R('X', rx) @ R('Y', ry), GUN, 10)
 M = onhull(191.5, 2.66, 0.046)                    # a service hatch on the tail plate: frame, hinges, handle
 H.box((0.40, 0.46, 0.03), M, GREY, 0.02, 0.008)
@@ -222,7 +240,7 @@ H.box((0.32, 0.38, 0.03), M @ T(0, 0, 0.018), WHITE, 0.02, 0.007)
 H.box((0.05, 0.15, 0.035), M @ T(-0.10, 0, 0.045), STEEL, 0.008)
 for y in (-0.13, 0.13):
     H.cyl(M @ Vector((0.185, y - 0.04, 0.03)), M @ Vector((0.185, y + 0.04, 0.03)), 0.018, STEEL, 8)
-H.tube([onhull(166, 3.05, 0) @ Vector(q) for q in ((-0.02, 0.1, -0.02), (-0.02, 0.1, 0.05), (-0.02, -0.55, 0.05), (0.05, -0.75, 0.05), (0.05, -0.95, -0.03))], 0.017, GUN, 6, 0.05, 2, caps=False)
+H.tube([onhull(166, 3.05, 0) @ Vector(q) for q in ((-0.02, -0.25, -0.02), (-0.02, -0.25, 0.05), (-0.02, -0.55, 0.05), (0.05, -0.75, 0.05), (0.05, -0.95, -0.03))], 0.017, GUN, 6, 0.05, 2, caps=False)
 for az, off in ((-34, 0), (102, 0), (214, 0)):   # latches on the housings' lower corners
     for s in (-1, 1):
         M = polM(az + 8 + s * 17, rad(3.45) + 0.05, 3.45)
@@ -241,6 +259,273 @@ for az in LEGS:
     for z in (5.35, 6.05, 6.75):
         H.box((0.20, 0.34, 0.09), polM(az, rad(z) + 0.02, z), GREY, 0.016, 0.007)
 H.uvs = 1.0
+
+# ------------------------------------------------------------------ crew door
+def rrect(w, h, rho, n=4):
+    """Rounded rectangle, counter-clockwise as seen by the viewer, starting at the right end of the lower edge."""
+    out = []
+    for qx, qz, a0 in ((w / 2 - rho, -h / 2 + rho, -90), (w / 2 - rho, h / 2 - rho, 0), (-w / 2 + rho, h / 2 - rho, 90), (-w / 2 + rho, -h / 2 + rho, 180)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90 * i / n)
+            out.append((qx + rho * math.cos(a), qz + rho * math.sin(a)))
+    return out
+
+
+def dense(loop, step):
+    out = []
+    for i, p in enumerate(loop):
+        q = loop[(i + 1) % len(loop)]
+        n = max(1, math.ceil(math.dist(p, q) / step))
+        out += [(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n) for k in range(n)]
+    return out
+
+
+def loops(B, rings, kinds, flip=False):
+    """Quads between successive rings of points (counter-clockwise for the viewer, the first one outermost)."""
+    m, rnd, F = len(rings[0]), B.rng.random(), []
+    L, across = [0.0], [0.0]
+    for i in range(m):
+        L.append(L[-1] + (Vector(rings[0][(i + 1) % m]) - Vector(rings[0][i])).length)
+    for a, b in zip(rings, rings[1:]):
+        across.append(across[-1] + sum((Vector(a[i]) - Vector(b[i])).length for i in range(m)) / m)
+    for j, k in enumerate(kinds):
+        for i in range(m):
+            i2 = (i + 1) % m
+            ids = [j * m + i, j * m + i2, (j + 1) * m + i2, (j + 1) * m + i]
+            uv = [(L[i], across[j]), (L[i + 1], across[j]), (L[i + 1], across[j + 1]), (L[i], across[j + 1])]
+            if flip:
+                ids, uv = ids[::-1], uv[::-1]
+            F.append((ids, uv, 'l%d' % int(i * 4 / m), k, rnd, (L[-1], across[-1], 0.0)))
+    B._add([tuple(p) for g in rings for p in g], F, T())
+
+
+def holed(B, at, w, h, rho, cz, r, kind, rivet=0.0, rings=(0, 0.3, 0.65, 1), flip=False, n=32, edge=None):
+    """Plate w x h with a round hole of radius r at height cz; at(x, z) gives the point. edge: the exact points of its outline."""
+    out = edge or dense(rrect(w, h, rho), 0.02)
+    ang = sorted({round(i * 360 / n, 3) for i in range(n)} | {round(math.degrees(math.atan2(z - cz, x)) % 360, 3) for x, z in rrect(w, h, rho, 2)})
+    ang = [a for i, a in enumerate(ang) if i == 0 or a - ang[i - 1] > 1.0]
+    if edge:
+        ang = sorted(math.degrees(math.atan2(z - cz, x)) % 360 for x, z in edge)
+    P, V, uvq, F, rnd = [], [], [], [], B.rng.random()
+    for a in ang:
+        c, q = math.cos(math.radians(a)), math.sin(math.radians(a))
+        P.append(((r * c, cz + r * q), max(out, key=lambda o: (o[0] * c + (o[1] - cz) * q) / math.hypot(o[0], o[1] - cz))))
+    m = len(ang)
+    for k in rings:
+        for i, o in P:
+            x, z = i[0] + (o[0] - i[0]) * k, i[1] + (o[1] - i[1]) * k
+            V.append(tuple(at(x, z)))
+            uvq.append((x + w / 2, z + h / 2))
+    for j in range(len(rings) - 1):
+        for i in range(m):
+            ids = [j * m + i, (j + 1) * m + i, (j + 1) * m + (i + 1) % m, j * m + (i + 1) % m]
+            ids = ids[::-1] if flip else ids
+            F.append((ids, [uvq[q] for q in ids], 'f', kind, rnd, (w, h, rivet)))
+    B._add(V, F, T())
+
+
+def split(B, f, planes, keep):
+    """Cut face f of a Builder along planes (n, d: n.p = d). keep=0: what lies outside the box they bound; 1: what lies inside.
+    Yields (point ids, uvs, locs); new points are shared between neighbours."""
+    ids = B.f[f]
+    o = B.start[f]
+    poly = [(i, B.uv[o + k], B.loc[o + k]) for k, i in enumerate(ids)]
+    out = []
+    for n, d in planes:
+        side = [n.dot(Vector(B.v[p[0]])) - d for p in poly]
+        A_, B_ = [], []                 # A_: outside this plane, B_: still inside
+        for k, p in enumerate(poly):
+            q, s0, s1 = poly[(k + 1) % len(poly)], side[k], side[(k + 1) % len(poly)]
+            (A_ if s0 > 0 else B_).append(p)
+            if (s0 > 0) != (s1 > 0):
+                a, b, sa, sb = (p, q, s0, s1) if p[0] < q[0] else (q, p, s1, s0)
+                t = sa / (sa - sb)
+                key = (a[0], b[0], tuple(n), d)
+                if key not in B.cutv:
+                    B.cutv[key] = len(B.v)
+                    B.v.append(tuple(Vector(B.v[a[0]]).lerp(Vector(B.v[b[0]]), t)))
+                mix = lambda u, w: (u[0] + (w[0] - u[0]) * t, u[1] + (w[1] - u[1]) * t)
+                e = (B.cutv[key], mix(a[1], b[1]), mix(a[2], b[2]))
+                A_.append(e); B_.append(e)
+        if len(A_) > 2:
+            out.append(A_)
+        poly = B_
+        if len(poly) < 3:
+            poly = []
+            break
+    return ([poly] if poly else []) if keep else out
+
+
+def box_planes(a0, a1, z0, z1):
+    r0, r1 = math.radians(a0), math.radians(a1)
+    return [(Vector((-math.cos(r0), -math.sin(r0), 0)), 0.0), (Vector((math.cos(r1), math.sin(r1), 0)), 0.0), (Vector((0, 0, -1)), -z0), (Vector((0, 0, 1)), z1)]
+
+
+def offsets(B):
+    B.start, n = [], 0
+    for f in B.f:
+        B.start.append(n)
+        n += len(f)
+    B.cutv = {}
+
+
+def rebuild(B, items):
+    """items: (point ids, uvs, locs, face the attributes come from)."""
+    A0, D0 = B.A, B.D
+    B.f, B.uv, B.loc = [q[0] for q in items], [u for q in items for u in q[1]], [u for q in items for u in q[2]]
+    B.A, B.D = [A0[q[3]] for q in items], [D0[q[3]] for q in items]
+
+
+def touches(B, f, a0, a1, z0, z1):
+    P = [B.v[i] for i in B.f[f]]
+    az = [wrap(math.degrees(math.atan2(p[0], -p[1])) - (a0 + a1) / 2) for p in P]
+    return max(az) > (a0 - a1) / 2 and min(az) < (a1 - a0) / 2 and max(p[2] for p in P) > z0 and min(p[2] for p in P) < z1 and max(az) - min(az) < 90
+
+
+# the two sharp patches of the tail: copies of the plates' faces, 4 mm above them, with a texture of their own (upper half wiped, lower half sooty)
+offsets(H)
+tail, seen_ = [], {}
+for f in range(P0, P1):
+    if not touches(H, f, *TAIL):
+        continue
+    P = [Vector(H.v[i]) for i in H.f[f]]
+    if (P[1] - P[0]).cross(P[2] - P[0]).normalized().dot(pol(math.degrees(math.atan2(P[0].x, -P[0].y)), 1, 0)) < 0.35:
+        continue                                       # the plates' edges and thickness
+    for poly in split(H, f, box_planes(*TAIL), 1):
+        tail.append(([p[0] for p in poly], [p[1] for p in poly], [p[2] for p in poly], f))
+
+
+def tail_patch(name, row):
+    B, ix = Shape(name, 1), {}
+    for ids, _, loc, f in tail:
+        new = []
+        for i in ids:
+            if i not in ix:
+                p = Vector(H.v[i])
+                ix[i] = len(B.v)
+                B.v.append(tuple(p + pol(math.degrees(math.atan2(p.x, -p.y)), 0.004, 0)))
+            new.append(ix[i])
+            a = math.degrees(math.atan2(H.v[i][0], -H.v[i][1])) % 360
+            B.uv.append(((a - TAIL[0]) / (TAIL[1] - TAIL[0]) * 0.996 + 0.002, (row + 0.004 + 0.992 * (H.v[i][2] - TAIL[2]) / (TAIL[3] - TAIL[2])) / 2))
+        B.f.append(new)
+        B.loc += loc
+        B.A.append(H.A[f])
+        B.D.append(H.D[f])
+    return B
+
+
+NT = [tail_patch('Name_Tail', 1), tail_patch('Name_Tail_Dust', 0)]
+
+# the opening in the plates and in the lining behind them
+g = math.degrees((DOOR_W / 2 + 0.025) / DOOR_R)
+cut = (DOOR_AZ - g, DOOR_AZ + g, DOOR_Z - DOOR_H / 2 - 0.025, DOOR_Z + DOOR_H / 2 + 0.025)
+items = []
+for f in range(len(H.f)):
+    o = H.start[f]
+    if touches(H, f, *cut) and int(H.A[f][0]) in (HULL, SEAM):
+        items += [([p[0] for p in q], [p[1] for p in q], [p[2] for p in q], f) for q in split(H, f, box_planes(*cut), 0)]
+    else:
+        n = len(H.f[f])
+        items.append((H.f[f], H.uv[o:o + n], H.loc[o:o + n], f))
+rebuild(H, items)
+
+# the hull leans in here and the hinge line does not: a frame like a dormer stands out from the plates, 2 cm below and 20 cm above
+dat = lambda x, z, r: pol(DOOR_AZ + math.degrees(x / DOOR_R), r, DOOR_Z + z)
+DB = dense(rrect(DOOR_W, DOOR_H, DOOR_K, 4), 0.16)
+
+
+def ring(gap, r, w=DOOR_W, h=DOOR_H, k=DOOR_K):
+    """The opening's outline moved outwards by gap, at radius r; both may depend on the height."""
+    out = []
+    base = DB if w == DOOR_W else [(x * w / DOOR_W, z * h / DOOR_H) for x, z in DB]
+    for i, (x, z) in enumerate(base):
+        q, p = base[(i + 1) % len(base)], base[i - 1]
+        t = Vector((q[0] - p[0], q[1] - p[1])).normalized()
+        gg = gap(z) if callable(gap) else gap
+        zz = z - t.x * gg
+        out.append(dat(x + t.y * gg, zz, r(DOOR_Z + zz) if callable(r) else r))
+    return out
+
+
+H.rng = random.Random(77)
+RF = 1.83                                              # face of the frame
+fair = lambda z: 0.120 + 0.30 * max(0.0, RF - rad(DOOR_Z + z))
+H.uvs = 1.0
+loops(H, [ring(fair, lambda z: rad(z) - 0.03), ring(0.112, RF - 0.010), ring(0.102, RF)], [WHITE, WHITE])
+loops(H, [ring(0.102, RF), ring(0.016, RF), ring(0.004, RF - 0.012)], [GREY, GREY])
+H.uvs = 0.5
+loops(H, [ring(0.004, RF - 0.012), ring(0.004, 1.735), ring(-0.012, 1.730), ring(-0.012, 1.700), ring(0.004, 1.695), ring(0.004, 1.645), ring(-0.037, 1.642), ring(-0.037, 1.597)],
+      [GREY, RUBBER, RUBBER, RUBBER, GUN, RUBBER, RUBBER])    # the last two are a stop that covers the lip of the cabin's seal
+H.uvs = 0.8
+for x, z in [(sx * 0.655, z) for sx in (-1, 1) for z in (-0.42, -0.14, 0.14, 0.42)] + [(x, sz * 0.705) for sz in (-1, 1) for x in (-0.36, -0.12, 0.12, 0.36)]:
+    if x < 0.6 or abs(z) < 0.3:
+        H.bolt(T(*dat(x, z, RF - 0.002)) @ R('Z', DOOR_AZ + math.degrees(x / DOOR_R)) @ R('X', 90), 0.020, 0.014, STEEL)
+polD = lambda x, z, r: polM(DOOR_AZ + math.degrees(x / DOOR_R), r, DOOR_Z + z)
+KN = [z + s * 0.082 for z in (-0.42, 0.42) for s in (-1, 1)]           # hinge: the hull's knuckles, above and below the door's
+HP = pol(HINGE[0], HINGE[1], 0)
+for z in KN:
+    H.cyl(HP + Vector((0, 0, DOOR_Z + z - 0.036)), HP + Vector((0, 0, DOOR_Z + z + 0.036)), 0.074, GUN, 14)
+    H.box((0.10, 0.05, 0.066), polD(0.672, z, RF + 0.004), GUN, 0.010)
+for z in (-0.30, 0.06):                                 # keepers for the dogs on the other side
+    H.box((0.07, 0.05, 0.13), polD(-0.655, z, RF + 0.012), GUN, 0.012)
+SB = polD(0, -0.93, rad(5.12) + 0.075)                  # a step, and an orange bar to hold on to over it
+H.box((0.66, 0.17, 0.030), SB, GUN, 0.008)
+H.box((0.68, 0.022, 0.050), SB @ T(0, -0.086, 0), ORANGE, 0.007)
+for x in (-0.24, 0.24):
+    H.box((0.035, 0.15, 0.10), SB @ T(x, 0.01, -0.06), GUN, 0.008)
+H.uvs = 1.0
+
+# the door itself, drawn closed; Crew_Door turns about the hinge line
+D = Shape('Crew_Door_Mesh', 61)
+D.M = T(*pol(*HINGE)).inverted()
+DWW, DHH, RD, RI = DOOR_W - 0.026, DOOR_H - 0.026, RF - 0.008, 1.655      # RD, RI: its outer and inner face
+de = lambda gap, r: ring(gap - 0.013, r)
+flat = lambda gap: [(math.radians(math.degrees(math.atan2(x, -y)) - DOOR_AZ) * DOOR_R, z - DOOR_Z) for x, y, z in ring(gap, 1.0)]      # a ring of the rim, unrolled
+holed(D, lambda x, z: dat(x, z, RD), DWW - 0.016, DHH - 0.016, DOOR_K - 0.02, WINDOW[0], WINDOW[1] + 0.035, HULL, 0.011, rings=(0, 0.4, 1), edge=flat(-0.021))
+D.uvs = 0.6
+rim = len(D.f)
+loops(D, [de(-0.008, RD), de(0, RD - 0.008), de(0, 1.742), de(-0.012, 1.738), de(-0.012, 1.705), de(-0.022, RI)], [WHITE, GUN, RUBBER, GUN, CREAM], flip=True)
+mid = D.M @ polD(0, 0, 1.75)
+for f in D.f[rim:]:                                      # the rim must face away from the middle of the door
+    a, b, c = (Vector(D.v[i]) for i in f[:3])
+    n, q = (b - a).cross(c - a).normalized(), mid.inverted() @ ((a + c) / 2)
+    e = Vector((q.x / DWW, 0, q.z / DHH))
+    assert abs(n.dot(mid.to_3x3() @ Vector((0, 1, 0)))) > 0.8 or n.dot(mid.to_3x3() @ e) > 0, 'the rim of the crew door is inside out'
+D.uvs = 0.8
+holed(D, lambda x, z: dat(x, z, RI), DWW - 0.044, DHH - 0.044, DOOR_K - 0.03, WINDOW[0], WINDOW[1] + 0.02, CREAM, 0.011, rings=(0, 0.45, 1), flip=True, edge=flat(-0.035))
+D.uvs = 1.0
+WF = polD(0, WINDOW[0], 0) @ T(0, -RD, 0) @ R('X', 90)   # the round window: axis outwards
+D.lathe([(0.205, -0.02), (0.205, 0.022), (0.193, 0.032), (0.160, 0.034), (WINDOW[1] + 0.004, 0.018), (WINDOW[1], 0.0), (WINDOW[1], -0.05)], WF, STEEL, 20, kinds=[STEEL, STEEL, STEEL, GUN, RUBBER, GUN])
+D.lathe([(WINDOW[1] + 0.004, -0.045), (0.001, -0.040)], WF, GLASS, 16)
+D.lathe([(0.001, -0.130), (WINDOW[1] + 0.022, -0.130)], WF, GLASS, 12)
+D.lathe([(0.185, RI - RD - 0.002), (0.185, RI - RD - 0.018), (0.135, RI - RD - 0.012), (0.135, -0.13)], WF, BRASS, 20, inward=True)
+for i in range(8):
+    D.bolt(WF @ R('Z', i * 45 + 22.5) @ T(0, 0.179, 0.032), 0.013, 0.011)
+D.panel(DOOR_AZ - 13.5, DOOR_AZ + 13.5, DOOR_Z - 0.53, DOOR_Z - 0.21, lambda z: RD + 0.016, t=0.03, b=0.008, kind=WHITE, rho=0.06, rivet=0.009, step=5)
+for z in (-0.42, 0.42):                                  # strap hinges
+    D.cyl(HP + Vector((0, 0, DOOR_Z + z - 0.040)), HP + Vector((0, 0, DOOR_Z + z + 0.040)), 0.070, STEEL, 14)
+    D.panel(DOOR_AZ + 13.8, DOOR_AZ + 21.6, DOOR_Z + z - 0.045, DOOR_Z + z + 0.045, lambda q: RD + 0.022, t=0.03, b=0.006, kind=GUN, rho=0.03, step=4)
+    for x in (0.42, 0.50):
+        D.bolt(polD(x, z, RD + 0.020) @ R('X', 90), 0.013, 0.012, STEEL)
+for z in (-0.30, 0.06):                                  # dogs that lock into the keepers
+    D.box((0.17, 0.034, 0.06), polD(-0.525, z, RD + 0.016), STEEL, 0.010)
+G = [polD(-0.40, z, RD) @ Vector((0, y, 0)) for z, y in ((0.10, 0.0), (0.10, -0.075), (-0.34, -0.075), (-0.34, 0.0))]
+D.tube(G, 0.019, ORANGE, 8, 0.05, 3, caps=False)
+for z in (0.10, -0.34):
+    D.lathe([(0.040, 0), (0.040, 0.012), (0.02, 0.016)], polD(-0.40, z, RD) @ R('X', 90), GUN, 12)
+D.uvs = 0.8                                              # inside: grips, dogs, plate and hand wheel, where the cabin's Door has its own
+for s in (-1, 1):
+    D.tube([dat(s * 0.42, z, 1.645) for z in (-0.52, 0.0, 0.52)], 0.020, ORANGE, 6, 0, 1)
+    for z in (-0.36, 0.36):
+        D.box((0.16, 0.05, 0.07), polD(s * 0.475, z, 1.637), STEEL, 0.010)
+D.box((0.34, 0.03, 0.34), polD(0, -0.17, RI - 0.010) @ R('Y', 45), GREY, 0.02, 0.009)
+D.uvs = 0.6
+WM = polD(0, -0.17, 1.585)
+D.ring([WM @ Vector((0.150 * math.cos(TAU * j / 16), 0, 0.150 * math.sin(TAU * j / 16))) for j in range(17)], 0.0165, ORANGE, 5)
+D.cyl(WM @ Vector((0, -0.07, 0)), WM @ Vector((0, 0.03, 0)), 0.042, STEEL, 12)
+for i in range(3):
+    q = WM @ R('Y', i * 120 + 90)
+    D.cyl(q @ Vector((0.03, 0, 0)), q @ Vector((0.145, 0, 0)), 0.011, STEEL, 6, ch=0, caps=(False, False))
 
 # ------------------------------------------------------------------ engine bay (pilot units, scaled)
 E = Shape('Rocket_Mech', 23)
@@ -618,12 +903,19 @@ R1.tube([PMP @ Vector((0.33, 0, 0.17)), PMP @ Vector((0.33, 0, 0.42)), PMP @ Vec
 R1.tube([PMP @ Vector((0, 0, -0.33)), PMP @ Vector((0, 0.02, -0.45)), PMP @ Vector((-0.05, 0.40, -0.40))], 0.045, NEW_STEEL, 10, 0.10, 4)
 
 R2 = Shape('Repair_2_Mesh', 52)   # antenna on the shoulder, looking to the sky over the arrival side
-AB = polM(20, rad(5.60) + 0.02, 5.60)
+AB = polM(7, rad(5.24) + 0.02, 5.24)          # left of the crew door's swing, and low enough to keep the porthole in view from the soil
+DISH = AB @ T(0, -0.46, 0.13) @ R('Z', 12) @ R('X', 38) @ T(0, 0, -0.16)      # the joint on top of the mast; the dish opens along its +Z
+J = AB.inverted() @ DISH.translation
 R2.box((0.26, 0.10, 0.34), AB @ T(0, 0.0, 0), NEW_WHITE, 0.02, 0.008)
-R2.tube([AB @ Vector((0, -0.04, 0)), AB @ Vector((0, -0.34, 0.02)), AB @ Vector((0, -0.42, 0.22))], 0.040, NEW_STEEL, 10, 0.10, 4)
-R2.cyl(AB @ Vector((0, -0.04, -0.12)), AB @ Vector((0, -0.34, 0.06)), 0.018, NEW_STEEL, 8)
-LAMP2 = antenna(R2, AB @ T(0, -0.46, 0.38) @ R('Z', 12) @ R('X', 38))
-R2.tube(smooth_path([AB @ Vector((0.10, -0.05, 0.05)), AB @ Vector((0.16, -0.20, 0.0)), AB @ Vector((0.10, -0.36, 0.14)), AB @ Vector((0.05, -0.43, 0.24))], 0.04), 0.012, RED, 5, 0, 1)
+R2.tube([AB @ Vector((0, -0.04, -0.09)), AB @ Vector((0, J.y + 0.02, -0.08)), AB @ (J + Vector((0, 0, -0.03)))], 0.040, NEW_STEEL, 10, 0.06, 4)
+R2.cyl(AB @ Vector((0, -0.04, 0.08)), AB @ Vector((0, J.y + 0.07, -0.05)), 0.018, NEW_STEEL, 8)
+R2.lathe([(0.001, -0.052), (0.036, -0.040), (0.052, 0.0), (0.036, 0.040), (0.001, 0.052)], AB @ T(*J), GUN, 12)      # ball joint
+R2.tube(smooth_path([AB @ Vector((0.10, -0.05, 0.05)), AB @ Vector((0.17, -0.20, -0.02)), AB @ Vector((0.12, J.y + 0.03, -0.13)), AB @ (J + Vector((0.025, 0.0, -0.045)))], 0.04), 0.012, RED, 5, 0, 1)
+AIM = (97, 25)
+R2D = Shape('Repair_2_Dish_Mesh', 52)         # it turns on the joint; the code may aim it (movie B: slowly to the Earth)
+R2D.M = R('X', 90)                            # the empty's glTF +Z is the dish's axis, so that Object3D.lookAt aims it
+LAMP2 = R2D.M @ antenna(R2D, T(0, 0, 0.16))
+DISH = DISH @ R('X', -90)
 
 R3 = Shape('Repair_3_Mesh', 53)   # navigation core in the rack of the service arm, just above the terminal
 CM = T(0, AY - 0.25, 1.76)
@@ -638,12 +930,12 @@ R4.tube([IM @ Vector((0, 0.2, -0.1)), IM @ Vector((0, 0.42, -0.35)), IM @ Vector
 on = lambda v: Vector((v[0], math.sqrt(max(0.1, v[1] ** 2 - v[0] ** 2)), v[2]))
 for i, k in enumerate((RED, YELLOW, SKY)):       # the new harness: dark sleeves, each with a small coloured tag
     x = (i - 1) * 0.062
-    path = smooth_path([on(q) for q in ((x, rh + 0.06, 1.70), (x, rh + 0.075, 1.95), (x * 0.8, rh + 0.085, 2.25), (x * 0.8 + 0.03, rh + 0.09, 2.60), (x * 0.7 + 0.05, rh + 0.07, 2.86), (x * 0.7 + 0.05, rh - 0.05, 2.94))], 0.10)
+    path = smooth_path([on(q) for q in ((x, rh + 0.06, 1.70), (x, rh + 0.075, 1.95), (x * 0.8, rh + 0.085, 2.25), (x * 0.8 + 0.03, rh + 0.09, 2.56), (x * 0.7 + 0.05, rh + 0.07, 2.76), (x * 0.7 + 0.05, rh - 0.05, 2.84))], 0.10)
     R4.tube(path, 0.021, RUBBER, 6, 0, 1)
     c = min(range(1, len(path) - 1), key=lambda j: abs(path[j].z - (2.06 + 0.07 * i)))
     d = (path[c + 1] - path[c - 1]).normalized() * 0.022
     R4.cyl(path[c] - d, path[c] + d, 0.026, k, 8)
-for z, w in ((1.93, 0.26), (2.27, 0.23), (2.68, 0.23)):   # clamps
+for z, w in ((1.93, 0.26), (2.27, 0.23), (2.62, 0.23)):   # clamps
     R4.box((w, 0.06, 0.05), polM(180 - math.degrees((0.04 if z > 2.5 else 0) / rh), rh + 0.095, z), GREY, 0.012, 0.008)
 # a riveted cover over the hole, standing clear of the torn metal
 R4.panel(167.5, 192.5, 1.07, 1.80, rad, t=0.15, b=0.020, kind=NEW_STEEL, off=0.155, rho=0.10, rivet=0.010, step=6)
@@ -668,11 +960,15 @@ if (b - a).cross(c - a).dot(pol(cx, 1, 0)) < 0:
     F = [f[::-1] for f in F]
 
 hull, mech = H.obj(), E.obj()
+door, tails = D.obj(), [b.obj() for b in NT]
+door.location = pol(*HINGE)
 legs = [leg(az, 'Leg%d' % i) for i, az in enumerate(LEGS)]
 wires = W.obj()
-reps = [b.obj() for b in (R1, R2, R3, R4)]
+reps = [b.obj() for b in (R1, R2, R3, R4, R2D)]
+dish = reps[4]
+dish.matrix_world = DISH
 assert len({len(o.data.polygons) for o in legs}) == 1, 'the legs must share their topology'
-for o in [hull, mech] + legs + [wires] + reps:
+for o in [hull, door, mech] + legs + tails + [wires] + reps:
     print('PART', o.name, tris(o), 'tris', flush=True)
 
 # drop what nobody can see: from all round, close and far, low and from above the engine
@@ -688,7 +984,7 @@ if 'nocull' not in A:
         drop_faces(o, dead)
     drop_faces(hull, hidden(hull, [hull, mech], views))
 
-pack_tight([hull], RES)
+pack_tight([hull, door], RES)
 pack_tight([mech, legs[0], wires] + reps, RES)
 n = len(legs[0].data.loops)
 uv = np.empty(n * 2, 'f')
@@ -698,33 +994,58 @@ for o in legs[1:]:
 
 maps = {}
 if 'maps' in A:
-    maps = {f'Rocket_{n}': {k: os.path.join(A['maps'], f'rocket_{n.lower()}_{k}.png') for k in ('color', 'orm', 'normal')} for n in ('Hull', 'Mech')}
-elif 'geo' not in A:
+    maps = {f'Rocket_{n}': {k: os.path.join(A['maps'], f'rocket_{n.lower()}_{k}.png') for k in ('color', 'orm', 'normal')} for n in ('Hull', 'Mech', 'Name')}
+elif 'geo' not in A or 'look' in A:
     LIVERY = '''
     if (zz > 4.21 && zz < 4.80) o = 1;                                      // broad band above the engine
     if (zz > 7.52 && zz < 8.02) o = 1;                                      // ring under the windows
     if (zz > 9.93) o = 1;                                                   // nose
-    if (aa > 62 && aa < 112 && zz > 5.06 && zz < 6.10) o = 1;               // single plates
+    if (aa > 67 && aa < 112 && zz > 5.06 && zz < 6.10) o = 1;               // single plates
     if (aa < -108 && aa > -146 && zz > 5.06 && zz < 6.10) o = 1;
     if (aa > 130 && aa < 160 && zz > 3.2 && zz < 4.21) o = 1;
     if (aa > -76 && aa < -44 && zz > 6.10 && zz < 6.62) o = 1;
 '''
     hp = pol(cx, rad(cz), cz)
     game_paint(UP, 0.62, livery=LIVERY, scorch=(hp.x, hp.y, hp.z, 0.36))
+    # the name: worn stencil, her brush over it in thick navy paint; and the soot that hides it on the tail until Bolt wipes it (Dusty)
+    patch('float Drop = 0,', 'color Ltr = 0, float Dusty = 0, float Drop = 0,')
+    a_ = LH.UBER_OSL.index('    letter = Txt; float tx'); b_ = LH.UBER_OSL.index('\n', LH.UBER_OSL.index('base = mix(base, color(0.035, 0.035, 0.045), tx'))
+    TX = LH.UBER_OSL[a_:b_]
+    patch(TX, TX + '''
+    { float old = Ltr[1] * (1 - 0.7 * ss(0.04, 0.26, fbm(p * 21.0 + 3.0, 5)));            // 22 years of weather, half gone
+      base = mix(base, color(0.045, 0.045, 0.055), old * (1 - o) * 0.80);
+      brush = Ltr[2]; letter = max(letter, max(old * 0.7, brush)); }''')
+    patch('  color clean0 = base;', '  if (kind == 38) { base = color(0.66, 0.575, 0.43) * (1 + 0.10 * noise("perlin", p * 2.3)); rough = 0.50; paint = 1; under = color(0.20, 0.185, 0.165); wear = 0.3; }\n  color clean0 = base;')
+    patch('  // ---- plate features', '''  if (hull && brush > 0) {
+    base = mix(base, color(0.011, 0.023, 0.058) * (0.75 + 0.5 * brush), ss(0.0, 0.7, brush) * 0.97); rough = mix(rough, 0.34, brush); ht += 0.0016 * brush;
+  }
+  // ---- plate features''')
+    patch('  float aoa = mix(1, AOL, 0.35);', '''  if (hull && Dusty > 0) {
+    float ta = degrees(atan2(p[0], -p[1])); if (ta < 0) ta += 360;
+    float e = min(min(ta - %f, %f - ta) * 0.052, min(1.6 * (p[2] - %f), 2.6 * (%f - p[2]))) + 0.09 * nM + 0.05 * nF;
+    float so2 = ss(-0.01, 0.12, e) * ss(0.0, 0.03, min(min(ta - %f, %f - ta) * 0.0337, min(p[2] - %f, %f - p[2])));
+    float grain = fbm(p * vector(6, 6, 2.6) + 7.0, 6), fine = fbm(p * 60.0, 4);
+    float cover = clamp(0.955 + 0.30 * grain + 0.20 * fine, 0.92, 0.985);     // some dark strokes may be guessed;
+    so2 *= mix(cover, 0.995, (1 - ss(3.02, 3.05, p[2])) * (1 - ss(177.0, 177.8, ta))) * Dusty;     // OUT and the line through it not at all
+    base = mix(base, color(0.105, 0.094, 0.082) * (1 + 0.7 * grain + 0.6 * fine), so2); rough = mix(rough, 0.92, so2); metal *= 1 - so2; ht = mix(ht, 0.3 * (ht - 0.0016 * brush) + 0.0012 * fine, so2);
+  }
+  float aoa = mix(1, AOL, 0.35);''' % (TAIL * 2))
+    patch('  float letter = 0;\n', '  float letter = 0, brush = 0;\n')
     bpy.ops.mesh.primitive_plane_add(size=60)      # the soil, for contact occlusion only
     gp = bpy.context.object
     gp.matrix_world = TO_SHIP @ T(0, 0, 0.12)
-    TXT = bold(text_mask('HOMEWARD-7'), 2048, 256, 7)
+    TXT = NAME.sheet(bpy, text_mask, bold)
     mat = paint_material(TXT, (0, 1, 0, 1), bevel=0.012, ao=0.9, ao_small=0.085, deep=1)
     code = '''shader m(point Po = 0, output vector UV = 0) {
   float az = degrees(atan2(Po[0], -Po[1])), z = Po[2], r = hypot(Po[0], Po[1]); UV = vector(-1, -1, 0);
-  float side[4] = {-82, -24, 157, 174}, z0[4] = {5.13, 5.22, 5.22, 2.98};   // one along the hull, two climbing it, a small one on the tail; each clear of the seams
+  float side[4] = {%s}, z0[4] = {%s}, un[4] = {%s};
   for (int i = 0; i < 4; i++) {
     float d = az - side[i]; d -= 360 * floor(d / 360 + 0.5); d = radians(d) * r;
-    vector q = i == 3 ? vector(d / 0.56 + 0.5, (z - z0[i]) / 0.095, 0) : i < 1 ? vector(d / 1.30 + 0.5, (z - z0[i]) / 0.17, 0) : vector((z - z0[i]) / 2.18, 0.5 - d / 0.32, 0);
-    if (q[0] > 0 && q[0] < 1 && q[1] > 0 && q[1] < 1) UV = q;
+    float x = (i == 0 || i == 3) ? d / un[i] : (z - z0[i]) / un[i], y = (i == 0 || i == 3) ? (z - z0[i]) / un[i] : 0.5 - d / un[i];
+    float u = (x - (%f)) / %f, v = (y - (%f)) / %f;
+    if (u > 0 && u < 1 && v > 0.004 && v < 0.996) UV = vector(u, (i + v) / 4, 0);
   }
-}'''
+}''' % (*(', '.join(str(n[k]) for n in NAMES) for k in range(3)), NAME.X0, NAME.X1 - NAME.X0, NAME.Y0, NAME.Y1 - NAME.Y0)
     for node in mat.node_tree.nodes:
         if node.type == 'SCRIPT' and node.name != 'UBER':
             t = bpy.data.texts.new('map2.osl')
@@ -735,11 +1056,45 @@ elif 'geo' not in A:
             img = next(q for q in mat.node_tree.nodes if q.type == 'TEX_IMAGE')
             mat.node_tree.links.new(geo.outputs['Position'], node.inputs[0])
             mat.node_tree.links.new(node.outputs[0], img.inputs[0])
+            sep = mat.node_tree.nodes.new('ShaderNodeSeparateColor')
+            mat.node_tree.links.new(img.outputs[0], sep.inputs[0])
+            mat.node_tree.links.new(sep.outputs[0], mat.node_tree.nodes['UBER'].inputs['Txt'])
+            mat.node_tree.links.new(img.outputs[0], mat.node_tree.nodes['UBER'].inputs['Ltr'])
     mat.node_tree.nodes['UBER'].inputs['Scale'].default_value = 1.3
+    mat.node_tree.nodes['UBER'].inputs['Dusty'].default_value = 1
+if 'look' in A:
+    for o in [hull, door, mech] + legs + tails + [wires] + reps:
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+    bpy.data.objects.remove(gp)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(TMP, 'rocket_look.blend'))
+    sys.exit(0)
+if 'geo' not in A and 'maps' not in A:
     others = legs[1:]
-    for o in reps + [wires]:
+    for o in reps + [wires] + tails:
         o.hide_render = True                       # what comes and goes must not darken what stands behind it
-    maps['Rocket_Hull'] = bake([hull], mat, 'rocket_hull', RES, TMP, SPP)
+    maps['Rocket_Hull'] = bake([hull, door], mat, 'rocket_hull', RES, TMP, SPP)
+    # the tail's patches: the same paint at the same place, with and without the soot, each in its half of one texture
+    halves = []
+    for o, soot_ in zip(tails, (0, 1)):
+        mat.node_tree.nodes['UBER'].inputs['Dusty'].default_value = soot_
+        o.hide_render = False
+        halves.append(bake([o], mat, 'rocket_name%d' % soot_, RES, TMP, SPP))
+        o.hide_render = True
+    maps['Rocket_Name'] = {}
+    for k in ('color', 'orm', 'normal'):
+        up_, lo_ = (bpy.data.images.load(h[k]) for h in halves)
+        px = np.empty((2, RES * RES * 4), 'f')
+        for i, im in enumerate((lo_, up_)):
+            im.colorspace_settings.name = 'Non-Color'
+            im.pixels.foreach_get(px[i])
+        px = px.reshape(2, RES, RES, 4)
+        px[0, RES // 2:] = px[1, RES // 2:]
+        lo_.pixels.foreach_set(px[0].ravel())
+        maps['Rocket_Name'][k] = lo_.filepath_raw = os.path.join(TMP, 'rocket_name_%s.png' % k)
+        lo_.file_format = 'PNG'
+        lo_.save()
     wires.hide_render = False
     for o in others:
         o.hide_render = True                       # the three legs share one set of texels
@@ -764,9 +1119,29 @@ elif 'geo' not in A:
         a.save()
     bpy.data.objects.remove(gp)
 
+stock_jpeg = LH.jpeg
+
+
+def jpeg(png, res, quality, tmp):
+    """The name's texture is twice as wide as it is high and has its own sizes; everything else as in lib_hard.py."""
+    if 'rocket_name' not in png:
+        return stock_jpeg(png, res, quality, tmp)
+    w, quality = {'color': (RES, 62), 'orm': (RES // 2, 45), 'normal': (RES // 2, 66)}[png[:-4].split('_')[-1]]
+    im = bpy.data.images.load(png)
+    im.colorspace_settings.name = 'Non-Color'
+    im.scale(w, w // 2)
+    p = os.path.join(tmp, os.path.basename(png)[:-4] + '.jpg')
+    im.file_format = 'JPEG'
+    im.save(filepath=p, quality=quality)
+    return open(p, 'rb').read()
+
+
+LH.jpeg = jpeg
 # ------------------------------------------------------------------ scene graph
-for o in [hull, mech] + legs + [wires] + reps:
-    final_material(o, 'Rocket_Hull' if o is hull else 'Rocket_Mech')
+for o in [hull, door, mech] + legs + [wires] + reps:
+    final_material(o, 'Rocket_Hull' if o in (hull, door) else 'Rocket_Mech')
+for o in tails:
+    final_material(o, 'Rocket_Name')
 activate([mech] + legs)
 bpy.ops.object.join()
 root = empty('Rocket')
@@ -802,10 +1177,20 @@ def far_copy(ob, keep_area, ratio, name):
 
 thin(hull, 0.8)
 thin(mech, 0.52)
-fars = [far_copy(hull, 0.93, 0.34, 'Far_Hull'), far_copy(mech, 0.76, 0.28, 'Far_Mech')]
+shut = bpy.data.objects.new('shut', door.data.copy())     # from afar the door is always closed: it is part of Far_Hull
+bpy.context.scene.collection.objects.link(shut)
+shut.matrix_world = T(*pol(*HINGE))
+whole = bpy.data.objects.new('whole', hull.data.copy())
+bpy.context.scene.collection.objects.link(whole)
+activate([whole, shut])
+bpy.ops.object.join()
+fars = [far_copy(whole, 0.93, 0.32, 'Far_Hull'), far_copy(mech, 0.76, 0.28, 'Far_Mech')]
+bpy.data.objects.remove(whole)
 near, far = empty('Rocket_Near', parent=root), empty('Rocket_Far', parent=root)
-for o in (hull, mech, wires):
+for o in (hull, mech, wires, *tails):
     o.parent = near
+dg = empty('Crew_Door', pol(*HINGE), near)        # turn it about glTF Y: 0 closed, +112 degrees open, like Door in cabin.glb
+door.parent, door.location = dg, (0, 0, 0)
 for o in fars:
     o.parent = far
 me = bpy.data.meshes.new('Hole_Ember')
@@ -816,12 +1201,20 @@ bpy.context.scene.collection.objects.link(ember)
 final_material(ember, 'Ember')
 ember.parent = near
 leds = {1: led_mesh('Repair_2_Lamp', [('ball', LAMP2, 0.065)]), 2: led_mesh('Repair_3_Screen', [('quad', SCR3 @ T(0, 0.003, 0), 0.40, 0.22)]), 3: led_mesh('Repair_4_Tip', [('ball', TIP4, 0.07)])}
-for i, o in enumerate(reps):
+for i, o in enumerate(reps[:4]):
     g = empty('Repair_%d' % (i + 1), parent=root)
     o.parent = g
     if i in leds:
         final_material(leds[i], 'LED_Red' if i == 1 else 'LED_Cyan')
         leds[i].parent = g
+    if i == 1:
+        dg2 = empty('Repair_2_Dish', parent=g)
+        dg2.matrix_local = DISH
+        # where movie B turns it to: as near to the Earth (azimuth 147, height 14 degrees of this frame, behind the ship) as the hull lets it
+        a = pol(AIM[0], math.cos(math.radians(AIM[1])), math.sin(math.radians(AIM[1])))
+        empty('Repair_2_Aim', parent=g).matrix_local = T(*DISH.translation) @ (DISH.to_3x3() @ Vector((0, -1, 0))).rotation_difference(a).to_matrix().to_4x4() @ DISH.to_3x3().to_4x4()
+        for q in (dish, leds[1]):
+            q.parent, q.matrix_local = dg2, T()
 # points for the code
 BX = BAY @ NM @ T(0, 0, -SE)
 e = empty('Bell_Exit', parent=root)       # centre of the mouth; its -Y (glTF) is the thrust axis
@@ -830,6 +1223,9 @@ q.translation = BX.translation
 e.matrix_local = q
 empty('Terminal', TERM, root)
 empty('Porthole', PF @ Vector((0, 0, 0.0)), root)
+empty('Cabin_Floor', (0, 0, 5.3), root)           # the root of cabin.glb goes here
+e = empty('Crew_Door_Window', parent=dg)          # its glTF +Z looks outwards, for a lit pane
+e.matrix_local = T(*(WF @ Vector((0, 0, -0.03)) - pol(*HINGE))) @ R('Z', DOOR_AZ)
 empty('Hole', pol(cx, rad(cz), cz), root)
 bpy.context.view_layer.update()
 lo = min((SHIP @ BX @ pol(a, RX * K, 0)).z for a in range(0, 360, 5))

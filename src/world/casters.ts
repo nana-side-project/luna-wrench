@@ -27,10 +27,9 @@ export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string,
   });
 }
 
-/** Sorts the index by connected part, largest surface first, so that for each cap a range from the start holds what fits under it; returns the ranges. */
-function biggestPartsFirst(g: THREE.BufferGeometry, caps: readonly number[]): number[] {
+/** The connected parts of a mesh, largest surface first: each a list of triangle numbers. Vertices are split along seams and hard edges, so they are joined by position first. */
+export function connectedParts(g: THREE.BufferGeometry): { area: number; tris: number[] }[] {
   const pos = g.getAttribute('position'), index = g.index!, n = index.count / 3;
-  // Vertices are split along seams and hard edges, so join them by position first.
   const parent = new Int32Array(pos.count), seen = new Map<number, number>();
   g.computeBoundingBox();
   const lo = g.boundingBox!.min, size = g.boundingBox!.getSize(new THREE.Vector3());
@@ -59,7 +58,12 @@ function biggestPartsFirst(g: THREE.BufferGeometry, caps: readonly number[]): nu
     p.area += b.sub(a).cross(c.sub(a)).length();
     p.tris.push(t);
   }
-  const old = index.array.slice(), sorted = [...parts.values()].sort((x, y) => y.area - x.area), upTo = new Map<number, number>();
+  return [...parts.values()].sort((x, y) => y.area - x.area);
+}
+
+/** Sorts the index by connected part, largest surface first, so that for each cap a range from the start holds what fits under it; returns the ranges. */
+function biggestPartsFirst(g: THREE.BufferGeometry, caps: readonly number[]): number[] {
+  const index = g.index!, sorted = connectedParts(g), old = index.array.slice(), upTo = new Map<number, number>();
   let w = 0;
   const put = (p: { tris: number[] }): void => {
     for (const t of p.tris) for (let i = 0; i < 3; i++) index.array[w++] = old[t * 3 + i]!;

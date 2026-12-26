@@ -6,7 +6,7 @@ A=dict(q.split('=',1) for q in sys.argv[sys.argv.index('--')+1:])
 OUT=A.get('out','.');MODE=A.get('mode','tex');SPP=int(A.get('spp',12));os.makedirs(OUT,exist_ok=True)
 LEAN=float(A.get('lean',10));T=Mx.Translation;R=lambda a,ax:Mx.Rotation(math.radians(a),4,ax)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath='/home/user/luna-wrench/art/pending/rocket/rocket.glb')
+bpy.ops.import_scene.gltf(filepath='/home/user/luna-wrench/src/assets/models/rocket.glb')
 D=bpy.data.objects
 pol=lambda a,r,z:V((r*math.sin(math.radians(a)),-r*math.cos(math.radians(a)),z))
 wrap=lambda a:(a+180)%360-180

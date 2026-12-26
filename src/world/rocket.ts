@@ -7,13 +7,13 @@ import { V, canvasTex, col, legacyLightFactor } from '../core/three-helpers';
 import { dust, emit, sparks } from '../fx/particles';
 import { light } from '../render/lighting';
 import { tier } from '../render/quality';
-import { scene } from '../render/renderer';
+import { markShadowsDirty, scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { speech } from '../story/speech';
-import { limitCasters } from './casters';
 import { halo, litDisplay } from './halo';
 import { LAMP } from './lamp';
 import { COLLIDERS } from './props';
+import { buildRig } from './ship-parts';
 import { heightAt } from './terrain';
 
 export interface Rocket {
@@ -41,34 +41,44 @@ function pane(g: THREE.BufferGeometry, map: THREE.Texture, gain: number): THREE.
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col('#ffb35c'), map, vertexColors: true }));
 }
 
+/** The ship in the game (ship-parts.ts): her bones, and what is on her. */
+export const ship = buildRig('now');
+
 export const rocket: Rocket = (() => {
   const outer = new THREE.Group(), G = new THREE.Group();
   outer.add(G);
-  G.add(model);
+  G.add(model, ship.bones.body);
   const near = getNode(model, 'Rocket_Near'), far = getNode(model, 'Rocket_Far');
+  near.add(ship.near);
+  far.add(ship.far);
   const ember = getNode<THREE.Mesh>(model, 'Hole_Ember');
   model.traverse((o) => {
     const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-    if (!m.isMesh) return;
+    if (!m.isMesh || m.name === ship.meshes.lamps.name) return;
     const led = m.material.name.startsWith('LED');
     m.castShadow = !led && m !== ember;
     m.receiveShadow = !led;
     m.material.shadowSide = THREE.FrontSide; // faces nobody can see were removed from the model
-    if (led) m.material.emissiveIntensity = 3;
-    if (m.material.name === 'Rocket_Hull') m.material.color.setScalar(PAINT);
+    if (m.material.name === 'Rocket_Hull' || m.material.name === 'Rocket_Name') m.material.color.setScalar(PAINT);
     for (const t of [m.material.map, m.material.normalMap, m.material.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
   });
+  // the lower half of the name is under dust and soot until movie C wipes it free
+  for (const n of ['Name_Tail', 'Name_Tail_Dust']) getNode(model, n).visible = false;
   const lod = new THREE.LOD();
-  for (let n = 1; n <= 4; n++) near.add(getNode(model, `Repair_${n}`));
   lod.addLevel(near, 0);
   lod.addLevel(far, FAR, 0.05);
   G.add(lod);
-  limitCasters(near, { Rocket_Hull: 3800, Rocket_Mech: 3600, Wires_Torn: 900, Repair_1_Mesh: 700, Repair_2_Mesh: 600, Repair_3_Mesh: 400, Repair_4_Mesh: 700 },
-    { Rocket_Mech: [[16000, 9]], Repair_1_Mesh: [[1200, 9]], Repair_2_Mesh: [[1000, 9]], Repair_3_Mesh: [[900, 9]], Repair_4_Mesh: [[1400, 9]] }, true);
 
   const holeMat = new THREE.MeshStandardMaterial({ color: col('#191410'), roughness: 0.8, metalness: 0.4, emissive: col('#ff5a10'), emissiveIntensity: 0.35, side: THREE.DoubleSide });
   ember.material = holeMat;
-  litDisplay(getNode(G, 'Repair_3_Screen'));
+  // the core's screen swings with the core; like all small things it is not drawn from far off
+  const display = getNode<THREE.Mesh>(model, 'Repair_3_Screen'), nearBy = new THREE.LOD();
+  litDisplay(display);
+  nearBy.addLevel(display, 0);
+  nearBy.addLevel(new THREE.Object3D(), FAR, 0.05);
+  nearBy.position.copy(display.position);
+  display.position.set(0, 0, 0);
+  ship.bones.rep3.add(nearBy);
 
   const glass = pane(new THREE.CircleGeometry(0.33, 28), canvasTex(128, 128, (g) => {
     const r = g.createRadialGradient(64, 78, 6, 64, 64, 66);
@@ -123,8 +133,9 @@ for (const p of pads) COLLIDERS.push({ ...p, r: 0.5 });
 
 /** Show the first n repairs on the ship (0..4): pump, antenna, core, igniter with the patched wiring. */
 export function setRepaired(n: number): void {
-  for (let i = 1; i <= 4; i++) getNode(rocket.inner, `Repair_${i}`).visible = i <= n;
-  getNode(rocket.inner, 'Wires_Torn').visible = n < 4;
+  ship.show({ rep1: n >= 1, rep2: n >= 2, rep3: n >= 3, rep4: n >= 4, torn: n < 4 });
+  ship.bones.rep3.visible = n >= 3; // its screen is a mesh of its own
+  markShadowsDirty();
 }
 setRepaired(0);
 
