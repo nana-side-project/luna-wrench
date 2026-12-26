@@ -122,7 +122,7 @@ function readBoxes(): void {
   const o = D.stage.getBoundingClientRect();
   boxes.all = [];
   boxes.few = [];
-  for (const e of [D.status, D.goal, D.vol, D.compass, D.photo, D.words, D.clock, D.sigL, D.hint, D.toast, D.sub, D.joy, D.tEye, D.tJump, D.tAct, D.tWait, D.keys]) {
+  for (const e of [D.status, D.goal, D.vol, D.compass, D.photo, D.words, D.clock, D.sigL, D.hint, D.toast, D.sub, D.joy, D.tEye, D.tThrow, D.tJump, D.tAct, D.tWait, D.keys]) {
     const r = e.getBoundingClientRect();
     if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
     const b = { x0: r.left - o.left - 4, y0: r.top - o.top - 2, x1: r.right - o.left + 4, y1: r.bottom - o.top + 2 };

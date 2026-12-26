@@ -28,7 +28,12 @@ import { cam } from './camera/state';
 import { applyTurnSpeed, updateCamera } from './camera/rig';
 import { G, OP, S, SETTINGS, isPaused, playNow, reduced, sig } from './game/state';
 import { PUZZLES, continueGame, hintTarget, initFlow, startPuzzle, talkCount, updatePuzzle } from './game/flow';
-import { gathering, stepGather } from './game/gather';
+import { gatherText, gathering, stepGather } from './game/gather';
+import { initBench, stepBench } from './game/bench';
+import { initRake, stepRake } from './game/raking';
+import { canThrow, initThrow, stepThrow } from './game/throwing';
+import { drawRemind } from './ui/bench-remind';
+import { updateTouchButtons } from './ui/touch-buttons';
 import { iron } from './game/iron';
 import { talkHooks, updateInteract } from './game/interact';
 import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, saveCur, setSafePredicate, tickSave, type SaveLive } from './game/save';
@@ -121,6 +126,11 @@ function initFramework(): void {
   menuHooks.onOpen = releaseHeld;
   menuHooks.onClose = () => D.canvas.focus();
   menuHooks.renderMute = renderMute;
+  menuHooks.view = () => (touch.mode && canThrow() ? { name: gatherText.view, behind: gatherText.viewBehind, eyes: gatherText.viewEyes, fp: cam.fp } : null);
+  menuHooks.setView = (fp) => {
+    cam.fp = fp;
+    if (fp) cam.fpPitch = 0.1;
+  };
   // letting go of a volume slider answers with a small sound of that channel
   volumeHooks.sample = (ch) => (ch === 'music' ? sampleMusic() : cue('tick'));
 }
@@ -158,6 +168,9 @@ if (!renderer) {
   initMovies();
   initSight();
   initGatherFeel();
+  initBench();
+  initThrow();
+  initRake();
   onAudioStart(startMusic);
   initInput();
   initFramework();
@@ -200,7 +213,10 @@ if (!renderer) {
     updateSpeech(rdt, toShip, false, { edge: inLaterChapter() ? voice.crackle > 0 : toShip > MOVE.commsRadius - MIRA_LIGHT.edgeBand, steady: reduced() });
     animateBolt(dt, T, rdt);
     updateCamera(dt);
+    stepRake(dt);
+    stepBench(rdt);
     updateInteract(rdt);
+    stepThrow(dt);
     updatePuzzle(rdt, now);
     stepGather(rdt);
     stepGatherFeel(rdt);
@@ -253,6 +269,8 @@ if (!renderer) {
     updateMovies(rdt);
     updateHud();
     updateAmounts(rdt);
+    updateTouchButtons();
+    drawRemind();
     stepHint(rdt);
     updateCompass();
     drawSig();

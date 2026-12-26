@@ -17,6 +17,8 @@ import { closeMenu, menuOpen, menuTab, openMenu } from '../ui/menu';
 import { rwSkipOK, showRotate } from '../ui/overlays';
 import { rwState } from '../ui/text';
 import { initVolume, renderVolume, switchSound, volumeKey } from '../ui/volume';
+import { bench, closeBench } from '../game/bench';
+import { cancelThrow, throwDown, throwUp } from '../game/throwing';
 import { IN, actHooks, joy, keys, touch } from './controls';
 
 /**
@@ -90,6 +92,7 @@ export function checkRotate(): void {
 export function releaseHeld(): void {
   keys.clear();
   actRelease();
+  cancelThrow();
   IN.waitHeld = false;
   skipHold.key = skipHold.pointer = pressHold.key = pressHold.pointer = false;
   joy.id = null;
@@ -190,7 +193,12 @@ export function initInput(): void {
       if (cam.fp) cam.fpPitch = 0.06;
       return;
     }
+    if (k === 'r') {
+      if (!e.repeat) throwDown();
+      return;
+    }
     if (k === 'escape') {
+      if (bench.open) return closeBench();
       // a big photo shrinks first; otherwise Esc pauses
       if (D.photo.classList.contains('big')) D.photo.classList.remove('big');
       else if (!e.repeat && menuAllowed()) openMenu();
@@ -203,12 +211,14 @@ export function initInput(): void {
     const k = e.key.toLowerCase();
     keys.delete(k);
     if (k === 'e') actRelease();
+    if (k === 'r') throwUp();
     if (k === 'e' || k === ' ') pressHold.key = false;
     if (k === 'enter') skipHold.key = false;
   });
   window.addEventListener('blur', () => {
     keys.clear();
     actRelease();
+    cancelThrow();
     IN.waitHeld = false;
     skipHold.key = pressHold.key = pressHold.pointer = false;
   });
@@ -317,6 +327,18 @@ export function initInput(): void {
     cam.fp = !cam.fp;
     if (cam.fp) cam.fpPitch = 0.1;
   });
+  D.tThrow.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try {
+      D.tThrow.setPointerCapture(e.pointerId); // a finger that slides off still aims
+    } catch {
+      /* ignore */
+    }
+    audioInit();
+    throwDown();
+  });
+  D.tThrow.addEventListener('pointerup', throwUp);
+  D.tThrow.addEventListener('pointercancel', cancelThrow);
   D.tAct.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (S.phase === 'op') {

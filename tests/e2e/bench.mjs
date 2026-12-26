@@ -1,0 +1,152 @@
+// The workbench, throwing and raking as a player meets them, on a phone and on a PC: the order of the action button, the
+// button that throws in the place of the view, the first tool, the save, the reminder.
+// LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] node tests/e2e/bench.mjs
+import { askNext, inGather } from './gather-helper.mjs';
+
+const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const url = process.env.LW_URL || 'http://localhost:4173/', shots = process.env.LW_SHOTS, SLOW = 240000;
+const W = Number(process.env.LW_W || 844), H = Number(process.env.LW_H || 390), touch = process.env.LW_PC !== '1';
+const browser = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+let page, failed = 0;
+const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s]`, ...a);
+const check = (ok, what, more = '') => {
+  if (!ok) failed++;
+  log(ok ? '  ok  ' : '  FAIL', what, ok ? '' : JSON.stringify(more));
+};
+const at = (fn, arg, what) => page.waitForFunction(fn, arg, { timeout: SLOW, polling: 50 }).catch(() => { throw new Error('timed out waiting for: ' + what); });
+const frames = async (n) => { const f = await page.evaluate(() => window.__lw.frames); await at((x) => window.__lw.frames >= x, f + n, 'frames'); };
+const T = () => page.evaluate(() => window.__lw.tools()), G = () => page.evaluate(() => window.__lw.gather());
+const shown = (s) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
+const text = (s) => page.evaluate((s) => document.querySelector(s)?.textContent, s);
+const shot = async (n) => shots && page.screenshot({ path: `${shots}/${W}-${n}.png` });
+const act = async () => (touch ? page.locator('#tAct').dispatchEvent('pointerdown', { pointerId: 9 }).then(() => page.locator('#tAct').dispatchEvent('pointerup', { pointerId: 9 })) : page.keyboard.press('e'));
+async function open() {
+  page = await ctx.newPage();
+  page.on('pageerror', (e) => { failed++; console.log('[pageerror]', e.message); });
+  await page.goto(url + (touch ? '?tier=phone' : '?tier=test'), { timeout: SLOW });
+  await at(() => window.__lw?.frames > 1, null, 'the page');
+  await page.evaluate(() => window.__lw.fastText(true));
+}
+
+await open();
+await page.evaluate(() => document.querySelector('#start').click());
+await at(() => !document.querySelector('#skip').hidden, null, 'skip');
+await page.evaluate(() => document.querySelector('#skip').click());
+await at(() => window.__lw.S().phase === 'play', null, 'puzzle 1');
+await frames(2);
+check((await T()).stage === 'none' && !(await shown('#tThrow')), 'puzzle 1 knows of no bench and no throwing');
+if (touch) check(await shown('#tEye'), 'the view has its button');
+await page.evaluate(() => window.__lw.toGather(1));
+await inGather(page, 2);
+await page.evaluate(() => window.__lw.teleport(9, 9));
+await at(() => !window.__lw.gather().calm, null, 'the calm is over');
+await frames(2);
+let t = await T();
+check(t.stage === 'wreck' && t.lead === 'dig' && (await shown('#goalLead')), 'a wreck; the goal leads to the dark sand', t);
+await page.evaluate(() => window.__lw.toBench());
+await frames(2);
+check((await T()).here === null && (await G()).inter !== 'bench', 'the wreck cannot be used yet');
+
+// throwing
+await page.evaluate(() => { window.__lw.teleport(0, 11); window.__lw.giveIron(12); });
+await frames(2);
+t = await T();
+check(t.lead === 'bring' && t.canThrow, 'with twelve grains he is led to the ship', t);
+check(touch ? (await shown('#tThrow')) && !(await shown('#tEye')) : await page.evaluate(() => !document.querySelector('#kThrow').hidden), touch ? 'the view has given its place to throwing' : 'the help line names R');
+await shot('throw-button');
+await page.evaluate(() => window.__lw.cam({ yaw: 0, face: Math.PI }));
+if (touch) { await page.locator('#tThrow').dispatchEvent('pointerdown', { pointerId: 7 }); await page.locator('#tThrow').dispatchEvent('pointerup', { pointerId: 7 }); }
+else await page.keyboard.press('r');
+await at(() => window.__lw.gather().ship === 12 || window.__lw.gather().ship > 12, null, 'the first ball in the ship');
+let g = await G();
+check(g.back === 0 && g.out === 0 && g.hits === 1, 'every grain is over', g);
+if (touch) {
+  await page.evaluate(() => window.__lw.menu?.(true));
+  await page.evaluate(() => document.querySelector('.mv-pause').click());
+  check(await shown('.ch2-view-row'), 'the view is in the pause menu');
+  await shot('pause-view');
+  await page.evaluate(() => document.querySelector('.ch2-view-row [data-v="on"]').click());
+  check(await page.evaluate(() => window.__lw.bolt().fp), 'and it works there');
+  await page.evaluate(() => { document.querySelector('.ch2-view-row [data-v="off"]').click(); document.querySelector('.ch2-menu-close').click(); });
+} else {
+  await page.keyboard.press('f');
+  check(await page.evaluate(() => window.__lw.bolt().fp), 'F is the view');
+  await page.keyboard.press('f');
+}
+
+// the bench
+await page.evaluate(() => { window.__lw.toBench(); window.__lw.giveIron(5); });
+await at(() => window.__lw.gather().inter === 'bench', null, 'the bench before the sand on his back');
+await frames(1);
+check((await T()).lead === 'raise' && (await text('#promptT')).includes('作業台をつくる'), 'he may put it together', await text('#promptT'));
+await shot('bench-ready');
+await act();
+await at(() => window.__lw.tools().stage === 'up', null, 'the bench stands');
+await frames(2);
+check((await T()).lead === 'open' && (await text('#promptT')).includes('作業台を開く'), 'and open it', await text('#promptT'));
+await act();
+await at(() => window.__lw.tools().open, null, 'its page');
+await frames(3);
+check((await shown('.bench-page')) && !(await shown('#prompt')) && !(await shown('#tAct')), 'one page, nothing else presses');
+t = await T();
+check(JSON.stringify(t.offers.map((o) => o.id + ' ' + o.state)) === '["width can","basket short","throw short"]', 'three tools, one of them within reach', t.offers);
+await shot('bench-page');
+// the sand on his back goes over from here too
+await page.locator('.bench-page [data-give]').dispatchEvent('pointerdown', { pointerId: 5 });
+await at(() => window.__lw.gather().back === 0, null, 'handed in at the bench');
+await page.locator('.bench-page').dispatchEvent('pointerup', { pointerId: 5 });
+await frames(2);
+await page.evaluate(() => document.querySelector('.bench-page [data-tool=width]').click());
+await frames(2);
+t = await T();
+check(t.lv.width === 1 && t.kit.rake === 0.8 && t.lead === null, 'the first tool is made, and nothing leads him any more', t);
+check(!(await shown('#goalLead')), 'the line under the goal is gone');
+g = await G();
+check(g.ship === 5 && g.given === 17, 'it cost twelve grains', g);
+await page.evaluate(() => window.__lw.openBench(false));
+await frames(2);
+check(!(await shown('.bench-page')), 'closed');
+
+// the rake
+await page.evaluate(() => window.__lw.toIron(14));
+await frames(2);
+const raked = await page.evaluate(() => { const a = Math.atan2(window.__lw.bolt().z, window.__lw.bolt().x), d = Math.hypot(window.__lw.bolt().x, window.__lw.bolt().z); return window.__lw.rakeTo(Math.cos(a) * (d + 6), Math.sin(a) * (d + 6)); });
+check(raked >= 4, 'six metres of dark sand give grains', raked);
+
+// the reminder
+await page.evaluate(() => { window.__lw.giveShip(100); window.__lw.remindIn(0.05); });
+await at(() => document.querySelector('.bench-remind.on'), null, 'the faint reminder');
+check((await text('.bench-remind')) === '作業台で強化する', 'its words');
+await page.waitForTimeout(1500);
+await shot('remind');
+await page.evaluate(() => { window.__lw.toBench(); window.__lw.openBench(); });
+await frames(2);
+check(!(await T()).remind && (await T()).reminder.n === 0, 'opening the bench begins it anew');
+await page.evaluate(() => window.__lw.openBench(false));
+
+// saved and gone on with
+const before = await T(), iron = await G();
+await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+const ground = await page.evaluate(() => JSON.parse(localStorage.getItem('lw-ground-v1')));
+check(typeof ground?.comb === 'string' && ground.comb.length > 4, 'the combed ground is beside the save', ground);
+await page.close();
+await open();
+await page.evaluate(() => document.querySelector('#continue').click());
+await inGather(page, 2);
+await frames(3);
+t = await T();
+g = await G();
+check(JSON.stringify(t.lv) === JSON.stringify(before.lv) && t.up && t.kit.rake === 0.8, 'tools and bench are back', t);
+check(g.back === iron.back && g.ship === iron.ship + iron.out && g.given === iron.given + iron.out, 'and every grain', [g, iron]);
+if (touch) check((await shown('#tThrow')) && !(await page.evaluate(() => window.__lw.bolt().fp)), 'he can throw at once, seen from behind');
+
+// in puzzle 2 the signal waits while he stands at the bench
+await askNext(page, 2);
+await page.evaluate(() => window.__lw.toBench());
+await frames(3);
+check(await page.evaluate(() => document.querySelector('#sig').classList.contains('rests')) && (await G()).inter === 'bench', 'the signal of puzzle 2 rests at the bench');
+await shot('p2-bench');
+await browser.close();
+log(failed ? `${failed} FAILED` : 'ALL OK');
+process.exit(failed ? 1 : 0);

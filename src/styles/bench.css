@@ -1,0 +1,18 @@
+/* the workbench: its page (ui/bench-menu.ts) and the faint reminder (ui/bench-remind.ts). Bare, until it has its looks. */
+.bench-page{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;width:min(300px,44vw);z-index:5;pointer-events:auto}
+.bench-page[hidden]{display:none}
+.bench-page button{display:flex;justify-content:space-between;min-height:44px;padding:10px 14px;background:rgba(5,7,13,.72);border:1px solid rgba(236,232,223,.3);color:var(--ink);font-size:14px}
+.bench-page .can{border-color:var(--lamp)}
+.bench-page .short,.bench-page .later,.bench-page .max{opacity:.6}
+.bench-page p{margin:0;font-size:12px;color:var(--muted)}
+/* the buttons step aside for it; the stick stays, because walking closes it */
+#stage.bench-open .tbtns{visibility:hidden}
+.bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:var(--ink);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 3px #05070d,0 1px 4px #05070d;pointer-events:none}
+.bench-remind.on{opacity:.6}
+/* the way to the first tool, one line under the goal */
+.goal .lead{margin-top:4px;font-size:13px;color:var(--lamp)}
+.goal .lead[hidden]{display:none}
+/* before the bench the signal of puzzle 2 waits */
+.sig{transition:opacity .4s ease}
+.sig.rests{opacity:.25}
+.tb.throw.idle{opacity:.45}

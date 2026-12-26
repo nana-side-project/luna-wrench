@@ -118,13 +118,45 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 
 **What is said and shown.** For `GATHER.calm` seconds, or until he moves or presses, nothing at all (`gather.calm`: no goal, no words, no circle, the button 「…」), and he is seen from farther off (`GATHER.first`); the view comes closer as he walks. Where there is no movie the picture comes out of the dark. Until the first hand-in the words over his head name dark sand under his hand. Until he has dug some, his sight names one place in the dark sand 「鉄」 (`world/iron-ahead.ts` picks it: beside him on the picture, not behind the ship, and where he can dig when he walks straight up to it; a dig that finds nothing brings it back, `lookAgain`; the grains stand up from two metres off; `firstLook()` there turns the first view so that such a place is in it wherever he stood). Until the first hand-in (it stays), and whenever his back is full, it names where the sand goes in (`intakeFrom()` in `world/intake.ts`: the hatch that will open for him, so circle, stream and the ship's answer are one place; none while it faces away from the camera). With a full back the ship's mark on the compass is lit as well, at the edge when she is behind him (`shipMark.home`). All only between puzzles: in a puzzle they would look like a clue, or push. After 60 s without a hold her windows rise and she calls him with words she already has (`gather-text.ts`, `CALLS`), once in a gathering time; after that only the windows, every 3 minutes. For `GATHER.afterGive` after a hand-in she is not to be asked: he looks up at her first, and tapping on is not taken for the question.
 
-**Places left for step 3.** `kit` for the tools, `spend()` for prices, the comment in `findInteract()` for the workbench, `digOut(x, z, r)` for the rake.
-
 **How it feels** (`IRON_FEEL` in `config/tuning.ts`). What is seen trails the amounts by the flight of the specks: `inTray()` is `iron.back` less what is still in the air, and the ship answers when the last speck is in, not at `pourEnd`. A scoop: he throws it over his shoulder (`heaved()` in `bolt-anim.ts`), specks go by way of his hand, the heap grows, each lamp has the next note of the scale, the tenth is `trayFull`. A scoop without room runs off the heap, softly: nothing scolds. A hand-in: he turns, tips the tray, the hatch opens, `pourRun()` climbs to E5, the hum resolves on D, her windows rise (`callOut`), he looks up. The throat of the hatch glows (`IntakeGlow`, the disc itself, nothing over the paint) and stays open a moment before the lid closes. The amounts stand larger and say what has just gone over. Let go: the hatch closes, no hum. With reduced motion a third of the specks fly, and nothing trembles or breathes. The tray is hidden in the movies, the opening and the test fire, where he has no gear. `set` snaps all of it.
 
 **Dug ground.** `showDug()` uploads the map when `dug.version` changed; the soil loses its iron down to `STAIN`, lies a little lower, and is hidden with `uLanded` for the memory photos. Whoever takes the soil's colour asks `ironNow()`, not `ironAt()`. `turnSoil()` clears the prints where he digs.
 
 **Debug.** `gather()`, `toGather(k)`, `askMira()`, `toIron(from)`, `giveIron(n)`, `scoop(x, z)`, `dug(x, z)`, `ironLeft(x, z)`, `quietFor(s)`; `feel()`, `intake(x, z)`. `npm run audio:check` has a scene `gather`. e2e scripts go from 「続ける」 to the next puzzle through `tests/e2e/gather-helper.mjs`; `tests/e2e/gather.mjs` plays the gathering itself, `gather-reload.mjs` leaves the page in every state of it and goes on, and `budget.mjs` fills every hole and print the plain keeps and fails over 300,000 triangles or 120 calls on a phone, `run-all.mjs` goes through the chapter without a grain, or with `LW_GATHER=1` gathering before and in every puzzle from the second on.
+
+## The workbench, throwing and raking
+
+Step 3 of `docs/design/gathering.md`. Nothing in the game needs it either. A frame is laid first and plays with placeholders; two sides build on it at the same time and meet only in the shared files.
+
+**Who owns what.**
+
+| Side | Files |
+|---|---|
+| shared (change only by agreement) | `config/tools.ts`, `game/tools.ts`, `game/iron.ts`, `game/bench-reminder.ts`, `game/gather.ts`, `game/interact.ts`, `world/iron-dug.ts`, `world/cell-map.ts`, `ui/touch-buttons.ts`, `ui/menu.ts`, `ui/hud.ts`, `input/input.ts`, `main.ts`, `debug/tool-hooks.ts`, `chapters/ch1/gather-text.ts` (each side its own words) |
+| bench | `game/bench.ts`, `world/bench.ts`, `ui/bench-menu.ts`, `ui/bench-remind.ts`, `styles/bench.css`, `config/bench.ts`, the circle `bench` in `story/sight-things.ts`, and what Bolt wears for each level (a new `actors/bolt-gear.ts`), its sounds |
+| throwing and raking | `game/throwing.ts`, `game/raking.ts`, `config/throwing.ts`, the balls, the rake behind him, the combed lines in the soil (`world/terrain/iron-map.ts`, `mesh-material.ts`), turning while he aims, their sounds |
+
+**Data and rules (pure).** `TOOLS` in `config/tools.ts` holds each level as `{ price, v, ch, part, made? }`; only this file knows prices and values. `ready: false` marks a line whose effect is not in the game yet (legs, teeth, aim, auto: steps 4 and 5): the bench never speaks of it. `game/tools.ts`: `offers()` is the page (`can`, `short` with `missing`, `later` without a price, `max`), `make(id)` buys, `benchStage()` is `none`, `wreck` (after the first part), `ready` (12 grains handed in altogether), `up`. Where the story stands is `story.now()`. Values are never read from the levels: `make`, a load and a reset write them into `kit` of `game/iron.ts`, and every system reads `kit` when it needs it.
+
+**Events.** `onTools`: `up`, `open {first}`, `close`, `made {id,lv,price,first}`, `set`. New in `onIron`: `comb {x,z,n,first}`, `toss {n}`, `land {n,extra,first}`, `back {n}`. `set` always means: show it, do not celebrate.
+
+**Grains in the air.** `toss()` takes all of his back and returns the ball's grains, `land(n, extra)` puts them into the ship, `pickUp(n)` back onto his back as far as there is room. Until then they are in `iron.out`; a save made meanwhile gives them to the ship when it is loaded, so none is lost. `iron.hits` counts the balls that went in (the first one always does).
+
+**The ground.** `rakeOut(x0, z0, x1, z1, width, layers, draw, most)` takes the dark sand on the way and returns square metres; cells on the way are taken once, however short the steps are. With `draw` it also keeps, for each cell, that it was combed and which way (`combedAt`, `eachCombed`). That map is for a save: the fine lines are drawn from where he walks and live as long as the page. `dug.loads` changes when the whole ground is another one, and drawn lines must begin anew.
+
+**The action button by the ship** (`findInteract()`): the part in his arms, the workbench, the sand on his back, Mira. A hold that has begun goes on. While the page is open there is only handing in (its button calls `actDown`/`actUp`), while he aims there is nothing. Each side adds its question to `occupied` (he is busy: hint clock, her calls and the reminder wait) or `absorbed` (only the hint clock waits). In puzzle 2 the signal rests while he is at the bench (`atBench()`, class `rests`).
+
+**Throwing and the view.** Once he may gather and has had iron (`canThrow()`), 「投げる」 stands where 「視点」 was and the view is a row in the pause menu; where nothing is gathered it is 「視点」 again. On a PC R throws, F stays the view, and the line of keys names R.
+
+**Leading him.** Until the first tool is made `leadStep()` gives one line under the goal (`dig`, `bring`, `raise`, `open`), and the circle on the bench stays. After that nothing says what to make. `stepReminder()` is the clock of the faint 「作業台で強化する」: 90 s of gathering time with the bench closed and something within reach, 6 s long, then every 3 minutes; it begins anew when the bench opens or nothing can be made. Puzzles, movies and pauses are not counted, and it steps back for her lines.
+
+**Save.** `ext.tools` `{ v, lv, up, visits }`, absent until there is something to keep, read before `ext.iron` because the basket limits the back. `lw-ground-v1` has `comb` beside `map`. A save without them simply has no tools; whoever has a tool has a bench. Saved at once when the bench rises and when a level is made.
+
+**Not in her memories.** What stands by the ship only since she came down goes into `sinceLanding` (`terrain/iron-map.ts`).
+
+**Debug.** `tools()`, `giveShip(n)`, `toBench()`, `raiseBench()`, `openBench(on)`, `make(id)`, `setTools({ id: lv })`, `throwNow()`, `rakeTo(x, z)`, `remindIn(s)`; `drawn()` tells what each mesh costs in one frame. `tests/e2e/bench.mjs` plays all of it (`LW_PC=1` with keys, `LW_W`, `LW_H`, `LW_SHOTS`).
+
+**Room on a phone.** The plain is drawn in blocks, only those in view (`terrain/mesh.ts`). `limitCasters()` takes steps of `[triangles, distance]`; the first also holds for a mesh whose middle is behind the camera. Stones that look as small as a pebble are drawn as one, and gravel finer than a pixel is left out (`props.ts`).
 
 ## Reasons for the light (puzzles 1 to 3)
 

@@ -13,6 +13,7 @@ let el: HTMLElement | null = null, was = '';
 const gone = { n: 0, t: 0 };
 onIron('pourStart', () => Object.assign(gone, { n: 0, t: IRON_FEEL.told }));
 onIron('pour', (e) => Object.assign(gone, { n: gone.n + e.n, t: IRON_FEEL.told }));
+onIron('land', (e) => Object.assign(gone, { n: e.n + e.extra, t: IRON_FEEL.told }));
 const n = (v: number): string => v.toLocaleString('en-US');
 
 /** Once a frame. */

@@ -72,6 +72,8 @@ export function hideCue(): void {
 export interface Goal {
   t: string;
   p: string;
+  /** one more line under it, also where p has no room: the way to the first tool of the workbench */
+  lead?: string;
 }
 /** The game sets `get` to the current puzzle's goal text. */
 export const goalSource = { get: (): Goal => ({ t: '', p: '' }) };
@@ -81,6 +83,8 @@ export function renderGoal(): void {
   if (touch.mode) p = p.replace('E を長押し', '「掘る」を長押し').replace('E を長押しすると', '「取付」を長押しすると');
   D.goalT.textContent = g.t;
   D.goalP.textContent = p;
+  D.goalLead.hidden = !g.lead;
+  D.goalLead.textContent = g.lead || '';
 }
 
 /** One line over the goal for whoever skipped a movie: what it told (null: gone). */
@@ -186,7 +190,7 @@ export function setJumpLabel(text: string | null, pips = 0): void {
 
 /* ---------- action prompt + hold ring ---------- */
 /** The words for the gathering time, which game/gather.ts has from content. */
-export const promptText = { dig: (): string => '', ask: (): string => '', give: (): string => '', teach: (): boolean => false };
+export const promptText = { dig: (): string => '', ask: (): string => '', give: (): string => '', bench: (_raise: boolean): string => '', teach: (): boolean => false };
 /** What Bolt can do here is only to listen to her. */
 export const talkPrompt = (): boolean => {
   const ov = actionNow();
@@ -223,6 +227,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
     else if (inter.type === 'ask') txt = `${K}${promptText.ask()}`;
+    else if (inter.type === 'bench') txt = `${K}${promptText.bench(!!inter.raise)}`;
     else if (inter.type === 'give') txt = `${K}長押し　${promptText.give()}`;
     else if (inter.type === 'install') txt = `${K}長押し　${partName}を取り付ける`;
     else txt = `${K}長押し　${inter.near ? 'ここを掘る' : inter.iron ? promptText.dig() : '掘る'}`;

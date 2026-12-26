@@ -55,13 +55,18 @@ export function ironUniforms(): Record<string, THREE.IUniform> {
   return { uIron, uLanded, uDug: { value: dugTex } };
 }
 
+/** Things that stand by the ship only since she came down: whoever builds one (the workbench) puts it here once. */
+export const sinceLanding: THREE.Object3D[] = [];
 /** Take a picture of the plain as it was before the ship came down: no streaks, no scars and nothing dug, only the old patches. */
 export function beforeLanding<T>(take: () => T): T {
+  const seen = sinceLanding.filter((o) => o.visible);
   uLanded.value = 0;
+  for (const o of seen) o.visible = false;
   try {
     return take();
   } finally {
     uLanded.value = 1;
+    for (const o of seen) o.visible = true;
   }
 }
 

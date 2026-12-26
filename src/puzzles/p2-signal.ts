@@ -14,6 +14,7 @@ import { callOut } from '../world/mira-lights';
 import { B } from '../actors/bolt';
 import { tweenCam } from '../camera/rig';
 import { cam } from '../camera/state';
+import { atBench } from '../game/bench';
 import { G, S, reduced, sig } from '../game/state';
 import type { Puzzle } from '../game/puzzle';
 import { IN, touch } from '../input/controls';
@@ -34,6 +35,8 @@ homeAnt();
 const tmpDir = V(0, 0, 0);
 function update(rdt: number, now: number): void {
   if (S.found) return;
+  const rest = atBench(); // he chooses a tool: her signal waits
+  D.sig.classList.toggle('rests', rest);
   const H = HINTS.p2;
   const dT = Math.hypot(B.pos.x - T2.x, B.pos.z - T2.z), air = B.pos.y - heightAt(B.pos.x, B.pos.z);
   // in the air the signal arrives straight; on the ground it echoes off the rabbit rock
@@ -55,7 +58,7 @@ function update(rdt: number, now: number): void {
     hideHintLater(H.jumpHintMs);
   }
   sig.beepT -= rdt;
-  if (sig.beepT <= 0) {
+  if (sig.beepT <= 0 && !rest) {
     const prox = 1 - smooth(8, 100, dT);
     sig.beepT = clear ? lerp(1.3, 0.3, prox) : 1.15;
     // it never steps back while it is new, or while a hint about it is on screen

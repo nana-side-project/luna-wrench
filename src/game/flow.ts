@@ -39,7 +39,7 @@ import { resetSight } from '../ui/sight';
 import { veil } from '../ui/movie-ui';
 import { firstLook } from '../world/iron-ahead';
 import { fitted, mendCh1 } from './ch1-save';
-import { asking, beginCalm, endCalm, gather, gatherScene, gatherText, gathering, initGather, resetGather, saveGround } from './gather';
+import { asking, beginCalm, endCalm, gather, gatherScene, gatherText, gathering, initGather, leadStep, resetGather, saveGround } from './gather';
 import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
 import {
   CH1_KEYS,
@@ -94,7 +94,10 @@ export const curPart = (): Part => curPuzzle().part();
 
 function goal(): Goal {
   if (inLaterChapter()) return laterGoal();
-  if (gathering()) return gatherText.goal; // the next part has no name yet
+  if (gathering()) {
+    const step = leadStep();
+    return { ...gatherText.goal, lead: step ? gatherText.lead[step] : undefined }; // the next part has no name yet
+  }
   const nm = curPart().name;
   if (S.carry) return { t: `${nm}をロケットへ運ぶ`, p: 'ロケットのそばで E を長押しすると取り付けられる' };
   if (S.found) return { t: `${nm}を見つけた`, p: '' };
@@ -630,7 +633,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
     seen.clear();
     started.clear();
     resetGather(fitted(mendCh1(save.ch1))); // a save from before the gathering has nothing of it
-    applyParts(save, ['seen'], ['seqStarted', 'words', 'iron']); // the movies already watched, or begun; what she has said; his iron
+    applyParts(save, ['seen'], ['seqStarted', 'words', 'tools', 'iron']); // the movies already watched, or begun; what she has said; his tools, and then his iron
     restoreGame(save.ch1);
     if (S.done && hasChapter(2)) void handOff(); // 第1章クリア saved before chapter 2 existed: on to T-1
     return;
@@ -662,7 +665,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   B.carryMesh = null;
   B.pos.set(s.bolt.x, heightAt(s.bolt.x, s.bolt.z), s.bolt.z);
   B.face = s.bolt.face;
-  cam.fp = !!s.settings.firstPerson;
+  cam.fp = !touch.mode && !!s.settings.firstPerson; // on a phone the button for it is gone once he throws
   cam.fpPitch = 0.06;
   cam.yaw = B.face + Math.PI;
   cam.pitch = 0.22;

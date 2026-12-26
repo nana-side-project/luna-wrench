@@ -5,7 +5,9 @@ import { GATHER_SIGHT } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { B, notice } from '../actors/bolt';
 import { camera } from '../render/renderer';
-import { gather, gatherText, gathering } from '../game/gather';
+import { gather, gatherText, gathering, isOccupied } from '../game/gather';
+import { benchStage, leadToBench } from '../game/tools';
+import { benchAt } from '../world/bench';
 import { iron, isFull } from '../game/iron';
 import { S, sig } from '../game/state';
 import { inLaterChapter } from '../game/chapters';
@@ -98,6 +100,18 @@ export function initSight(): void {
       far: GATHER_SIGHT.ironFar,
     },
     {
+      // the workbench: he is led there until the first tool is made; after that it is only named when he comes upon it
+      id: 'bench',
+      name: () => gatherText.bench,
+      at: () => (gathering() && (benchStage() === 'ready' || benchStage() === 'up') ? benchAt : null),
+      r: 1.3,
+      get stays() {
+        return leadToBench();
+      },
+      near: 3.2,
+      far: 60,
+    },
+    {
       // where the sand goes: until the first hand-in, and when his back is full. Only between puzzles, so that nothing pushes
       id: 'port',
       name: () => gatherText.port,
@@ -123,5 +137,5 @@ export function initSight(): void {
   // in chapter 1 pale blue is also the colour of 「あっている」: no circle while the photo, the signal or the shadow answers
   // (the numbers of the photo stand still once its puzzle is solved: they count only before that)
   const photoAnswers = (): boolean => (S.p === 1 || S.p === 3) && !S.matched && !S.found && (photo.pulse > 0 || photo.hold > 0);
-  sightHooks.busy = () => gather.calm || (!S.gather && (photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap));
+  sightHooks.busy = () => gather.calm || isOccupied() || (!S.gather && (photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap));
 }
