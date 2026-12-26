@@ -77,7 +77,7 @@ function talkMira(): void {
 function finishDig(held: boolean): void {
   const PZ = curPuzzle(), P = curPart(), { x: hx, z: hz } = hand(), gy = heightAt(hx, hz);
   addHole(hx, hz);
-  cue('dug');
+  cue('dug', { level: canGather() && darkUnder(hx, hz) ? 0.55 : 1 });
   for (let i = 0; i < 34; i++) {
     const a = Math.random() * 6.28, v = 0.5 + Math.random() * 1.6;
     emit(dust, hx, gy + 0.1, hz, Math.cos(a) * v, 0.9 + Math.random() * 2, Math.sin(a) * v, 1.8 + Math.random() * 1.4, 0.75, 0.72, 0.66);
@@ -109,7 +109,7 @@ function finishDig(held: boolean): void {
     toast('ここじゃない。でも、近い気がする', '', 2000);
     void miraLine('……チカイ……', undefined, REACT);
   } else if (got) {
-    IN.eHeld = held && !isFull(); // he keeps holding, he keeps digging
+    IN.eHeld = held && !isFull() && ironLeft(hx, hz); // he keeps holding, he keeps digging, until this place is empty
   } else if (dark && canGather() && isFull()) {
     toast(gatherText.full, '', 1600);
   } else {
@@ -123,7 +123,12 @@ function finishDig(held: boolean): void {
 }
 
 /** Two scoops in one hold, each with a wooden tick, the second higher: progress from u0 to u1 (0..1). */
-function digSound(u0: number, u1: number): void {
+function digSound(u0: number, u1: number, iron: boolean): void {
+  if (iron) {
+    // dark sand only sifts through his hand: he does it many times on end, and it answers with notes of its own
+    if (u0 === 0) cue('ironSift');
+    return;
+  }
   if (u0 === 0 || (u0 < 0.5 && u1 >= 0.5)) {
     cue('scoop');
     cue('digTick', { hz: note(u0 === 0 ? 'A4' : 'D5'), at: 0.06 });
@@ -159,7 +164,7 @@ export function updateInteract(dt: number): void {
   if (G.holdKind === 'dig' || G.holdKind === 'install') {
     const need = HOLD[G.holdKind], u0 = G.holdT / need;
     G.holdT += dt;
-    if (G.holdKind === 'dig') digSound(u0, G.holdT / need);
+    if (G.holdKind === 'dig') digSound(u0, G.holdT / need, !!inter?.iron && !isFull());
     if (G.holdT >= need) {
       const k = G.holdKind;
       G.holdKind = null;

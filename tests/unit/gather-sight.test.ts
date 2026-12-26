@@ -1,36 +1,25 @@
 // What the gathering asks of the ground: where dark sand can be named, and that it is seen beside Bolt and past the ship.
 import { describe, expect, it } from 'vitest';
 import { GATHER_SIGHT, IRON } from '../../src/config/tuning';
-import { ironAhead } from '../../src/world/iron-ahead';
+import { firstLook, ironAhead } from '../../src/world/iron-ahead';
 import { STREAKS, ironAt } from '../../src/world/iron';
-import { PORT, portFrom } from '../../src/world/port';
-import { Vector3 } from 'three';
 
 describe('the first iron', () => {
-  it('lies in dark sand beside him, not behind the ship, from every place by the ship', () => {
-    let found = 0;
-    for (const [a] of STREAKS)
-      for (const aside of [-0.5, 0, 0.5]) {
-        // as at the start of the gathering time: he looks along a streak, the camera 8 m behind
-        const at = { x: Math.cos(a) * 4.7, z: Math.sin(a) * 4.7 }, w = a + aside, eye = { x: at.x - Math.cos(w) * 8, z: at.z - Math.sin(w) * 8 };
-        const p = ironAhead(at, eye, Math.cos(w), Math.sin(w));
-        if (!p) continue;
-        found++;
+  it('lies in dark sand beside him, not behind the ship, wherever he stood when the last part went on', () => {
+    for (let i = 0; i < 48; i++)
+      for (const r of [3.5, 4.6, 5.5, 6.4]) {
+        const at = { x: Math.cos((i / 24) * Math.PI) * r, z: Math.sin((i / 24) * Math.PI) * r }, { face, look } = firstLook(at);
+        const dx = Math.cos(look), dz = Math.sin(look), eye = { x: at.x - dx * 7.8, z: at.z - dz * 7.8 }; // where rig.ts puts the camera
+        const p = ironAhead(at, eye, dx, dz);
+        if (!p) throw new Error(`nothing to see from ${at.x}, ${at.z}`);
         expect(ironAt(p.x, p.z)).toBeGreaterThanOrEqual(IRON.dark);
-        const off = Math.atan2(p.z - eye.z, p.x - eye.x) - w;
+        expect(Math.hypot(p.x - at.x, p.z - at.z)).toBeLessThan(9);
+        const off = Math.atan2(p.z - eye.z, p.x - eye.x) - look;
         expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))).toBeGreaterThanOrEqual(GATHER_SIGHT.beside - 1e-9);
+        expect(Math.min(...STREAKS.map(([a]) => Math.abs(a - face)))).toBe(0);
       }
-    expect(found).toBeGreaterThan(12);
   });
   it('is nowhere on pale ground', () => {
     expect(ironAhead({ x: 5000, z: 0 }, { x: 4992, z: 0 }, 1, 0)).toBe(null);
-  });
-});
-describe('where the sand goes in', () => {
-  it('is on the side he comes from', () => {
-    const p = portFrom(0, 20, new Vector3());
-    expect(p.x).toBeCloseTo(0);
-    expect(p.z).toBeCloseTo(PORT.r);
-    expect(Number.isFinite(portFrom(0, 0, new Vector3()).x)).toBe(true);
   });
 });

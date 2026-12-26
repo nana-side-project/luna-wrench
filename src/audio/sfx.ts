@@ -148,6 +148,47 @@ const CUES = {
   digNear: { level: 0.06, wet: 'mid', make: (r) => into(1, (d) => (wood(d, 0, note('A4'), 0.8, r, 0.09), bell(d, 0.15, note('B4'), 0.9, 0.22))) },
   found: { level: 0.07, wet: 'mid', make: (r) => into(2, (d) => (wood(d, 0, note('E5'), 0.8, r, 0.12), bell(d, 0, note('E5'), 0.6, 0.3), wood(d, 0.14, note('A5'), 0.8, r, 0.12), bell(d, 0.14, note('A5'), 0.8, 0.42), bell(d, 0.14, note('A4'), 0.4, 0.4))) },
 
+  /* --- gathering iron (fx/gather-feel.ts, notes in gather.ts): dry sand, small round wood, and one warm answer --- */
+  /** A hand goes through dark sand. */
+  ironSift: { level: 0.05, n: 5, vary: 60, make: (r) => into(0.4, (d) => {
+    puff(d, 0, r, 420, 1350 * jit(r, 0.12), 0.05, 0.05, 0.06, 1);
+    for (let i = 0; i < 5; i++) puff(d, 0.04 + 0.2 * r(), r, 700, 1900, 0.005, 0, 0.007, 0.25 + 0.3 * r());
+  }) },
+  /** It lands on his back: a soft pat and a few crumbs. */
+  ironLand: { level: 0.042, n: 5, vary: 50, make: (r) => into(0.4, (d) => {
+    dustPuff(d, 0, r, 0.8, 900, 0.03);
+    gourd(d, 0.004, note('D4') * jit(r, 0.02), 0.5, r, 0.035);
+    for (let i = 0; i < 5; i++) gourd(d, 0.03 + 0.13 * r(), [note('A4'), note('B4'), note('D5'), note('E5')][i % 4]! * jit(r, 0.01), 0.1 + 0.14 * r(), r, 0.014);
+  }) },
+  /** A lamp on the tray comes on. */
+  ironLamp: { level: 0.044, wet: 'near', make: (r, hz) => into(0.8, (d) => (wood(d, 0, hz, 0.7, r, 0.07), bell(d, 0.004, hz, 0.45, 0.13))) },
+  /** The tray is full: it settles on a deep, content fifth. Nothing is wrong. */
+  trayFull: { level: 0.047, wet: 'mid', make: (r) => into(1.6, (d) => (gourd(d, 0, note('D4'), 0.6, r, 0.09), bell(d, 0, note('D5'), 0.7, 0.3), bell(d, 0.13, note('A4'), 0.8, 0.36), mode(d, 0.13, note('D4'), 0.3, 0.4, 0.02))) },
+  /** No room: sand runs down over the heap. */
+  ironSpill: { level: 0.045, n: 3, vary: 40, make: (r) => into(0.7, (d) => {
+    puff(d, 0, r, 380, 1300, 0.09, 0.1, 0.12, 0.9);
+    for (let i = 0; i < 6; i++) gourd(d, 0.08 + 0.32 * r(), note(['A4', 'F#4', 'E4'][i % 3]!) * jit(r, 0.01), 0.1 + 0.1 * r(), r, 0.016);
+  }) },
+  /** A heavy load shifts with his step. */
+  loadSway: { level: 0.018, n: 5, vary: 50, make: (r) => into(0.3, (d) => puff(d, 0.02, r, 450, 1300, 0.04, 0.02, 0.05, 1)) },
+  /** The lid of the ship's intake: up, and down on its felt. */
+  intakeOpen: { level: 0.045, wet: 'near', make: (r) => into(0.5, (d) => (gourd(d, 0, note('A3'), 0.8, r, 0.05), wood(d, 0.07, note('D4'), 0.6, r, 0.05), puff(d, 0, r, 200, 800, 0.07, 0.02, 0.06, 0.35))) },
+  intakeShut: { level: 0.05, wet: 'near', make: (r) => into(0.6, (d) => (dustPuff(d, 0, r, 0.4, 600), gourd(d, 0.004, note('D4'), 1, r, 0.07), mode(d, 0.004, note('A4') * 1.002, 0.1, 0.16, 0.008))) },
+  /** Sand runs into the ship; hz is the top of its band. */
+  pourSand: { level: 0.05, vary: 60, make: (r, hz) => into(0.4, (d) => {
+    puff(d, 0, r, hz * 0.42, hz, 0.045, 0.05, 0.055, 1);
+    for (let i = 0; i < 6; i++) puff(d, 0.16 * r(), r, 700, 1900, 0.005, 0, 0.006, 0.2 + 0.25 * r());
+  }) },
+  pourNote: { level: 0.046, wet: 'near', make: (r, hz) => into(0.9, (d) => (wood(d, 0, hz, 0.4, r, 0.05), bell(d, 0, hz, 0.8, 0.14))) },
+  /** The ship has it all: she hums once, warm and low, and a small note comes home. */
+  shipHum: { level: 0.056, wet: 'mid', make: () => into(2.6, (d) => {
+    mode(d, 0, note('D3'), 0.5, 0.4, 0.16);
+    mode(d, 0, note('A3'), 0.5, 0.5, 0.2);
+    mode(d, 0, note('F#4'), 0.42, 0.26, 0.24);
+    bell(d, 0.04, note('D5'), 0.62, 0.42);
+    mode(d, 0.04, note('D4'), 0.4, 0.3, 0.03);
+  }) },
+
   /* --- puzzles --- */
   /** A clue clicks into place. */
   match: { level: 0.08, wet: 'mid', make: (r) => into(2, (d) => (wood(d, 0, note('D5'), 0.7, r, 0.04), bell(d, 0.06, note('F#5'), 0.8, 0.3), bell(d, 0.2, note('B5'), 0.8, 0.42), bell(d, 0.2, note('B4'), 0.4, 0.4))) },
@@ -294,6 +335,8 @@ export function renderCue(name: CueName, seed = 1, hz = 440, variant = 0): Float
 }
 const bed: Make = (r) => bedLoop(2.4, r), fizz: Make = (r) => fizzLoop(2.4, r);
 
+/** The bands of sand running into the ship (Hz, for `pourSand`): they rise as it runs faster. */
+export const SAND_BANDS = [800, 1100, 1450] as const;
 /** Everything the game will want, in the order it will want it, in small bites. */
 function* plan(): Generator<void> {
   const cueJobs = function* (name: CueName, hz = 0): Generator<void> {
@@ -307,9 +350,12 @@ function* plan(): Generator<void> {
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn'].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand'].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
+  for (const hz of SCALE.slice(5, 14)) yield* cueJobs('ironLamp', hz);
+  for (const hz of SCALE.slice(5, 12)) yield* cueJobs('pourNote', hz);
+  for (const hz of SAND_BANDS) yield* cueJobs('pourSand', hz);
   yield* job('fizz', fizz);
 }
 /** Work for idle time, the most urgent first. It also runs before the first tap, while the title waits. */

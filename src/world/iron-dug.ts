@@ -21,6 +21,21 @@ export function dugAt(x: number, z: number): number {
   const i = cell(x), j = cell(z);
   return i < 0 || j < 0 || i >= SIZE || j >= SIZE ? 0 : map[j * SIZE + i]!;
 }
+/** 0..1: how much of its dark sand a place has lost. */
+export const goneAt = (x: number, z: number): number => Math.min(1, dugAt(x, z) / IRON.layers);
+/** Of the darkness of the soil this much is left for good: the last fine grains stay, and a dug place never looks like fresh snow. */
+export const STAIN = 0.3;
+/** ironAt() of the ground as it is now, dug or not: for everything that takes the soil's colour. */
+export function ironNow(x: number, z: number): number {
+  const k = ironAt(x, z);
+  return k && k * (1 - (1 - STAIN) * goneAt(x, z));
+}
+/** Cells along each side of the map. */
+export const DUG_SIDE = SIZE;
+/** The map as bytes for the ground's shader, 0 untouched .. 255 empty, row by row from -x, -z. */
+export function dugBytes(out: Uint8Array): void {
+  for (let i = 0; i < map.length; i++) out[i] = map[i] ? Math.min(255, Math.round((255 * map[i]!) / IRON.layers)) : 0;
+}
 /** Is this dark sand with something left in it? */
 export const ironLeft = (x: number, z: number): boolean => ironAt(x, z) >= IRON.dark && dugAt(x, z) < IRON.layers;
 

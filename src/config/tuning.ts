@@ -191,10 +191,23 @@ export const IRON = {
   teach: 3, // the first scoops say 「掘る」 over his head (between puzzles only: in a puzzle it would look like a clue)
   saveEvery: 10, // s between two writes while he digs
 } as const;
+/** How gathering looks (fx/gather-feel.ts, actors/bolt-load.ts, world/intake.ts): seconds, metres. */
+export const IRON_FEEL = {
+  flight: 0.62, // s from the ground, by way of his hand, to his back
+  perGrain: 3, atMost: 36, // specks drawn for a grain that comes up, and for one scoop
+  heave: 0.34, // s: the hand comes up over his shoulder and goes down again
+  unfold: 0.22, fold: 0.45, rest: 1.4, // the tray opens, closes, and stays open for so long once it is empty
+  lamps: 10, // how full it is, on its back
+  heavy: 0.75, // from this share on he feels the weight: sand rustles with his steps, and a full tray loses a speck now and then
+  run: 0.5, // s a speck flies from the tray into the ship
+  stream: [14, 110], // specks of a hand-in, of the smallest and of a full load
+  open: 0.16, shut: 0.38, // s: the lid of the intake
+  look: 1.5, // s he looks up at the ship when she has it all
+} as const;
 /** The time between two puzzles (game/gather.ts). */
 export const GATHER = {
   askAfter: 0.8, // s after it begins in which a press meant for the button before is no question
-  aside: 0.5, // rad the first view looks past the streak before him
+  aside: 0.75, // rad the first view looks past the streak before him: the ship stands at the edge of the picture
   dark: 0.35, light: 0.9, // s: the picture dips into the dark as she begins to tell of the next part, and comes back
   quiet: 60, // s without digging or handing in: the ship's windows rise, and she calls him, once in a gathering time ...
   quietAgain: 180, // ... after that only the windows, and seldom: nobody is hurried
@@ -204,7 +217,7 @@ export const GATHER = {
   hintGrace: 1.5, // s it goes on standing still after a scoop
 } as const;
 /** What Bolt's sight frames of it (story/sight-things.ts): m from him; beside: rad on the picture from him; shipR: m the ship takes. */
-export const GATHER_SIGHT = { ironNear: 3, ironFar: 16, portNear: 7, portFar: 60, beside: 0.16, shipR: 2.6 } as const;
+export const GATHER_SIGHT = { ironNear: 3, ironFar: 16, portNear: 7, portFar: 60, beside: 0.2, shipR: 2.6 } as const;
 export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it
 
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */

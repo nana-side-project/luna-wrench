@@ -14,14 +14,14 @@ import { heightAt } from '../world/terrain';
 import { LAMP } from '../world/lamp';
 import { ironAhead } from '../world/iron-ahead';
 import { ironLeft } from '../world/iron-dug';
-import { portFrom } from '../world/port';
+import { intakeFrom } from '../world/intake';
 import { rocket } from '../world/rocket';
 import { lampAt, lastHintAt } from '../puzzles/last-hint';
 import { p3State } from '../puzzles/p3-shadow';
 import { photo } from '../ui/cards';
 import { sightHooks, sightThings } from '../ui/sight';
 
-const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), port: V(0, 0, 0), dir: V(0, 0, 0) };
+const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0) };
 
 /** The dark sand he has his eye on: the same place as long as it lies before him. */
 const eye = { on: false };
@@ -36,6 +36,12 @@ function firstIron(): typeof v.iron | null {
   const p = ironAhead(B.pos, camera.position, v.dir.x, v.dir.z);
   eye.on = !!p;
   return p && v.iron.set(p.x, heightAt(p.x, p.z) + 0.05, p.z);
+}
+
+/** The hatch that would open for him, unless the hull hides it from the camera. */
+function hatch(): typeof v.iron | null {
+  const h = intakeFrom(B.pos.x, B.pos.z), c = camera.position;
+  return h.x * (c.x - h.x) + h.z * (c.z - h.z) > 0 ? h : null;
 }
 
 export function initSight(): void {
@@ -95,8 +101,8 @@ export function initSight(): void {
       // where the sand goes: until the first hand-in, and when his back is full. Only between puzzles, so that nothing pushes
       id: 'port',
       name: () => gatherText.port,
-      at: () => (gathering() && iron.back > 0 && (!iron.given || isFull()) ? portFrom(B.pos.x, B.pos.z, v.port) : null),
-      r: 0.55,
+      at: () => (gathering() && iron.back > 0 && (!iron.given || isFull()) ? hatch() : null),
+      r: 0.5,
       near: GATHER_SIGHT.portNear,
       far: GATHER_SIGHT.portFar,
     },

@@ -58,7 +58,7 @@ import { initMovies, updateMovies } from './story/movies';
 import { updateSpeech } from './story/speech';
 import { registerCommonLines } from './chapters/common/lines';
 import { registerGatherText } from './chapters/ch1/gather-text';
-import { initGatherFeel, stepGatherFeel } from './fx/gather-feel';
+import { initGatherFeel, loadStep, stepGatherFeel } from './fx/gather-feel';
 import { updateAmounts } from './ui/amounts';
 import { finishOpening, primeOpening, runOpening } from './story/opening';
 import { PUMP_HOME, capturePhoto } from './puzzles/p1-photo';
@@ -149,6 +149,7 @@ if (!renderer) {
   boltHooks.onStep = (x, z, yaw, side) => {
     addPrint(x, z, yaw);
     stepSound(x, z, side);
+    loadStep();
     if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z)) ironSound();
   };
   boltHooks.onHit = knockRing;

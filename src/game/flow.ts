@@ -37,7 +37,7 @@ import { p4 } from '../puzzles/p4-words';
 import { lampAt } from '../puzzles/last-hint';
 import { resetSight } from '../ui/sight';
 import { veil } from '../ui/movie-ui';
-import { STREAKS } from '../world/iron';
+import { firstLook } from '../world/iron-ahead';
 import { fitted, mendCh1 } from './ch1-save';
 import { gather, gatherScene, gatherText, gathering, initGather, resetGather, saveGround } from './gather';
 import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
@@ -330,10 +330,9 @@ export function startGather(): void {
   dishFollows();
   aimLamp(null);
   // along the streak he stands nearest to, a little aside, so that he does not cover it
-  const a = Math.atan2(B.pos.z, B.pos.x), off = (q: number): number => Math.abs(Math.atan2(Math.sin(q - a), Math.cos(q - a)));
-  const way = STREAKS.map((s) => s[0]).reduce((p, q) => (off(q) < off(p) ? q : p));
-  B.face = Math.atan2(Math.cos(way), Math.sin(way));
-  Object.assign(cam, { fp: false, yaw: B.face + Math.PI + GATHER.aside, pitch: 0.24, dist: 8 });
+  const { face, look } = firstLook(B.pos);
+  B.face = Math.PI / 2 - face;
+  Object.assign(cam, { fp: false, yaw: -Math.PI / 2 - look, pitch: 0.24, dist: 8 });
   OP.snap = true;
   renderGoal();
   D.canvas.focus();

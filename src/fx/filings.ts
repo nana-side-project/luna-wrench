@@ -6,7 +6,7 @@ import { FILINGS as F } from '../config/tuning';
 import { smooth } from '../core/math';
 import { scene } from '../render/renderer';
 import { FILING_LIFE, risen } from './beats';
-import { ironAt } from '../world/iron';
+import { ironNow } from '../world/iron-dug';
 import { heightAt } from '../world/terrain';
 
 /** A tuft of filings on a magnet: short straight needles all round, like a sea urchin (not like a blade of grass). 1 m high, scaled down. */
@@ -49,11 +49,11 @@ export const filingCount = (): number => live.length;
 
 /** A boot came down at (x, z), Bolt stands at (bx, bz): some of the iron round it stirs. How many grains did. */
 export function stirIron(x: number, z: number, bx: number, bz: number): number {
-  if (x * x + z * z < F.clear * F.clear || ironAt(x, z) < 0.5) return 0;
+  if (x * x + z * z < F.clear * F.clear || ironNow(x, z) < 0.5) return 0;
   let n = 0;
   for (let i = 0; i < F.perStep && live.length < F.max; i++) {
     const a = Math.random() * Math.PI * 2, r = F.ring[0] + (F.ring[1] - F.ring[0]) * Math.random(), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (ironAt(px, pz) < 0.6) continue;
+    if (ironNow(px, pz) < 0.6) continue;
     const d = Math.hypot(bx - px, bz - pz) || 1;
     // the axis they fall and rise about: they lean towards him as they stand
     live.push({ t: -0.16 * Math.random(), x: px, y: heightAt(px, pz), z: pz, size: F.size * (0.6 + 0.6 * Math.random()), turn: Math.random() * 6.28, lean: new THREE.Vector3((bz - pz) / d, 0, -(bx - px) / d) });
