@@ -251,6 +251,10 @@ export interface BoltState {
   heaveT: number | null; // seconds since a scoop of dark sand came up
   load: number; // 0..1 how full the tray on his back is, as it is seen
   gladT: number; // > 0: pleased, he looks up at the ship
+  pack: number; // 0..1 how large the basket on his back is
+  haul: number; // 0..1 how hard the rake behind him pulls
+  work: number | null; // at the workbench: 0 the wrench raised .. 1 on the piece
+  proud: boolean; // ... and pleased with what he has made there
 }
 
 export const B: BoltState = {
@@ -274,6 +278,10 @@ export const B: BoltState = {
   heaveT: null,
   load: 0,
   gladT: 0,
+  pack: 0,
+  haul: 0,
+  work: null,
+  proud: false,
 };
 
 /** Gameplay hooks animateBolt calls (set by the game; the goal text refreshes when a dug-up part reaches his hands). */
@@ -292,7 +300,7 @@ const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
 const look = { yaw: 0, pitch: 0 };
 const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
-  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false,
+  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false, pack: 0, haul: 0, work: null, proud: false,
 };
 bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
 
@@ -453,10 +461,14 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.weld = weld;
   I.carry = S.carry;
   I.reveal = !!c && !S.carry;
-  I.look = listens || t % 7 > 4.5 ? look : null;
+  I.look = listens || B.proud || t % 7 > 4.5 ? look : null;
   I.heave = B.heaveT;
   I.give = holdKind === 'give';
   I.load = B.load;
+  I.pack = B.pack;
+  I.haul = B.haul;
+  I.work = B.work;
+  I.proud = B.proud;
   I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
   A.update(I);

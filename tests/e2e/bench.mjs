@@ -35,7 +35,7 @@ await at(() => !document.querySelector('#skip').hidden, null, 'skip');
 await page.evaluate(() => document.querySelector('#skip').click());
 await at(() => window.__lw.S().phase === 'play', null, 'puzzle 1');
 await frames(2);
-check((await T()).stage === 'none' && !(await T()).seen && !(await shown('#tThrow')), 'puzzle 1 knows of no bench and no throwing');
+check((await T()).stage === 'none' && (await T()).seen && (await T()).here === null && !(await shown('#tThrow')), 'in puzzle 1 the heap lies there, and nothing speaks of a bench or of throwing');
 if (touch) check(await shown('#tEye'), 'the view has its button');
 await page.evaluate(() => window.__lw.toGather(1));
 await inGather(page, 2);
@@ -83,10 +83,12 @@ check((await T()).lead === 'raise' && (await text('#promptT')).includes('作業�
 await shot('bench-ready');
 await act();
 await at(() => window.__lw.tools().stage === 'up', null, 'the bench stands');
+await at(() => window.__lw.tools().visits === 1, null, 'the first time the page opens by itself');
+await page.evaluate(() => window.__lw.openBench(false));
 await frames(2);
-check((await T()).lead === 'open' && (await text('#promptT')).includes('作業台を開く'), 'and open it', await text('#promptT'));
+check((await T()).lead === 'open' && (await text('#promptT')).includes('作業台を開く'), 'closed, he is led to open it', await text('#promptT'));
 await act();
-await at(() => window.__lw.tools().open, null, 'its page');
+await at(() => window.__lw.tools().visits === 2, null, 'its page');
 await frames(3);
 check((await shown('.bench-page')) && !(await shown('#prompt')) && !(await shown('#tAct')), 'one page, nothing else presses');
 // he stands while he chooses, also with the stick still pushed; pushed anew (below) it closes
@@ -111,6 +113,7 @@ await at(() => window.__lw.gather().back === 0, null, 'handed in at the bench');
 await page.locator('.bench-page').dispatchEvent('pointerup', { pointerId: 5 });
 await frames(2);
 await page.evaluate(() => document.querySelector('.bench-page [data-tool=width]').click());
+await at(() => !document.querySelector('.bp-row .now'), null, 'the tool is on him');
 await frames(2);
 t = await T();
 check(t.lv.width === 1 && t.kit.rake === 0.8 && t.lead === null, 'the first tool is made, and nothing leads him any more', t);
@@ -121,7 +124,25 @@ await page.keyboard.down('s');
 await at(() => !window.__lw.tools().open, null, 'walking closes the page');
 await page.keyboard.up('s');
 await frames(2);
-check(!(await shown('.bench-page')), 'closed by walking on');
+check(!(await shown('.bench-page')) && (await shown('#goal')), 'closed by walking on, and everything is back');
+// a finger still down, or a double tap, buys nothing; leaving in the middle of the work loses nothing
+await page.evaluate(() => { window.__lw.giveShip(200); window.__lw.toBench(); });
+await frames(1);
+const tap = (open) => page.evaluate((open) => { if (open) window.__lw.openBench(); const e = document.querySelector('[data-tool=basket]'), o = { bubbles: true, detail: 1 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new MouseEvent('click', o)); }, open);
+await tap(true);
+check((await T()).lv.basket === 0, 'a tap that came with the opening buys nothing');
+await at(() => window.__lw.tools().open, null, 'open');
+await frames(6);
+await tap(); await tap();
+await page.evaluate(() => window.__lw.openBench(false));
+await frames(2);
+t = await T();
+check(t.lv.basket === 1 && t.kit.cap === 100, 'then one tap buys one level, and it is his though he left at once', t.lv);
+await page.evaluate(() => { window.__lw.openBench(); });
+await frames(2);
+const box = await page.evaluate(() => { const r = document.querySelector('.bench-page').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; });
+check(box.every((v) => v >= 0), 'the page fits the screen', box);
+await page.evaluate(() => window.__lw.openBench(false));
 
 // the rake
 await page.evaluate(() => window.__lw.toIron(14));

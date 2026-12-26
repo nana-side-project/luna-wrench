@@ -1,36 +1,52 @@
 // The tray that folds out of Bolt's pack once he has scooped up iron, the heap that grows in it, and the ten small lamps
 // on its back that say how full it is. It only shows what fx/gather-feel.ts tells it. Three draw calls, no light, and no
-// shadow of its own on a phone. The larger baskets of the workbench take the place of TRAY.
+// shadow of its own on a phone. With the first basket of the workbench it stays out for good, and grows with every level.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { IRON_FEEL as F } from '../config/tuning';
 import { mulberry32 } from '../core/math';
+import { HUE, bar, box, hardwareMat, merge, rod } from '../core/hardware';
 import { getNode } from '../core/models';
-import { col } from '../core/three-helpers';
 import { reduced } from '../game/state';
 import { tier } from '../render/quality';
 import { B, bolt } from './bolt';
 
-/** Width, height and depth, and where it sits on his body: `y` over its joint, `z` the back of his pack. */
-const TRAY = { w: 0.56, h: 0.2, d: 0.3, y: 0.02, z: -0.6 };
+/** Where it sits on his body: `y` over its joint, `z` the back of his pack. */
+const AT = { y: 0.02, z: -0.6 };
+/** Width, height and depth by the level of his basket (0: the tray he folds out). */
+const SIZES = [[0.56, 0.2, 0.3], [0.62, 0.34, 0.3], [0.7, 0.46, 0.35], [0.77, 0.58, 0.4], [0.82, 0.7, 0.44]] as const;
+/** The one he has. */
+const TRAY = { level: 0, w: 0.56, h: 0.2, d: 0.3 };
+/** Lamps on its back: two rows of five; radius, and the height of their middle. */
+const lampR = (): number => 0.026 + 0.004 * TRAY.level;
+const lampY = (): number => (TRAY.level ? TRAY.h - 0.03 - 3.6 * lampR() : 0.1);
 
 /* ---------- what it is made of ---------- */
-const CREAM = '#cfc4b0', ORANGE = '#d9682a', DARK = '#2b2a2c';
-function box(w: number, h: number, d: number, hex: string, x: number, y: number, z: number): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), n = g.getAttribute('position').count, c = col(hex).multiplyScalar(0.8), a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  g.deleteAttribute('uv');
-  return g;
-}
-/** Open at the top; z = 0 lies on his pack, and it folds flat against it. */
+const { cream, orange, dark, steel: bare } = HUE;
+/** How wide it is at height y, 1 at the rim: the baskets are narrower at the foot. */
+const taper = (y: number): number => (TRAY.level ? 0.8 + 0.2 * Math.max(0, Math.min(1, y / TRAY.h)) : 1);
+/** Open at the top; z = 0 lies on his pack, and the first one folds flat against it. */
 function trayGeometry(): THREE.BufferGeometry {
-  const { w, h, d } = TRAY, t = 0.028;
-  return mergeGeometries([
-    box(w, h, t, CREAM, 0, h / 2, -d), box(w, h, t, DARK, 0, h / 2, 0), box(t, h, d, CREAM, -w / 2, h / 2, -d / 2), box(t, h, d, CREAM, w / 2, h / 2, -d / 2), box(w, t, d, DARK, 0, t / 2, -d / 2),
-    box(w + 0.07, 0.045, 0.055, ORANGE, 0, h, -d), box(0.055, 0.045, d, ORANGE, -w / 2, h, -d / 2), box(0.055, 0.045, d, ORANGE, w / 2, h, -d / 2),
-    box(w * 0.92, 0.15, 0.02, DARK, 0, 0.1, -d - 0.018), // behind the lamps
-  ]);
+  const { level, w, h, d } = TRAY, t = 0.028, back = -d - 0.018, r = lampR();
+  const g = [
+    box(w, h, t, cream, 0, h / 2, -d), box(w, h, t, dark, 0, h / 2, 0), box(t, h, d, cream, -w / 2, h / 2, -d / 2), box(t, h, d, cream, w / 2, h / 2, -d / 2), box(w, t, d, dark, 0, t / 2, -d / 2),
+    box(w + 0.07, 0.045, 0.055, orange, 0, h, -d), box(0.055, 0.045, d, orange, -w / 2, h, -d / 2), box(0.055, 0.045, d, orange, w / 2, h, -d / 2),
+    box(w * 0.92, level ? r * 6.4 : 0.15, 0.02, dark, 0, lampY(), back), // behind the lamps
+  ];
+  if (!level) return merge(g);
+  // the baskets: orange at the foot like his pack, ribbed under the lamps, narrower downwards; a rail over the rim
+  const foot = h * (0.2 + 0.03 * level), ribs = 2 + level, top = lampY() - r * 3.6;
+  g.push(box(w + 0.014, foot, t + 0.014, orange, 0, foot / 2, -d), box(t + 0.014, foot, d + 0.02, orange, -w / 2, foot / 2, -d / 2), box(t + 0.014, foot, d + 0.02, orange, w / 2, foot / 2, -d / 2), box(w + 0.03, 0.022, 0.05, dark, 0, foot, -d));
+  for (let i = 0; i < ribs; i++) g.push(box(0.03, Math.max(0.03, top - foot), 0.025, cream, ((i + 0.5) / ribs - 0.5) * w * 0.9, (top + foot) / 2, back));
+  g.push(rod(0.02, w * 0.5, bare, 0, h + 0.06, -d - 0.01, 0, Math.PI / 2, 6, 1), box(0.03, 0.06, 0.03, bare, -w * 0.25, h + 0.03, -d - 0.01), box(0.03, 0.06, 0.03, bare, w * 0.25, h + 0.03, -d - 0.01));
+  if (level > 1) for (const s of [-1, 1]) g.push(box(0.05, h, 0.05, dark, (s * w) / 2, h / 2, -d)); // corner posts
+  if (level > 2) for (const s of [-1, 1]) g.push(rod(0.05, 0.24, HUE.copper, s * (w / 2 + 0.055), h * 0.55, -d * 0.5, 0, 0, 8, 1), box(0.03, 0.04, 0.12, bare, s * (w / 2 + 0.04), h * 0.68, -d * 0.5), box(0.03, 0.04, 0.12, bare, s * (w / 2 + 0.04), h * 0.42, -d * 0.5)); // flasks at its sides
+  if (level > 3) g.push(bar(w + 0.1, 0.035, d + 0.09, HUE.amber, 0, h * 0.5, -d / 2)); // a band of brass
+  const all = merge(g), p = all.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const k = taper(p.getY(i));
+    p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+  }
+  return all;
 }
 const SEG = 24;
 /** A heap of coarse sand: a flat dome, 1 m wide and high, with lumps. */
@@ -44,8 +60,7 @@ function heapGeometry(): THREE.BufferGeometry {
   }
   return g;
 }
-const root = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25 });
-const tray = new THREE.Mesh(trayGeometry(), steel), heap = new THREE.Mesh(heapGeometry(), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.05, 0.042, 0.036), roughness: 0.62, metalness: 0.4, flatShading: true }));
+const root = new THREE.Group(), tray = new THREE.Mesh(trayGeometry(), hardwareMat()), heap = new THREE.Mesh(heapGeometry(), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.05, 0.042, 0.036), roughness: 0.62, metalness: 0.4, flatShading: true }));
 const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 4), new THREE.MeshBasicMaterial(), F.lamps);
 tray.name = 'Tray';
 heap.name = 'Load';
@@ -62,7 +77,20 @@ getNode(bolt.group, 'Bolt_Body').add(root);
 /* ---------- how it moves ---------- */
 /** What it shows: share 0..1 of what his back holds, whether he tips it over, whether it is out at all. */
 export const load = { share: 0, tip: false, out: false };
-const now = { open: 0, share: 0, tip: 0, kick: 0, sag: 0, t: 0 };
+const now = { open: 0, share: 0, tip: 0, kick: 0, sag: 0, t: 0, pop: 0 };
+/** The basket of a level takes the place of the one before. snap: it jumps on. */
+export function setBasket(level: number, snap: boolean): void {
+  if (snap) now.pop = 1;
+  if (level === TRAY.level) return;
+  const [w, h, d] = SIZES[Math.min(level, SIZES.length - 1)]!;
+  Object.assign(TRAY, { level, w, h, d });
+  tray.geometry.dispose();
+  tray.geometry = trayGeometry();
+}
+/** The middle of its back (world). */
+export const basketSpot = (o: THREE.Vector3): THREE.Vector3 => root.localToWorld(o.set(0, TRAY.h * 0.6, -TRAY.d));
+/** It is on his back: always from the first basket on, the tray only while there is sand. */
+const isOut = (): boolean => load.out || TRAY.level > 0;
 const pop = new Float32Array(F.lamps);
 /** Sand has landed in it: it gives a little, and the lamp it reached flashes up. */
 export function landed(lamp = -1, k = 1): void {
@@ -76,7 +104,7 @@ export const trayOpen = (): number => now.open;
 export const overTray = (o: THREE.Vector3): THREE.Vector3 => root.localToWorld(o.set(0, TRAY.h + 0.05, -TRAY.d / 2));
 /** At once as it is, without movement (a save, a restart). */
 export function snapLoad(): void {
-  Object.assign(now, { share: load.share, open: load.out && load.share > 0 ? 1 : 0, tip: 0, kick: 0, sag: load.share });
+  Object.assign(now, { share: load.share, open: TRAY.level || (load.out && load.share > 0) ? 1 : 0, tip: 0, kick: 0, sag: load.share, pop: 0 });
   pop.fill(0);
 }
 const m4 = new THREE.Matrix4();
@@ -84,31 +112,34 @@ const m4 = new THREE.Matrix4();
 export function stepLoad(dt: number, shown: boolean): void {
   const n = now;
   n.t += dt;
-  n.open += Math.max(-dt / F.fold, Math.min(dt / F.unfold, (load.out ? 1 : 0) - n.open));
+  n.open += Math.max(-dt / F.fold, Math.min(dt / F.unfold, (isOut() ? 1 : 0) - n.open));
   n.share += (load.share - n.share) * (1 - Math.exp(-14 * dt));
   n.tip += ((load.tip ? 1 : 0) - n.tip) * (1 - Math.exp(-11 * dt));
   n.kick = Math.max(0, n.kick - dt * 3.4);
+  n.pop = Math.max(0, n.pop - dt / 0.22);
   n.sag += (n.share - n.sag) * (1 - Math.exp(-5 * dt));
   B.load = n.share;
   root.visible = shown && n.open > 0;
   if (!root.visible) return;
   const o = n.open, spring = o >= 1 ? 1 : 1 - (1 - o) ** 2 * Math.cos(o * 5), dip = Math.sin(n.kick * Math.PI) * n.kick;
-  root.position.set(0, TRAY.y - 0.03 * dip - 0.02 * n.sag + 0.34 * n.tip, TRAY.z);
+  root.position.set(0, AT.y - 0.03 * dip - 0.02 * n.sag + 0.34 * n.tip, AT.z);
   // while he hands in it leans over his shoulder, and trembles so that the sand runs
   root.rotation.x = -0.05 * n.sag - 0.05 * dip + n.tip * (0.6 + (load.tip && !reduced() ? 0.035 * Math.sin(n.t * 34) : 0));
-  root.scale.set(1, 1, Math.max(0.12, spring));
+  root.scale.set(1, 1, Math.max(0.12, spring)).multiplyScalar(1 + 0.14 * n.pop);
   const { w, h, d } = TRAY, s = n.share;
   heap.visible = s > 0.012;
   if (heap.visible) {
-    heap.position.set(0, 0.04 + (h - 0.06) * Math.min(1, s / 0.55), -d / 2);
-    heap.scale.set(w * 0.95, 0.05 + 0.2 * s, d * 0.95);
+    const y = 0.04 + (h - 0.06) * Math.min(1, s / 0.55), k = 0.95 * taper(y);
+    heap.position.set(0, y, (-d / 2) * k);
+    heap.scale.set(w * k, 0.05 + (0.2 + 0.02 * TRAY.level) * s, d * k);
   }
-  const lit = s * F.lamps, breath = s > 0.99 && !reduced() ? 0.86 + 0.14 * Math.sin(n.t * 1.9) : 1;
+  const lit = s * F.lamps, r0 = lampR(), y0 = lampY(), breath = s > 0.99 && !reduced() ? 0.86 + 0.14 * Math.sin(n.t * 1.9) : 1;
   for (let i = 0; i < F.lamps; i++) {
     pop[i] = Math.max(0, pop[i]! - dt * 2.6);
-    const on = Math.max(0, Math.min(1, lit - i + 0.02)), r = 0.026 * (1 + 0.45 * pop[i]!);
+    const on = Math.max(0, Math.min(1, lit - i + 0.02)), r = r0 * (1 + 0.45 * pop[i]!);
     // seen from behind: the lower row first, from left to right
-    lamps.setMatrixAt(i, m4.makeScale(r, r, r * 0.5).setPosition(((i % 5) - 2) * -0.088, i < 5 ? 0.067 : 0.133, -d - 0.03));
+    const y = y0 + (i < 5 ? -1.27 : 1.27) * r0, k = taper(y);
+    lamps.setMatrixAt(i, m4.makeScale(r, r, r * 0.5).setPosition(((i % 5) - 2) * -(w * 0.157) * k, y, -d * k - 0.03));
     lamps.setColorAt(i, lc.copy(OFF).lerp(ON, on >= 0.98 ? 1 : on * 0.12).multiplyScalar(breath * (1 + 0.9 * pop[i]!)));
   }
   lamps.instanceMatrix.needsUpdate = lamps.instanceColor!.needsUpdate = true;

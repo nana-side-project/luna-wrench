@@ -41,7 +41,7 @@ const hand = (): { x: number; z: number } => ({ x: B.pos.x + Math.sin(B.face) * 
 export function findInteract(): Interaction | null {
   if (S.done || asking.on) return null;
   // on the bench's own page there is only handing in (its button calls actDown and actUp); while he aims his hands are full
-  if (bench.open) return iron.back >= 1 ? { type: 'give' } : null;
+  if (bench.open) return bench.page && iron.back >= 1 ? { type: 'give' } : null;
   if (throwing.aiming) return null;
   const d = Math.hypot(B.pos.x, B.pos.z);
   if (d < 6.5 && S.carry) return { type: 'install' };

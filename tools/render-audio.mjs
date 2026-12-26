@@ -145,6 +145,20 @@ async function render(name) {
     for (let t = 1.2, k = 0; t < 9; t += 1.1) on(t, () => sfx.cue('ironStir', { level: Math.max(0.4, 0.78 ** k++) }), 'iron');
     for (let i = 0; i < 6; i++) on(13 + 3 * i, () => sfx.cue('reply', { level: Math.max(0.45, 0.8 ** i), pan: 0.3 }), 'reply');
     end = 32;
+  } else if (name === 'bench') {
+    // the bench is put together, then a tool of each stuff, then a last level
+    const { BEATS, RAISE, tap } = await at('audio/bench'), { BENCH_FEEL: F } = await at('config/bench');
+    st.phase = 'opening'; // no music: to measure them
+    const run = (t, s, beats, secs, label) => beats.forEach((u, i) => on(t + u * secs, () => tap(s, i, beats.length), i ? '' : label));
+    run(1, 'iron', RAISE, F.raise, 'the bench rises');
+    on(1 + F.raise, () => sfx.cue('benchUp'));
+    ['iron', 'wood', 'wire', 'light'].forEach((s, k) => {
+      const t = 5.5 + 5 * k;
+      run(t, s, BEATS[s], F.make, s);
+      on(t + F.make, () => (sfx.cue('snapOn'), k === 3 && sfx.cue('toolMax', { at: 0.1 })));
+      on(t + F.make + F.show, () => sfx.cue('toolDone'));
+    });
+    end = 27;
   } else if (name === 'gather') {
     // dark sand: ten scoops to a full back with the lamps' notes, a scoop too many, the way back, a hand-in, a small one, one let go
     const { lampNote, pourNote, pourRun, pourSand } = await at('audio/gather'), { IRON, IRON_FEEL } = await at('config/tuning');
@@ -291,7 +305,7 @@ async function scene(name) {
   });
 }
 try {
-  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'gather', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
+  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'gather', 'bench', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
 } finally {
   await browser.close();
   await server.close();

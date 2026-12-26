@@ -62,6 +62,13 @@ export interface BoltInput {
   load: number;
   /** pleased with himself */
   glad: boolean;
+  /** 0..1: how large the basket on his back is, and how hard the rake he pulls holds him back */
+  pack?: number;
+  haul?: number;
+  /** at the workbench: 0 the wrench raised .. 1 on the piece; or null */
+  work?: number | null;
+  /** he shows what he has made: hands on his hips */
+  proud?: boolean;
 }
 
 export interface Pose {
@@ -175,7 +182,7 @@ export class BoltAnim {
   onStep: ((x: number, z: number, yaw: number, side: number) => void) | null = null;
 
   private readonly heightAt: (x: number, z: number) => number;
-  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0, give: 0 };
+  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, torch: 0, tuck: 0, reach: 0, load: 0, give: 0, pack: 0, haul: 0, work: 0, proud: 0 };
   private phase = 0;
   private moving = false;
   private wasGround = true;
@@ -235,6 +242,11 @@ export class BoltAnim {
     w.receive = damp(w.receive, i.reveal ? 1 : 0, i.reveal ? 9 : 12, dt);
     w.give = damp(w.give, i.give ? 1 : 0, i.give ? 14 : 9, dt);
     w.load = damp(w.load, i.load, 6, dt);
+    w.pack = damp(w.pack, i.pack ?? 0, 6, dt);
+    w.haul = damp(w.haul, i.haul ?? 0, i.haul ? 6 : 9, dt);
+    w.work = damp(w.work, i.work != null ? 1 : 0, 16, dt);
+    w.proud = damp(w.proud, i.proud ? 1 : 0, 11, dt);
+    const tow = w.haul * w.move * (1 - w.carry), big = w.pack * (0.35 + 0.65 * w.load); // the rake holds him back; the basket swings after him
     const heave = i.heave == null ? 0 : heaved(i.heave) * this.dig;
     const st = i.strike;
     w.strike = damp(w.strike, st != null && st < 0.72 ? 1 : 0, st != null && st < 0.72 ? 30 : 8, dt);
@@ -289,7 +301,9 @@ export class BoltAnim {
     hx = lerp(hx, 0.02, this.dig);
     hz = lerp(hz, -0.02, this.dig);
     hp = lerp(hp, 0.12, this.dig) - 0.1 * heave;
-    hy += 0.045 * heave - 0.012 * w.load * (1 - this.dig) * (1 - sit); // the weight of the sand
+    hy += 0.045 * heave - (0.012 + 0.03 * w.pack) * w.load * (1 - this.dig) * (1 - sit) - 0.035 * tow; // the weight of the sand
+    hz -= 0.05 * tow;
+    hp += 0.05 * tow + 0.05 * w.work - 0.05 * w.proud;
     if (sit > 0) {
       const g = this.heightAt(i.x - s * 0.2, i.z - c * 0.2) - i.y, mid = Math.sin(sit * Math.PI);
       const th = back * 1.2, lieY = 0.655 * Math.sin(th) - 0.015 * Math.cos(th) - 0.05;
@@ -299,7 +313,7 @@ export class BoltAnim {
       hp = lerp(hp, -0.1 - th + 0.1 * back, sit) + mid * 0.35 * (1 - back);
     }
     const st0 = st != null ? st : 0, wind = w.strike * smooth(0, 0.3, st0) * (1 - smooth(0.34, 0.43, st0)), hit = w.strike * smooth(0.34, 0.43, st0);
-    this.hipQ.setFromEuler(e1.set(hp * 0.6, legYaw + 0.12 * wind - 0.12 * hit, this.lean.z * 0.5 + sway * 0.02 + this.swayWalk(ph, d) * 0.05 * w.move, 'YXZ'));
+    this.hipQ.setFromEuler(e1.set(hp * 0.6, legYaw + 0.12 * wind - 0.12 * hit, this.lean.z * 0.5 + sway * 0.02 + this.swayWalk(ph, d) * (0.05 + 0.05 * big) * w.move, 'YXZ'));
     if (sit > 0) this.hipQ.setFromEuler(e1.set(lerp(hp * 0.6, hp, sit), legYaw * (1 - sit), e1.z * (1 - sit), 'YXZ'));
     this.hipP.set(hx, hy, hz);
     this.plantLegs(i, dt, sit);
@@ -313,11 +327,11 @@ export class BoltAnim {
     bp += (0.10 * hit - 0.10 * wind) * 1.4;
     bp = lerp(bp, 0.02 + this.lean.x * 0.4 + squash * 0.1 + w.run * 0.05, w.carry * (1 - sit) * (1 - this.dig));
     bp = lerp(bp, 0.10, this.weld);
-    bp += 0.46 * w.give + 0.05 * w.load * (1 - this.dig) * (1 - sit) * (1 - w.give) - 0.16 * heave;
+    bp += 0.46 * w.give + (0.05 + 0.04 * w.pack) * w.load * (1 - this.dig) * (1 - sit) * (1 - w.give) - 0.16 * heave + 0.09 * tow + (0.1 + 0.07 * (i.work ?? 0)) * w.work - 0.17 * w.proud;
     let by = -legYaw * 0.75 + this.lean.yaw + 0.5 * wind - 0.42 * hit + 0.1 * this.dig;
     by = lerp(by, legYaw * 0.15, w.carry * (1 - this.weld));
-    by = lerp(by, 0.16, this.weld) - 0.2 * heave;
-    this.bodyQ.setFromEuler(e1.set(bp, by * (1 - sit), this.lean.z - sway * 0.015 - this.swayWalk(ph, d) * 0.03 * w.move + Math.sin(i.t * 17) * 0.05 * stum, 'YXZ'));
+    by = lerp(by, 0.16, this.weld) - 0.2 * heave + (0.12 - 0.2 * (i.work ?? 0)) * w.work;
+    this.bodyQ.setFromEuler(e1.set(bp, by * (1 - sit), this.lean.z - sway * 0.015 - this.swayWalk(ph, d) * (0.03 + 0.05 * big) * w.move + Math.sin(i.t * 17) * 0.05 * stum, 'YXZ'));
     J.Body.p.copy(this.bodyP);
     J.Body.q.copy(this.bodyQ);
 
@@ -557,7 +571,7 @@ export class BoltAnim {
 
   private moveHead(i: BoltInput, dt: number, bp: number, by: number, sit: number, back: number, v: number, laz: number, lax: number): void {
     const h = this.head, w = this.w, E = this.eyes;
-    const idle = v < 0.4 && !i.dig && !i.give && !i.weld && i.strike == null && i.lie < 0.3;
+    const idle = i.work == null && v < 0.4 && !i.dig && !i.give && !i.weld && i.strike == null && i.lie < 0.3;
     let yaw = 0, pitch = 0;
     if (i.look && idle) {
       yaw = i.look.yaw * 0.8;
@@ -574,6 +588,7 @@ export class BoltAnim {
     yaw += clamp(this.lean.yaw * 1.6, -0.4, 0.4);
     if (i.dig) pitch = 0.38;
     if (i.reveal) pitch = -0.22;
+    if (i.work != null) (yaw = 0.05), (pitch = 0.26); // down on the piece
     if (i.give) (yaw = 0), (pitch = -0.3); // up at the intake
     if (i.weld) {
       yaw = 0.05;
@@ -582,7 +597,7 @@ export class BoltAnim {
     if (i.carry && !i.weld) pitch += 0.05;
     if (!i.ground) pitch += i.vy > 0 ? -0.16 : 0.22;
     if (i.strike != null) pitch += 0.08;
-    const roll = i.tilt > 0 ? 0.36 : i.stumble > 0 && i.stumble < 0.5 ? Math.sin(i.t * 34) * 0.2 : 0;
+    const roll = i.tilt > 0 ? 0.36 : i.proud ? 0.16 : i.stumble > 0 && i.stumble < 0.5 ? Math.sin(i.t * 34) * 0.2 : 0;
     h.yaw = damp(h.yaw, yaw, idle ? 5 : 11, dt);
     h.pitch = damp(h.pitch, pitch, 8, dt);
     h.roll = damp(h.roll, roll, i.stumble > 0 ? 20 : 9, dt);
@@ -605,9 +620,9 @@ export class BoltAnim {
 
     // eyes
     const c = (i.t + 1.3 * Math.floor(i.t / 9)) % 4.3, blink = i.blink || i.lie > 0.9 ? 0.08 : smooth(0, 0.07, Math.abs(c - 4.1)) * 0.92 + 0.08;
-    const busy = i.weld || i.dig || i.give || (i.strike != null && i.strike < 0.5);
+    const busy = i.work != null || i.weld || i.dig || i.give || (i.strike != null && i.strike < 0.5);
     E.focus = damp(E.focus, busy ? 1 : 0, 14, dt);
-    E.happy = damp(E.happy, i.glad || i.reveal || (i.carry && !i.weld && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
+    E.happy = damp(E.happy, i.glad || i.proud || i.reveal || (i.carry && !i.weld && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
     E.worry = damp(E.worry, i.tilt > 0 || i.stumble > 0 ? 1 : 0, 12, dt);
     this.wide = damp(this.wide, i.ground ? 1 : 1.12, 10, dt);
     E.open = this.wide * blink;
@@ -689,6 +704,15 @@ export class BoltAnim {
 
       // handing in: both hands behind him, on the rim of the tray he tips
       this.armTo(a, s, w.give, 0.44, 1.12, -0.34, 0.75, -2.4, 0, 0.25, 0.1, n === 0 ? 1 : 0.4);
+
+      // at the workbench: the wrench in his left hand comes down, the right one holds the piece
+      if (w.work > 0.001) {
+        const k = i.work ?? 0;
+        if (n === 0) this.armTo(a, s, w.work, lerp(0.5, 0.2, k), lerp(1.44, 1.13, k), lerp(0.34, 0.6, k), 0.45 * (1 - k), lerp(-2, -0.75, k), 0, 0, 0.04, 1);
+        else this.armTo(a, s, w.work, 0.2, 1.03, 0.6, 0.15, -1.3, -0.3, 0.2, 0.04, 0.3);
+      }
+      // pleased with it: hands on his hips
+      this.armTo(a, s, w.proud * (1 - w.work), 0.44, 0.8, 0.13, 0.8, -0.5, -0.9, -0.6, 0, n === 0 ? 1 : 0.8);
 
       // wrench strike: up beside his head, then a whip forward. The hit is at 0.43 s.
       if (n === 0 && w.strike > 0.001) {

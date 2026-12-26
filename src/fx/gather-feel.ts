@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { IRON, IRON_FEEL as F } from '../config/tuning';
 import { B, bolt, turnBolt } from '../actors/bolt';
+import { stepGear } from '../actors/bolt-gear';
 import { landed, load, overTray, snapLoad, stepLoad } from '../actors/bolt-load';
 import { lampNote, pourNote, pourRun, pourSand } from '../audio/gather';
 import { cue } from '../audio/sfx';
@@ -16,6 +17,7 @@ import { V } from '../core/three-helpers';
 import { cam } from '../camera/state';
 import { iron, kit, onIron, pour } from '../game/iron';
 import { S, reduced } from '../game/state';
+import { seqState } from '../story/sequencer';
 import { closeIntake, feedIntake, gaugeIntake, openIntake, stepIntake, warmIntake } from '../world/intake';
 import { callOut } from '../world/mira-lights';
 import { heightAt } from '../world/terrain';
@@ -194,7 +196,9 @@ export function stepGatherFeel(rdt: number): void {
   load.tip = pour.on;
   load.out = empty < F.rest;
   // the movies, the opening and the test fire know him without gear
-  stepLoad(rdt, S.phase !== 'op' && S.phase !== 'cold' && S.phase !== 'cine');
+  const geared = S.phase !== 'op' && S.phase !== 'cold' && S.phase !== 'cine' && !seqState.movie;
+  stepLoad(rdt, geared);
+  stepGear(rdt, geared);
   stepGrains(rdt);
   stepIntake(rdt);
 }
