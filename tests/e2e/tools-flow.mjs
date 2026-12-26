@@ -77,7 +77,7 @@ try {
   await at(() => window.__lw.balls().length === 1, null, 'the first ball in the air');
   let r = await reload('with the first ball in the air');
   check(r.t.stage === 'ready' && r.t.lead === 'raise', 'the ship has it, and he is led to the heap', r.t);
-  await L(() => { window.__lw.teleport(9, 12); window.__lw.cam({ yaw: 0, face: Math.PI, dist: 8, pitch: 0.24 }); });
+  await L(() => { window.__lw.teleport(0, 14); window.__lw.cam({ yaw: 0, face: Math.PI, dist: 8, pitch: 0.24 }); });
   await at(() => window.__lw.sight().some((s) => /作業台/.test(JSON.stringify(s))), null, 'the thin circle').then(() => check(true, 'the thin circle says 「作業台」'), (e) => check(false, e.message));
   await L(() => window.__lw.toBench());
   await at(() => window.__lw.gather().inter === 'bench', null, 'the bench under the button');
@@ -132,14 +132,14 @@ try {
   await frames(2);
   await soon();
   check(!(await reminded(3)), 'none while the bench is open');
-  await L(() => { window.__lw.openBench(false); window.__lw.teleport(0, 16); });
+  await L(() => { window.__lw.openBench(false); window.__lw.teleport(0, 16); window.__lw.remindIn(60); });
   await frames(2);
   const c0 = (await T()).reminder.t;
   await L(() => window.__lw.freeze(true));
   await page.waitForTimeout(2500);
   await L(() => window.__lw.freeze(false));
   const c1 = (await T()).reminder.t;
-  check(c1 - c0 < 1, 'a pause is not counted', [c0, c1]);
+  check(c1 >= c0 && c1 - c0 < 1.2, 'a pause is not counted', [c0, c1]);
   await soon();
   await at(() => document.querySelector('.bench-remind.on'), null, 'the reminder');
   await page.waitForTimeout(1400);

@@ -60,7 +60,7 @@
 .bench-page[data-n="4"] .bp-row,.bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .bp-row{grid-template-columns:repeat(4,var(--w))}
 .bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]){--w:114px;--h:142px}
 .bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .what{display:none}
-@media (max-width:760px){.bench-page{--w:120px;--g:6px;padding-inline:8px}.bench-page[data-n="4"]{--w:98px}.bp-row .say{font-size:13px}.bp-head{gap:6px}.bp-give{padding:0 9px}.bp-close{padding:0 11px}}
+@media (max-width:760px){.bench-page{--w:120px;--g:6px;padding-inline:8px}.bench-page[data-n="4"]{--w:98px}.bp-row .say{font-size:13px}.bp-row .later .cost{font-size:11px;letter-spacing:-.03em}.bp-head{gap:6px}.bp-give{padding:0 9px}.bp-close{padding:0 11px}}
 @media (min-width:1100px) and (min-height:600px){.bench-page{--w:184px;--h:272px;--g:10px;right:24px;top:50%;transform:translate(14px,-54%);padding:10px 14px 14px}.bench-page.on{transform:translateY(-54%)}.bench-page[data-n="4"]{--w:160px}.bp-row button{padding:20px 8px 18px;gap:6px}.bp-row .ic{width:58px;height:58px}.bp-row .nm{font-size:18px}.bp-row .what{font-size:13.5px}.bp-row .say{font-size:16.5px}.bp-row .cost{font-size:20px;line-height:32px}.bp-row .miss{font-size:14px}.bp-row :is(.later,.max) .cost{font-size:14px}.bp-give{font-size:14px}}
 /* it has the picture to itself, but for the amounts, the way to the pause and her words; the stick stays: walking closes it */
 #stage.bench-open :is(.tbtns,.goal,.compass,.hint,.toast,.keys,.photo,.words,.sig,.clock,.lw-vol){visibility:hidden}

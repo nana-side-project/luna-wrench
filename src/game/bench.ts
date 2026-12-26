@@ -29,7 +29,7 @@ export const bench = { open: false, page: false };
 const run = { free: false, lead: '', wasFp: false, yaw: 0 };
 /** Round to his place: 0..1 of the way, s it takes, and where from (angle and distance from the bench's middle). */
 const walk = { k: 1, secs: 1, a: 0, r: 0 };
-const shot = { pos: V(0, 0, 0), look: V(0, 0, 0), aspect: 0 };
+const shot = { pos: V(0, 0, 0), look: V(0, 0, 0), aspect: 0, left: 1 };
 const [X, Z] = BENCH.at;
 
 /** m from its middle. */
@@ -53,8 +53,10 @@ export function pressBench(): void {
 /* ---------- where he is, and is seen from ---------- */
 /** From the side: bench and Bolt in the middle of what the page leaves free, the ship behind them. */
 function frameShot(): void {
-  const { view: W } = F, small = innerWidth < 780, out = small ? W.outNarrow : W.out, d = W.dist + (small ? W.narrow : 0), s = Math.sin(W.round), c = Math.cos(W.round), dx = OUT.x * c - OUT.z * s, dz = OUT.x * s + OUT.z * c, mx = X + OUT.x * out, mz = Z + OUT.z * out, y = benchAt.y - 1.15;
-  const x = mx + dx * d, z = mz + dz * d, free = bench.page ? Math.max(F.least, Math.min(F.most, benchPageLeft())) : 1;
+  shot.left = bench.page ? benchPageLeft() : 1;
+  const free = bench.page ? Math.max(F.least, Math.min(F.most, shot.left)) : 1;
+  const { view: W } = F, small = innerWidth < 780, tight = Math.max(0, W.room - free), out = (small ? W.outNarrow : W.out) + tight * W.tight[1], d = W.dist + (small ? W.narrow : 0) + tight * W.tight[0], s = Math.sin(W.round), c = Math.cos(W.round), dx = OUT.x * c - OUT.z * s, dz = OUT.x * s + OUT.z * c, mx = X + OUT.x * out, mz = Z + OUT.z * out, y = benchAt.y - 1.15;
+  const x = mx + dx * d, z = mz + dz * d;
   const th = Math.atan((1 - free) * Math.tan((CAMERA.fov * Math.PI) / 360) * camera.aspect), hx = -dx * Math.cos(th) + dz * Math.sin(th), hz = -dx * Math.sin(th) - dz * Math.cos(th);
   shot.pos.set(x, Math.max(y, heightAt(x, z)) + W.over, z);
   shot.look.set(x + hx * d, y + W.look, z + hz * d);
@@ -140,8 +142,10 @@ export function stepBench(rdt: number): void {
   if (shot.aspect !== camera.aspect) frameShot();
   if (walk.k >= 1) stepWork(rdt);
   // the first time, and only then, the page opens by itself
-  if (bench.page) stepBenchPage(rdt);
-  else if (!busy()) {
+  if (bench.page) {
+    stepBenchPage(rdt);
+    if (Math.abs(benchPageLeft() - shot.left) > 0.01) look(); // a card more or less
+  } else if (!busy()) {
     if (leadToBench() && !tools.visits) openBench();
     else closeBench();
   }
