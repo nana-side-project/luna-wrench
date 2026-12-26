@@ -1,6 +1,6 @@
 // Throwing a ball of sand and pulling the rake as a player does it, on a phone and on a PC: the line he aims by, turning
-// finely, the middle, a ball that falls short and is thrown again, first person, the lines in the soil with prints on top
-// of them, where the rake is raised, the pull, and all of it after a reload.
+// finely (by key, by stick, by a second finger), the middle, a ball that falls short and is thrown again, first person,
+// the lines in the soil with prints on top of them, where the rake is raised, the pull, and all of it after a reload.
 // LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] [LW_PC=1] node tests/e2e/throw-rake.mjs
 import { inGather } from './gather-helper.mjs';
 
@@ -128,6 +128,42 @@ await at(() => window.__lw.gather().out > 0, null, 'off');
 await at(() => window.__lw.gather().out === 0, null, 'in');
 await L(() => window.__lw.cam({ fp: false }));
 
+/* ---------- real fingers: one holds the button, another turns him, on the stick and on the picture ---------- */
+if (touch) {
+  const cdp = await ctx.newCDPSession(page), send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const mid = (id) => L((id) => { const r = document.querySelector(id).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, id);
+  const face = () => L(() => window.__lw.lined()?.dir), turned = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  await L(() => { window.__lw.giveIron(10); window.__lw.maxStep = 0.08; });
+  await stand(13, 0.4, 0.55);
+  const one = { ...(await mid('#tThrow')), id: 1 }, stick = { ...(await mid('#joy')), id: 2 };
+  await send('touchStart', one);
+  await at(() => window.__lw.lined()?.drawn, null, 'drawn back under a finger');
+  // (emulated touches are all lifted at once, never one alone: so the picture first, then the stick)
+  const a0 = await face(), p0 = await L(() => window.__lw.bolt()), pic = { x: W * 0.45, y: H * 0.55, id: 3 };
+  await send('touchStart', one, pic);
+  for (const dx of [15, 30, 45, 60]) await send('touchMove', one, { ...pic, x: pic.x - dx });
+  await frames(3);
+  const a1 = await face();
+  check(turned(a0, a1) > 0.05 && (await lined()).drawn, 'a finger on the picture turns him, the other still holds', [a0, a1]);
+  const rest = { ...pic, x: pic.x - 60 }, push = { ...stick, x: stick.x + 40 };
+  await send('touchStart', one, rest, stick);
+  await send('touchMove', one, rest, push);
+  await frames(6);
+  const a2 = await face(), p1 = await L(() => window.__lw.bolt());
+  check(turned(a1, a2) < -0.05 && Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.05 && (await lined()).drawn, 'and so does a thumb on the stick, and he does not walk', [a1, a2, p0, p1]);
+  // the holding finger slips off the button: it still holds
+  await send('touchMove', { ...one, x: one.x - 60, y: one.y - 50 }, rest, push);
+  await frames(2);
+  check((await lined())?.drawn && (await G()).out === 0, 'slipping off the button throws nothing');
+  await send('touchEnd');
+  await at(() => window.__lw.gather().out > 0, null, 'let go, and it flies');
+  check(true, 'lifted, it flies');
+  await L(() => { window.__lw.maxStep = 0.25; });
+  await at(() => window.__lw.gather().out === 0 || window.__lw.balls()[0]?.way === 'lie', null, 'down');
+  await L(() => { const b = window.__lw.balls()[0]; if (b) window.__lw.teleport(b.x, b.z); });
+  await at(() => window.__lw.gather().out === 0, null, 'taken up');
+}
+
 /* ---------- the rake ---------- */
 await L(() => { const l = window.__lw; l.maxStep = 0.05; l.setTools({ width: 1, basket: 2 }); });
 const way = await L(() => { const p = window.__lw.toIron(12); return Math.atan2(p.z, p.x); });
@@ -139,8 +175,20 @@ async function walk(r0, r1, aside = 0) {
   await at((r) => Math.hypot(window.__lw.bolt().x, window.__lw.bolt().z) > r, r1, `${r1} m from the ship`);
 }
 const n0 = (await G()).back;
-await walk(5.5, 7.2);
-check(!(await L(() => window.__lw.rakeAt())).down && (await G()).back === n0, 'raised beside the ship: nothing clings to him');
+// looked at in every frame: on a busy machine he is past the 8 m before a question from outside reaches the page
+await L((n0) => {
+  const l = window.__lw, near = (window.near = { frames: 0, down: 0, more: 0 });
+  const look = () => {
+    const b = l.bolt(), r = Math.hypot(b.x, b.z);
+    if (r > 7.6 && near.frames) return;
+    if (r > 5.4 && r <= 7.6) (near.frames++, (near.down += l.rakeAt().down ? 1 : 0), (near.more = l.gather().back - n0));
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}, n0);
+await walk(5.5, 7.6);
+const near = await L(() => window.near);
+check(near.frames > 1 && !near.down && !near.more, 'raised beside the ship: nothing clings to him', [near, n0, await G()]);
 await at(() => window.__lw.rakeAt().down && Math.hypot(window.__lw.bolt().x, window.__lw.bolt().z) > 19, null, 'and down farther out');
 await shot('r1-rake');
 await page.keyboard.up('w');
