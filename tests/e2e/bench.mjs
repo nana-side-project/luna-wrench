@@ -106,7 +106,11 @@ check(JSON.stringify(t.offers.map((o) => o.id + ' ' + o.state)) === '["width can
 check(!(await shown('.bench-page .bp-note')) && (await page.evaluate(() => document.querySelector('.bench-page [data-give]').classList.contains('gone'))), 'no word of what comes later, and nothing to hand in here');
 await shot('bench-one');
 await at(() => document.querySelector('.bench-page.on'), null, 'its page');
-await page.evaluate(() => document.querySelector('.bench-page [data-tool=width]').click());
+if (touch) await page.evaluate(() => document.querySelector('.bench-page [data-tool=width]').click());
+else {
+  await frames(3);
+  await page.keyboard.press('e'); // the keys are on the only card, and his own key makes it
+}
 await at(() => !window.__lw.tools().open, null, 'the tool is on him, and the page closes by itself');
 await frames(2);
 t = await T();

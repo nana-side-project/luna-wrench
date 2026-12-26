@@ -102,9 +102,10 @@ function again(el: HTMLElement, cls: string): void {
   void el.offsetWidth;
   el.classList.add(cls);
 }
-/** Arrows go from card to card, Enter makes it (the browser's own click). Before the game's keys: walking is WASD here. */
+/** Arrows go from card to card, Enter (the browser's own click) or E, his own key, makes it. Before the game's keys: walking is WASD here. */
 function keys(e: KeyboardEvent): void {
   if (e.key === 'Enter' && e.repeat) return e.preventDefault(); // one press, one level
+  if (e.key.toLowerCase() === 'e' && !e.repeat && at.open >= BENCH_FEEL.noBuy && row.contains(document.activeElement)) return (document.activeElement as HTMLElement).click();
   const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (!d) return;
   e.preventDefault();
@@ -130,6 +131,7 @@ export function showBenchPage(): void {
     void root.offsetWidth;
     root.classList.add('on');
   }
+  if (row.children.length === 1) (row.firstElementChild as HTMLElement).focus({ preventScroll: true }); // the only one: the keys are on it
 }
 export function hideBenchPage(): void {
   window.removeEventListener('keydown', keys, true);

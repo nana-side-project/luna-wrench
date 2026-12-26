@@ -56,6 +56,10 @@
 .bp-row button:focus-visible{outline:3px solid var(--bolt);outline-offset:2px}
 @keyframes bp-hit{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:none}}
 @keyframes bp-no{30%{transform:scale(1.25);color:#fff}}
+/* the first iron: one card, and nothing to hand in */
+.bench-page[data-n="1"]{--w:190px}
+.bench-page[data-n="1"] .bp-row{grid-template-columns:var(--w)}
+.bench-page[data-n="1"] .bp-give.gone{display:none}
 /* four, and later two rows of four */
 .bench-page[data-n="4"]{--w:118px}
 .bench-page[data-n="4"] .bp-row,.bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .bp-row{grid-template-columns:repeat(4,var(--w))}
