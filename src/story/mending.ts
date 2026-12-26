@@ -16,7 +16,7 @@ import { newMending } from '../actors/bolt-mend';
 import { cam } from '../camera/state';
 import { angLerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
-import { dust, emit, sparks } from '../fx/particles';
+import { emit, sparks } from '../fx/particles';
 import { OP, S, reduced } from '../game/state';
 import { IN, joy } from '../input/controls';
 import { FLASH, flash } from '../render/renderer';
@@ -32,7 +32,7 @@ import { heightAt } from '../world/terrain';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
 import { CLING, HEART, boltAt, decide, heldClock, hurtOf, isBlow, isPull, newClock, onShip, passed, place, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Course, type Finger, type Play, type Values } from './mend-score';
-import { VOICES, billow, home, lowFoot, onHull, puffAt, shed } from './ship-feel';
+import { VOICES, billow, home, lowFoot, puffAt, shed } from './ship-feel';
 import { fastText } from './timing';
 
 export type Part = 1 | 2 | 3 | 4;
@@ -195,7 +195,7 @@ function sing(r: Run): void {
 }
 
 /* ---------- what is seen ---------- */
-const inv = new THREE.Matrix4(), frame = new THREE.Matrix4(), UP = V(0, 1, 0), ONE = V(1, 1, 1), turn = new THREE.Quaternion(), pt = V(0, 0, 0), DIR = [-0.15, -0.25, 1] as const;
+const inv = new THREE.Matrix4(), frame = new THREE.Matrix4(), UP = V(0, 1, 0), ONE = V(1, 1, 1), pt = V(0, 0, 0), DIR = [-0.15, -0.25, 1] as const;
 const M = newMending();
 /** The part's own bone, where it belongs. */
 const seatOf = (n: Part): THREE.Bone => ship.bones[`rep${n}`];
@@ -253,7 +253,7 @@ function dressed(r: Run): void {
   r.shown = said;
   ship.show(now);
 }
-const yaw = new THREE.Quaternion(), from = V(0, 0, 0), hang = new THREE.Quaternion(), LIFT = 0.55;
+const yaw = new THREE.Quaternion(), hang = new THREE.Quaternion(), LIFT = 0.55;
 function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), n = Math.min(r.o.n, beats.length), v = beats[n]?.ride ? now : p.after[n]!, last = c.at.at(-1)!;
   const jump = !r.was || dt <= 0 || !!(beats[n - 1]?.cut && r.was.distanceTo(b.at) > 0.8);
