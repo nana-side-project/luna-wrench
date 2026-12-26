@@ -85,10 +85,18 @@ try {
   await until((n) => window.__lw.line().calls.again > n, 'the ship tries again, softly', tried);
   must(true, 'every few seconds the ship tries to speak again');
 
+  // one scoop right beside the ship, and let go: what the line says is what the button does
+  await page.evaluate(() => window.__lw.toIron(5.5));
+  await until(() => window.__lw.gather().dark, 'dark sand beside the ship');
+  await page.keyboard.down('e');
+  await until(() => window.__lw.gather().scoops >= 1, 'a scoop');
+  await page.keyboard.up('e');
+  await frames(2);
+  must((await L()).step === 'dig' && (await g()).back > 0 && (await g()).inter === 'dig' && (await g()).dark && Math.hypot(...(await page.evaluate(() => [window.__lw.bolt().x, window.__lw.bolt().z]))) < 6.5, 'too little yet, and dark sand under his hand: the button digs on, also beside the ship');
   await page.evaluate(() => window.__lw.toIron());
   await until(() => window.__lw.gather().dark, 'dark sand before him');
   await page.keyboard.down('e');
-  await until(() => window.__lw.gather().scoops >= 3, 'holding on, he digs on');
+  await until(() => window.__lw.gather().scoops >= 4, 'holding on, he digs on');
   await page.keyboard.up('e');
   const dug = await g();
   must((await L()).step === 'bring' && (await goal())[1] === 'ロケットへ、砂をわたす', 'twelve grains: now bring them');

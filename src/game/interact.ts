@@ -60,8 +60,8 @@ export function findInteract(): Interaction | null {
   // Handing in, once begun, runs on a little farther out.
   const here = S.carry || G.holdKind === 'give' ? null : benchHere();
   if (here) return { type: 'bench', raise: here === 'raise' };
-  // in line, he brings it only when it is iron that is wanted
-  const wanted = step !== 'raise' && step !== 'open';
+  // in line, he brings it only when it is iron that is wanted; and while more is wanted, dark sand under his hand comes first
+  const wanted = step !== 'raise' && step !== 'open' && !(dark && (step === 'dig' || step === 'comb'));
   if (!S.carry && canGather() && iron.back >= 1 && (wanted || G.holdKind === 'give') && d < (G.holdKind === 'give' ? IRON.giveKeep : IRON.giveR)) return { type: 'give' };
   if (d < 6.5 && !gathering()) return { type: 'talk' };
   if (d < IRON.digR || (d < 6.5 && !dark)) return null; // in the first iron she has no words yet
