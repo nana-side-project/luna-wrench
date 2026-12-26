@@ -2,7 +2,7 @@
 // finely (by key, by stick, by a second finger), the middle, a ball that falls short and is thrown again, first person,
 // the lines in the soil with prints on top of them, where the rake is raised, the pull, and all of it after a reload.
 // LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] [LW_PC=1] node tests/e2e/throw-rake.mjs
-import { inGather } from './gather-helper.mjs';
+import { askNext } from './gather-helper.mjs';
 
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/', shots = process.env.LW_SHOTS, SLOW = 150000;
@@ -40,14 +40,14 @@ await at(() => !document.querySelector('#skip').hidden, null, 'skip');
 await L(() => document.querySelector('#skip').click());
 await at(() => window.__lw.S().phase === 'play', null, 'puzzle 1');
 await L(() => window.__lw.toGather(1));
-await inGather(page, 2);
+await askNext(page, 2);
 
 /* ---------- the first throw, wide of the mark: every one gets there until one is in ---------- */
 await stand(12, 1.1, 0);
 await L(() => { window.__lw.giveIron(20); window.__lw.throwNow(70); });
 await at(() => window.__lw.balls().some((b) => b.way === 'lie'), null, 'it comes down beside the ship');
 await shot('t0-first-wide');
-await at(() => window.__lw.gather().ship === 20, null, 'and goes home by itself');
+await at(() => window.__lw.gather().ship === 44, null, 'and goes home by itself');
 check((await G()).hits === 1 && (await balls()).length === 0, 'the first ball gets there wherever he throws it');
 
 /* ---------- aiming ---------- */
@@ -79,7 +79,7 @@ await shot('t3-air');
 await at(() => /＋39　まんなか/.test(document.querySelector('.iron-line')?.textContent), null, 'in, and it is said');
 await shot('t4-in');
 g = await G();
-check(g.ship === 59, 'three tenths more for the middle', g);
+check(g.ship === 83, 'three tenths more for the middle', g);
 
 /* ---------- too far: it lies there, he picks it up and throws again ---------- */
 await L(() => window.__lw.giveIron(40));
@@ -104,7 +104,7 @@ await at(() => window.__lw.gather().back === 40, null, 'taken up again by walkin
 check((await balls()).length === 0 && (await G()).out === 0, 'all of it');
 await stand(14, 0.9);
 await L(() => window.__lw.throwNow(8));
-await at(() => window.__lw.gather().ship === 99, null, 'thrown on from there');
+await at(() => window.__lw.gather().ship === 123, null, 'thrown on from there');
 check(true, 'and in');
 
 /* ---------- running, and through his own eyes ---------- */
@@ -236,7 +236,7 @@ await L(() => window.__lw.cam({ fp: true }));
 await page.close();
 await open();
 await L(() => document.querySelector('#continue').click());
-await inGather(page, 2);
+await at(() => window.__lw.S().p === 2 && window.__lw.S().phase === 'play', null, 'puzzle 2 again');
 await frames(3);
 check(kept > 0.8 && (await on(16, 0)) > 0.8 && (await on(14, 0)) > 0.8, 'the lines are there again after a reload');
 g = await G();

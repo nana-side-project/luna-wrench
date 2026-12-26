@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, HOLD, REWARD_PACE: R, MOVIE: MV }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -51,14 +51,14 @@ async function render(name) {
   const jump = (t) => (on(t, () => sfx.cue('jump'), 'jump'), on(t + 1.3, () => sfx.cue('land', { level: 0.8 })));
   const dig = (t, then) => {
     on(t, () => (sfx.cue('scoop'), sfx.cue('digTick', { hz: note('A4'), at: 0.06 })), 'dig');
-    on(t + HOLD.dig / 2, () => (sfx.cue('scoop'), sfx.cue('digTick', { hz: note('D5'), at: 0.06 })));
-    on(t + HOLD.dig, () => (sfx.cue('dug'), then()));
+    on(t + HOLDS.pale * HOLDS.second, () => (sfx.cue('scoop'), sfx.cue('digTick', { hz: note('D5'), at: 0.06 })));
+    on(t + HOLDS.pale, () => (sfx.cue('dug'), then()));
   };
   const found = () => (sfx.cue('found', { at: 0.12 }), music.cueMusic('found'));
   const install = (t, n) => {
-    for (let i = 0; i < 16; i++) on(t + (i * HOLD.install) / 16, () => sfx.setWeld(0.8 + 0.1 * Math.sin(i)), i ? '' : 'install');
-    on(t + HOLD.install, () => (sfx.setWeld(0), Object.assign(st, { phase: 'opening', carrying: false, place: 'rocket' }), music.cueMusic('installed', n)));
-    return t + HOLD.install;
+    for (let i = 0; i < 16; i++) on(t + (i * HOLDS.fit.all) / 16, () => sfx.setWeld(0.8 + 0.1 * Math.sin(i)), i ? '' : 'install');
+    on(t + HOLDS.fit.all, () => (sfx.setWeld(0), Object.assign(st, { phase: 'opening', carrying: false, place: 'rocket' }), music.cueMusic('installed', n)));
+    return t + HOLDS.fit.all;
   };
   const reward = (t, lines, speed, lv) => {
     t += R.before / 1000;
@@ -164,24 +164,24 @@ async function render(name) {
     const { lampNote, pourNote, pourRun, pourSand } = await at('audio/gather'), { IRON, IRON_FEEL } = await at('config/tuning');
     st.phase = 'opening'; // no music: to measure them
     for (let i = 0; i < 11; i++) {
-      const t = 1 + i * (HOLD.dig + 0.03) + Math.floor(i / 3) * 0.9;
+      const need = HOLDS.dark[i % 3], t = 1 + Math.floor(i / 3) * (HOLDS.dark[0] + HOLDS.dark[1] + HOLDS.dark[2] + 0.99) + [0, HOLDS.dark[0] + 0.03, HOLDS.dark[0] + HOLDS.dark[1] + 0.06][i % 3]; // three in one press
       on(t, () => sfx.cue('ironSift'), i ? '' : 'ten scoops');
-      on(t + HOLD.dig, () => sfx.cue('dug', { level: 0.55 }));
-      if (i === 10) on(t + HOLD.dig, () => sfx.cue('ironSpill'), 'no room');
-      else on(t + HOLD.dig + IRON_FEEL.flight, () => (sfx.cue('ironLand'), i === 9 ? sfx.cue('trayFull') : lampNote(i + 1)));
+      on(t + need, () => sfx.cue('dug', { level: 0.55 }));
+      if (i === 10) on(t + need, () => sfx.cue('ironSpill'), 'no room');
+      else on(t + need + IRON_FEEL.flight, () => (sfx.cue('ironLand'), i === 9 ? sfx.cue('trayFull') : lampNote(i + 1)));
     }
     walk(11, 17);
     for (let i = 0; i < 9; i++) on(11.1 + i * 0.62, () => sfx.cue('loadSway', { level: Math.max(0.35, 0.9 ** (2 * i)) }));
     const give = (t, share, until = 1) => {
-      const run = pourRun(share), a = IRON.pourRush, k = (x) => (Math.exp(a * Math.max(0, Math.min(1, (x - IRON.pourLead) / (IRON.pourSecs - IRON.pourLead)))) - 1) / (Math.exp(a) - 1);
+      const secs = HOLDS.give[0] + (HOLDS.give[1] - HOLDS.give[0]) * share, run = pourRun(share), a = IRON.pourRush, k = (x) => (Math.exp(a * Math.max(0, Math.min(1, (x - IRON.pourLead) / (secs - IRON.pourLead)))) - 1) / (Math.exp(a) - 1);
       on(t, () => sfx.cue('intakeOpen'), 'hand-in ' + share + (until < 1 ? ', let go' : ''));
       let n = 0;
-      for (let x = IRON.pourLead + 0.01, s = 0; x <= until; x += 1 / 60, s -= 1 / 60) {
+      for (let x = IRON.pourLead + 0.01, s = 0; x <= until * secs; x += 1 / 60, s -= 1 / 60) {
         if (s <= 0) on(t + x, () => pourSand(k(x))), (s = 0.12 - 0.05 * k(x));
         const to = Math.min(run.length, Math.floor(k(x) * run.length + 1e-6) + 1);
         if (to > n) (n = to), on(t + x, () => pourNote(run, to - 1));
       }
-      on(t + until + IRON_FEEL.run + 0.06, () => (sfx.cue('intakeShut', { at: 0.1 }), until >= 1 && sfx.cue('shipHum', { level: 0.75 + 0.25 * share, at: 0.16 })));
+      on(t + until * secs + IRON_FEEL.run + 0.06, () => (sfx.cue('intakeShut', { at: 0.1 }), until >= 1 && sfx.cue('shipHum', { level: 0.75 + 0.25 * share, at: 0.16 })));
     };
     give(19, 1);
     give(25, 0.25);

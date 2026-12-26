@@ -1,7 +1,7 @@
 // The workbench, throwing and raking as a player meets them, on a phone and on a PC: the order of the action button, the
 // button that throws in the place of the view, the first tool, the save, the reminder.
 // LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] node tests/e2e/bench.mjs
-import { askNext, inGather } from './gather-helper.mjs';
+import { askNext } from './gather-helper.mjs';
 
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/', shots = process.env.LW_SHOTS, SLOW = 240000;
@@ -38,42 +38,21 @@ await frames(2);
 check((await T()).stage === 'none' && (await T()).seen && (await T()).here === null && !(await shown('#tThrow')), 'in puzzle 1 the heap lies there, and nothing speaks of a bench or of throwing');
 if (touch) check(await shown('#tEye'), 'the view has its button');
 await page.evaluate(() => window.__lw.toGather(1));
-await inGather(page, 2);
-await page.evaluate(() => window.__lw.teleport(9, 9));
-await at(() => !window.__lw.gather().calm, null, 'the calm is over');
+await at(() => window.__lw.line().mode === 'work', null, 'the first iron');
 await frames(2);
 let t = await T();
 check(t.stage === 'wreck' && t.seen && t.lead === 'dig' && (await shown('#goalLead')), 'a wreck; the goal leads to the dark sand', t);
 await page.evaluate(() => window.__lw.toBench());
 await frames(2);
 check((await T()).here === null && (await G()).inter !== 'bench', 'the wreck cannot be used yet');
-
-// throwing
 await page.evaluate(() => { window.__lw.teleport(0, 11); window.__lw.giveIron(12); });
 await frames(2);
 t = await T();
-check(t.lead === 'bring' && t.canThrow, 'with twelve grains he is led to the ship', t);
-check(touch ? (await shown('#tThrow')) && !(await shown('#tEye')) : await page.evaluate(() => !document.querySelector('#kThrow').hidden), touch ? 'the view has given its place to throwing' : 'the help line names R');
-await shot('throw-button');
-await page.evaluate(() => window.__lw.cam({ yaw: 0, face: Math.PI }));
-if (touch) { await page.locator('#tThrow').dispatchEvent('pointerdown', { pointerId: 7 }); await page.locator('#tThrow').dispatchEvent('pointerup', { pointerId: 7 }); }
-else await page.keyboard.press('r');
-await at(() => window.__lw.gather().ship === 12 || window.__lw.gather().ship > 12, null, 'the first ball in the ship');
-let g = await G();
-check(g.back === 0 && g.out === 0 && g.hits === 1 && g.ship === 15, 'every grain is over, and three more for the middle', g);
-if (touch) {
-  await page.evaluate(() => window.__lw.menu?.(true));
-  await page.evaluate(() => document.querySelector('.mv-pause').click());
-  check(await shown('.ch2-view-row'), 'the view is in the pause menu');
-  await shot('pause-view');
-  await page.evaluate(() => document.querySelector('.ch2-view-row [data-v="on"]').click());
-  check(await page.evaluate(() => window.__lw.bolt().fp), 'and it works there');
-  await page.evaluate(() => { document.querySelector('.ch2-view-row [data-v="off"]').click(); document.querySelector('.ch2-menu-close').click(); });
-} else {
-  await page.keyboard.press('f');
-  check(await page.evaluate(() => window.__lw.bolt().fp), 'F is the view');
-  await page.keyboard.press('f');
-}
+check(t.lead === 'bring' && !t.canThrow, 'with twelve grains he is led to the ship', t);
+if (touch) check(!(await shown('#tThrow')) && (await shown('#tEye')), 'nothing speaks of throwing yet');
+const down = () => (touch ? page.locator('#tAct').dispatchEvent('pointerdown', { pointerId: 9 }) : page.keyboard.down('e')), up = () => (touch ? page.locator('#tAct').dispatchEvent('pointerup', { pointerId: 9 }) : page.keyboard.up('e'));
+const giveAll = async (what) => { await page.evaluate(() => window.__lw.teleport(0, 5)); await at(() => window.__lw.gather().inter === 'give', null, 'the ship takes it'); await down(); await at((n) => window.__lw.gather().back === 0, null, what); await up(); };
+await giveAll('the first iron is in the ship');
 
 // the bench
 await page.evaluate(() => { window.__lw.toBench(); window.__lw.giveIron(5); });
@@ -106,6 +85,70 @@ await frames(3);
 check((await G()).back === 5, 'the press that opened it hands nothing in', await G());
 if (touch) await page.locator('#tAct').dispatchEvent('pointerup', { pointerId: 9 });
 else await page.keyboard.up('e');
+await page.evaluate(() => { window.__lw.toBench(); window.__lw.openBench(); });
+await frames(3);
+check((await shown('.bench-page')) && !(await shown('#prompt')) && !(await shown('#tAct')), 'one page, nothing else presses');
+// he stands while he chooses, also with the stick still pushed; pushed anew (below) it closes
+const spot = () => page.evaluate(() => { const { x, z } = window.__lw.bolt(); return [x, z].map((v) => v.toFixed(2)).join(' '); });
+const stood = await spot();
+await page.evaluate(() => { window.__lw.openBench(false); });
+await page.keyboard.down('a');
+await page.evaluate(() => window.__lw.openBench());
+await frames(1);
+const from = await spot();
+await frames(6);
+check((await T()).open && Math.hypot(...(await spot()).split(' ').map((v, i) => v - from.split(' ')[i])) < 0.6, 'he comes to a stand before it, the key still down', [stood, from, await spot()]);
+await page.keyboard.up('a');
+await page.evaluate(() => window.__lw.toBench());
+await frames(2);
+t = await T();
+check(JSON.stringify(t.offers.map((o) => o.id + ' ' + o.state)) === '["width can"]' && (await page.locator('.bench-page [data-tool]').count()) === 1, 'one tool, and nothing else', t.offers);
+check(!(await shown('.bench-page .bp-note')) && (await page.evaluate(() => document.querySelector('.bench-page [data-give]').classList.contains('gone'))), 'no word of what comes later, and nothing to hand in here');
+await shot('bench-one');
+await at(() => document.querySelector('.bench-page.on'), null, 'its page');
+await page.evaluate(() => document.querySelector('.bench-page [data-tool=width]').click());
+await at(() => !window.__lw.tools().open, null, 'the tool is on him, and the page closes by itself');
+await frames(2);
+t = await T();
+let g = await G();
+check(t.lv.width === 1 && t.worn.width === 1 && t.kit.rake === 0.8 && t.lead === 'comb', 'the first tool is made; he is sent over the dark sand', t);
+check(g.ship === 0 && g.given === 12 && g.back === 5, 'it cost twelve grains, and his back kept its own', g);
+await page.evaluate(() => window.__lw.toBench());
+await frames(2);
+check((await T()).here === null && !(await shown('.bench-page')), 'the bench has nothing for him until the tear is closed');
+await askNext(page, 2);
+g = await G();
+check(g.given === 36 && g.ship === 24 && g.back === 0 && (await T()).lead === null && !(await shown('#goalLead')), 'the tear is closed: puzzle 2, and nothing leads him any more', g);
+
+// throwing
+await page.evaluate(() => { window.__lw.teleport(0, 11); window.__lw.giveIron(12); });
+await frames(2);
+check((await T()).canThrow, 'now he can throw', await T());
+check(touch ? (await shown('#tThrow')) && !(await shown('#tEye')) : await page.evaluate(() => !document.querySelector('#kThrow').hidden), touch ? 'the view has given its place to throwing' : 'the help line names R');
+await shot('throw-button');
+await page.evaluate(() => window.__lw.cam({ yaw: 0, face: Math.PI }));
+if (touch) { await page.locator('#tThrow').dispatchEvent('pointerdown', { pointerId: 7 }); await page.locator('#tThrow').dispatchEvent('pointerup', { pointerId: 7 }); }
+else await page.keyboard.press('r');
+await at(() => window.__lw.gather().ship >= 36, null, 'the first ball in the ship');
+g = await G();
+check(g.back === 0 && g.out === 0 && g.hits === 1 && g.ship === 39, 'every grain is over, and three more for the middle', g);
+if (touch) {
+  await page.evaluate(() => window.__lw.menu?.(true));
+  await page.evaluate(() => document.querySelector('.mv-pause').click());
+  check(await shown('.ch2-view-row'), 'the view is in the pause menu');
+  await shot('pause-view');
+  await page.evaluate(() => document.querySelector('.ch2-view-row [data-v="on"]').click());
+  check(await page.evaluate(() => window.__lw.bolt().fp), 'and it works there');
+  await page.evaluate(() => { document.querySelector('.ch2-view-row [data-v="off"]').click(); document.querySelector('.ch2-menu-close').click(); });
+} else {
+  await page.keyboard.press('f');
+  check(await page.evaluate(() => window.__lw.bolt().fp), 'F is the view');
+  await page.keyboard.press('f');
+}
+
+// the open bench
+await page.evaluate(() => { window.__lw.toBench(); window.__lw.openBench(); });
+await frames(2);
 // the view chosen while it is open is the view afterwards
 const fp = () => page.evaluate(() => window.__lw.bolt().fp);
 const view = async (eyes) => {
@@ -124,38 +167,18 @@ await view(false);
 await page.evaluate(() => window.__lw.openBench(false));
 await frames(2);
 check(!(await fp()), 'and so does the view from behind');
-await page.evaluate(() => { window.__lw.toBench(); window.__lw.openBench(); });
-await frames(3);
-check((await shown('.bench-page')) && !(await shown('#prompt')) && !(await shown('#tAct')), 'one page, nothing else presses');
-// he stands while he chooses, also with the stick still pushed; pushed anew (below) it closes
-const spot = () => page.evaluate(() => { const { x, z } = window.__lw.bolt(); return [x, z].map((v) => v.toFixed(2)).join(' '); });
-const stood = await spot();
-await page.evaluate(() => { window.__lw.openBench(false); });
-await page.keyboard.down('a');
-await page.evaluate(() => window.__lw.openBench());
-await frames(1);
-const from = await spot();
-await frames(6);
-check((await T()).open && Math.hypot(...(await spot()).split(' ').map((v, i) => v - from.split(' ')[i])) < 0.6, 'he comes to a stand before it, the key still down', [stood, from, await spot()]);
-await page.keyboard.up('a');
-await page.evaluate(() => window.__lw.toBench());
+await page.evaluate(() => { window.__lw.giveIron(5); window.__lw.toBench(); });
 await frames(2);
 t = await T();
-check(JSON.stringify(t.offers.map((o) => o.id + ' ' + o.state)) === '["width can","basket short","throw short"]', 'three tools, one of them within reach', t.offers);
+check(JSON.stringify(t.offers.map((o) => o.id + ' ' + o.state)) === '["width short","basket short","throw short"]', 'three tools', t.offers);
 await shot('bench-page');
 // the sand on his back goes over from here too
 await page.locator('.bench-page [data-give]').dispatchEvent('pointerdown', { pointerId: 5 });
 await at(() => window.__lw.gather().back === 0, null, 'handed in at the bench');
 await page.locator('.bench-page').dispatchEvent('pointerup', { pointerId: 5 });
 await frames(2);
-await page.evaluate(() => document.querySelector('.bench-page [data-tool=width]').click());
-await at(() => !document.querySelector('.bp-row .now'), null, 'the tool is on him');
-await frames(2);
-t = await T();
-check(t.lv.width === 1 && t.kit.rake === 0.8 && t.lead === null, 'the first tool is made, and nothing leads him any more', t);
-check(!(await shown('#goalLead')), 'the line under the goal is gone');
 g = await G();
-check(g.ship === 8 && g.given === 20, 'it cost twelve grains', g);
+check(g.ship === 44, 'five more in the ship', g);
 await page.keyboard.down('s');
 await at(() => !window.__lw.tools().open, null, 'walking closes the page');
 await page.keyboard.up('s');
@@ -220,7 +243,7 @@ check(typeof ground?.comb === 'string' && ground.comb.length > 4, 'the combed gr
 await page.close();
 await open();
 await page.evaluate(() => document.querySelector('#continue').click());
-await inGather(page, 2);
+await at(() => window.__lw.S().p === 2 && window.__lw.S().phase === 'play' && !window.__lw.S().gather, null, 'puzzle 2 again');
 await frames(3);
 t = await T();
 g = await G();
@@ -229,7 +252,6 @@ check(g.back === iron.back && g.ship === iron.ship + iron.out && g.given === iro
 if (touch) check((await shown('#tThrow')) && !(await page.evaluate(() => window.__lw.bolt().fp)), 'he can throw at once, seen from behind');
 
 // in puzzle 2 the signal waits while he stands at the bench
-await askNext(page, 2);
 await page.evaluate(() => window.__lw.toBench());
 await frames(3);
 check(await page.evaluate(() => document.querySelector('#sig').classList.contains('rests')) && (await G()).inter === 'bench', 'the signal of puzzle 2 rests at the bench');

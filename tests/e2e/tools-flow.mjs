@@ -3,7 +3,7 @@
 // every state and opened again, and a game that goes on without any tool. (bench.mjs has the page's touches and
 // throw-rake.mjs the feel of hand and rake.)
 // LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] node tests/e2e/tools-flow.mjs
-import { askNext, inGather } from './gather-helper.mjs';
+import { LINE_STEPS, askNext, inGather } from './gather-helper.mjs';
 
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/', shots = process.env.LW_SHOTS, SLOW = 150000, W = Number(process.env.LW_W || 844), H = Number(process.env.LW_H || 390);
@@ -27,6 +27,7 @@ async function boot() {
   await at(() => window.__lw?.frames > 1, null, 'the page');
   await L(() => window.__lw.fastText(true));
 }
+/** gather: right through the first iron, to puzzle 2. */
 async function newGame(gather = true) {
   page = await (await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })).newPage();
   await boot();
@@ -36,7 +37,7 @@ async function newGame(gather = true) {
   await at(() => window.__lw.S().phase === 'play', null, 'puzzle 1');
   if (!gather) return;
   await L(() => window.__lw.toGather(1));
-  await inGather(page, 2);
+  await askNext(page, 2);
 }
 /** Closed as it stands, as when the phone is put away, and gone on with. What was his before and is after. */
 async function reload(what) {
@@ -71,12 +72,15 @@ try {
   check(!(await shown('#tThrow')) && (await shown('#tEye')), 'where nothing is gathered there is no throwing, and the view has its button');
   await L(() => window.__lw.toGather(1));
   await inGather(page, 2);
+  let r = await reload('in the first look at the tear');
+  check(r.t.lead === 'dig' && (await L(() => window.__lw.line().mode)) === 'work', 'gone on with, he is at the first step at once', r.t);
   await L(() => { window.__lw.teleport(0, 11); window.__lw.giveIron(12); });
   await frames(2);
-  await L(() => window.__lw.throwNow(0));
-  await at(() => window.__lw.balls().length === 1, null, 'the first ball in the air');
-  let r = await reload('with the first ball in the air');
-  check(r.t.stage === 'ready' && r.t.lead === 'raise', 'the ship has it, and he is led to the heap', r.t);
+  r = await reload('with the first iron on his back');
+  check(r.t.lead === 'bring', 'he is led to the ship', r.t);
+  await LINE_STEPS.bring(page, SLOW);
+  r = await reload('with the first iron in the ship');
+  check(r.t.stage === 'ready' && r.t.lead === 'raise' && (await L(() => window.__lw.line().asked)) === 1, 'the ship has it, one plate is closed, and he is led to the heap', r.t);
   await L(() => { window.__lw.teleport(0, 14); window.__lw.cam({ yaw: 0, face: Math.PI, dist: 8, pitch: 0.24 }); });
   await at(() => window.__lw.sight().some((s) => /作業台/.test(JSON.stringify(s))), null, 'the thin circle').then(() => check(true, 'the thin circle says 「作業台」'), (e) => check(false, e.message));
   await L(() => window.__lw.toBench());
@@ -89,28 +93,30 @@ try {
   await at(() => window.__lw.gather().inter === 'bench', null, 'the bench again');
   await page.keyboard.press('e');
   await at(() => window.__lw.tools().visits === 1, null, 'its page');
-  check(same((await T()).offers.map((o) => `${o.id} ${o.price}`), ['width 12', 'basket 90', 'throw 150']), 'three tools at first, with their prices', (await T()).offers);
+  check(same((await T()).offers.map((o) => `${o.id} ${o.price}`), ['width 12']), 'one tool at first, with its price', (await T()).offers);
+  await LINE_STEPS.open(page, SLOW);
+  check((await T()).lead === 'comb' && (await T()).worn.width === 1, 'the rake is on him, and he is sent over the dark sand');
+  r = await reload('with his first tool');
+  check(r.t.lead === 'comb', 'still so', r.t);
+  await askNext(page, 2);
+  check((await T()).lead === null && !(await shown('#goalLead')), 'the tear is closed: nothing leads him any more');
 
-  /* ---------- an order of his own: the first tool is not the rake ---------- */
-  await L(() => { window.__lw.giveShip(4432 - 12); window.__lw.openBench(false); });
-  await frames(1);
-  await L(() => { window.__lw.toBench(); window.__lw.openBench(); });
+  /* ---------- an order of his own ---------- */
+  await L(() => { window.__lw.giveShip(4432 - 12 - window.__lw.gather().ship); window.__lw.toBench(); window.__lw.openBench(); });
   await frames(6);
-  const order = ['throw', 'basket', 'basket', 'pull', 'width', 'basket', 'pull', 'width', 'throw', 'width'];
+  check(same((await T()).offers.map((o) => `${o.id} ${o.price}`), ['width 260', 'basket 90', 'throw 150']), 'now there are three', (await T()).offers);
+  const order = ['throw', 'basket', 'basket', 'pull', 'width', 'basket', 'pull', 'width', 'throw'];
   const gives = { width: ['rake', 0.8, 1.3, 2.1], basket: ['cap', 100, 260, 700], throw: ['reach', 22, 34], pull: ['pull', 0.5, 1] }, body = { throw: ['GearArm'], pull: ['GearBack'], width: ['GearBack', 'Rake'], basket: [] };
-  const have = { throw: 0, basket: 0, pull: 0, width: 0 };
+  const have = { throw: 0, basket: 0, pull: 0, width: 1 };
   for (const [i, id] of order.entries()) {
-    if (i < 3) check(!(await T()).offers.some((o) => o.id === 'pull'), `${i} made: 引きよせ is not there yet`);
+    if (i < 2) check(!(await T()).offers.some((o) => o.id === 'pull'), `${i + 1} made: 引きよせ is not there yet`);
     if (!(await buy(id))) throw new Error('could not make ' + id);
     have[id]++;
-    if (i === 0) check((await T()).lead === null && !(await shown('#goalLead')), 'the first tool made, whichever it is: nothing leads him any more');
     await at((id) => window.__lw.tools().worn[id] === window.__lw.tools().lv[id], id, `${id} on him`);
     await frames(2);
     const t = await T(), [k, ...v] = gives[id];
     check(t.kit[k] === v[have[id] - 1] && t.lv[id] === have[id] && body[id].every((n) => t.body.includes(n)), `${id} ${have[id]}: ${k} ${v[have[id] - 1]}, and it is on him`, t);
     if (i === 3) {
-      // magnets without a rake: grains come, no lines are drawn
-      check(!t.body.includes('Rake') && t.kit.rake === 0, 'magnets without a rake');
       r = await reload('in the middle of making, page open');
       await L(() => { window.__lw.toBench(); window.__lw.openBench(); });
       await frames(6);
@@ -120,6 +126,11 @@ try {
   check((await G()).ship === 0 && t.offers.every((o) => o.state !== 'can'), 'chapter 1 up to here costs 4,432 grains, no more and no less', [await G(), t.offers]);
   await shot('f1-all-made');
   await buy('width').then((ok) => check(!ok, 'and nothing more can be had'));
+  // as an older save may have it: magnets without a rake
+  await L(() => { window.__lw.openBench(false); window.__lw.setTools({ width: 0, pull: 1 }); });
+  await frames(2);
+  t = await T();
+  check(t.body.includes('GearBack') && !t.body.includes('Rake') && t.kit.rake === 0, 'magnets without a rake', t);
 
   /* ---------- the reminder, shown and not shown ---------- */
   const soon = () => L(() => window.__lw.remindIn(0.05));
@@ -163,9 +174,10 @@ try {
   check(!(await reminded(3)) && (await T()).reminder.n === 0, 'it does not spend itself where it cannot be seen', (await T()).reminder);
   await L(() => window.__lw.teleport(0, 16));
   await at(() => document.querySelector('.bench-remind.on'), null, 'the words that waited').then(() => check(true, 'and comes when the picture is clear'), (e) => check(false, e.message));
-  await askNext(page, 2);
+  await at(() => !document.querySelector('.bench-remind.on'), null, 'it goes again');
+  await L(() => window.__lw.teleport(0, 30));
   await soon();
-  check(!(await reminded(4)), 'none in a puzzle');
+  check(!(await reminded(4)), 'none far from the ship');
   check(await shown('#tThrow'), 'he may throw in puzzle 2');
   await reload('in puzzle 2');
   await page.context().close();
@@ -203,7 +215,6 @@ try {
   await reload('while a ball rolls');
 
   /* ---------- a ball that lies about while the story goes on ---------- */
-  await askNext(page, 2);
   await L(() => { window.__lw.teleport(0, 40); window.__lw.giveIron(20); });
   await frames(2);
   const n0 = (await G()).back;
@@ -232,26 +243,31 @@ try {
   check(kept.length === 1 && kept[0].way === 'lie' && kept[0].n === n0 && (await G()).out === n0, 'the part fitted, a movie passed: the ball lies where it lay, with all its grains', [n0, kept]);
   await page.context().close();
 
-  /* ---------- on without any tool ---------- */
-  await newGame();
-  await L(() => { window.__lw.giveShip(400); window.__lw.toBench(); window.__lw.raiseBench(); });
+  /* ---------- on without any tool, as a game from before the first iron in line may be ---------- */
+  await newGame(false);
+  await L(() => { window.__lw.startP2(); window.__lw.giveShip(400); window.__lw.toBench(); window.__lw.raiseBench(); });
   await at(() => window.__lw.tools().visits === 1, null, 'the page');
   await frames(3);
   await page.locator('.bench-page [data-close]').click();
   await at(() => !window.__lw.tools().open, null, 'closed with nothing made');
   for (const n of [2, 3, 4]) {
-    await askNext(page, n, { keys: n > 2 });
-    t = await T();
-    check(t.made === 0 && t.lead === null && !(await shown('#goalLead')) && !t.remind, `puzzle ${n} begins without a tool, and nothing speaks of the bench`, t);
-    await soon();
-    check(!(await reminded(2)), '... nor later in it');
-    if (n === 4) break;
-    await L((n) => window.__lw.toGather(n), n);
-    await inGather(page, n + 1);
+    if (n > 2) await L((n) => window.__lw[`startP${n}`](), n);
     await L(() => window.__lw.teleport(0, 15));
-    await at(() => !window.__lw.gather().calm, null, 'the calm is over');
+    await frames(2);
+    t = await T();
+    check(t.made === 0 && t.lead === null && !(await shown('#goalLead')), `puzzle ${n} without a tool, and no line leads to the bench`, t);
+    if (n !== 3) continue;
     await soon();
-    check((await T()).lead === 'open' && !(await reminded(3)), 'between the puzzles one line leads to the first tool, and no faint words beside it');
+    await at(() => document.querySelector('.bench-remind.on'), null, 'the faint words').then(() => check(true, 'only the faint words speak of it'), (e) => check(false, e.message));
+    // while he waits for the shadow nothing disturbs him
+    await L(() => { const l = window.__lw; l.toBench(); l.openBench(); });
+    await frames(2);
+    await L(() => { window.__lw.openBench(false); window.__lw.teleport(0, 15); });
+    await page.keyboard.down('q');
+    await at(() => window.__lw.S().waiting, null, 'he waits');
+    await soon();
+    check(!(await reminded(3)), 'and not while he waits');
+    await page.keyboard.up('q');
   }
 } catch (e) {
   failed++;
