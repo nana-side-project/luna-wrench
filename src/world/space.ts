@@ -68,7 +68,7 @@ function makeMoon(map: Uint8Array<ArrayBuffer>): void {
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
   detail.colorSpace = THREE.NoColorSpace;
   detail.anisotropy = tier.anisotropy;
-  const N = 100, n = (N + 1) ** 2, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), index = new Uint16Array(N * N * 6), v = V(0, 0, 0);
+  const N = 72, n = (N + 1) ** 2, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), index = new Uint16Array(N * N * 6), v = V(0, 0, 0);
   for (let j = 0, i = 0, w = 0; j <= N; j++) {
     for (let k = 0; k <= N; k++, i++) {
       const x = (k / N) * 2 - 1, z = (j / N) * 2 - 1, d = Math.hypot(x, z), a = d * CAP, s = d ? Math.sin(a) / d : 0;

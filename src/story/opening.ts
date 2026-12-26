@@ -6,7 +6,7 @@ import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { rad } from '../core/math';
-import { cue, hush, impact, lampChord, lampChordLeft, rumble } from '../audio/sfx';
+import { cue, endLampChord, hush, impact, lampChord, lampChordLeft, rumble } from '../audio/sfx';
 import { cueMusic, hushMusic } from '../audio/music';
 import { col, V } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
@@ -42,6 +42,7 @@ function strike(): void {
 /** What is seen before the crash is over, or never was: his closed eyes again. */
 function shutEyes(): void {
   leaveSpace();
+  endLampChord(0.4);
   veil(0, 0);
   D.lids.hidden = false;
 }
@@ -58,9 +59,10 @@ async function flight(): Promise<boolean> {
   D.lids.hidden = true; // he does not dream it: it is seen from outside
   spaceShot('O1');
   lampChord(2.4);
+  lampChordLeft(5); // very low: only her deepest voices
   veil(0, O.flightIn / 1000);
   await step(opHold(SPACE_SHOTS.O1.secs * 1000 - O.flightOut));
-  lampChordLeft(0, 0.5); // her voices go with her light
+  endLampChord(0.5); // her voices go with her light
   veil(1, O.flightOut / 1000);
   await step(opHold(O.flightOut + 120));
   spaceShot('O2');
