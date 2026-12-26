@@ -148,7 +148,7 @@ export function initGatherFeel(): void {
     closeIntake();
     showGiven();
     lamp = lampsOf(iron.back);
-    Object.assign(load, { share: iron.back / kit.cap, tip: false, out: iron.back > 0 });
+    Object.assign(load, { share: Math.min(1, iron.back / kit.cap), tip: false, out: iron.back > 0 });
     B.heaveT = null;
     B.gladT = 0;
     snapLoad();
@@ -192,7 +192,7 @@ export function stepGatherFeel(rdt: number): void {
   }
   const n = inTray();
   empty = n > 0 || coming.length || pour.on ? 0 : empty + rdt;
-  load.share = n / kit.cap;
+  load.share = Math.min(1, n / kit.cap);
   load.tip = pour.on;
   load.out = empty < F.rest;
   // the movies, the opening and the test fire know him without gear
