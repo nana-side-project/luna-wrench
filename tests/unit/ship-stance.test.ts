@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { PLATES, PLATE_ORDER, POSE, type ShipStage } from '../../src/config/ship';
 import { heightAt } from '../../src/world/terrain';
-import { OUTER, STANDING, hurtAt, stance } from '../../src/world/ship-stance';
+import { OUTER, STANDING, hurtAt, pol, stance, wingMid } from '../../src/world/ship-stance';
 
 const STAGES: ShipStage[] = [0, 1, 2, 3, 4, 5];
 const flat = (m: THREE.Matrix4): number[] => m.elements.map((x) => Math.round(x * 1e4) / 1e4 + 0);
@@ -40,6 +40,28 @@ describe('how the ship lies and stands', () => {
     }
     const f = world(stance(hurtAt(0)).foot);
     expect(Math.hypot(f.x - POSE.leg.foot[0], f.z - POSE.leg.foot[1])).toBeLessThan(0.25);
+  });
+  it('lets no torn wing hover: the flat one lies on the soil from end to end, the standing one is stuck in it', () => {
+    const s = stance(hurtAt(0)), high = (az: number, r: number, y: number, joint: 'fin110' | 'finL'): number => {
+      const p = world(pol(az, r, y).applyMatrix4(s.joints[joint]).applyMatrix4(s.inner));
+      return p.y + heightAt(0, 0) - heightAt(p.x, p.z);
+    };
+    const corners = [[1.75, 7.3], [2, 7.3], [2.4, 4], [2, 4], [2.4, 5.8]] as const; // radius and height of a wing on the ship
+    for (const [r, y] of corners) expect(Math.abs(high(-42, r, y, 'finL')), `${r} ${y}`).toBeLessThan(0.22);
+    expect(Math.min(...corners.map(([r, y]) => high(110, r, y, 'fin110')))).toBeLessThan(-0.4);
+  });
+  it('brings the torn wings home round the hull, not through it, and without a jump', () => {
+    for (const [joint, az] of [['fin110', 110], ['finL', -42]] as const) {
+      const at = (k: number): THREE.Vector3 => wingMid(az).applyMatrix4(stance({ ...hurtAt(1), [joint]: k }).joints[joint]);
+      let was = at(1);
+      for (let k = 0.98; k >= -0.001; k -= 0.02) {
+        const p = at(Math.max(0, k));
+        expect(Math.hypot(p.x, p.z), `${joint} ${k}`).toBeGreaterThan(2.1);
+        expect(p.distanceTo(was), `${joint} ${k}`).toBeLessThan(0.6);
+        was = p;
+      }
+      expect(was.distanceTo(wingMid(az))).toBeLessThan(0.01);
+    }
   });
   it('leans over the low leg, and stands upright on a longer one at the end', () => {
     const tip = (s: ShipStage): number => {

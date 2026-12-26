@@ -301,7 +301,7 @@ rocket.outer.attach(flameLight);
 
 /** Big soft clouds of soil, one draw call. aP: position and size, aA: opacity. */
 const CLOUDS = 36;
-const clouds = Array.from({ length: CLOUDS }, () => ({ l: 0, m: 1, v: V(0, 0, 0) }));
+const clouds = Array.from({ length: CLOUDS }, () => ({ l: 0, m: 1, v: V(0, 0, 0), size: 1.5, grow: 7, a: 0.42 }));
 const cloudP = new THREE.InstancedBufferAttribute(new Float32Array(CLOUDS * 4), 4), cloudA = new THREE.InstancedBufferAttribute(new Float32Array(CLOUDS), 1);
 const cloudMesh = (() => {
   const quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
@@ -333,6 +333,16 @@ const cloudMesh = (() => {
   return m;
 })();
 let cloudI = 0;
+/** One soft cloud of soil: from where, how fast (m/s), for how long (s), how wide at first and by how much more at the end (m), how thick 0..1. */
+export function soilCloud(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, grow: number, a: number): void {
+  const p = clouds[cloudI]!;
+  Object.assign(p, { l: life, m: life, size, grow, a });
+  p.v.set(vx, vy, vz);
+  cloudP.setXYZW(cloudI, x, y, z, size);
+  cloudA.setX(cloudI, 0);
+  cloudI = (cloudI + 1) % CLOUDS;
+  cloudMesh.visible = true;
+}
 /** Test-fire state: on while the engine burns, `off` counts down the sputter, `shake` drives the camera shake. */
 export const ignite = { on: false, t: 0, off: 0, shake: 0 };
 export const flare = halo('#ffa04a', 9, 0);
@@ -366,12 +376,8 @@ export function updateIgnite(rdt: number): void {
       emit(dust, hit.x, hit.y + 0.2, hit.z, Math.cos(a) * v, 0.5 + Math.random() * 1.8, Math.sin(a) * v, 1.4 + Math.random(), 0.82, 0.78, 0.7);
     }
     if (Math.random() < rdt * 14) {
-      const p = clouds[cloudI]!, a = Math.random() * 6.28;
-      p.l = p.m = 2.4 + Math.random() * 1.2;
-      p.v.set(Math.cos(a) * (3 + Math.random() * 3), 0.6 + Math.random(), Math.sin(a) * (3 + Math.random() * 3));
-      cloudP.setXYZ(cloudI, hit.x, hit.y + 0.2, hit.z);
-      cloudI = (cloudI + 1) % CLOUDS;
-      cloudMesh.visible = true;
+      const a = Math.random() * 6.28;
+      soilCloud(hit.x, hit.y + 0.2, hit.z, Math.cos(a) * (3 + Math.random() * 3), 0.6 + Math.random(), Math.sin(a) * (3 + Math.random() * 3), 2.4 + Math.random() * 1.2, 1.5, 7, 0.42);
     }
   }
   if (!cloudMesh.visible) return;
@@ -382,9 +388,9 @@ export function updateIgnite(rdt: number): void {
     p.l -= rdt;
     alive ||= p.l > 0;
     const t = Math.min(1, 1 - p.l / p.m);
-    cloudP.setXYZW(i, cloudP.getX(i) + p.v.x * rdt, cloudP.getY(i) + p.v.y * rdt, cloudP.getZ(i) + p.v.z * rdt, 1.5 + t * 7);
+    cloudP.setXYZW(i, cloudP.getX(i) + p.v.x * rdt, cloudP.getY(i) + p.v.y * rdt, cloudP.getZ(i) + p.v.z * rdt, p.size + t * p.grow);
     p.v.multiplyScalar(1 - rdt * 0.8);
-    cloudA.setX(i, p.l > 0 ? 0.42 * Math.sin(Math.PI * Math.min(1, t * 1.3)) : 0);
+    cloudA.setX(i, p.l > 0 ? p.a * Math.sin(Math.PI * Math.min(1, t * 1.3)) : 0);
   }
   cloudP.needsUpdate = cloudA.needsUpdate = true;
   cloudMesh.visible = alive;

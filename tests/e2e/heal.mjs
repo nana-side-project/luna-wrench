@@ -1,0 +1,75 @@
+// The four healings (story/ship-heal.ts) in the real game: a save with the part in Bolt's arms, the part fitted with E, and the
+// healing left to its end or ended by a tap, a key, a push of the stick, or cut off by closing the page. However it ends,
+// she must stand as the parts on her say, the game must go on to its reward, and nothing of the scene may stay. LW_URL as in run-all.
+const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const url = process.env.LW_URL || 'http://localhost:4173/';
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const POSE = ['111111', '001111', '000011', '000001', '000000'];
+const save = (p) => ({ 'lw-save-v2': JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 3.4, y: 0, z: 0.4 }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } }) });
+const only = process.argv.slice(2).map(Number); // numbers of cases, to run only these
+const CASES = [
+  [1, 'to its end', null, 'no-preference'],
+  [1, 'the stick', (p) => p.touchscreen.tap(80, 220)],
+  [1, 'the page closed', 'close'],
+  [2, 'a tap', (p) => p.touchscreen.tap(400, 60)],
+  [3, 'a key', (p) => p.keyboard.press('w')],
+  [4, 'a tap, then the fire', (p) => p.touchscreen.tap(400, 60)],
+  [2, 'to its end, with reduced motion', null, 'reduce'],
+].filter((_, i) => !only.length || only.includes(i));
+let bad = 0;
+for (const [n, how, act, motion = 'reduce'] of CASES) {
+  const ctx = await b.newContext({ viewport: { width: 640, height: 300 }, hasTouch: true, isMobile: true, reducedMotion: motion }), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const until = (fn, what, arg) => page.waitForFunction(fn, arg, { timeout: 90000, polling: 30 }).catch(() => { throw new Error('timed out: ' + what); });
+  const ship = async () => { const s = await page.evaluate(() => window.__lw.shipPose()); return { ...s, is: [s.lean, s.terminal, s.fin110, s.finL, s.nose, s.loose].join('') }; };
+  const go = async () => {
+    await until(() => window.__lw?.frames > 1, 'the page');
+    await page.evaluate(() => document.querySelector('#continue').click());
+    await until(() => window.__lw.S().opened, 'the game');
+  };
+  try {
+    await page.addInitScript((s) => { for (const k in s) if (!sessionStorage.getItem('put')) localStorage.setItem(k, s[k]); sessionStorage.setItem('put', '1'); }, save(n));
+    await page.goto(url + '?tier=phone', { timeout: 120000 });
+    await go();
+    if ((await ship()).is !== POSE[n - 1]) throw new Error('before it: ' + JSON.stringify(await ship()));
+    await until(() => !document.querySelector('#touch').hidden && window.__lw.S().carry, 'the part in his arms');
+    await page.keyboard.down('e');
+    await until(() => window.__lw.S().phase === 'cine', 'the healing');
+    await page.keyboard.up('e');
+    if (act === 'close') {
+      await until((x) => window.__lw.frames >= x, 'a few pictures', (await page.evaluate(() => window.__lw.frames)) + 3);
+      if ((await page.evaluate(() => window.__lw.S().phase)) !== 'cine') throw new Error('over before the page could be closed');
+      await page.reload();
+      await go();
+    } else if (act) {
+      // how long after the touch or key she is done, on the page's own clock
+      await page.evaluate(() => {
+        for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => (window.__in ??= performance.now()), true);
+        const see = () => (window.__lw.S().phase === 'cine' && !window.__lw.shipPose().waits ? requestAnimationFrame(see) : (window.__out = performance.now()));
+        see();
+      });
+      await act(page);
+      await until(() => window.__out && window.__in, 'its end');
+      const ms = await page.evaluate(() => Math.round(window.__out - window.__in));
+      if (!(ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how}`);
+    }
+    if (n === 4) {
+      const s = await ship();
+      if (s.dust === 0) throw new Error('the dust is gone before the fire');
+      await until(() => window.__lw.ignite().on, 'the fire');
+      await until(() => window.__lw.shipPose().dust === 0, 'the dust shaken off');
+    }
+    await until(() => !document.querySelector('#reward').hidden && window.__lw.S().phase === 'reward', 'the reward');
+    const s = await ship(), o = await page.evaluate(() => ({ cine: !!window.__lw.op().cineCam, carry: window.__lw.S().carry }));
+    if (s.is !== POSE[n] || s.parts !== n) throw new Error('after it: ' + JSON.stringify(s));
+    if ((o.cine && n > 1) || o.carry) throw new Error('left behind: ' + JSON.stringify(o));
+    if (errors.length) throw new Error('errors on the page');
+    console.log('ok', n, how);
+  } catch (e) {
+    bad++;
+    console.log('FAIL', n, how, '-', e.message, errors.join(' | '));
+  }
+  await ctx.close();
+}
+await b.close();
+process.exitCode = bad ? 1 : 0;

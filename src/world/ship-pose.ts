@@ -14,9 +14,9 @@ import { hullR, hurtAt, pol, stance, type Hurt, type Joint } from './ship-stance
 /** What is wrong with her now. Read it; change it with pose(). */
 export const hurt: Hurt = { lean: 0, terminal: 0, nose: 0, loose: 0, fin110: 0, finL: 0, upright: 0 };
 
-/** The wings on the ground: he walks round the one that stands (away: far outside the world). */
-const AWAY = 1e5, wings: Collider[] = POSE.torn.map((t) => ({ x: AWAY, z: AWAY, r: t.r })), v = new THREE.Vector3();
-COLLIDERS.push(...wings.filter((w) => w.r > 0));
+/** The wings on the ground: he walks round the one that stands (away: far outside the world). And her low leg while it is thrown out: he cannot walk through it between hull and foot. */
+const AWAY = 1e5, wings: Collider[] = POSE.torn.map((t) => ({ x: AWAY, z: AWAY, r: t.r })), shin: Collider = { x: AWAY, z: AWAY, r: 0.4 }, v = new THREE.Vector3();
+COLLIDERS.push(shin, ...wings.filter((w) => w.r > 0));
 
 /** Moves her: only what is named changes. */
 export function pose(to: Partial<Hurt>): void {
@@ -30,8 +30,11 @@ export function pose(to: Partial<Hurt>): void {
   if (s.longer > 0) movePiece('rod', null);
   const foot = rocket.outer.localToWorld(v.copy(s.foot));
   lowFootAt(foot.x, foot.z, 0.5 + 0.1 * Math.max(0, hurt.lean));
+  const thrown = Math.hypot(foot.x, foot.z) > 3.6 ? 0.72 : AWAY;
+  shin.x = foot.x * thrown;
+  shin.z = foot.z * thrown;
   wings.forEach((w, i) => {
-    const t = POSE.torn[i]!, at = rocket.outer.localToWorld(pol(t.at[0], t.at[1], 0)), lies = (i ? hurt.finL : hurt.fin110) > 0.5;
+    const t = POSE.torn[i]!, at = rocket.outer.localToWorld(pol(t.at[0], t.at[1] - 0.5, 0)), lies = (i ? hurt.finL : hurt.fin110) > 0.5;
     w.x = lies ? at.x : AWAY;
     w.z = lies ? at.z : AWAY;
   });
@@ -49,7 +52,8 @@ export function dustWaits(): void {
   falls.on = true;
   falls.t = 0;
 }
-const falls = { on: false, t: 0 }, TOP = 12.6;
+/** on: what is left of the dust waits for the fire, or falls (t: seconds). */
+export const falls = { on: false, t: 0 }, TOP = 12.6;
 function stepDust(rdt: number): void {
   if (!falls.on || !(ignite.on || falls.t > 0)) return;
   falls.t += rdt;

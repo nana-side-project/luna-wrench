@@ -12,6 +12,9 @@ const CASES = [
   ['inside puzzle 2', v2(snap({ p: 2, heard: true })), { p: 2, carry: false, old: 1 }],
   ['inside puzzle 3', v2(snap({ p: 3, tau: 0.2 })), { p: 3, carry: false, old: 2 }],
   ['inside puzzle 4', v2(snap({ p: 4, tau: 0.54 })), { p: 4, carry: false, old: 3 }],
+  ['puzzle 4, the igniter in his arms', v2(snap({ p: 4, matched: true, found: true, carry: true, tau: 0.54 })), { p: 4, carry: true, old: 3 }],
+  ['the reward of puzzle 3', v2(snap({ p: 3, phase: 'reward', matched: true, found: true, rw: true })), { p: 3, carry: false, reward: true, old: 3 }],
+  ['the chapter done', v2(snap({ p: 4, done: true, phase: 'end' })), { p: 4, carry: false, old: 4 }],
   ['gathering, with junk for the iron and the ground', { ...v2(snap({ p: 3, gather: true, found: true }), { ext: { iron: 'x', words: 7, seqStarted: 3 }, trail: '%%%', seen: 4 }), 'lw-ground-v1': '{"v":1,"id":' }, { p: 3, carry: false, gather: true, old: 2 }],
   ['a damaged snapshot', v2({ opened: true, p: 2, times: null, B: { x: null }, tau: 'x', el: null, extra: 5 }), { p: 2, carry: false, old: 1 }],
 ];
@@ -29,8 +32,11 @@ for (const [name, store, want] of CASES) {
     const f = await page.evaluate(() => window.__lw.frames);
     await page.waitForFunction((x) => window.__lw.frames >= x && window.__lw.S().opened && !['cold', 'op'].includes(window.__lw.S().phase), f + 3, { timeout: 90000 });
     if (want.reward) await page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 60000 });
-    got = await page.evaluate(() => { const s = window.__lw.S(); return { p: s.p, carry: s.carry, gather: s.gather, old: window.__lw.gather().old, reward: !document.querySelector('#reward').hidden }; });
+    got = await page.evaluate(() => { const s = window.__lw.S(); return { p: s.p, carry: s.carry, gather: s.gather, old: window.__lw.gather().old, reward: !document.querySelector('#reward').hidden, parts: window.__lw.shipPose().parts }; });
     for (const k in want) if (got[k] !== want[k]) throw new Error(`${k} is ${got[k]}, not ${want[k]}`);
+    // she stands or lies as the parts on her say: stood up with the first, wings back with the second, head up with the third, folded and clean with the fourth
+    const s = await page.evaluate(() => window.__lw.shipPose()), n = s.parts, is = [s.lean, s.terminal, s.fin110, s.finL, s.nose, s.loose].join(''), be = ['111111', '001111', '000011', '000001', '000000'][n];
+    if ((want.old != null && n !== want.old) || is !== be || (s.dust === 0) !== (n === 4)) throw new Error(`${n} parts, but her pose is ${JSON.stringify(s)}`);
     if (errors.length) throw new Error('errors on the page');
     console.log('ok', name);
   } catch (e) {

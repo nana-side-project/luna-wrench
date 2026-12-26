@@ -94,13 +94,26 @@ function onGround(i: 0 | 1): THREE.Matrix4 {
 }
 const grounded: (THREE.Matrix4 | undefined)[] = [];
 const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), s1 = new THREE.Vector3();
-/** From a (0) to b (1), in an arc `lift` m high that ends coming in from outside. */
-function between(a: THREE.Matrix4, b: THREE.Matrix4, k: number, lift: number): THREE.Matrix4 {
+/** The middle of a wing that sits at azimuth az, in the model. */
+export const wingMid = (az: number): THREE.Vector3 => pol(az, 2.2, 5.6);
+const mid = new THREE.Vector3(), a0 = new THREE.Vector3(), b0 = new THREE.Vector3();
+/**
+ * A wing from its place (k 0, `a`) to the ground (k 1, `b`), in an arc `lift` m high: on its way home it goes round the hull, never
+ * through it, stops a hand's breadth outside its place and comes in from there.
+ */
+function between(a: THREE.Matrix4, b: THREE.Matrix4, k: number, lift: number, az: number): THREE.Matrix4 {
   a.decompose(p0, q0, s0);
   b.decompose(p1, q1, s1);
-  p0.lerp(p1, k).y += lift * Math.sin(Math.PI * k);
-  return M().compose(p0, q0.slerp(q1, smooth(0, 0.9, k)), s1);
+  const u = 1 - k, round = smooth(0, 0.72, u), m = wingMid(az);
+  a0.copy(m).applyMatrix4(a);
+  b0.copy(m).applyMatrix4(b);
+  const ra = Math.hypot(a0.x, a0.z), rb = Math.hypot(b0.x, b0.z), wa = Math.atan2(a0.x, a0.z), wb = Math.atan2(b0.x, b0.z), d = wa - wb - 2 * Math.PI * Math.round((wa - wb) / (2 * Math.PI));
+  const r = rb + (ra + OUTSIDE - rb) * round - OUTSIDE * smooth(0.72, 1, u), w = wb + d * round;
+  mid.set(Math.sin(w) * r, b0.y + (a0.y - b0.y) * round + lift * Math.sin(Math.PI * k), Math.cos(w) * r);
+  q0.slerp(q1, smooth(0.1, 0.9, k));
+  return M().compose(mid, q0, s1).multiply(M().makeTranslation(-m.x, -m.y, -m.z));
 }
+const OUTSIDE = 0.9;
 
 export function stance(h: Hurt): Stance {
   const lean = h.lean - (POSE.upright.deg / L.deg) * h.upright, inner = leaning(lean), toShip = inner.clone().invert();
@@ -124,7 +137,7 @@ export function stance(h: Hurt): Stance {
     if (k <= 0) joints[name] = M();
     else {
       const lying = times(toShip, (grounded[i] ??= onGround(i)));
-      joints[name] = k >= 1 ? lying : between(M(), lying, k, POSE.torn[i].arc);
+      joints[name] = k >= 1 ? lying : between(M(), lying, k, POSE.torn[i].arc, POSE.torn[i].az);
     }
   }
   return { inner, joints, foot, longer };

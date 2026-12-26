@@ -11,7 +11,7 @@ import { V } from '../core/three-helpers';
 import { dust, emit } from '../fx/particles';
 import { OP, S, playNow, reduced } from '../game/state';
 import { azOf } from '../world/layout';
-import { pads, rocket } from '../world/rocket';
+import { pads, rocket, soilCloud } from '../world/rocket';
 import { dustWaits, pose, setDust, shipPose } from '../world/ship-pose';
 import { hullR, pol } from '../world/ship-stance';
 import { heightAt } from '../world/terrain';
@@ -29,6 +29,14 @@ function puffAt(p: { x: number; y: number; z: number }, n: number, v: number, up
   for (let i = reduced() ? n / 3 : n; i > 0; i--) {
     const a = Math.random() * 6.28, k = v * (0.3 + 0.7 * Math.random());
     emit(dust, p.x + Math.cos(a) * 0.3, p.y + 0.05, p.z + Math.sin(a) * 0.3, Math.cos(a) * k, up * Math.random(), Math.sin(a) * k, 1.2 + Math.random() * 1.3, 0.8, 0.76, 0.69);
+  }
+}
+/** Soil that is pressed away from under something heavy: low soft clouds that roll outward over the ground. n clouds, `v` m/s. */
+function billow(p: { x: number; y: number; z: number }, n: number, v: number): void {
+  const a0 = Math.random() * 6.28;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + ((i + Math.random() * 0.6) / n) * 6.28, k = v * (0.6 + 0.6 * Math.random());
+    soilCloud(p.x + Math.cos(a) * 0.4, p.y + 0.12, p.z + Math.sin(a) * 0.4, Math.cos(a) * k, 0.1 + 0.12 * Math.random(), Math.sin(a) * k, 1.6 + Math.random() * 0.9, 0.5, 1.3 + v, 0.3);
   }
 }
 const lowFoot = (): ReturnType<typeof V> => V(pads[1]!.x, heightAt(pads[1]!.x, pads[1]!.z), pads[1]!.z);
@@ -49,6 +57,8 @@ interface Healing {
   at: (t: number) => void;
   moments: readonly Moment[];
 }
+/** Something loose that swings on by `k` after a stop at `at` (s), and comes to rest. */
+const swing = (t: number, at: number, k: number): number => (t < at ? 0 : k * Math.sin((t - at) * 8.5) * Math.exp(-(t - at) * 2.6));
 const beat: Moment[1] = () => (cue('shipBeat'), shed(3));
 const lift: Moment[1] = () => cue('shipLift');
 const seat = (level = 1): void => (cue('shipSeat', { level }), shed(8));
@@ -59,14 +69,16 @@ const HEALINGS: Record<Part, Healing> = {
     at: (t) => {
       const beats = 0.045 * (Math.exp(-(((t - 0.45) / 0.13) ** 2)) + Math.exp(-(((t - 1.15) / 0.13) ** 2)));
       const half = 0.5 * from(t, 1.45, 2.4), sag = 0.05 * from(t, 2.4, 2.65) * (1 - from(t, 2.85, 3.2)), up = 0.5 * from(t, 2.85, 3.7), over = 0.035 * Math.max(0, Math.sin(((t - 3.55) / 0.5) * Math.PI)) * (t < 4.05 ? 1 : 0);
-      pose({ lean: 1 - half - up - beats + sag - over, terminal: 1 - from(t, 3.6, 3.95) });
+      // what hangs on her comes after: her head and the loose wing swing on when she stops
+      const hang = reduced() ? 0 : swing(t, 2.35, 0.022) + swing(t, 3.62, 0.04) * (1 - from(t, 4.1, 4.5));
+      pose({ lean: 1 - half - up - beats + sag - over, terminal: 1 - from(t, 3.6, 3.95), nose: 1 + hang, loose: 1 + 1.6 * hang });
     },
-    moments: [[0.4, beat], [1.1, beat], [1.5, lift], [1.75, () => puffAt(lowFoot(), 14, 1.1)], [2.1, () => puffAt(lowFoot(), 14, 1.1)], [2.9, lift], [3.2, () => puffAt(lowFoot(), 14, 1.2)], [3.62, () => (seat(), puffAt(lowFoot(), 26, 1.8))], [3.95, () => cue('snapOn', { level: 0.8 })]],
+    moments: [[0.4, beat], [1.1, beat], [1.5, lift], [1.75, () => (puffAt(lowFoot(), 14, 1.1), billow(lowFoot(), 3, 0.5))], [2.1, () => (puffAt(lowFoot(), 14, 1.1), billow(lowFoot(), 2, 0.4))], [2.9, lift], [3.2, () => (puffAt(lowFoot(), 14, 1.2), billow(lowFoot(), 3, 0.5))], [3.62, () => (seat(), puffAt(lowFoot(), 26, 1.8), billow(lowFoot(), 9, 1.3))], [3.95, () => cue('snapOn', { level: 0.8 })]],
   },
   // the antenna: the two torn wings rise out of the sand and sit
   2: {
     at: (t) => pose({ fin110: 1 - from(t, 0.5, 2.1), finL: 1 - from(t, 1.5, 3) }),
-    moments: [[0.5, lift], [0.6, () => puffAt(lying(0), 20, 0.9)], [1.5, () => (lift(), puffAt(lying(1), 16, 0.8))], [2.05, () => seat()], [2.95, () => seat(0.8)]],
+    moments: [[0.5, lift], [0.6, () => (puffAt(lying(0), 20, 0.9), billow(lying(0), 6, 0.6))], [1.5, () => (lift(), puffAt(lying(1), 16, 0.8), billow(lying(1), 6, 0.6))], [2.05, () => seat()], [2.95, () => seat(0.8)]],
   },
   // the core: her head stirs, swings up a little too far, and sits
   3: {
@@ -121,7 +133,7 @@ export async function heal(n: Part): Promise<void> {
     gaze.at = null;
   };
   try {
-    const { secs, cam: [az, r, up, look], bolt } = HEAL[n], h = HEALINGS[n], r0 = heightAt(0, 0), wb = (a: number): number => rad(a) + rocket.outer.rotation.y;
+    const { secs, cam: [az, r, up, look], rise, bolt } = HEAL[n], h = HEALINGS[n], r0 = heightAt(0, 0), wb = (a: number): number => rad(a) + rocket.outer.rotation.y;
     S.phase = 'cine';
     hideHint();
     D.prompt.hidden = true;
@@ -143,7 +155,7 @@ export async function heal(n: Part): Promise<void> {
     };
     const eye = V(0, r0 + look, 0), start = place(reduced() ? 0 : 1);
     OP.tween = OP.release = null;
-    OP.cineCam = { pos: place(0), look: eye, move: { t0: performance.now(), dur: reduced() ? 0 : secs * 1000, from: start, fromLook: eye.clone() } };
+    OP.cineCam = { pos: place(0), look: eye, move: { t0: performance.now(), dur: reduced() ? 0 : secs * 1000, from: start, fromLook: V(0, eye.y - (reduced() ? 0 : rise), 0) } };
     const t0 = playNow(), dirty = [DUST.at[n - 1]!, n === 4 ? DUST.at[3] : DUST.at[n]!] as const;
     // reduced motion: before, half way, after, each held for a third of the time
     const stills = [0, 0.5, 1], fast = fastText.on && reduced() ? 0.04 : 1;

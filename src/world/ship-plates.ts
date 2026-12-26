@@ -132,7 +132,7 @@ function stepTear(rdt: number): void {
     if (was > s || tear.t <= s) continue;
     if (s === SPARKS[0]) {
       cue('spark', { level: tear.soft });
-      stutterWindows(TEAR.at[0], tear.soft);
+      if (!reduced()) stutterWindows(TEAR.at[0], tear.soft);
     }
     if (reduced()) {
       tear.light = 0.7 * tear.soft; // a light, and no flicker
