@@ -38,10 +38,11 @@ function coils(n: number): THREE.BufferGeometry[] {
   }
   return g;
 }
-/** Throwing 1..4, on the right forearm (its elbow at the origin, the wrist at y = -0.31): a ring, a spring, a cup, a brace. */
+/** Throwing 1..4, on the right forearm (its elbow at the origin, the wrist at y = -0.31): a broad cuff, a spring, a cup, a brace. */
 function sling(n: number): THREE.BufferGeometry[] {
   if (!n) return [];
-  const g = [ring(0.1, 0.024, steel, 0, -0.26, 0), box(0.06, 0.06, 0.04, orange, 0, -0.26, -0.115)];
+  const cuff = paint(new THREE.CylinderGeometry(0.135, 0.125, 0.13, 12, 1, true).translate(0, -0.22, 0), orange);
+  const g = [cuff, ring(0.135, 0.02, cream, 0, -0.155, 0), ring(0.125, 0.02, cream, 0, -0.285, 0), box(0.08, 0.09, 0.05, dark, 0, -0.22, -0.14)];
   if (n > 1) g.push(...spring(0.102, 0.013, -0.225, -0.06, 4, copper));
   if (n > 2) g.push(paint(new THREE.CylinderGeometry(0.1, 0.115, 0.1, 10, 1, true).translate(0, -0.325, 0), cream), ring(0.115, 0.014, orange, 0, -0.375, 0));
   if (n > 3) g.push(ring(0.104, 0.018, HUE.amber, 0, -0.045, 0), box(0.05, 0.2, 0.03, orange, 0, -0.15, -0.118));

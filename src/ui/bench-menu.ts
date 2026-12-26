@@ -104,6 +104,7 @@ function again(el: HTMLElement, cls: string): void {
 }
 /** Arrows go from card to card, Enter makes it (the browser's own click). Before the game's keys: walking is WASD here. */
 function keys(e: KeyboardEvent): void {
+  if (e.key === 'Enter' && e.repeat) return e.preventDefault(); // one press, one level
   const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (!d) return;
   e.preventDefault();
@@ -112,13 +113,19 @@ function keys(e: KeyboardEvent): void {
   all[i < 0 ? 0 : (i + d + all.length) % all.length]?.focus();
 }
 
-export function showBenchPage(): void {
+/** It is there with its cards and its size, but not to be seen or touched yet: the view can be set for it. */
+export function layBenchPage(): void {
   root ??= build();
   root.hidden = false;
   Object.assign(at, { open: 0, rest: 0, settled: false, begun: false, bank: iron.ship, head: '', list: '', w: 0 });
   for (const c of cards.values()) (c.sig = ''), c.el.classList.remove('hit', 'no');
-  window.addEventListener('keydown', keys, true);
   stepBenchPage(0);
+}
+/** After layBenchPage(). */
+export function showBenchPage(): void {
+  if (!root) return;
+  Object.assign(at, { open: 0, rest: 0 });
+  window.addEventListener('keydown', keys, true);
   if (!root.classList.contains('on')) {
     void root.offsetWidth;
     root.classList.add('on');
@@ -183,7 +190,9 @@ export function stepBenchPage(rdt: number): void {
   const list = offers(), ids = list.map((o) => o.id).join();
   if (ids !== at.list) {
     at.list = ids;
+    const chosen = document.activeElement;
     row.replaceChildren(...list.map((o) => cardOf(o.id).el));
+    if (chosen instanceof HTMLElement && row.contains(chosen)) chosen.focus(); // a card more: the keys stay on theirs
     root.dataset.n = String(list.length);
     at.w = 0;
   }

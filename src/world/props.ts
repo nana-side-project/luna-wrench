@@ -1,6 +1,7 @@
 // Static props: scattered rocks, the rabbit rock, the opening ridge, the base ruins, the puzzle-4 wall rock,
 // and the list of round colliders Bolt (and the camera) are pushed out of.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash3, mulberry32, noise2, rad, smooth } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, col } from '../core/three-helpers';
@@ -307,14 +308,19 @@ export const EAR_TOP = new THREE.Vector3();
   EAR_TOP.set(-5.6, 13.9, 0).applyMatrix4(RABBIT_GROUP.matrixWorld);
 }
 
-/* ---------- knee-high ridge across the opening walk: the first jump ---------- */
+/* ---------- knee-high ridge across the opening walk: the first jump (one mesh: one draw call) ---------- */
+const ridge: THREE.BufferGeometry[] = [];
 for (let k = -2; k <= 2; k++) {
   const x = RIDGE_C.x + EP2.x * k * 2.2, z = RIDGE_C.z + EP2.z * k * 2.2, r = 1.2 + (k % 2 ? 0.15 : 0);
-  const m = landmark(`Ridge_${k + 2}`);
-  m.position.set(x, heightAt(x, z), z);
-  scene.add(m);
+  ridge.push(landmark(`Ridge_${k + 2}`).geometry.clone().translate(x, heightAt(x, z), z));
   heap({ x, z, w: r * 1.25, h: 0.2, l: r * 1.15, yaw: k });
   COLLIDERS.push({ x, z, r: r * 0.95, h: 1.0 });
+}
+{
+  const m = landmark('Ridge_0');
+  m.name = 'Ridge';
+  m.geometry = mergeGeometries(ridge);
+  scene.add(m);
 }
 
 /* ---------- base ruins ---------- */
@@ -409,7 +415,8 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
     pts.push(V(x, heightAt(x, z) + h, z));
   }
   const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.022, 6), new THREE.MeshStandardMaterial({ color: col('#24211f'), roughness: 0.75 }));
-  cable.castShadow = cable.receiveShadow = true;
+  cable.castShadow = !PHONE; // two centimetres thick, and lying on the ground
+  cable.receiveShadow = true;
   scene.add(cable);
 }
 

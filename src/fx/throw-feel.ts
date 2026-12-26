@@ -34,11 +34,11 @@ const lump = ((): THREE.BufferGeometry => {
   g.normalizeNormals();
   return g;
 })();
-/** Dark iron, rubbed warm by the throw (aHeat): it has to be followed against a black sky. */
+/** Dark iron. In flight (aHeat) its edge catches a warm light: it has to be followed against a black sky, and stays a ball of sand. */
 const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.055, 0.046, 0.04), roughness: 0.55, metalness: 0.45 });
 mat.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHeat; varying float vHeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = aHeat;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHeat;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(.58, .24, .06) * vHeat;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHeat;').replace('#include <emissivemap_fragment>', 'float rim = 1. - max(0., dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(.95, .5, .2) * vHeat * (.05 + rim * rim * rim);');
 };
 const heat = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
 lump.setAttribute('aHeat', heat);
@@ -50,9 +50,9 @@ mesh.frustumCulled = false;
 mesh.visible = false;
 mesh.count = 0;
 
-/* ---------- points: the line, the ring at its end, the glow of what flies ---------- */
-const GLOWS = 4, DOTS = F.dots, ALL = GLOWS + DOTS + 1;
-const spot = new THREE.BufferAttribute(new Float32Array(ALL * 3), 3), look = new THREE.BufferAttribute(new Float32Array(ALL * 4), 4); // look: kind (0 glow, 1 dot, 2 ring, 3 ring with a small middle, 4 with a large one), size (m), nothing, strength
+/* ---------- points: the line, the ring at its end, the glow of what flies, the ring of a hit in the middle ---------- */
+const GLOWS = 4, DOTS = F.dots, ALL = GLOWS + DOTS + 1, BELL = ALL;
+const spot = new THREE.BufferAttribute(new Float32Array((ALL + 1) * 3), 3), look = new THREE.BufferAttribute(new Float32Array((ALL + 1) * 4), 4); // look: kind (0 glow, 1 dot, 2 ring, 3 ring with a small middle, 4 with a large one, 5 the ring of a hit), size (m), nothing, strength
 spot.setUsage(THREE.DynamicDrawUsage);
 look.setUsage(THREE.DynamicDrawUsage);
 const uH = { value: 400 };
@@ -77,6 +77,7 @@ const marksMat = new THREE.ShaderMaterial({
       float r = length(gl_PointCoord - .5) * 2., w = 2.4 / vPx;
       vec3 col = vec3(.66, .92, 1.15);
       if (vL.x < .5) { float g = exp(-r * 3.2) * smoothstep(1., .7, r); gl_FragColor = vec4(vec3(1., .55, .2) * g * vL.w, 0.); }
+      else if (vL.x > 4.5) { float t = max(.02, 1.3 / vPx), g = 1. - smoothstep(t, t + w, abs(r - .9)); gl_FragColor = vec4(vec3(1.5, .82, .34) * g * vL.w, 0.); }
       else {
         // a thin dark edge: it is read on bright soil and on the black sky alike
         float light, dark;
@@ -116,8 +117,8 @@ sinceLanding.push(mesh, marks);
 /* ---------- what is seen, each frame ---------- */
 const radius = (n: number): number => F.ball[0] + F.ball[1] * Math.min(1, Math.log10(1 + n) / 3.1);
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = V(0, 0, 0), s3 = V(1, 1, 1);
-/** hand: 0..1, how far the ball in his hand is pressed together; line: 0..1, how far the line has come up; flow: 0..1, how far its dots have moved on; was: he was lined up; tick: s in which the tick of that rests; row: balls into the middle one after the other; shut: s until the hatch closes after the last; hummed: s since she answered; faced: 0..1, how surely he faces the hatch (nothing opens for one who only turns past it). */
-const now = { hand: 0, line: 0, flow: 0, was: false, tick: 0, row: 0, shut: 0, hummed: 99, faced: 0 };
+/** bell: s since the last hit in the middle; hand: 0..1, how far the ball in his hand is pressed together; line: 0..1, how far the line has come up; flow: 0..1, how far its dots have moved on; was: he was lined up; tick: s in which the tick of that rests; row: balls into the middle one after the other; shut: s until the hatch closes after the last; hummed: s since she answered; faced: 0..1, how surely he faces the hatch (nothing opens for one who only turns past it). */
+const now = { bell: 9, hand: 0, line: 0, flow: 0, was: false, tick: 0, row: 0, shut: 0, hummed: 99, faced: 0 };
 
 function drawBalls(dt: number, shown: boolean): void {
   let n = 0, g = 0;
@@ -133,9 +134,9 @@ function drawBalls(dt: number, shown: boolean): void {
       put(b.at.x, b.at.y, b.at.z, size, warm, b.t * 1.7, b.t * 1.1);
       if (g < GLOWS && near > 0.5) {
         spot.setXYZ(g, b.at.x, b.at.y, b.at.z);
-        look.setXYZW(g++, 0, 1.5 + 0.03 * far, 0, 0.5 * warm);
+        look.setXYZW(g++, 0, 1.3 + 0.03 * far, 0, 0.16 * warm);
       }
-      if (!reduced() && Math.random() < dt * 30 * near * warm) emit(sparks, b.at.x, b.at.y, b.at.z, (Math.random() - 0.5) * 0.3, 0.12, (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.6, 1.1, 0.55, 0.2);
+      if (!reduced() && Math.random() < dt * 30 * near * warm) emit(sparks, b.at.x, b.at.y, b.at.z, (Math.random() - 0.5) * 0.3, 0.12, (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.6, 0.6, 0.34, 0.16);
     } else if (b.way === 'grab') {
       const k = Math.min(1, b.t / THROW.grab);
       palmOf(at);
@@ -181,6 +182,11 @@ function drawLine(dt: number, shown: boolean): void {
     look.setXYZW(ALL - 1, j.centre ? 4 : warm ? 3 : 2, 1.0, 0, now.line * (0.75 + 0.25 * warm));
     marks.visible = shown;
   }
+  // the very middle: one thin ring opens at the hatch and is gone
+  now.bell += dt;
+  const k = now.bell / F.bell;
+  look.setXYZW(BELL, 5, 0.6 + 2.6 * (1 - (1 - Math.min(1, k)) ** 2), 0, k < 1 ? (reduced() ? 0.5 : 1) * (1 - k) : 0);
+  if (k < 1) marks.visible = shown;
   if (marks.visible) spot.needsUpdate = look.needsUpdate = true;
 }
 
@@ -240,8 +246,11 @@ function arrived(b: Ball): void {
   warmIntake(b.centre ? 1 : 0.8);
   now.shut = 0.7;
   cue('ballIn', { level: k });
-  if (b.centre) cue('hullBell', { hz: HULL_NOTES[Math.min(HULL_NOTES.length - 1, now.row++)]!, level: Math.sqrt(k), at: 0.1 });
-  else {
+  if (b.centre) {
+    now.bell = 0;
+    spot.setXYZ(BELL, x, b.arc!.to.y, z);
+    cue('hullBell', { hz: HULL_NOTES[Math.min(HULL_NOTES.length - 1, now.row++)]!, level: Math.sqrt(k), at: 0.1 });
+  } else {
     now.row = 0;
     // she hums for it, but not for each of many
     if (now.hummed > 8) cue('shipHum', { level: 0.7 * k, at: 0.25 });

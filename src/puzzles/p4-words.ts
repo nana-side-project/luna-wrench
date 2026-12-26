@@ -20,7 +20,7 @@ import { setWords } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { mayAnswer, miraLine, miraSay, sayRest } from '../ui/text';
 import { igniteCine } from '../story/test-fire';
-import { buildIgniter, glint, homePart, lookThere, matchChime, partGlow } from './common';
+import { buildIgniter, glint, homePart, lightGlint, lookThere, matchChime, partGlow } from './common';
 
 /** Earth sits 10 deg up straight along ED2, so the wall hides it in a strip behind it, as far as its top still covers 10 deg. */
 export function earthHidden(x: number, z: number): boolean {
@@ -54,7 +54,7 @@ function start(): void {
   aimLamp(null);
   homeIgn();
   ignGl.material.opacity = 0;
-  ignGlint.material.opacity = 0;
+  lightGlint(ignGlint, 0);
   setShadowReach(false);
   st.zoneSaid = {};
   st.warmSaid = 0;
@@ -92,7 +92,7 @@ function onWordsMatch(): void {
 function update(rdt: number, now: number): void {
   if (S.found) {
     lookAway();
-    ignGlint.material.opacity = Math.max(0, ignGlint.material.opacity - rdt * 2);
+    lightGlint(ignGlint, ignGlint.material.opacity - rdt * 2);
     return;
   }
   const H = HINTS.p4;
@@ -107,9 +107,9 @@ function update(rdt: number, now: number): void {
       const d = Math.hypot(B.pos.x - P4.x, B.pos.z - P4.z), v = 1 - smooth(4, T.sparkHear, d), gy = heightAt(P4.x, P4.z);
       if (v > 0) cue('igniter', { level: v });
       for (let i = 0; i < 16; i++) emit(sparks, P4.x, gy + 0.15, P4.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2.4, (Math.random() - 0.5) * 2, 0.8 + Math.random() * 0.8, 1.6, 1.1, 0.5);
-      ignGlint.material.opacity = 1;
+      lightGlint(ignGlint, 1);
     }
-    ignGlint.material.opacity = Math.max(0, ignGlint.material.opacity - rdt * 2.2);
+    lightGlint(ignGlint, ignGlint.material.opacity - rdt * 2.2);
   }
   if (S.phase !== 'play') return;
   const el = (performance.now() - S.t0) / 1000;
@@ -192,7 +192,7 @@ export const p4: Puzzle = {
     lookAway();
     homeIgn();
     ignGl.material.opacity = 0;
-    ignGlint.material.opacity = 0;
+    lightGlint(ignGlint, 0);
     D.words.hidden = true;
     D.clockL.textContent = '月面時刻';
   },

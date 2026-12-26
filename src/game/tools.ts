@@ -117,15 +117,16 @@ function offerOf(id: ToolId, w: Where): Offer {
   return { id, lv, state: missing ? 'short' : 'can', price: l.price, missing, from, to: l.v };
 }
 /**
- * What the bench shows, always in the same order. Until the second part is on the ship at most BENCH.tiles, the cheapest
- * that can be made; after that everything he has or could make.
+ * What the bench shows, always in the same order. What he has made once stays there. Until the second part is on the ship
+ * at most BENCH.tiles of the others, the cheapest that can be made; after that everything he has or could make.
  */
 export function offers(w: Where = story.now()): Offer[] {
   const all = TOOL_IDS.filter((k) => TOOLS[k].ready).map((k) => offerOf(k, w)).filter((o) => o.lv > 0 || o.state !== 'later');
   if (w.chapter > 1 || w.parts >= 2 || all.length <= BENCH.tiles) return all;
-  const rank = (o: Offer): number => (o.state === 'max' || o.state === 'later' ? Infinity : o.price);
-  const first = new Set([...all].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b))).slice(0, BENCH.tiles));
-  return all.filter((o) => first.has(o));
+  const others = all.filter((o) => !o.lv);
+  const rank = (o: Offer): number => (o.state === 'later' ? Infinity : o.price);
+  const first = new Set(others.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b))).slice(0, BENCH.tiles));
+  return all.filter((o) => o.lv || first.has(o));
 }
 /** Another tool waits for a part that is not on the ship yet: 「船が直ると、作業台に棚が1つ増える」. */
 export const shelfToCome = (w: Where = story.now()): boolean => w.chapter === 1 && TOOL_IDS.some((k) => TOOLS[k].ready && TOOLS[k].levels.some((l) => l.ch === 1 && l.part > w.parts));

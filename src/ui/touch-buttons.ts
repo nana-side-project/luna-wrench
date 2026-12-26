@@ -10,9 +10,10 @@ import { D } from './dom';
 let can: boolean | null = null, ready = '';
 /** Once a frame. */
 export function updateTouchButtons(): void {
-  const c = canThrow(), full = iron.back >= kit.cap;
-  // its rim shows what he has to throw, in the ten steps of the lamps on his back; a small arrow, that he must go nearer
-  const state = !c ? '' : `${Math.min(10, Math.floor((iron.back / kit.cap) * 10 + 1e-6))} ${readyToThrow() ? '' : 'idle'} ${outOfReach() ? 'far' : ''} ${full ? 'full' : ''} ${throwing.drawn ? 'drawn' : ''}`;
+  const c = canThrow(), now = iron.back >= kit.cap && throwing.lined?.kind === 'in';
+  // its rim shows what he has to throw, in the ten steps of the lamps on his back; a small arrow, that he must go nearer.
+  // It is lit only when a full back would go in if he let go now
+  const state = !c ? '' : `${Math.min(10, Math.floor((iron.back / kit.cap) * 10 + 1e-6))} ${readyToThrow() ? '' : 'idle'} ${outOfReach() ? 'far' : ''} ${now ? 'full' : ''} ${throwing.drawn ? 'drawn' : ''}`;
   if (c !== can) {
     can = c;
     D.tEye.hidden = c;

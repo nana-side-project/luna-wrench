@@ -37,6 +37,8 @@ export interface SightThing {
    * where Bolt stands before it its circle slides up over his head instead of giving way
    */
   through?: boolean;
+  /** he knows where it is: nothing hides it, the ship neither (its circle leads him round her) */
+  known?: boolean;
 }
 /** Filled by the content, the most important first. */
 export const sightThings: SightThing[] = [];
@@ -186,7 +188,7 @@ function look(dt: number): void {
       k.p = null;
       continue;
     }
-    k.out = hidden(k.p, !!t.through) ? Math.min(0.4, k.out + dt) : Math.max(0, k.out - dt);
+    k.out = !t.known && hidden(k.p, !!t.through) ? Math.min(0.4, k.out + dt) : Math.max(0, k.out - dt);
     k.blocked = k.blocked ? k.out > 0.05 : k.out > 0.3;
   }
 }

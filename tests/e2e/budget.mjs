@@ -73,6 +73,18 @@ try {
     await page.evaluate(() => { window.__lw.maxStep = 0.25; });
     await until(() => !window.__lw.balls().some((b) => b.way === 'fly'), 'in');
   }
+  // the ship with her new parts, past her at the rocks and the ruins: the most things at once
+  for (const r of [9, 12]) for (const deg of [270, 281, 293]) {
+    await page.evaluate(([a, r]) => { const L = window.__lw; L.maxStep = 0.25; L.teleport(Math.sin(a) * r, Math.cos(a) * r); L.cam({ yaw: a, face: a + Math.PI }); L.giveIron(700); }, [(deg * Math.PI) / 180, r]);
+    await frames(3);
+    await measure(`all tools, ${r} m, bearing ${deg}`);
+    await page.keyboard.down('r');
+    await until(() => window.__lw.lined()?.drawn, 'drawn back');
+    await frames(2);
+    await measure(`... aiming`);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur'))); // let go without a throw
+    await page.keyboard.up('r');
+  }
   // handing in
   for (const a of [0, Math.PI, 4.69, 5.2]) {
     await page.evaluate((a) => { const L = window.__lw; L.maxStep = 0.25; L.teleport(Math.sin(a) * 5.2, Math.cos(a) * 5.2); L.cam({ yaw: a, face: a + Math.PI }); L.giveIron(40); }, a);

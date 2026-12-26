@@ -14,7 +14,7 @@ import { heightAt } from '../world/terrain';
 import { rollTrack } from '../world/comb-lines';
 import { bench } from './bench';
 import { canGather, occupied } from './gather';
-import { iron, kit, known, land, onIron, pickUp, room, toss } from './iron';
+import { fellShort, iron, kit, known, land, onIron, pickUp, room, toss } from './iron';
 import { G, S } from './state';
 import { along, arcOf, clearSpot, homeward, judge, thanksFor, wrap, type Arc, type Judged, type P3 } from './throw-rules';
 
@@ -50,8 +50,8 @@ export const throwHooks = {
   /** It has gone in, and she made n + extra grains of it. */
   arrive: (_b: Ball, _extra: number): void => {},
 };
-/** down: the button is held, for `held` s; out: his arm does the throw, and `sent`: the ball has left it; yaw, by: the view as this file last left it, and when a hand last turned it. */
-const run = { down: false, held: 0, out: false, sent: false, yaw: 0, by: 0 };
+/** down: the button is held, for `held` s; out: his arm does the throw, and `sent`: the ball has left it; slid: px the thumb has slid in all; turned: px of it he has turned by; yaw, by: the view as this file last left it, and when a hand last turned it. */
+const run = { down: false, held: 0, out: false, sent: false, slid: 0, turned: 0, yaw: 0, by: 0 };
 
 /** There is a button for it: from the first iron on, wherever he may gather. */
 export const canThrow = (): boolean => canGather() && known();
@@ -64,9 +64,13 @@ export const outOfReach = (): boolean => Math.hypot(B.pos.x, B.pos.z) > kit.reac
 export function throwDown(): void {
   if (!readyToThrow() || run.down || (run.out && !run.sent)) return;
   run.down = throwing.aiming = true;
-  run.held = 0;
+  run.held = run.slid = run.turned = 0;
   run.yaw = cam.yaw;
   if (cam.fp) B.face = cam.yaw + Math.PI; // through his eyes: the way he looks
+}
+/** The finger that holds the button slides px to the right. */
+export function throwSlide(px: number): void {
+  if (run.down) run.slid += px;
 }
 export function throwUp(): void {
   if (!run.down) return;
@@ -138,6 +142,7 @@ function stepBall(b: Ball, dt: number): boolean {
     // more than so many do not lie about: the oldest rolls home
     const on = balls.filter((o) => o.way === 'lie');
     if (on.length > T.lying) goHome(on[0]!);
+    if (iron.hits && Math.hypot(b.at.x, b.at.z) >= T.magnet) fellShort();
     return true;
   }
   const d = Math.hypot(b.at.x, b.at.z);
@@ -178,13 +183,15 @@ function grab(b: Ball): void {
   throwHooks.grab(b);
 }
 
-/** The stick (or A, D and the arrows) turns him while he stands drawn back; the view comes round behind him. Looking round with a finger turns him too. */
+/** The stick (or A, D and the arrows) turns him while he stands drawn back; the view comes round behind him. Looking round with a finger turns him too, and so does the thumb that holds the button, by sliding. */
 function turn(dt: number): void {
   const looked = IN.camManualT !== run.by ? wrap(cam.yaw - run.yaw) : 0;
   let x = joy.x;
   if (keys.has('a') || keys.has('arrowleft')) x -= 1;
   if (keys.has('d') || keys.has('arrowright')) x += 1;
-  const off = Math.abs(wrap(B.face - homeward(B.pos.x, B.pos.z))), by = Math.max(-1, Math.min(1, x)) * (off < (T.fineDeg * Math.PI) / 180 ? T.turnFine : T.turn) * dt;
+  const fine = Math.abs(wrap(B.face - homeward(B.pos.x, B.pos.z))) < (T.fineDeg * Math.PI) / 180, slid = Math.sign(run.slid) * Math.max(0, Math.abs(run.slid) - T.slideDead);
+  const by = Math.max(-1, Math.min(1, x)) * (fine ? T.turnFine : T.turn) * dt + (slid - run.turned) * T.slide * (fine ? 0.5 : 1);
+  run.turned = slid;
   B.face += looked - by;
   if (!cam.fp) cam.pitch += Math.max(0, T.over - cam.pitch) * Math.min(1, T.behind * dt);
   cam.yaw = cam.fp ? B.face + Math.PI : angLerp(cam.yaw, B.face + Math.PI, Math.min(1, T.behind * dt));

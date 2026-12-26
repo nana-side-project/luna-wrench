@@ -49,11 +49,11 @@ export const TOOL_IDS = Object.keys(TOOLS) as readonly ToolId[];
 
 export const BENCH = {
   raiseAt: 12, // grains handed in altogether from which the ship melts enough iron for it: the wreck beside her can be put together
-  tiles: 3, // tools shown at once until the second part is on the ship; from then on everything that is open
+  tiles: 3, // tools he has not made yet that are shown at once until the second part is on the ship; from then on everything that is open
   at: [5.5, -6.1] as const, // m, x and z: on the side of the hatch, clear of the ways to the puzzles
   r: 0.9, // m: what he bumps into
   openR: 2.6, // m from which it can be opened
 } as const;
 
-/** 「作業台で強化する」 for whoever has forgotten the bench (docs/design/decisions.md, 作業台の案内): seconds. */
-export const REMIND = { first: 90, again: 180, shown: 6 } as const;
+/** 「作業台で強化する」 for whoever has forgotten the bench (docs/design/decisions.md, 作業台の案内): seconds. soon: after one that was cut short. */
+export const REMIND = { first: 90, again: 180, shown: 6, soon: 4 } as const;

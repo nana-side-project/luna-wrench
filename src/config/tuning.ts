@@ -222,6 +222,7 @@ export const GATHER = {
   aside: 0.75, // rad the first view looks past the streak before him: the ship stands at the edge of the picture
   dark: 0.35, light: 0.9, // s: the picture dips into the dark as she begins to tell of the next part, and comes back
   quiet: 60, // s without digging or handing in: the ship's windows rise, and she calls him, once in a gathering time ...
+  ballHint: 5, // s the one line about the first ball that came down short stays
   quietAgain: 180, // ... after that only the windows, and seldom: nobody is hurried
   callLead: 0.9, // s from the windows to her words
   afterGive: 2.4, // s after a hand-in in which she is not to be asked: he looks up at her first, and a tap too many is no question

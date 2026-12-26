@@ -1,5 +1,6 @@
 /* the workbench: its page (ui/bench-menu.ts) and the faint reminder (ui/bench-remind.ts) */
 .bench-page{--w:136px;--h:200px;--g:8px;position:absolute;z-index:14;right:max(12px,env(safe-area-inset-right,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 4px);padding:6px 10px 10px;color:var(--ink);background:rgba(8,11,18,.66);border:1px solid rgba(236,232,223,.16);border-radius:14px;opacity:0;transform:translateX(14px);transition:opacity .24s,transform .3s cubic-bezier(.2,.8,.3,1);touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.bench-page:not(.on){pointer-events:none}
 .bench-page.on{opacity:1;transform:none}
 .bench-page button{font-family:inherit;color:inherit;cursor:pointer}
 .bench-page .gr{width:.8em;height:.8em;fill:currentColor;flex:none;margin-right:.3em;vertical-align:-.06em}
@@ -67,8 +68,9 @@
 #stage.bench-open #joy{opacity:.45}
 #stage.bench-open #sub{bottom:max(8px,env(safe-area-inset-bottom,0px))}
 
-.bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:var(--ink);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 3px #05070d,0 1px 4px #05070d;pointer-events:none}
-.bench-remind.on{opacity:.6}
+.bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:rgba(236,232,223,.86);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 2px #05070d,0 0 4px #05070d,0 0 9px rgba(5,7,13,.8);pointer-events:none}
+.bench-remind.on{opacity:.9}
+@media (min-width:1100px) and (min-height:600px){.bench-remind{font-size:18px}}
 /* the way to the first tool, one line under the goal */
 .goal .lead{margin-top:4px;font-size:13px;color:var(--lamp)}
 .goal .lead[hidden]{display:none}

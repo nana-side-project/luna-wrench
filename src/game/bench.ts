@@ -12,9 +12,9 @@ import { cue } from '../audio/sfx';
 import { cineShot, releaseCine } from '../camera/rig';
 import { cam } from '../camera/state';
 import { busy, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
-import { joy, keys, standStill } from '../input/controls';
+import { IN, joy, keys, standStill } from '../input/controls';
 import { camera } from '../render/renderer';
-import { benchPageLeft, hideBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
+import { benchPageLeft, hideBenchPage, layBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
 import { D } from '../ui/dom';
 import { renderGoal } from '../ui/hud';
 import { OUT, benchAt, stepBenchFade } from '../world/bench';
@@ -25,8 +25,8 @@ import { benchClosed, benchOpened, benchStage, leadToBench, onTools, raiseBench,
 
 /** open: he is at it. page: its page is on the screen (not yet while he puts the bench together). */
 export const bench = { open: false, page: false };
-/** free: the stick was let go since it opened, and only then does walking close it; lead: as last shown. */
-const run = { free: false, lead: '', wasFp: false, yaw: 0 };
+/** free: the stick was let go since it opened, and only then does walking close it; lead: as last shown; wait: s until the page comes, the first time. */
+const run = { free: false, lead: '', yaw: 0, wait: 0 };
 /** Round to his place: 0..1 of the way, s it takes, and where from (angle and distance from the bench's middle). */
 const walk = { k: 1, secs: 1, a: 0, r: 0 };
 const shot = { pos: V(0, 0, 0), look: V(0, 0, 0), aspect: 0, left: 1 };
@@ -48,6 +48,7 @@ export function pressBench(): void {
   const h = benchHere();
   if (h === 'raise') raiseBench();
   else if (h === 'open') openBench();
+  IN.eHeld = false; // the press that opened it hands nothing in
 }
 
 /* ---------- where he is, and is seen from ---------- */
@@ -71,9 +72,7 @@ function arrive(): void {
   bench.open = true;
   D.stage.classList.add('bench-open');
   run.free = false;
-  run.wasFp = cam.fp;
   run.yaw = cam.yaw;
-  cam.fp = false;
   B.vel.set(0, 0, 0);
   walk.a = Math.atan2(B.pos.x - X, B.pos.z - Z);
   walk.r = away();
@@ -88,7 +87,6 @@ function leave(): void {
   D.stage.classList.remove('bench-open');
   walk.k = 1;
   if (OP.cineCam?.pos !== shot.pos) return; // a scene has taken over
-  cam.fp = run.wasFp;
   cam.yaw = run.yaw;
   releaseCine(F.ease);
 }
@@ -110,9 +108,15 @@ function stepWalk(dt: number): void {
 export function openBench(): void {
   if (bench.page || benchStage() !== 'up' || S.phase !== 'play') return;
   bench.page = true;
-  if (bench.open) look();
+  run.wait = 0;
+  layBenchPage();
+  if (bench.open) {
+    // he has just put it together: the view moves aside first, and only then the page comes
+    look();
+    run.wait = F.aside;
+  }
   benchOpened();
-  showBenchPage();
+  if (!run.wait) showBenchPage();
   if (!bench.open) arrive();
   cue('tick');
 }
@@ -143,6 +147,7 @@ export function stepBench(rdt: number): void {
   if (walk.k >= 1) stepWork(rdt);
   // the first time, and only then, the page opens by itself
   if (bench.page) {
+    if (run.wait > 0 && (run.wait -= rdt) <= 0) showBenchPage();
     stepBenchPage(rdt);
     if (Math.abs(benchPageLeft() - shot.left) > 0.01) look(); // a card more or less
   } else if (!busy()) {

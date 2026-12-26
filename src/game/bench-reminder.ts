@@ -17,13 +17,17 @@ export function resetReminder(r: Reminder): void {
 }
 /**
  * dt: real seconds of play. counts: this time counts (between two puzzles, no movie, no pause); can: something on the
- * bench can be made. While it shows and the time does not count, it goes away; when nothing can be made any more, the
- * clock begins anew as well. Returns whether it shows.
+ * bench can be made; clear: nothing else has its place on the picture (her line, the words above his head). It comes only
+ * where it can be read; cut short before its half, it comes again a little later instead of being spent. When nothing can
+ * be made any more, the clock begins anew. Returns whether it shows.
  */
-export function stepReminder(r: Reminder, dt: number, counts: boolean, can: boolean): boolean {
+export function stepReminder(r: Reminder, dt: number, counts: boolean, can: boolean, clear = true): boolean {
+  const due = r.n ? REMIND.again : REMIND.first;
   if (!can) resetReminder(r);
-  else if (!counts) r.show = 0;
-  else if (r.show > 0) r.show = Math.max(0, r.show - dt);
-  else if ((r.t += dt) >= (r.n ? REMIND.again : REMIND.first)) Object.assign(r, { t: 0, n: r.n + 1, show: REMIND.shown });
+  else if (r.show > 0 && !(counts && clear)) {
+    if (r.show > REMIND.shown / 2) r.t = (--r.n ? REMIND.again : REMIND.first) - REMIND.soon;
+    r.show = 0;
+  } else if (r.show > 0) r.show = Math.max(0, r.show - dt);
+  else if (counts && (r.t += dt) >= due && clear) Object.assign(r, { t: 0, n: r.n + 1, show: REMIND.shown });
   return r.show > 0;
 }

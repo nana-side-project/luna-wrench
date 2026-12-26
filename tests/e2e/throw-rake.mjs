@@ -84,7 +84,7 @@ check(g.ship === 59, 'three tenths more for the middle', g);
 /* ---------- too far: it lies there, he picks it up and throws again ---------- */
 await L(() => window.__lw.giveIron(40));
 await stand(30, 0.9);
-if (touch) check(await L(() => document.querySelector('#tThrow').classList.contains('far') && document.querySelector('#tThrow').classList.contains('full')), 'the button is lit, and says: nearer');
+if (touch) check(await L(() => document.querySelector('#tThrow').classList.contains('far') && !document.querySelector('#tThrow').classList.contains('full')), 'the button says: nearer, and is not lit');
 await press();
 await at(() => window.__lw.lined()?.drawn, null, 'drawn back');
 check((await lined()).kind === 'short', 'too far for his arm');
@@ -94,8 +94,10 @@ await letGo();
 await at(() => window.__lw.balls()[0]?.way === 'lie' && window.__lw.balls()[0].t > 1.6, null, 'it lies there');
 const [b] = await balls();
 check(Math.abs(Math.hypot(b.x, b.z) - 16) < 1 && (await G()).out === 40, 'fourteen metres nearer, and it stays there', b);
+await at(() => window.__lw.sight().some((s) => /投げた砂/.test(s.text)), null, 'his sight names it').then(() => check(true, 'his sight names it, straight before him, and his own back does not hide it'), (e) => check(false, e.message));
+check(await L(() => /また投げられる/.test(document.querySelector('#hint').textContent) && !document.querySelector('#hint').hidden && getComputedStyle(document.querySelector('.compass .way.dot')).display !== 'none'), 'one line says what to do, and a dot stands on the compass');
+await shot('t5-lies-ahead');
 await stand(23, 1.05);
-await at(() => window.__lw.sight().some((s) => /投げた砂/.test(JSON.stringify(s))), null, 'his sight names it').catch((e) => check(false, e.message));
 await shot('t6-lies');
 await stand(17, 0.9);
 await at(() => window.__lw.gather().back === 40, null, 'taken up again by walking there');
@@ -138,6 +140,16 @@ if (touch) {
   const one = { ...(await mid('#tThrow')), id: 1 }, stick = { ...(await mid('#joy')), id: 2 };
   await send('touchStart', one);
   await at(() => window.__lw.lined()?.drawn, null, 'drawn back under a finger');
+  // the thumb that holds it slides: a little is nothing, more turns him, slowly near the ship
+  const d0 = await face();
+  await send('touchMove', { ...one, x: one.x - 6 });
+  await frames(2);
+  const d1 = await face();
+  for (const dx of [20, 35, 50]) await send('touchMove', { ...one, x: one.x - dx });
+  await frames(2);
+  const d2 = await face();
+  check(Math.abs(turned(d0, d1)) < 1e-6 && turned(d1, d2) > 0.1 && (await lined()).drawn, 'the thumb on the button aims by sliding', [d0, d1, d2]);
+  one.x -= 50;
   // (emulated touches are all lifted at once, never one alone: so the picture first, then the stick)
   const a0 = await face(), p0 = await L(() => window.__lw.bolt()), pic = { x: W * 0.45, y: H * 0.55, id: 3 };
   await send('touchStart', one, pic);

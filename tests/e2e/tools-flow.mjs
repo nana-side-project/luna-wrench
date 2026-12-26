@@ -91,7 +91,7 @@ try {
   await at(() => window.__lw.tools().visits === 1, null, 'its page');
   check(same((await T()).offers.map((o) => `${o.id} ${o.price}`), ['width 12', 'basket 90', 'throw 150']), 'three tools at first, with their prices', (await T()).offers);
 
-  /* ---------- an order of his own: the first tool is not the rake (three cards stand there at once, the cheapest) ---------- */
+  /* ---------- an order of his own: the first tool is not the rake ---------- */
   await L(() => { window.__lw.giveShip(4432 - 12); window.__lw.openBench(false); });
   await frames(1);
   await L(() => { window.__lw.toBench(); window.__lw.openBench(); });
@@ -152,6 +152,17 @@ try {
   await soon();
   await at(() => document.querySelector('.bench-remind.on'), null, 'the second reminder');
   check(true, 'but after three minutes');
+  // where the words above his head stand it waits
+  await L(() => window.__lw.teleport(0, 4.6));
+  await at(() => !document.querySelector('#prompt').hidden, null, 'words above his head');
+  await L(() => { const l = window.__lw; l.toBench(); l.openBench(); });
+  await frames(2);
+  await L(() => { window.__lw.openBench(false); window.__lw.teleport(0, 4.6); });
+  await frames(3);
+  await soon();
+  check(!(await reminded(3)) && (await T()).reminder.n === 0, 'it does not spend itself where it cannot be seen', (await T()).reminder);
+  await L(() => window.__lw.teleport(0, 16));
+  await at(() => document.querySelector('.bench-remind.on'), null, 'the words that waited').then(() => check(true, 'and comes when the picture is clear'), (e) => check(false, e.message));
   await askNext(page, 2);
   await soon();
   check(!(await reminded(4)), 'none in a puzzle');
@@ -190,6 +201,35 @@ try {
   await L(() => window.__lw.throwNow(60));
   await at(() => window.__lw.balls()[0]?.way === 'roll', null, 'wide, it rolls to the ship');
   await reload('while a ball rolls');
+
+  /* ---------- a ball that lies about while the story goes on ---------- */
+  await askNext(page, 2);
+  await L(() => { window.__lw.teleport(0, 40); window.__lw.giveIron(20); });
+  await frames(2);
+  const n0 = (await G()).back;
+  await L(() => window.__lw.throwNow(0));
+  await at(() => window.__lw.balls()[0]?.way === 'lie', null, 'it lies there in puzzle 2');
+  await L(() => { const t = window.__lw.t2(); window.__lw.teleport(t.x, t.z); });
+  await frames(2);
+  await page.keyboard.down('e');
+  await at(() => window.__lw.S().carry, null, 'the part in his arms');
+  await page.keyboard.up('e');
+  await L(() => window.__lw.teleport(0, 4.6));
+  await at(() => window.__lw.gather().inter === 'install', null, 'at the ship');
+  await page.keyboard.down('e');
+  await at(() => window.__lw.S().phase !== 'play', null, 'fitted');
+  await page.keyboard.up('e');
+  await at(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, null, 'the reward');
+  await L(() => document.querySelector('#rwNext').click());
+  if (await L(() => window.__lw.movie().id)) {
+    await page.keyboard.down('Enter');
+    await at(() => !window.__lw.movie().id, null, 'the movie skipped');
+    await page.keyboard.up('Enter');
+  }
+  await inGather(page, 3);
+  await frames(2);
+  const kept = await L(() => window.__lw.balls());
+  check(kept.length === 1 && kept[0].way === 'lie' && kept[0].n === n0 && (await G()).out === n0, 'the part fitted, a movie passed: the ball lies where it lay, with all its grains', [n0, kept]);
   await page.context().close();
 
   /* ---------- on without any tool ---------- */

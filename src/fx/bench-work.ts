@@ -157,9 +157,9 @@ export function stepWork(dt: number): void {
   if (mood.proud > 0) mood.proud -= dt;
   B.proud = mood.proud > 0 && !queue.length;
   if (G.holdKind === 'give') return; // he turns to the ship (fx/gather-feel.ts)
-  // down on his work; his back to the viewer when something new is on it; and round to him, pleased
+  // down on his work; his back to the viewer when something new is on it, his right arm for the throw; and round to him, pleased
   const viewer = Math.atan2(camera.position.x - B.pos.x, camera.position.z - B.pos.z), shows = !!queue[0]?.done && queue[0].id !== 'bench' && queue.length === 1;
-  const want = B.proud ? viewer : shows ? viewer + Math.PI + (queue[0]!.id === 'throw' ? -0.85 : -0.5) : OUT.a + Math.PI;
+  const want = B.proud ? viewer : shows ? viewer + Math.PI + (queue[0]!.id === 'throw' ? -1.3 : -0.5) : OUT.a + Math.PI;
   B.face = angLerp(B.face, want, Math.min(1, dt * (B.proud || shows ? 11 : 8)));
 }
 /** Another game or save: nothing is under way, and the bench is as the tools say. */

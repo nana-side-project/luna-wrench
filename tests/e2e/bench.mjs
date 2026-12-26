@@ -81,14 +81,50 @@ await at(() => window.__lw.gather().inter === 'bench', null, 'the bench before t
 await frames(1);
 check((await T()).lead === 'raise' && (await text('#promptT')).includes('作業台をつくる'), 'he may put it together', await text('#promptT'));
 await shot('bench-ready');
+await page.evaluate(() => {
+  const look = () => {
+    if (document.querySelector('.bench-page.on')) return;
+    if (window.__lw.tools().visits === 1) window.aside = true;
+    requestAnimationFrame(look);
+  };
+  look();
+});
 await act();
 await at(() => window.__lw.tools().stage === 'up', null, 'the bench stands');
 await at(() => window.__lw.tools().visits === 1, null, 'the first time the page opens by itself');
+await at(() => document.querySelector('.bench-page.on'), null, 'the page is seen');
+check(await page.evaluate(() => window.aside), 'the view moved aside before that');
+await shot('page-first');
 await page.evaluate(() => window.__lw.openBench(false));
 await frames(2);
 check((await T()).lead === 'open' && (await text('#promptT')).includes('作業台を開く'), 'closed, he is led to open it', await text('#promptT'));
-await act();
+// a press that lasts some frames, as a finger's does
+if (touch) await page.locator('#tAct').dispatchEvent('pointerdown', { pointerId: 9 });
+else await page.keyboard.down('e');
 await at(() => window.__lw.tools().visits === 2, null, 'its page');
+await frames(3);
+check((await G()).back === 5, 'the press that opened it hands nothing in', await G());
+if (touch) await page.locator('#tAct').dispatchEvent('pointerup', { pointerId: 9 });
+else await page.keyboard.up('e');
+// the view chosen while it is open is the view afterwards
+const fp = () => page.evaluate(() => window.__lw.bolt().fp);
+const view = async (eyes) => {
+  if (!touch) return page.keyboard.press('f');
+  await page.evaluate(() => document.querySelector('.mv-pause').click());
+  await page.evaluate((v) => { document.querySelector(`.ch2-view-row [data-v="${v}"]`).click(); document.querySelector('.ch2-menu-close').click(); }, eyes ? 'on' : 'off');
+};
+await view(true);
+await page.evaluate(() => window.__lw.openBench(false));
+await frames(2);
+check(await fp(), 'his eyes, chosen at the bench, stay when it closes');
+await page.evaluate(() => { window.__lw.toBench(); window.__lw.openBench(); });
+await frames(2);
+check((await fp()) && !(await page.evaluate(() => !window.__lw.tools().open)), 'and it opens for one who sees through them');
+await view(false);
+await page.evaluate(() => window.__lw.openBench(false));
+await frames(2);
+check(!(await fp()), 'and so does the view from behind');
+await page.evaluate(() => { window.__lw.toBench(); window.__lw.openBench(); });
 await frames(3);
 check((await shown('.bench-page')) && !(await shown('#prompt')) && !(await shown('#tAct')), 'one page, nothing else presses');
 // he stands while he chooses, also with the stick still pushed; pushed anew (below) it closes
@@ -143,6 +179,21 @@ await frames(2);
 const box = await page.evaluate(() => { const r = document.querySelector('.bench-page').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; });
 check(box.every((v) => v >= 0), 'the page fits the screen', box);
 await page.evaluate(() => window.__lw.openBench(false));
+
+if (!touch) {
+  // the keyboard: one press, one level, with Enter held and with Space
+  await page.evaluate(() => { window.__lw.giveShip(3000); window.__lw.toBench(); window.__lw.openBench(); });
+  await frames(6);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 6; i++) { await page.keyboard.down('Enter'); await frames(1); }
+  await page.keyboard.up('Enter');
+  check((await T()).lv.throw === 1, 'Enter held down buys one level', (await T()).lv);
+  await at(() => !document.querySelector('.bp-row .now'), null, 'made');
+  await page.keyboard.press(' ');
+  await frames(1);
+  check((await T()).lv.throw === 2 && (await T()).open, 'Space buys as well', (await T()).lv);
+  await page.evaluate(() => window.__lw.openBench(false));
+}
 
 // the rake
 await page.evaluate(() => window.__lw.toIron(14));

@@ -62,7 +62,7 @@ describe('the bench', () => {
     iron.ship = 0; // spent or not, it stays
     expect(benchStage(w(1))).toBe('up');
   });
-  it('shows three tools, then the cheapest three of four, and everything after the second part', () => {
+  it('shows three tools, and what he has made stays beside what is new', () => {
     ready(2000);
     expect(shown(w(1))).toEqual(['width can 12', 'basket can 90', 'throw can 150']);
     expect(shelfToCome(w(1))).toBe(TOOL_IDS.some((k) => TOOLS[k].ready && TOOLS[k].levels.some((l) => l.part > 1)));
@@ -70,10 +70,11 @@ describe('the bench', () => {
     make('basket', w(1));
     expect(shown(w(1)).some((t) => t.startsWith('pull'))).toBe(false);
     make('width', w(1));
-    // width 260, basket 520, throw 700, and the present
-    expect(shown(w(1))).toEqual(['width can 260', 'basket can 520', 'pull can 0']);
+    // the present comes to them; nothing he has bought is taken away
+    expect(shown(w(1))).toEqual(['width can 260', 'basket can 520', 'throw can 700', 'pull can 0']);
     expect(shown(w(2))).toEqual(['width can 260', 'basket can 520', 'throw can 700', 'pull can 0']);
     expect(make('pull', w(1))).toBe(true);
+    expect(shown(w(1))).toEqual(['width can 260', 'basket can 520', 'throw can 700', 'pull can 900']);
     expect(iron.ship).toBe(2000 - 12 - 90 - 150);
   });
   it('says what is missing, and tells nothing of what comes later', () => {
@@ -126,6 +127,14 @@ describe('the save', () => {
     loadTools({ lv: { width: 99, basket: 1.7 } });
     expect([tools.lv.width, tools.lv.basket, tools.up]).toEqual([5, 1, true]); // whoever has a tool has a bench
   });
+  it('tools that cannot be read cost him no sand: what his back no longer holds is the ship\'s', () => {
+    loadTools({ up: true, lv: { basket: 3 } });
+    takeUp(700, 0, 0);
+    const i = JSON.parse(JSON.stringify(saveIron()));
+    loadTools('broken');
+    loadIron(i);
+    expect([kit.cap, iron.back, iron.ship, iron.given]).toEqual([40, 40, 660, 660]);
+  });
   it('sand of step 2 opens the bench at once', () => {
     loadIron({ v: 1, back: 8, ship: 60, given: 60, dug: 68, scoops: 17, pours: 2, old: 0, id: 'abc' });
     expect([benchStage(w(1)), iron.hits, iron.out]).toEqual(['ready', 0, 0]);
@@ -156,9 +165,9 @@ describe('a ball', () => {
 });
 
 describe('the reminder', () => {
-  const run = (r: ReturnType<typeof newReminder>, secs: number, counts = true, can = true): number => {
+  const run = (r: ReturnType<typeof newReminder>, secs: number, counts = true, can = true, clear = true): number => {
     let on = 0;
-    for (let i = 0; i < secs * 10; i++) if (stepReminder(r, 0.1, counts, can)) on += 0.1;
+    for (let i = 0; i < secs * 10; i++) if (stepReminder(r, 0.1, counts, can, clear)) on += 0.1;
     return on;
   };
   it('shows after 90 s for 6 s, then every 3 minutes', () => {
@@ -175,6 +184,16 @@ describe('the reminder', () => {
     expect(run(r, 9)).toBe(0);
     expect(run(r, 3)).toBeGreaterThan(0);
     expect(run(r, 1, false)).toBe(0); // it goes at once
+  });
+  it('waits until it can be read, and is not spent by what covers it', () => {
+    const r = newReminder();
+    expect(run(r, REMIND.first + 20, true, true, false)).toBe(0);
+    expect(run(r, 1)).toBeGreaterThan(0);
+    expect(run(r, 5, true, true, false)).toBe(0); // she speaks: it was hardly there
+    expect(run(r, REMIND.soon + 1)).toBeGreaterThan(0);
+    run(r, REMIND.shown / 2);
+    expect(run(r, 1, true, true, false)).toBe(0); // read by now
+    expect(run(r, REMIND.again - 5)).toBe(0);
   });
   it('begins anew when nothing can be made', () => {
     const r = newReminder();

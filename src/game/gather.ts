@@ -10,7 +10,7 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { setShadowReach } from '../render/renderer';
 import { D } from '../ui/dom';
-import { glowGoal, hideHint, promptText, showWaitUI, shipMark, type Goal } from '../ui/hud';
+import { glowGoal, hideHint, hideHintLater, promptText, showHint, showWaitUI, shipMark, type Goal } from '../ui/hud';
 import { mline, miraLine } from '../ui/text';
 import { pdelay } from '../story/timing';
 import { callOut } from '../world/mira-lights';
@@ -37,8 +37,8 @@ export const gatherText = { goal: { t: '', p: '' } as Goal, dig: '', digButton: 
   lead: { dig: '', bring: '', raise: '', open: '' } as Record<LeadStep, string>,
   /** the button that throws, and the row of the view in the pause menu with its two choices */
   throwButton: '',
-  /** the circle on a ball that lies about, and what stands beside the amount of one thrown into the middle */
-  ball: '', centre: '', view: '', viewBehind: '', viewEyes: '',
+  /** the circle on a ball that lies about, the one line about the first that came down short, and what stands beside the amount of one thrown into the middle */
+  ball: '', ballHint: '', centre: '', view: '', viewBehind: '', viewEyes: '',
   call: (_next: number): GatherCall | null => null };
 
 /** The way to the first tool: dig, bring it to the ship, put the bench together, open it. */
@@ -132,7 +132,8 @@ export function scoopAt(x: number, z: number): number {
  */
 export function stepGather(rdt: number): void {
   const open = isOccupied();
-  remind.on = stepReminder(reminder, rdt, gathering() && S.phase === 'play' && !OP.cineCam && !asking.on && !gather.calm && !open, canMakeAny() && !leadToBench()); // until the first tool the line under the goal says it
+  // until the first tool the line under the goal says it
+  remind.on = stepReminder(reminder, rdt, gathering() && S.phase === 'play' && !OP.cineCam && !asking.on && !gather.calm && !open, canMakeAny() && !leadToBench(), D.prompt.hidden && D.hint.hidden && !D.stage.classList.contains('sub-on'));
   if (!canGather() || S.phase !== 'play') return;
   const busy = open || absorbed.some((f) => f()) || pour.on || (G.holdKind === 'dig' && !!G.inter?.iron && !isFull());
   run.gave += rdt;
@@ -227,6 +228,16 @@ export function initGather(): void {
   });
   onIron('comb', soon);
   onIron('back', soon);
+  // his sand seems gone: the first time, one line says that it is not
+  onIron('short', (e) => {
+    soon();
+    if (!e.first || !gathering()) return;
+    showHint(gatherText.ballHint);
+    hideHintLater(GATHER.ballHint * 1000);
+  });
+  onIron('back', () => {
+    if (D.hint.dataset.h === gatherText.ballHint) hideHint();
+  });
   onIron('land', () => {
     run.gave = 0;
     soon();

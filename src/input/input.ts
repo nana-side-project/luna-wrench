@@ -18,7 +18,7 @@ import { rwSkipOK, showRotate } from '../ui/overlays';
 import { rwState } from '../ui/text';
 import { initVolume, renderVolume, switchSound, volumeKey } from '../ui/volume';
 import { bench, closeBench } from '../game/bench';
-import { cancelThrow, throwDown, throwUp } from '../game/throwing';
+import { cancelThrow, throwDown, throwSlide, throwUp } from '../game/throwing';
 import { IN, actHooks, joy, keys, touch } from './controls';
 
 /**
@@ -175,6 +175,10 @@ export function initInput(): void {
     }
     if (S.phase !== 'play') return;
     if (e.target && (e.target as HTMLElement).id === 'photo') return;
+    if (bench.page && k === ' ') {
+      if (!(e.target instanceof HTMLButtonElement)) e.preventDefault(); // on a card the browser presses it
+      return;
+    }
     if (MOVE_KEYS.includes(k)) e.preventDefault();
     if (k === 'e') {
       if (!e.repeat) {
@@ -327,8 +331,10 @@ export function initInput(): void {
     cam.fp = !cam.fp;
     if (cam.fp) cam.fpPitch = 0.1;
   });
+  const thumb = { id: -1, x: 0 };
   D.tThrow.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    Object.assign(thumb, { id: e.pointerId, x: e.clientX });
     try {
       D.tThrow.setPointerCapture(e.pointerId); // a finger that slides off still aims
     } catch {
@@ -336,6 +342,12 @@ export function initInput(): void {
     }
     audioInit();
     throwDown();
+  });
+  D.tThrow.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== thumb.id) return;
+    throwSlide((e.clientX - thumb.x) * SETTINGS.camSpeed);
+    thumb.x = e.clientX;
+    noteInput();
   });
   D.tThrow.addEventListener('pointerup', throwUp);
   D.tThrow.addEventListener('pointercancel', cancelThrow);

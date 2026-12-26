@@ -6,7 +6,8 @@ import { V } from '../core/three-helpers';
 import { B, notice } from '../actors/bolt';
 import { camera } from '../render/renderer';
 import { gather, gatherText, gathering, isOccupied } from '../game/gather';
-import { balls } from '../game/throwing';
+import { THROW } from '../config/throwing';
+import { balls, type Ball } from '../game/throwing';
 import { benchStage, leadToBench } from '../game/tools';
 import { benchAt } from '../world/bench';
 import { iron, isFull } from '../game/iron';
@@ -22,9 +23,10 @@ import { rocket } from '../world/rocket';
 import { lampAt, lastHintAt } from '../puzzles/last-hint';
 import { p3State } from '../puzzles/p3-shadow';
 import { photo } from '../ui/cards';
-import { sightHooks, sightThings } from '../ui/sight';
+import { wayMarks } from '../ui/hud';
+import { lookAgain, sightHooks, sightThings } from '../ui/sight';
 
-const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0), ball: V(0, 0, 0) };
+const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0), ball: V(0, 0, 0), heap: V(0, 0, 0) };
 
 /** The dark sand he has his eye on: the same place as long as it lies before him. */
 const eye = { on: false };
@@ -47,7 +49,30 @@ function hatch(): typeof v.iron | null {
   return h.x * (c.x - h.x) + h.z * (c.z - h.z) > 0 ? h : null;
 }
 
+/** The workbench, or the heap it will be made of: lower, and smaller. */
+function benchPlace(): typeof benchAt | null {
+  const s = gathering() ? benchStage() : 'none';
+  return s === 'up' ? benchAt : s === 'ready' ? v.heap.set(benchAt.x, benchAt.y - 0.75, benchAt.z) : null;
+}
+/** The nearest ball that stays where it came down (the first of all, and one close to the ship, go to her by themselves). */
+const down = { last: null as Ball | null };
+function ballDown(): Ball | null {
+  if (!gathering() || !iron.hits) return null;
+  let best: Ball | null = null, d = Infinity;
+  for (const b of balls) {
+    if (b.way !== 'lie' || b.t < 0.8 || Math.hypot(b.at.x, b.at.z) < THROW.magnet) continue;
+    const e = Math.hypot(b.at.x - B.pos.x, b.at.z - B.pos.z);
+    if (e < d) (best = b), (d = e);
+  }
+  return best;
+}
+
 export function initSight(): void {
+  // on the compass: the way to the bench until the first tool is made, and a dot for a ball that lies about
+  wayMarks.push(
+    { name: () => gatherText.bench, at: () => (leadToBench() ? benchPlace() : null), clamps: true },
+    { name: () => '', at: () => ballDown()?.at ?? null, clamps: false },
+  );
   sightThings.push(
     {
       // what his eyes have just found (he turns his head to it as well): the pump's pipe in puzzle 1, the screen that
@@ -104,9 +129,14 @@ export function initSight(): void {
       // the workbench: he is led there until the first tool is made; after that it is only named when he comes upon it
       id: 'bench',
       name: () => gatherText.bench,
-      at: () => (gathering() && (benchStage() === 'ready' || benchStage() === 'up') ? benchAt : null),
-      r: 1.3,
+      at: benchPlace,
+      get r() {
+        return benchStage() === 'up' ? 1.3 : 0.9;
+      },
       get stays() {
+        return leadToBench();
+      },
+      get known() {
         return leadToBench();
       },
       near: 3.2,
@@ -117,10 +147,16 @@ export function initSight(): void {
       id: 'ball',
       name: () => gatherText.ball,
       at: () => {
-        const b = gathering() ? balls.filter((o) => o.way === 'lie' && o.t > 0.8).sort((p, q) => Math.hypot(p.at.x - B.pos.x, p.at.z - B.pos.z) - Math.hypot(q.at.x - B.pos.x, q.at.z - B.pos.z))[0] : undefined;
+        const b = ballDown();
+        if (b && b !== down.last) lookAgain('ball'); // another one
+        down.last = b;
         return b ? v.ball.set(b.at.x, b.at.y + 0.15, b.at.z) : null;
       },
       r: 0.4,
+      // it has just come down, straight before him: his own back must not hide it
+      get through() {
+        return !!down.last && down.last.t < 7;
+      },
       near: 2.2,
       far: 40,
     },

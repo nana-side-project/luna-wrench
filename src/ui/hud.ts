@@ -275,8 +275,8 @@ export function initCompass(): void {
 const EDGE = 62;
 /** The way to the ship is wanted for another reason than her voice: its mark is lit then too (game/gather.ts: his back is full). */
 export const shipMark = { home: (): boolean => false };
-/** 0..1: the rocket's mark is lit; w: how wide the strip was when it was measured; clock: when it was last stepped; lo, hi: where it may stand. */
-const rk = { lit: 0, w: 0, clock: 0, side: 0, x: 0, lo: EDGE, hi: 0 };
+/** 0..1: the rocket's mark is lit; w: how wide the strip was when it was measured; clock: when it was last stepped; looked: when it was measured for a way mark; lo, hi: where it may stand. */
+const rk = { lit: 0, w: 0, clock: 0, looked: -1e4, side: 0, x: 0, lo: EDGE, hi: 0 };
 /** Where the lit mark may stand: inside the strip's fading ends, and clear of the panels that cover the strip on a phone. */
 function measureMark(w: number): void {
   const c = D.compass.getBoundingClientRect(), half = 42;
@@ -305,6 +305,48 @@ function lightRocketMark(it: CItem, w: number, d: number, vis: boolean): void {
     it.el.innerHTML = `<span class="rk">${side < 0 ? '◀ ' : ''}▲ロケット${side > 0 ? ' ▶' : ''}</span>`;
   }
 }
+/** Another place he is on his way to. name: '' for a mere dot; clamps: it stands at the nearer end of the strip while the place is out of view. */
+export interface WayMark {
+  name: () => string;
+  at: () => { x: number; z: number } | null;
+  clamps: boolean;
+}
+/** Filled by the content (story/sight-things.ts). */
+export const wayMarks: WayMark[] = [];
+const ways = new Map<WayMark, { el: HTMLDivElement; side: number }>();
+/** They stand in the strip like the ship's mark. Where the two meet, the ship's is seen only while it is lit. */
+function drawWays(w: number, facing: number): void {
+  for (const t of wayMarks) {
+    const p = t.at();
+    let m = ways.get(t);
+    if (!m && !p) continue;
+    if (!m) {
+      const el = document.createElement('div'), name = t.name();
+      el.className = name ? 'c lo way' : 'c way dot';
+      el.innerHTML = `<span>${name || '●'}</span>`;
+      D.compass.appendChild(el);
+      ways.set(t, (m = { el, side: 0 }));
+    }
+    const d = p ? ((azOf(p.x - B.pos.x, p.z - B.pos.z) - facing + 540) % 360) - 180 : 0, vis = Math.abs(d) < 75, st = m.el.style;
+    st.display = p && (vis || t.clamps) ? '' : 'none';
+    if (!p || (!vis && !t.clamps)) continue;
+    if (rk.w !== w || rk.clock - rk.looked > 500) {
+      measureMark((rk.w = w)); // the goal's panel grows and shrinks with its line
+      rk.looked = rk.clock;
+    }
+    const at = w / 2 + (d / 150) * w, x = t.clamps ? Math.max(rk.lo, Math.min(rk.hi, vis ? at : d < 0 ? -1e4 : 1e4)) : at, side = !t.clamps || Math.abs(at - x) < 1 ? 0 : d < 0 ? -1 : 1;
+    st.left = x + 'px';
+    if (side !== m.side) {
+      m.side = side;
+      m.el.innerHTML = `<span>${side < 0 ? '◀ ' : ''}${t.name()}${side > 0 ? ' ▶' : ''}</span>`;
+    }
+    const meets = t.clamps && rkItem && rkItem.el.style.display !== 'none' && Math.abs(x - rk.x) < 60;
+    st.opacity = meets ? (1 - rk.lit).toFixed(2) : '';
+    if (meets) rkItem!.el.style.opacity = rk.lit.toFixed(2);
+    // the small names of the sky step back for it
+    if (t.clamps) for (const it of compassItems) if (it.sub && it !== rkItem && Math.abs(parseFloat(it.el.style.left) - x) < 56) it.sub.style.opacity = '0';
+  }
+}
 const look = V(0, 0, 0);
 export function updateCompass(): void {
   // in a scripted shot, and on the way back from it, the strip shows where the picture looks, not where Bolt's camera will
@@ -320,13 +362,13 @@ export function updateCompass(): void {
   if (rkItem) {
     const d = ((rkItem.az - facing + 540) % 360) - 180;
     lightRocketMark(rkItem, w, d, Math.abs(d) < span / 2);
-    // a small label under the lit mark gives way to it
+    // a small label under the mark gives way to it
     for (const it of compassItems) {
       if (it === rkItem || !it.sub) continue;
-      const covered = rk.lit > 0 && Math.abs(parseFloat(it.el.style.left) - rk.x) < 64;
-      const o = covered ? (1 - rk.lit).toFixed(2) : '';
+      const o = rkItem.el.style.display !== 'none' && Math.abs(parseFloat(it.el.style.left) - rk.x) < 64 ? '0' : '';
       if (it.sub.style.opacity !== o) it.sub.style.opacity = o;
     }
+    drawWays(w, facing);
   }
 }
 

@@ -7,6 +7,7 @@ export const THROW = {
   wide: 4.5, // m beside it at which it still goes in: the magnet in the hatch draws it
   centreM: 1.2, centreDeg: 3, centrePay: 1.3, centreFrom: 8, // the middle: within the larger of the two, and thrown from so far (m), she makes three tenths more of it
   turn: 1.6, turnFine: 0.5, fineDeg: 10, // rad/s while he aims, and slower so near the ship's direction
+  slide: 0.006, slideDead: 8, // rad for each px the thumb on the button slides (half of it near the ship's direction), after so many px that do nothing: a tap stays a tap
   behind: 3, over: 0.3, // 1/s: the view comes round behind him while he aims, and up to this pitch (rad), to see over his head where it comes down
   touch: 1.6, // m: he picks a ball up by walking there
   gravity: 1.62,
@@ -23,6 +24,7 @@ export const THROW_FEEL = {
   ball: [0.13, 0.17], // m: radius of the smallest, and how much a great load adds
   grow: 0.022, // of its size for each metre from the camera, in the air: it has to be followed
   dots: 18, // of the line he aims by
+  bell: 0.65, // s: the ring at the hatch after a hit in the very middle
 } as const;
 export const RAKE = {
   up: 8, // m from the ship within which it is raised: what was just handed in does not cling again

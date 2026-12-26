@@ -2,6 +2,7 @@
 // between. Pure: no scene, no DOM, no clock of its own. The contract between the side one feels (fx/gather-feel.ts), the
 // side that leads (game/interact.ts, game/gather.ts, ui/amounts.ts) and the save. All amounts are whole grains.
 // The numbers of his gear are read from `kit` each time; the tools of the workbench (game/tools.ts) write them there.
+import { TOOLS } from '../config/tools';
 import { IRON } from '../config/tuning';
 
 /** What his gear gives. The tools raise these; nothing else may keep a copy. */
@@ -40,13 +41,15 @@ export interface IronState {
   pours: number;
   /** balls that went into the ship */
   hits: number;
+  /** balls that came down short of it and stayed there */
+  shorts: number;
   /** parts already fitted when a save from before the gathering was first opened (0: a game that has always known it) */
   old: number;
   /** this game's mark, by which its dug ground is known (world/iron-dug.ts) */
   id: string;
 }
 const newId = (): string => Math.floor(Math.random() * 0xffffffff).toString(36);
-const fresh = (): IronState => ({ back: 0, out: 0, ship: 0, given: 0, dug: 0, scoops: 0, pours: 0, hits: 0, old: 0, id: newId() });
+const fresh = (): IronState => ({ back: 0, out: 0, ship: 0, given: 0, dug: 0, scoops: 0, pours: 0, hits: 0, shorts: 0, old: 0, id: newId() });
 /** Read it anywhere; only the functions here change it (and later the workbench, through spend()). */
 export const iron: IronState = fresh();
 export function resetIron(old = 0): void {
@@ -77,13 +80,15 @@ export interface IronEvents {
   toss: { n: number };
   /** a ball of n grains went into the ship, which made n + extra of them; first ball of the game that did */
   land: { n: number; extra: number; first: boolean };
+  /** a ball came down short of the ship and stays there; first of the game */
+  short: { first: boolean };
   /** he has picked n grains of a ball up again, onto his back */
   back: { n: number };
   /** the amounts are new (a save, a restart): no answer, only show them */
   set: null;
 }
 type On = { [K in keyof IronEvents]: ((e: IronEvents[K]) => void)[] };
-const subs: On = { scoop: [], comb: [], pourStart: [], pour: [], pourEnd: [], toss: [], land: [], back: [], set: [] };
+const subs: On = { scoop: [], comb: [], pourStart: [], pour: [], pourEnd: [], toss: [], land: [], short: [], back: [], set: [] };
 /** Listen (once, at boot). What returns takes the listener away again. */
 export function onIron<K extends keyof IronEvents>(k: K, fn: (e: IronEvents[K]) => void): () => void {
   subs[k].push(fn);
@@ -191,6 +196,8 @@ export function land(n: number, extra = 0): void {
   iron.given += k + more;
   tellIron('land', { n: k, extra: more, first: iron.hits++ === 0 });
 }
+/** A ball came down short of the ship and stays there. */
+export const fellShort = (): void => tellIron('short', { first: iron.shorts++ === 0 });
 /** He picks up a ball of n grains: as many as there is room for go on his back. Returns how many; the rest stays a ball. */
 export function pickUp(n: number): number {
   const k = Math.min(iron.out, room(), Math.max(0, Math.floor(n)));
@@ -219,11 +226,13 @@ export function loadIron(v: unknown): void {
   resetIron(iron.old); // known before (flow.ts, from the snapshot), and not lost with a damaged entry
   if (v && typeof v === 'object') {
     const d = v as Record<string, unknown>;
-    for (const k of ['ship', 'dug', 'scoops', 'pours', 'hits'] as const) iron[k] = grains(d[k]);
-    iron.back = Math.min(kit.cap, grains(d.back));
+    for (const k of ['ship', 'dug', 'scoops', 'pours', 'hits', 'shorts'] as const) iron[k] = grains(d[k]);
+    const back = grains(d.back);
+    iron.back = Math.min(kit.cap, back);
     iron.given = Math.max(iron.ship, grains(d.given));
-    // what was still on its way when he left has reached her meanwhile
-    const out = grains(d.out);
+    // what was still on its way when he left has reached her meanwhile, and so has what his back no longer holds (the tools
+    // could not be read); more than any basket holds was never sand
+    const out = grains(d.out) + (back <= TOOLS.basket.levels.at(-1)!.v ? back - iron.back : 0);
     iron.ship += out;
     iron.given += out;
     if (typeof d.old === 'number') iron.old = Math.min(4, grains(d.old));
