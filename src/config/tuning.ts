@@ -176,8 +176,7 @@ export const CAMERA = {
   waitPitch: 0.14, // ... and tilts up this much
 } as const;
 
-/* ---------- holds and reveals (real seconds) ---------- */
-export const HOLD = { dig: 0.45, install: 0.8 } as const;
+/* ---------- iron and reveals (real seconds; how long each hold lasts: HOLDS in config/line.ts) ---------- */
 /** Dark iron sand (game/iron.ts, world/iron-dug.ts). cap and scoop are his bare hands and back: the tools raise them through `kit`. */
 export const IRON = {
   cap: 40, // grains his back holds
@@ -187,9 +186,8 @@ export const IRON = {
   dark: 0.5, // ironAt() from which the sand counts as dark: what is seen is what is there
   giveR: 6.5, // m from the ship: he can hand it in, as near as he hears her ...
   giveKeep: 8.4, // ... and once begun it runs on as far as this
-  askR: 4.7, // m: with dark sand under his hand he digs up to here, and asks her nearer by; on pale sand he asks from giveR
-  pourSecs: 1, // s for a hand-in, whatever the amount, ...
-  pourLead: 0.15, // ... of which he tips it for so long before the first grain runs, ...
+  digR: 4.7, // m: with dark sand under his hand he digs up to here; on pale sand not nearer than giveR
+  pourLead: 0.15, // s of a hand-in in which he tips it for so long before the first grain runs, ...
   pourRush: 2, // ... then faster and faster (0: evenly)
   pourLeast: 0.4, // s: however short the press, so long it runs at least, and until one grain is over: no press goes unanswered
   scoopLeast: 0.5, // of a scoop: let go after this much of it, it comes up all the same
@@ -212,21 +210,14 @@ export const IRON_FEEL = {
   gauge: 10, // full backs until the sight glass beside each hatch is full
   told: 1.5, // s the amounts stand larger after a hand-in
 } as const;
-/** The time between two puzzles (game/gather.ts). */
+/** Gathering, in the line and in the puzzles (game/gather.ts). */
 export const GATHER = {
-  askAfter: 0.8, // s after it begins in which a press meant for the button before is no question
-  calm: 3.5, // s in which nothing is said, framed or offered yet: what she has just told rings on (over as soon as he moves or presses)
-  view: { dist: 8, pitch: 0.24 }, first: { dist: 9.5, pitch: 0.3 }, // the view, and how it begins, from farther off, until he walks ...
-  viewIn: 1.2, // ... then so fast (1/s) from the one to the other
+  view: { dist: 8, pitch: 0.24 }, // the view as he sets out for the first dark sand
   noMovie: 1.6, // s in which the picture comes out of the dark where the story has no movie
-  aside: 0.75, // rad the first view looks past the streak before him: the ship stands at the edge of the picture
-  dark: 0.35, light: 0.9, // s: the picture dips into the dark as she begins to tell of the next part, and comes back
-  quiet: 60, // s without digging or handing in: the ship's windows rise, and she calls him, once in a gathering time ...
+  aside: 0.75, // rad that view looks past the streak before him: the ship stands at the edge of the picture
+  light: 0.9, // s in which the picture comes out of the dark after a movie
   ballHint: 5, // s the one line about the first ball that came down short stays
-  quietAgain: 180, // ... after that only the windows, and seldom: nobody is hurried
-  callLead: 0.9, // s from the windows to her words
-  afterGive: 2.4, // s after a hand-in in which she is not to be asked: he looks up at her first, and a tap too many is no question
-  hintHold: 120, // s the hint clock of one puzzle may stand still for gathering, in all
+  hintHold: 240, // s the hint clock of one puzzle may stand still for gathering, in all
   hintGrace: 1.5, // s it goes on standing still after a scoop
 } as const;
 /** What Bolt's sight frames of it (story/sight-things.ts): m from him; beside: rad on the picture from him; shipR: m the ship takes. */

@@ -55,8 +55,8 @@ export const throwHooks = {
 /** down: the button is held, for `held` s; out: his arm does the throw, and `sent`: the ball has left it; slid: px the thumb has slid in all; turned: px of it he has turned by; yaw, by: the view as this file last left it, and when a hand last turned it. */
 const run = { down: false, held: 0, out: false, sent: false, slid: 0, turned: 0, yaw: 0, by: 0 };
 
-/** There is a button for it: from the first iron on, wherever he may gather. */
-export const canThrow = (): boolean => canGather() && known();
+/** There is a button for it: once the tear is closed, wherever he may gather. */
+export const canThrow = (): boolean => canGather() && known() && S.lined > 0 && !S.gather;
 /** He could throw this moment (else the button steps back). */
 export const readyToThrow = (): boolean => canThrow() && S.phase === 'play' && !bench.open && !S.carry && !B.carryMesh && !G.holdKind && !S.waiting && iron.back >= 1;
 /** The ship lies beyond his reach: the button says so. */

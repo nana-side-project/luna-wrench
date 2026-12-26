@@ -1,4 +1,4 @@
-// Where the gathering time looks when it begins, and which dark sand before Bolt his sight can name
+// Where the first iron looks when he sets out for it, and which dark sand before Bolt his sight can name
 // (story/sight-things.ts). Pure.
 import { GATHER, GATHER_SIGHT, IRON } from '../config/tuning';
 import { STREAKS } from './iron';
@@ -11,10 +11,10 @@ interface Flat {
 }
 /** What is tried, best first: m before him, and rad aside: 0.3 and then nearer and farther, in steps finer than a streak is wide. */
 const AWAY = [7, 8.5, 5.5, 10, 12, 4.5, 14], ASIDE = [0.3, 0.36, 0.24, 0.42, 0.18, 0.48, 0.12, 0.54, 0.6, 0.66, 0.72, 0.78, 0.06].flatMap((o) => [o, -o]);
-/** Can he dig it when he walks straight up to it? Nearer to the ship the button is for her. */
+/** Can he dig it when he walks straight up to it? Not nearer to the ship. */
 export function inReach(at: Flat, p: Flat): boolean {
   const d = Math.hypot(p.x - at.x, p.z - at.z) || 1, k = Math.max(0, 1 - 0.8 / d); // his hand is 0.8 m before him
-  return Math.hypot(at.x + (p.x - at.x) * k, at.z + (p.z - at.z) * k) > IRON.askR + 0.5;
+  return Math.hypot(at.x + (p.x - at.x) * k, at.z + (p.z - at.z) * k) > IRON.digR + 0.5;
 }
 /** How much of a circle's ground must be dark: all of it, or where there is no such place most of it. */
 const DARK = [1, 0.7];

@@ -40,10 +40,14 @@ import { p4 } from '../puzzles/p4-words';
 import { lampAt } from '../puzzles/last-hint';
 import { resetSight } from '../ui/sight';
 import { veil } from '../ui/movie-ui';
-import { firstLook } from '../world/iron-ahead';
 import { fitted, mendCh1 } from './ch1-save';
-import { asking, beginCalm, endCalm, gather, gatherScene, gatherText, gathering, initGather, leadStep, resetGather, saveGround } from './gather';
-import type { ChapterPuzzle, Part, Puzzle, SaveData } from './puzzle';
+import { gatherScene, gatherText, gathering, initGather, leadStep, resetGather, saveGround } from './gather';
+import { fitClear } from './holds';
+import { initLine, lineHooks, resumeLine, startLine } from './line';
+import { linedOf } from './line-rules';
+import { settlePlates } from './patching';
+import type { ChapterPuzzle, Part, Puzzle, SaveData, StartHow } from './puzzle';
+import { madeCount } from './tools';
 import {
   CH1_KEYS,
   applyParts,
@@ -98,8 +102,9 @@ export const curPart = (): Part => curPuzzle().part();
 function goal(): Goal {
   if (inLaterChapter()) return laterGoal();
   if (gathering()) {
+    // the one thing to do now stands under it
     const step = leadStep();
-    return { ...gatherText.goal, lead: step ? gatherText.lead[step] : undefined }; // the next part has no name yet
+    return { ...gatherText.goal, lead: step ? gatherText.lead[step] : undefined };
   }
   const nm = curPart().name;
   if (S.carry) return { t: `${nm}をロケットへ運ぶ`, p: 'ロケットのそばで E を長押しすると取り付けられる' };
@@ -282,7 +287,7 @@ export function refreshChecklist(): void {
 
 /** Per-frame puzzle logic. */
 export function updatePuzzle(rdt: number, now: number): void {
-  if (!S.opened || S.done || S.gather || seqState.movie) return; // behind a movie the puzzle stands still, and between two there is none
+  if (!S.opened || S.done || S.gather || seqState.movie) return; // behind a movie the puzzle stands still, and in the first iron there is none
   curPuzzle().update(rdt, now);
   stepLookThere(rdt);
 }
@@ -292,6 +297,7 @@ export async function finishInstall(): Promise<void> {
   dropLines(); // whatever she still had to say about the search is behind them
   S.phase = 'reward';
   G.holdKind = null;
+  fitClear();
   S.carry = false;
   if (B.carryMesh) {
     const m = B.carryMesh.m;
@@ -322,81 +328,60 @@ function endCard(): void {
 }
 
 /**
- * What the story puts between a puzzle's reward and the gathering time (story/movies, wired by main.ts): a promise that ends
+ * What the story puts between a puzzle's reward and what comes next (story/movies, wired by main.ts): a promise that ends
  * when it is over, or null for nothing. It never rejects.
  */
 export const betweenHooks = { play: (_after: number): Promise<void> | null => null };
 const between = { on: false };
-/**
- * The gathering time begins, once a part is fitted and its movie over: nothing presses, the ship stands beside him and
- * the dark sand runs out before him. S.p counts the next puzzle from now on; it begins when he asks for it.
- */
+/** The first iron, in line, begins, once the pump is on her and the movie over (game/line.ts). S.p counts the next puzzle from now on. */
 export function startGather(): void {
-  Object.assign(S, { p: S.p + 1, gather: true, matched: false, found: false, carry: false, heard: false, waiting: false, hintLv: 0, talkN: 0, held: 0, heldM: 0, t0: performance.now() });
+  Object.assign(S, { p: 2, gather: true, lined: 0, matched: false, found: false, carry: false, heard: false, waiting: false, hintLv: 0, talkN: 0, held: 0, heldM: 0, t0: performance.now() });
   S.phase = 'play';
   gatherScene();
   dishFollows();
   aimLamp(null);
-  beginCalm();
-  // along the streak he stands nearest to, a little aside, so that he does not cover it
-  const { face, look } = firstLook(B.pos);
-  B.face = Math.PI / 2 - face;
-  Object.assign(cam, { fp: false, yaw: -Math.PI / 2 - look });
-  OP.snap = true;
+  startLine();
   renderGoal();
   D.canvas.focus();
   autosave();
 }
-/** Puzzle n (2 to 4) begins, whatever was before. */
-export function startPuzzle(n: number): void {
-  Object.assign(S, { gather: false, held: 0, heldM: 0 });
-  endCalm();
-  PUZZLES[n - 1]!.start();
+/** Puzzle n (2 to 4) begins, whatever was before. how: out of the first iron, or by itself. */
+export function startPuzzle(n: number, how: StartHow = {}): void {
+  Object.assign(S, { p: n, gather: false, held: 0, heldM: 0 });
+  gatherScene();
+  if (!S.lined) S.lined = 2; // a leap over the line
+  settlePlates();
+  PUZZLES[n - 1]!.start(how);
   dishFollows();
   autosave();
 }
-/**
- * Bolt asks Mira about the next part: the gathering time is over. Her answer is the first line of the puzzle, whose view
- * and photo are made while the picture is dark.
- */
-export async function askNext(): Promise<void> {
-  if (!gathering() || asking.on || gather.t < GATHER.askAfter) return;
-  asking.on = true;
-  G.holdKind = null;
-  try {
-    veil(1, GATHER.dark);
-    await pdelay(GATHER.dark * 1000 + 60, GATHER.dark * 1000 + 60);
-    if (S.phase === 'play' && gathering()) startPuzzle(S.p);
-  } finally {
-    asking.on = false;
-    if (!seqState.movie) veil(0, GATHER.light); // whatever came in between, the dark never stays
-  }
-}
+lineHooks.done = () => startPuzzle(2, { fromLine: true });
 /** The mended antenna looks at the Earth from puzzle 3 on. */
 export function dishFollows(): void {
   turnDish(S.p > 2 || S.done ? 1 : 0);
 }
 
 /**
- * "続ける" on the reward screen: a short movie if the story has one here, then the gathering time before the next puzzle;
- * after the last one chapter 2 if it is registered, else the end card. A page closed during the movie comes back to the reward (rw in ch1Snapshot).
+ * "続ける" on the reward screen: a short movie if the story has one here, then the first iron (after puzzle 1) or the next
+ * puzzle by itself; after the last one chapter 2 if it is registered, else the end card. A page closed during the movie comes back to the reward (rw in ch1Snapshot).
  */
 function onContinue(): void {
   if (between.on) return;
   if (S.p < PUZZLES.length) {
     const movie = betweenHooks.play(S.p);
     D.reward.hidden = true;
-    if (!movie) {
-      // where the story has no movie, a breath of dark stands between her words and the plain
+    // what follows is set up while the picture is dark; where the story has no movie, a breath of it stands between her words and the plain
+    const next = (light: number): void => {
+      if (S.p === 1) return startGather(); // it has a dark of its own
       veil(1, 0);
-      startGather();
-      veil(0, GATHER.noMovie);
-      return;
-    }
+      startPuzzle(S.p + 1);
+      veil(0, light);
+    };
+    if (!movie) return next(GATHER.noMovie);
     between.on = true;
     void movie.finally(() => {
       between.on = false;
-      startGather();
+      next(GATHER.light);
     });
     return;
   }
@@ -518,6 +503,7 @@ export function resetGame(withOpening: boolean): void {
   B.ground = true;
   B.strikeT = null;
   B.stumble = 0;
+  fitClear();
   if (withOpening) {
     opCtl.skip = false;
     primeOpening();
@@ -568,6 +554,9 @@ export function restoreGame(raw: SaveData): void {
   if (['reward', 'op', 'cold', 'cine'].includes(S.phase)) S.phase = S.done ? 'end' : 'play';
   S.t0 = performance.now() - (data.el || 0) * 1000;
   S.opened = true;
+  S.lined = linedOf(data, madeCount()); // his tools have been read already
+  settlePlates();
+  fitClear();
   resetWindows();
   greeting.first = !S.done; // the next line says once more who she is
   // undo primeOpening: back to the prototype's start-of-page pose (its boot never primed the opening on a restore)
@@ -589,7 +578,11 @@ export function restoreGame(raw: SaveData): void {
   if (touch.mode) D.touch.hidden = false;
   if (S.gather) {
     setSun(data.tau || 0);
-    gatherScene();
+    if (S.lined) startPuzzle(S.p); // through the line already, or saved in one of the gathering times there once were
+    else {
+      gatherScene();
+      resumeLine();
+    }
   } else if (S.p === 1) p1.restore(data);
   else curPuzzle().restore(data);
   // left in the moment a dug-up part floats into Bolt's hands: give it to him
@@ -640,7 +633,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
     seen.clear();
     started.clear();
     resetGather(fitted(mendCh1(save.ch1))); // a save from before the gathering has nothing of it
-    applyParts(save, ['seen'], ['seqStarted', 'words', 'tools', 'iron']); // the movies already watched, or begun; what she has said; his tools, and then his iron
+    applyParts(save, ['seen'], ['seqStarted', 'words', 'tools', 'iron', 'plates']); // the movies already watched, or begun; what she has said; his tools, then his iron, then the plates it became
     restoreGame(save.ch1);
     if (S.done && hasChapter(2)) void handOff(); // 第1章クリア saved before chapter 2 existed: on to T-1
     return;
@@ -694,6 +687,9 @@ export async function continueGame(save: SaveV2): Promise<void> {
   saveCur.save = s;
   resetGather(PUZZLES.length);
   applySave(s);
+  S.lined = s.ch1?.lined || 2;
+  settlePlates();
+  fitClear();
   const ch = restoreChapter(s);
   refreshChecklist();
   renderGoal();
@@ -719,6 +715,7 @@ export function initFlow(): void {
   boltHooks.onCarryStart = renderGoal;
   registerSaves();
   initGather();
+  initLine();
   onChapterEvent('changed', () => {
     refreshChecklist();
     renderGoal();

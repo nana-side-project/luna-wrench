@@ -8,7 +8,7 @@ import { worn } from '../actors/bolt-gear';
 import { cue } from '../audio/sfx';
 import { busy, madeShare, making, rush, waiting } from '../fx/bench-work';
 import { closeBench } from '../game/bench';
-import { gatherText } from '../game/gather';
+import { gatherText, gathering } from '../game/gather';
 import { actDown, actUp } from '../game/interact';
 import { iron, pour } from '../game/iron';
 import { make, offers, shelfToCome, story, tools, valueOf, type Offer } from '../game/tools';
@@ -197,7 +197,8 @@ export function stepBenchPage(rdt: number): void {
     at.w = 0;
   }
   list.forEach(draw);
-  const back = pour.on ? pour.whole - pour.out : iron.back, head = `${fmt(at.bank)}|${back}|${pour.on}|${shelfToCome()}`;
+  // in the first iron there is one thing to do here: nothing to hand in, nothing to come
+  const back = gathering() ? 0 : pour.on ? pour.whole - pour.out : iron.back, head = `${fmt(at.bank)}|${back}|${pour.on}|${shelfToCome()}`;
   if (head === at.head) return;
   at.head = head;
   bankEl.textContent = fmt(at.bank);

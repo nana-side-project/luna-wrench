@@ -31,25 +31,31 @@ describe('amounts', () => {
     kit.cap = 100; // a larger basket
     expect(takeUp(4, 0, 0)).toBe(4);
   });
-  it('any amount pours in about one second, faster and faster, and no grain is lost', () => {
+  it('any amount pours in the time it is given, faster and faster, and no grain is lost', () => {
     for (const load of [1, 7, 40, 1900])
-      for (const dt of [1 / 60, 0.05, 0.25]) {
+      for (const [dt, secs] of [[1 / 60, 1], [0.05, 1.6], [0.25, 1.3]] as const) {
         resetIron();
         kit.cap = 2000;
         takeUp(load, 0, 0);
         let t = 0;
-        expect(beginPour()).toBe(true);
+        expect(beginPour(secs)).toBe(true);
         while (pour.on && t < 5) {
           stepPour(dt);
           t += dt;
           expect(iron.back + iron.ship).toBe(load);
           expect(Number.isInteger(iron.back)).toBe(true);
         }
-        expect(t).toBeLessThanOrEqual(IRON.pourSecs + dt + 1e-9);
-        expect(t).toBeGreaterThan(IRON.pourSecs - dt - 1e-9);
+        expect(t).toBeLessThanOrEqual(secs + dt + 1e-9);
+        expect(t).toBeGreaterThan(secs - dt - 1e-9);
         expect([iron.back, iron.ship, iron.given]).toEqual([0, load, load]);
       }
-    expect(pourShare(0.6) - pourShare(0.5)).toBeGreaterThan(pourShare(0.4) - pourShare(0.3));
+    expect(pourShare(0.6, 1) - pourShare(0.5, 1)).toBeGreaterThan(pourShare(0.4, 1) - pourShare(0.3, 1));
+  });
+  it('ends by itself after as many grains as are wanted: the rest stays his', () => {
+    takeUp(38, 0, 0);
+    beginPour(1.6, 24);
+    while (pour.on) stepPour(0.05);
+    expect([iron.back, iron.ship, iron.pours]).toEqual([14, 24, 1]);
   });
   it('letting go stops it there; the next hold begins with what is left', () => {
     takeUp(40, 0, 0);

@@ -10,7 +10,8 @@ export interface GameState {
   phase: Phase;
   opened: boolean; // the opening has finished (or was skipped)
   p: number; // current puzzle, 1..4
-  gather: boolean; // the time between two puzzles (game/gather.ts): p counts the next one already, which has not begun
+  gather: boolean; // the first iron, in line, between puzzles 1 and 2 (game/line.ts): p counts the next one already, which has not begun
+  lined: number; // 0: that line is still to come or under way; 1: he has been through it; 2: a game from before there was one (game/line-rules.ts)
   matched: boolean; // the puzzle's clue is solved; the part can be dug out
   found: boolean; // the part is dug up
   carry: boolean; // Bolt is carrying it
@@ -37,6 +38,7 @@ export const fresh = (): GameState => ({
   opened: false,
   p: 1,
   gather: false,
+  lined: 0,
   matched: false,
   found: false,
   carry: false,
@@ -120,8 +122,8 @@ export const G = {
 };
 
 export interface Interaction {
-  /** give: hand in the sand on his back; ask: ask Mira about the next part (it ends the gathering time); bench: open the workbench, or (raise) put it together */
-  type: 'talk' | 'install' | 'dig' | 'give' | 'ask' | 'bench';
+  /** give: hand in the sand on his back; bench: open the workbench, or (raise) put it together */
+  type: 'talk' | 'install' | 'dig' | 'give' | 'bench';
   near?: boolean;
   /** dig: dark sand that gives iron lies before him */
   iron?: boolean;

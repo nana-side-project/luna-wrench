@@ -5,12 +5,12 @@ import { GATHER_SIGHT } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { B, notice } from '../actors/bolt';
 import { camera } from '../render/renderer';
-import { gather, gatherText, gathering, isOccupied } from '../game/gather';
+import { canGather, gather, gatherText, isOccupied, leadStep } from '../game/gather';
 import { THROW } from '../config/throwing';
 import { balls, type Ball } from '../game/throwing';
-import { benchStage, leadToBench } from '../game/tools';
+import { benchStage } from '../game/tools';
 import { benchAt } from '../world/bench';
-import { iron, isFull } from '../game/iron';
+import { iron } from '../game/iron';
 import { S, sig } from '../game/state';
 import { inLaterChapter } from '../game/chapters';
 import { RABBIT } from '../world/layout';
@@ -28,10 +28,11 @@ import { lookAgain, sightHooks, sightThings } from '../ui/sight';
 
 const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0), ball: V(0, 0, 0), heap: V(0, 0, 0) };
 
-/** The dark sand he has his eye on: the same place as long as it lies before him. */
+/** The dark sand he has his eye on, while that is what he is sent for: the same place as long as it lies before him. */
 const eye = { on: false };
-function firstIron(): typeof v.iron | null {
-  if (!gathering() || iron.dug > 0) {
+function nextIron(): typeof v.iron | null {
+  const step = leadStep();
+  if (step !== 'dig' && step !== 'comb') {
     eye.on = false;
     return null;
   }
@@ -49,15 +50,17 @@ function hatch(): typeof v.iron | null {
   return h.x * (c.x - h.x) + h.z * (c.z - h.z) > 0 ? h : null;
 }
 
-/** The workbench, or the heap it will be made of: lower, and smaller. */
+/** He is sent to the workbench: to put it together, or to open it. */
+const toBench = (): boolean => leadStep() === 'raise' || leadStep() === 'open';
+/** The workbench, or the heap it will be made of: lower, and smaller. After the first iron it is named only when he comes upon it. */
 function benchPlace(): typeof benchAt | null {
-  const s = gathering() ? benchStage() : 'none';
+  const s = toBench() || (canGather() && S.lined > 0) ? benchStage() : 'none';
   return s === 'up' ? benchAt : s === 'ready' ? v.heap.set(benchAt.x, benchAt.y - 0.75, benchAt.z) : null;
 }
 /** The nearest ball that stays where it came down (the first of all, and one close to the ship, go to her by themselves). */
 const down = { last: null as Ball | null };
 function ballDown(): Ball | null {
-  if (!gathering() || !iron.hits) return null;
+  if (!canGather() || !iron.hits) return null;
   let best: Ball | null = null, d = Infinity;
   for (const b of balls) {
     if (b.way !== 'lie' || b.t < 0.8 || Math.hypot(b.at.x, b.at.z) < THROW.magnet) continue;
@@ -70,7 +73,7 @@ function ballDown(): Ball | null {
 export function initSight(): void {
   // on the compass: the way to the bench until the first tool is made, and a dot for a ball that lies about
   wayMarks.push(
-    { name: () => gatherText.bench, at: () => (leadToBench() ? benchPlace() : null), clamps: true },
+    { name: () => gatherText.bench, at: () => (toBench() ? benchPlace() : null), clamps: true },
     { name: () => '', at: () => ballDown()?.at ?? null, clamps: false },
   );
   sightThings.push(
@@ -117,16 +120,16 @@ export function initSight(): void {
       far: 999,
     },
     {
-      // between two puzzles, until he has dug some: what the dark sand is
+      // in the first iron: what the dark sand is, whenever he is sent for some
       id: 'iron',
       name: () => gatherText.iron,
-      at: firstIron,
+      at: nextIron,
       r: 0.8,
       near: GATHER_SIGHT.ironNear,
       far: GATHER_SIGHT.ironFar,
     },
     {
-      // the workbench: he is led there until the first tool is made; after that it is only named when he comes upon it
+      // the workbench: he is led there in the first iron; after that it is only named when he comes upon it
       id: 'bench',
       name: () => gatherText.bench,
       at: benchPlace,
@@ -134,10 +137,10 @@ export function initSight(): void {
         return benchStage() === 'up' ? 1.3 : 0.9;
       },
       get stays() {
-        return leadToBench();
+        return toBench();
       },
       get known() {
-        return leadToBench();
+        return toBench();
       },
       near: 3.2,
       far: 60,
@@ -161,15 +164,12 @@ export function initSight(): void {
       far: 40,
     },
     {
-      // where the sand goes: until the first hand-in, and when his back is full. Only between puzzles, so that nothing pushes
+      // where the sand goes, when he is sent to bring it; not in the puzzles, so that nothing pushes
       id: 'port',
       name: () => gatherText.port,
-      at: () => (gathering() && iron.back > 0 && (!iron.given || isFull()) ? hatch() : null),
+      at: () => (leadStep() === 'bring' || leadStep() === 'seal' ? hatch() : null),
       r: 0.5,
-      // the first time it waits for him
-      get stays() {
-        return !iron.given;
-      },
+      stays: true,
       near: GATHER_SIGHT.portNear,
       far: GATHER_SIGHT.portFar,
     },

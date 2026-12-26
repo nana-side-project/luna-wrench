@@ -21,6 +21,8 @@ export const tools: ToolState = { lv: none(), up: false, visits: 0 };
 export interface Where {
   chapter: number;
   parts: number;
+  /** the first iron, in line (game/line.ts): the bench shows the one tool that comes first */
+  line?: boolean;
 }
 export const story = { now: (): Where => ({ chapter: 1, parts: 0 }) };
 
@@ -121,6 +123,7 @@ function offerOf(id: ToolId, w: Where): Offer {
  * at most BENCH.tiles of the others, the cheapest that can be made; after that everything he has or could make.
  */
 export function offers(w: Where = story.now()): Offer[] {
+  if (w.line) return [offerOf(BENCH.first, w)];
   const all = TOOL_IDS.filter((k) => TOOLS[k].ready).map((k) => offerOf(k, w)).filter((o) => o.lv > 0 || o.state !== 'later');
   if (w.chapter > 1 || w.parts >= 2 || all.length <= BENCH.tiles) return all;
   const others = all.filter((o) => !o.lv);
@@ -129,16 +132,17 @@ export function offers(w: Where = story.now()): Offer[] {
   return all.filter((o) => o.lv || first.has(o));
 }
 /** Another tool waits for a part that is not on the ship yet: 「船が直ると、作業台に棚が1つ増える」. */
-export const shelfToCome = (w: Where = story.now()): boolean => w.chapter === 1 && TOOL_IDS.some((k) => TOOLS[k].ready && TOOLS[k].levels.some((l) => l.ch === 1 && l.part > w.parts));
+export const shelfToCome = (w: Where = story.now()): boolean => w.chapter === 1 && !w.line && TOOL_IDS.some((k) => TOOLS[k].ready && TOOLS[k].levels.some((l) => l.ch === 1 && l.part > w.parts));
 /** Something on the bench can be made with what the ship has. */
 export const canMakeAny = (w: Where = story.now()): boolean => tools.up && offers(w).some((o) => o.state === 'can');
 
 /** Make the next level: the ship pays, and it counts at once. False, and nothing changed, when it cannot be. */
 export function make(id: ToolId, w: Where = story.now()): boolean {
-  if (!tools.up || !TOOLS[id].ready) return false;
+  if (!tools.up || !TOOLS[id].ready || (w.line && (id !== BENCH.first || tools.lv[id]))) return false;
   const o = offerOf(id, w);
   if (o.state !== 'can' || !spend(o.price)) return false;
   const first = leadToBench();
+  if (first) iron.toolAt = iron.given;
   tools.lv[id]++;
   wear();
   tell('made', { id, lv: tools.lv[id], price: o.price, first });

@@ -43,18 +43,20 @@ export interface IronState {
   hits: number;
   /** balls that came down short of it and stayed there */
   shorts: number;
+  /** `given` when the first tool was made (game/line-rules.ts) */
+  toolAt: number;
   /** parts already fitted when a save from before the gathering was first opened (0: a game that has always known it) */
   old: number;
   /** this game's mark, by which its dug ground is known (world/iron-dug.ts) */
   id: string;
 }
 const newId = (): string => Math.floor(Math.random() * 0xffffffff).toString(36);
-const fresh = (): IronState => ({ back: 0, out: 0, ship: 0, given: 0, dug: 0, scoops: 0, pours: 0, hits: 0, shorts: 0, old: 0, id: newId() });
+const fresh = (): IronState => ({ back: 0, out: 0, ship: 0, given: 0, dug: 0, scoops: 0, pours: 0, hits: 0, shorts: 0, toolAt: 0, old: 0, id: newId() });
 /** Read it anywhere; only the functions here change it (and later the workbench, through spend()). */
 export const iron: IronState = fresh();
 export function resetIron(old = 0): void {
   Object.assign(iron, fresh(), { old });
-  Object.assign(pour, { on: false, t: 0, whole: 0, out: 0 });
+  Object.assign(pour, { on: false, t: 0, secs: 1, whole: 0, out: 0 });
   tellIron('set', null);
 }
 
@@ -135,18 +137,18 @@ onIron('set', () => (part = 0));
 
 /* ---------- into the ship ---------- */
 
-/** The hand-in under way. Any amount takes the same time; letting go leaves the rest on his back. */
-export const pour = { on: false, t: 0, whole: 0, out: 0 };
-/** 0..1 of the whole that has run over after t seconds: nothing while he tips it, then faster and faster. */
-export function pourShare(t: number): number {
-  const u = Math.max(0, Math.min(1, (t - IRON.pourLead) / (IRON.pourSecs - IRON.pourLead))), a = IRON.pourRush;
+/** The hand-in under way: `whole` grains in `secs` (game/holds.ts); letting go leaves the rest on his back. */
+export const pour = { on: false, t: 0, secs: 1, whole: 0, out: 0 };
+/** 0..1 of the whole that has run over after t of secs seconds: nothing while he tips it, then faster and faster. */
+export function pourShare(t: number, secs: number): number {
+  const u = Math.max(0, Math.min(1, (t - IRON.pourLead) / (secs - IRON.pourLead))), a = IRON.pourRush;
   return u >= 1 ? 1 : (Math.exp(a * u) - 1) / (Math.exp(a) - 1);
 }
-/** False when there is nothing to hand in. */
-export function beginPour(): boolean {
+/** secs: how long it takes; most: it ends by itself after so many grains. False when there is nothing to hand in. */
+export function beginPour(secs = 1, most = Infinity): boolean {
   if (pour.on) return true;
   if (iron.back < 1) return false;
-  Object.assign(pour, { on: true, t: 0, whole: iron.back, out: 0 });
+  Object.assign(pour, { on: true, t: 0, secs, whole: Math.min(iron.back, Math.max(1, most)), out: 0 });
   tellIron('pourStart', { whole: pour.whole });
   return true;
 }
@@ -154,7 +156,7 @@ export function beginPour(): boolean {
 export function stepPour(dt: number): number {
   if (!pour.on) return 0;
   pour.t += dt;
-  const n = Math.max(0, Math.min(iron.back, Math.floor(pour.whole * pourShare(pour.t) + 1e-9) - pour.out));
+  const n = Math.max(0, Math.min(iron.back, Math.floor(pour.whole * pourShare(pour.t, pour.secs) + 1e-9) - pour.out));
   if (n) {
     pour.out += n;
     iron.back -= n;
@@ -226,7 +228,7 @@ export function loadIron(v: unknown): void {
   resetIron(iron.old); // known before (flow.ts, from the snapshot), and not lost with a damaged entry
   if (v && typeof v === 'object') {
     const d = v as Record<string, unknown>;
-    for (const k of ['ship', 'dug', 'scoops', 'pours', 'hits', 'shorts'] as const) iron[k] = grains(d[k]);
+    for (const k of ['ship', 'dug', 'scoops', 'pours', 'hits', 'shorts', 'toolAt'] as const) iron[k] = grains(d[k]);
     const back = grains(d.back);
     iron.back = Math.min(kit.cap, back);
     iron.given = Math.max(iron.ship, grains(d.given));

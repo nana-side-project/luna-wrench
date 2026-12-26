@@ -1,5 +1,6 @@
 // What Bolt can do where he stands: talk to Mira at the rocket, dig anywhere (holding E), install a part at the
-// rocket (holding E). Holds use real elapsed time so they last the same on slow devices.
+// rocket (holding E). Holds use real elapsed time so they last the same on slow devices; how long each lasts: holds.ts.
+import { HOLDS } from '../config/line';
 import { IRON } from '../config/tuning';
 import { cueMusic } from '../audio/music';
 import { audioInit, cue } from '../audio/sfx';
@@ -14,14 +15,17 @@ import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { bench, benchHere, pressBench } from './bench';
-import { needOf } from './holds';
+import { fit, fitClear, fitFrom, fitRest, fitTo, giveSecs, needOf, newPress, scooped } from './holds';
+import { line } from './line';
+import { sealLack } from './line-rules';
 import { rocketName } from './names';
 import { lookAgain } from '../ui/sight';
 import { goOn, miraLine } from '../ui/text';
 import { darkUnder, ironLeft, richAt } from '../world/iron-dug';
-import { askNext, curPart, curPuzzle, finishInstall } from './flow';
-import { asking, canGather, endCalm, gather, gatherText, gathering, justGave, scoopAt } from './gather';
-import { beginPour, endPour, iron, isFull, pour, stepPour } from './iron';
+import { curPart, curPuzzle, finishInstall } from './flow';
+import { canGather, gather, gatherText, gathering, leadStep, scoopAt } from './gather';
+import { beginPour, endPour, iron, isFull, kit, pour, stepPour } from './iron';
+import { amounts } from './patching';
 import { G, OP, S, type Interaction } from './state';
 import { throwing } from './throwing';
 
@@ -40,9 +44,11 @@ const press = { down: false, let: false };
 const hand = (): { x: number; z: number } => ({ x: B.pos.x + Math.sin(B.face) * 0.8, z: B.pos.z + Math.cos(B.face) * 0.8 });
 
 export function findInteract(): Interaction | null {
-  if (S.done || asking.on) return null;
-  // on the bench's own page there is only handing in (its button calls actDown and actUp); while he aims his hands are full
-  if (bench.open) return bench.page && iron.back >= 1 ? { type: 'give' } : null;
+  if (S.done || line.seen || gather.calm) return null; // the view is on the ship
+  const step = leadStep();
+  // on the bench's own page there is only handing in (its button calls actDown and actUp), and in the first iron only the
+  // one tool; while he aims his hands are full
+  if (bench.open) return bench.page && !step && iron.back >= 1 ? { type: 'give' } : null;
   if (throwing.aiming) return null;
   const d = Math.hypot(B.pos.x, B.pos.z);
   if (d < 6.5 && S.carry) return { type: 'install' };
@@ -54,9 +60,11 @@ export function findInteract(): Interaction | null {
   // Handing in, once begun, runs on a little farther out.
   const here = S.carry || G.holdKind === 'give' ? null : benchHere();
   if (here) return { type: 'bench', raise: here === 'raise' };
-  if (!S.carry && canGather() && iron.back >= 1 && d < (G.holdKind === 'give' ? IRON.giveKeep : IRON.giveR)) return { type: 'give' };
+  // in line, he brings it only when it is iron that is wanted
+  const wanted = step !== 'raise' && step !== 'open';
+  if (!S.carry && canGather() && iron.back >= 1 && (wanted || G.holdKind === 'give') && d < (G.holdKind === 'give' ? IRON.giveKeep : IRON.giveR)) return { type: 'give' };
   if (d < 6.5 && !gathering()) return { type: 'talk' };
-  if (d < IRON.askR || (d < 6.5 && !dark)) return justGave() ? null : { type: 'ask' };
+  if (d < IRON.digR || (d < 6.5 && !dark)) return null; // in the first iron she has no words yet
   return S.carry || S.found ? null : digHere(dark);
 }
 function digHere(iron: boolean): Interaction {
@@ -73,16 +81,12 @@ export function actDown(): void {
     talkMira();
     return;
   }
-  if (G.inter.type === 'ask') {
-    if (gather.calm) endCalm(); // the button does not say yet what it would do
-    else if (goOn()) void askNext();
-    return;
-  }
   if (G.inter.type === 'bench') {
     pressBench();
     return;
   }
   press.let = false;
+  newPress();
   G.holdKind = G.inter.type;
 }
 /** E released. */
@@ -95,6 +99,7 @@ export function actUp(): void {
   }
   G.holdKind = null;
   G.holdT = 0;
+  fitRest(); // the fastenings that hold stay
 }
 
 /** Content may stage the talk (main.ts: story/first-word.ts). True when it did; it calls talk() itself. */
@@ -104,6 +109,12 @@ function talkMira(): void {
   if (!goOn()) return;
   const talk = (): void => curPuzzle().talk();
   if (!talkHooks.stage(talk)) talk();
+}
+
+/** A part lies within reach of his hand there. */
+function partAt(x: number, z: number): boolean {
+  const P = curPart();
+  return !gathering() && Math.hypot(x - P.home.x, z - P.home.z) < P.hit;
 }
 
 function finishDig(held: boolean): void {
@@ -116,7 +127,7 @@ function finishDig(held: boolean): void {
   }
   const d = Math.hypot(hx - P.home.x, hz - P.home.z), dark = darkUnder(hx, hz);
   addHole(hx, hz, dark && canGather());
-  if (d < P.hit && !gathering()) {
+  if (partAt(hx, hz)) {
     hideHint(); // whatever it still said about the search
     S.found = true;
     S.times[S.p - 1] = (performance.now() - S.t0) / 1000;
@@ -144,6 +155,7 @@ function finishDig(held: boolean): void {
     void miraLine('……チカイ……', undefined, REACT);
   } else if (got) {
     // he keeps holding, he keeps digging; when this place is empty he goes on where his hand comes over more
+    scooped();
     press.down = held && !isFull();
     IN.eHeld = press.down && ironLeft(hx, hz);
   } else if (dark && canGather() && isFull()) {
@@ -159,17 +171,30 @@ function finishDig(held: boolean): void {
   }
 }
 
-/** Two scoops in one hold, each with a wooden tick, the second higher: progress from u0 to u1 (0..1). */
-function digSound(u0: number, u1: number, iron: boolean): void {
+/**
+ * Pale soil: a long stroke and a shorter one, each with a wooden tick, the second higher; and with the second his hand
+ * strikes metal, if a part lies there. Progress from u0 to u1 (0..1).
+ */
+function digFeel(u0: number, u1: number, iron: boolean): void {
   if (iron) {
     // dark sand only sifts through his hand: he does it many times on end, and it answers with notes of its own
     if (u0 === 0) cue('ironSift');
     return;
   }
-  if (u0 === 0 || (u0 < 0.5 && u1 >= 0.5)) {
-    cue('scoop');
-    cue('digTick', { hz: note(u0 === 0 ? 'A4' : 'D5'), at: 0.06 });
-  }
+  const second = u0 < HOLDS.second && u1 >= HOLDS.second;
+  if (u0 !== 0 && !second) return;
+  cue('scoop', { level: second ? 0.75 : 1 });
+  cue('digTick', { hz: note(second ? 'D5' : 'A4'), at: 0.06 });
+  const { x, z } = hand(), y = heightAt(x, z) + 0.05;
+  for (let i = 0; i < (second ? 5 : 9); i++) emit(dust, x, y, z, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 1.6, 1.1, 0.75, 0.72, 0.66);
+  if (second && partAt(x, z)) cue('tapIron', { hz: note('A5'), at: 0.12 });
+}
+/** The three fastenings of a part, each higher than the last. */
+const TURNS = ['D5', 'F#5', 'A5'] as const;
+function fitFeel(t: number): void {
+  const n = fitTo(t);
+  if (n === 0) cue('snapOn', { level: 0.8 });
+  else if (n) cue('tapIron', { hz: note(TURNS[n - 1]!), level: 1.4 });
 }
 
 /** What the button on a touch screen reads. */
@@ -179,7 +204,6 @@ const LABEL: Record<Interaction['type'], (i: Interaction) => string> = {
   // with a full back there is nothing to dig for, unless a part may lie here
   dig: (i) => (isFull() && (gathering() || (i.iron && !i.near)) ? '…' : i.iron ? gatherText.digButton : '長押しで掘る'),
   give: () => gatherText.giveButton,
-  ask: () => gatherText.askButton,
   bench: (i) => (i.raise ? gatherText.benchRaiseButton : gatherText.benchOpenButton),
 };
 
@@ -193,13 +217,16 @@ export function updateInteract(dt: number): void {
     const { x, z } = hand();
     if (richAt(x, z) >= IRON.strollRich) IN.eHeld = true;
   }
-  if (IN.eHeld && !G.holdKind && inter && inter.type !== 'talk' && inter.type !== 'ask' && inter.type !== 'bench' && S.phase === 'play' && (inter.type !== 'dig' || B.ground)) G.holdKind = inter.type;
+  if (IN.eHeld && !G.holdKind && inter && inter.type !== 'talk' && inter.type !== 'bench' && S.phase === 'play' && (inter.type !== 'dig' || B.ground)) G.holdKind = inter.type;
   if (G.holdKind === 'install' && cam.fp) cam.fp = false;
   if (press.let && G.holdKind === 'give' && pour.out > 0 && pour.t >= IRON.pourLeast) G.holdKind = null;
   if (!G.holdKind) press.let = false;
+  if (G.holdKind !== 'install') fitRest();
   if (G.holdKind !== 'give') endPour(); // he let go, or was taken away: the rest stays on his back
   else {
-    beginPour();
+    // in line it takes its time, and the last one stops by itself when the tear is closed: the rest is for his first throw
+    const step = leadStep();
+    beginPour(giveSecs(iron.back, kit.cap, !!step), step === 'comb' || step === 'seal' ? sealLack(amounts()) : Infinity);
     stepPour(dt);
     if (!pour.on) {
       G.holdKind = null;
@@ -208,9 +235,11 @@ export function updateInteract(dt: number): void {
     }
   }
   if (G.holdKind === 'dig' || G.holdKind === 'install') {
+    if (G.holdKind === 'install' && !fit.on) G.holdT = fitFrom(); // what holds already need not be done again
     const need = needOf(G.holdKind, !!inter?.iron), u0 = G.holdT / need;
     G.holdT += dt;
-    if (G.holdKind === 'dig') digSound(u0, G.holdT / need, !!inter?.iron && !isFull());
+    if (G.holdKind === 'install') fitFeel(Math.min(need, G.holdT));
+    if (G.holdKind === 'dig') digFeel(u0, G.holdT / need, !!inter?.iron && !isFull());
     if (G.holdT >= need) {
       const k = G.holdKind;
       G.holdKind = null;
@@ -219,11 +248,14 @@ export function updateInteract(dt: number): void {
         const held = IN.eHeld;
         IN.eHeld = false;
         finishDig(held);
-      } else void finishInstall();
+      } else {
+        fitClear();
+        void finishInstall();
+      }
       G.inter = S.phase === 'play' ? findInteract() : null; // the prompt goes with it: the line about the find stands low
     }
   } else G.holdT = 0;
-  updatePrompt(gather.calm || bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(G.holdKind, !!G.inter?.iron) : 0, gathering() ? '' : curPart().name);
+  updatePrompt(bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(G.holdKind, !!G.inter?.iron) : 0, gathering() ? '' : curPart().name);
   if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
     D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
@@ -231,7 +263,7 @@ export function updateInteract(dt: number): void {
   }
   // chapter 2 on, the chapter's interactions name the button (「長押しで　拾う」, 「向ける」, 「…」)
   const ov = actionNow();
-  const lab = ov ? actText(ov) : !G.inter || gather.calm ? '…' : LABEL[G.inter.type](G.inter);
+  const lab = ov ? actText(ov) : !G.inter ? '…' : LABEL[G.inter.type](G.inter);
   if (D.tAct.textContent !== lab) {
     D.tAct.textContent = lab;
     D.tAct.classList.toggle('idle', lab === '…'); // on a phone it steps back while there is nothing to do
