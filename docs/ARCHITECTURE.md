@@ -140,7 +140,8 @@ Step 2 of `docs/design/gathering.md`: dark iron sand is dug up, carried and hand
 - `world/ship-mend.ts` is `Hull_Mend`, one mesh and one draw call for all that the model does not have: the holes with ribs and pipes, the torn line and its two ends, 24 plates with bolts, the stump under the nose, the seams where the wings sat, the longer foot. Its pieces are stretches of the index (`showPieces`), moved on the CPU (`movePiece`) and heated (`heatPiece`).
 - The hull panels over the six holes (group `panels`) are never seen again, but they stay in the shadow map, or the sun would shine through her.
 - Dust (`world/ship-dust.ts`, `setDust`) lies on her until the first test fire shakes it off from the top down (`dustWaits`).
-- A healing (`story/ship-heal.ts`) is a pose for every moment and a list of moments for sounds and dust. It starts from the pose of the stage before and ends with `shipPose(n)`, however it ends. `__lw.heal(n, t)` shows one moment of it.
+- A healing (`story/ship-heal.ts`) is a pose for every moment and a list of moments for sounds and dust. It starts from the pose of the stage before and ends with `shipPose(n)`, however it ends. `__lw.heal(n, t)` shows one moment of it. The torn wings go home round the hull (`between()`, a unit test holds it); heavy soil is `soilCloud()` of `rocket.ts`, the clouds of the test fire. `tests/e2e/heal.mjs` plays every healing from a save to its reward: to its end, ended by stick, tap and key, and with the page closed in it.
+- What lies on the ground must lie on it: `__lw.shipSoil(bone)` says how high a wing or the foot is above the soil. `__lw.shipPose()` says what is wrong with her now.
 - `closePlate()` counts at once (`plates.bits`) and flies afterwards, out of the hatch `hatchAz()`. `PLATE_ORDER` and `platesFor(n)` are for saves that know only how many.
 
 **Who fills what.** All of it is called already, so nobody has to touch another side's files for it. Empty, they leave the game as it was.

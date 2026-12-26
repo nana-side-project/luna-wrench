@@ -32,6 +32,7 @@ function show(): void {
   }
   HOLES.forEach((_, i) => (on[`hole${i}`] = !ofHole(i).every(seated)));
   on.line = on.ends = !tearShut();
+  on.arc = false;
   showPieces(on);
 }
 
@@ -45,6 +46,7 @@ export function setPlates(bits: number): void {
   cooling.clear();
   Object.assign(tear, { t: 9, soft: 0, rise: 0, light: 0 });
   heatPiece('ends', 0);
+  heatPiece('hole0', 0);
   for (let n = 0; n < PLATES.all; n++) {
     movePiece(`plate${n}`, null);
     movePiece(`bolts${n}`, null);
@@ -66,7 +68,7 @@ export function closePlate(hole = bestHole()): number {
   show();
   return n;
 }
-const eye = new THREE.Vector3(), turn = (a: number): number => a - 360 * Math.round(a / 360);
+const eye = new THREE.Vector3(), at = new THREE.Vector3(), turn = (a: number): number => a - 360 * Math.round(a / 360);
 /** The open hole that faces the camera and the hatch he stands at; one that is begun goes first. */
 function bestHole(): number {
   rocket.inner.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld));
@@ -99,11 +101,19 @@ export function plateInFlight(n: number, t: number): void {
 }
 /** How hot a plate comes out of the hatch: dark orange, its bolts and edges still to be seen. */
 const HOT = 0.42;
+/** Sparks from a place on the hull, outward and down: n of them. */
+function spray(az: number, y: number, n: number): void {
+  rocket.inner.localToWorld(at.copy(pol(az, hullR(y) + 0.12, y)));
+  const out = pol(az + rocket.outer.rotation.y * 57.3, 1, 0);
+  for (let i = 0; i < n; i++) emit(sparks, at.x, at.y, at.z, out.x * (0.4 + Math.random()) + (Math.random() - 0.5) * 1.4, Math.random() * 1.1, out.z * (0.4 + Math.random()) + (Math.random() - 0.5) * 1.4, 0.45 + Math.random() * 0.5, 1.7, 1, 0.45);
+}
 function seat(n: number): void {
   flying.delete(n);
   movePiece(`plate${n}`, null);
   cooling.set(n, 0);
   show();
+  const { az, y } = plateAt[n]!;
+  if (!reduced()) for (const side of [-1, 1]) spray(az + 9 * side, y - 0.3, 5);
   cue('tapIron', { hz: note(['D5', 'E5', 'F#5', 'A5'][ofHole(Math.floor(n / PLATES.each)).filter(seated).length - 1] ?? 'D5'), level: 0.8 });
 }
 
@@ -121,10 +131,9 @@ export function tearSpeak(how: 'call' | 'again' | 'rise'): void {
   tear.soft = how === 'call' ? 1 : 0.55;
   callOut(0.9 * tear.soft);
 }
-const at = new THREE.Vector3();
 function stepTear(rdt: number): void {
   if (tear.t >= 9 && !tear.rise && tear.light < 0.01) return;
-  if (tearShut()) return void Object.assign(tear, { t: 9, rise: 0, light: 0 });
+  if (tearShut()) return void (heatPiece('hole0', 0), Object.assign(tear, { t: 9, rise: 0, light: 0 }));
   const was = tear.t;
   tear.t = Math.min(9, tear.t + rdt);
   tear.light = Math.max(0, tear.light - rdt * 5, tear.rise * (2 + 0.6 * Math.sin(playNow() / 700)));
@@ -139,10 +148,12 @@ function stepTear(rdt: number): void {
       continue;
     }
     tear.light = 1.6 * tear.soft;
-    rocket.inner.localToWorld(at.copy(pol(TEAR.at[0], hullR(TEAR.at[1]) + 0.13, TEAR.at[1] - 0.05)));
-    for (let i = Math.round(9 * tear.soft); i > 0; i--) emit(sparks, at.x, at.y, at.z, (Math.random() - 0.5) * 1.6 + 0.5, Math.random() * 1.1, (Math.random() - 0.5) * 1.6 - 0.3, 0.35 + Math.random() * 0.5, 1.7, 1, 0.45);
+    spray(TEAR.at[0], TEAR.at[1] - 0.05, Math.round(20 * tear.soft));
   }
   heatPiece('ends', tear.light);
+  heatPiece('hole0', 0.11 * tear.light); // its light on the ribs behind
+  heatPiece('arc', 3);
+  showPieces({ arc: tear.light > 1 && tear.t < 1.4 && !reduced() });
 }
 
 /** Once a frame (stepShip). */

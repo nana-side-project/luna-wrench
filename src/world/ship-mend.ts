@@ -135,7 +135,12 @@ piece('line', true, () => {
 });
 piece('ends', true, () => {
   const [a, y] = TEAR.at, r = hullR(y);
-  for (const s of [-1, 1]) tube([pol(a + s * 2.3, r + 0.1, y - 0.06), pol(a + s * 1.5, r + 0.115, y - 0.055), pol(a + s * 0.8, r + 0.12, y - 0.03 * s - 0.05)], 0.015, COPPER, 3);
+  for (const s of [-1, 1]) tube([pol(a + s * 2.3, r + 0.1, y - 0.06), pol(a + s * 1.5, r + 0.115, y - 0.055), pol(a + s * 0.8, r + 0.12, y - 0.03 * s - 0.05)], 0.028, COPPER, 3);
+});
+// the spark that stands between them for a moment
+piece('arc', false, () => {
+  const [a, y] = TEAR.at, r = hullR(y) + 0.13;
+  tube([pol(a - 1.1, r, y - 0.02), pol(a - 0.5, r + 0.03, y + 0.09), pol(a - 0.1, r + 0.02, y - 0.1), pol(a + 0.4, r + 0.04, y + 0.02), pol(a + 1, r, y - 0.09)], 0.018, COPPER, 9);
 });
 
 /* ---------- the plates ---------- */
@@ -235,7 +240,7 @@ float rust( vec3 p ) {
     float n = rust( vAt * 3.4 ) * .6 + rust( vAt * vec3( 11., 7., 11. ) ) * .3 + rust( vAt * 34. ) * .22 - .56;
     diffuseColor.rgb *= 1. + 1.1 * n;
   }`)
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vHeat * ( .55 + .9 * rust( vAt * 5. ) ) * mix( vec3( 1.7, .2, .01 ), vec3( 3.2, .95, .16 ), min( 1., vHeat * vHeat ) );');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float crust = rust( vAt * vec3( 5., 8., 5. ) ) * .65 + rust( vAt * 17. ) * .35; // hot iron: a dark crust, and light where it is thin\n  totalEmissiveRadiance += vHeat * ( .12 + 5. * crust * crust * crust * crust ) * mix( vec3( 1.7, .2, .01 ), vec3( 3.6, 1.5, .3 ), min( 1., vHeat * vHeat + crust * crust * vHeat ) );');
 };
 export const mend = new THREE.Mesh(g, material);
 mend.name = 'Hull_Mend';
