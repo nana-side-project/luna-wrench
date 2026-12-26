@@ -71,6 +71,9 @@
 .bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:rgba(236,232,223,.86);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 2px #05070d,0 0 4px #05070d,0 0 9px rgba(5,7,13,.8);pointer-events:none}
 .bench-remind.on{opacity:.9}
 @media (min-width:1100px) and (min-height:600px){.bench-remind{font-size:18px}}
+/* in puzzle 2 it stands under the arc of the signal, not in it */
+#stage:has(#sig:not([hidden])) .bench-remind{top:max(24%,calc(max(12px,env(safe-area-inset-top,0px)) + 130px))}
+@media (max-width:640px){#stage:has(#sig:not([hidden])) .bench-remind{top:max(24%,calc(max(12px,env(safe-area-inset-top,0px)) + 210px))}}
 /* the way to the first tool, one line under the goal */
 .goal .lead{margin-top:4px;font-size:13px;color:var(--lamp)}
 .goal .lead[hidden]{display:none}

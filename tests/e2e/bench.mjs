@@ -167,7 +167,7 @@ await view(false);
 await page.evaluate(() => window.__lw.openBench(false));
 await frames(2);
 check(!(await fp()), 'and so does the view from behind');
-await page.evaluate(() => { window.__lw.giveIron(5); window.__lw.toBench(); });
+await page.evaluate(() => { window.__lw.giveIron(5); window.__lw.toBench(); window.__lw.openBench(); });
 await frames(2);
 t = await T();
 check(JSON.stringify(t.offers.map((o) => o.id + ' ' + o.state)) === '["width short","basket short","throw short"]', 'three tools', t.offers);
