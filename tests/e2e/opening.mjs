@@ -144,7 +144,9 @@ try {
     check(shots.filter(Boolean).join() === 'O1,O2' && !shots.at(-1), `the ship is seen lit, then dark and falling, and is gone before the crash (${shots.join()})`);
     const first = await page.evaluate((t) => ({ cue: window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown'))?.t - t, crash: window.__tl.filter((e) => e.k === 'state' && JSON.parse(e.v).shot).at(-1)?.t - t }), tStart);
     log(`the first press is asked for ${(first.cue / 1000).toFixed(1)} s in`);
-    if (!RM) check(first.cue < 20000, 'not too long before the first press');
+    // 13.4 s by the clock, and up to a frame for each of its 30 letters and waits
+    const slow = await page.evaluate(() => { const e = window.__tl[0].t; return (performance.now() - e) / window.__frames.n / 1000; }), most = 15 + 30 * slow;
+    if (!RM) check(first.cue / 1000 < most, `not too long before the first press (at most ${most.toFixed(1)} s at ${(1 / slow).toFixed(1)} fps)`);
   }
   await until(() => document.querySelector('#lids').classList.contains('open'), null, 'eyes open');
   log('eyes open');
