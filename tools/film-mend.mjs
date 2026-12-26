@@ -53,7 +53,7 @@ else {
   for (let i = 0; i < 12 && !(await step(100)).carry; i++);
   await step(100, 30); // the light with which the page has warmed up its shaders is gone by then
 }
-await page.evaluate(() => window.__lw.sounds(true));
+await page.evaluate(() => (window.__lw.sounds(true), (window.__film.timers = true))); // the test fire goes by timers
 await key('keydown');
 if (taps) await key('keyup');
 const t0 = await page.evaluate(() => performance.now() / 1000), frame = 1000 / fps;
@@ -70,7 +70,6 @@ for (; ; n++) {
     return { m, jpg: m && take ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
   }, [frame, take]);
   if (!r.m || t > to || r.m.fire?.t > fire) break;
-  if (part === 4 && r.m.fire) await new Promise((ok) => setTimeout(ok)); // her lines have timers of their own
   if (r.jpg) fs.writeFileSync(path.join(dir, String(++shot).padStart(4, '0') + '.jpg'), Buffer.from(r.jpg.split(',')[1], 'base64'));
   if (n % 30 === 0) console.log(t.toFixed(2), JSON.stringify(r.m));
 }

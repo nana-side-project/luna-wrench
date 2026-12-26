@@ -160,8 +160,8 @@ function sounds(b: Beat, at: number): void {
   if (b.do === 'ten') cue('tapIron', { hz, level: 1.6, at }); // the higher the note, the thinner it sounds
   if (b.do === 'kan') (cue('tapIron', { hz, level: 1.6, at }), cue('shipSeat', { at: at + 0.02 }));
   if (b.do === 'tap') cue('tapWood', { hz, level: 0.5, at });
-  if (b.do === 'turn') (cue('tapIron', { hz, level: 0.9, at }), cue('shipLift', { level: 0.45, at }), cue('ratchet', { at: at + BLOW.turned.secs + 0.03 }));
-  if (b.do === 'heave') (cue('shipLift', { level: 0.6, at }), cue('tonk', { level: 0.6, at: at + (b.shut ?? 0) }), cue('tapIron', { hz, level: 0.8, at: at + (b.shut ?? 0) }));
+  if (b.do === 'turn') (cue('tapIron', { hz, level: 0.9, at }), cue('ratchet', { at: at + BLOW.turned.secs + 0.03 }));
+  if (b.do === 'heave') (cue('shipLift', { level: 0.3, at }), cue('tonk', { level: 0.6, at: at + (b.shut ?? 0) }), cue('tapIron', { hz, level: 0.8, at: at + (b.shut ?? 0) }));
   if (b.voices) for (const v of VOICES) cue('shipVoice', { hz: note(v), at: at + 0.12 });
   if (b.to?.lean != null && b.do !== 'kan') cue('shipLift', { level: b.do === 'ton' ? 0.5 : 0.36, at });
   if (b.do === 'ton' && (b.to?.fin110 != null || b.to?.finL != null)) cue('shipLift', { level: 0.7, at: at + 0.05 });
