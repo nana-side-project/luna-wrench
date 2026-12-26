@@ -145,6 +145,20 @@ async function render(name) {
     for (let t = 1.2, k = 0; t < 9; t += 1.1) on(t, () => sfx.cue('ironStir', { level: Math.max(0.4, 0.78 ** k++) }), 'iron');
     for (let i = 0; i < 6; i++) on(13 + 3 * i, () => sfx.cue('reply', { level: Math.max(0.45, 0.8 ** i), pan: 0.3 }), 'reply');
     end = 32;
+  } else if (name === 'bench') {
+    // the bench is put together, then a tool of each stuff, then a last level
+    const { BEATS, RAISE, tap } = await at('audio/bench'), { BENCH_FEEL: F } = await at('config/bench');
+    st.phase = 'opening'; // no music: to measure them
+    const run = (t, s, beats, secs, label) => beats.forEach((u, i) => on(t + u * secs, () => tap(s, i, beats.length), i ? '' : label));
+    run(1, 'iron', RAISE, F.raise, 'the bench rises');
+    on(1 + F.raise, () => sfx.cue('benchUp'));
+    ['iron', 'wood', 'wire', 'light'].forEach((s, k) => {
+      const t = 5.5 + 5 * k;
+      run(t, s, BEATS[s], F.make, s);
+      on(t + F.make, () => (sfx.cue('snapOn'), k === 3 && sfx.cue('toolMax', { at: 0.1 })));
+      on(t + F.make + F.show, () => sfx.cue('toolDone'));
+    });
+    end = 27;
   } else if (name === 'gather') {
     // dark sand: ten scoops to a full back with the lamps' notes, a scoop too many, the way back, a hand-in, a small one, one let go
     const { lampNote, pourNote, pourRun, pourSand } = await at('audio/gather'), { IRON, IRON_FEEL } = await at('config/tuning');
@@ -173,6 +187,34 @@ async function render(name) {
     give(25, 0.25);
     give(31, 1, 0.55);
     end = 36;
+  } else if (name === 'throws') {
+    // pulling the first rake through dark sand and a wide one, then throws: into the hatch, into the middle twice, one that falls short and is taken up again
+    const { lampNote } = await at('audio/gather'), { RAKE_FEEL } = await at('config/throwing');
+    st.phase = 'opening';
+    const pull = (t, secs, wide, lamps, label) => {
+      const calm = (x) => 1 - 0.45 * Math.min(1, x / RAKE_FEEL.calmBy);
+      for (let x = 0, i = 0; x < secs; x += 0.1, i++) on(t + x, () => sfx.cue('rakeSand', { hz: sfx.SAND_BANDS[Math.min(2, Math.floor(x / 3))], level: wide * calm(x) * (0.75 + 0.25 * Math.sin(x * 21)) }), i ? '' : label);
+      for (let x = 0.05, i = 0; x < secs; x += 0.13 + 0.2 * ((i * 0.37) % 1), i++) on(t + x, () => sfx.cue('rakeGrain', { level: calm(x) * (0.6 + 0.4 * ((i * 0.61) % 1)) }));
+      lamps.forEach((n, i) => on(t + 0.7 + (i * secs) / lamps.length, () => (n === 10 ? sfx.cue('trayFull') : lampNote(n))));
+    };
+    on(1, () => sfx.cue('rakeOpen'), 'the rake springs open');
+    walk(3, 7);
+    pull(3, 3.4, 0.75, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'raking, 0.8 m');
+    walk(9, 23);
+    pull(9, 14, 1, [5], 'raking, 2.1 m, long');
+    const toss = (t, how, label) => {
+      on(t, () => sfx.cue('aimTick'));
+      on(t + 0.2, () => sfx.cue('throwDraw'), label);
+      on(t + 0.8, () => sfx.cue('throwOff'));
+      if (how === 'short') return on(t + 3.8, () => sfx.cue('ballDown', { level: 0.75 })), on(t + 5.4, () => (sfx.cue('ballUp'), sfx.cue('ironLand', { at: 0.4 })));
+      on(t + 3.8, () => (sfx.cue('ballIn', { level: 0.75 }), how === 'in' ? sfx.cue('shipHum', { level: 0.52, at: 0.25 }) : sfx.cue('hullBell', { hz: sfx.HULL_NOTES[how], level: 0.87, at: 0.1 })));
+      on(t + 4.5, () => sfx.cue('intakeShut'));
+    };
+    toss(26, 'in', 'a throw');
+    toss(33, 0, 'into the middle');
+    toss(40, 1, 'again');
+    toss(47, 'short', 'too short');
+    end = 54;
   } else if (name === 'radio') {
     // the same lines beside the ship, out on the plain (the small speaker, with its click) and at the edge of the reach
     let t = 2;
@@ -291,7 +333,7 @@ async function scene(name) {
   });
 }
 try {
-  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'gather', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
+  for (const n of ['chapter1', 'opening', 'radio', 'signs', 'gather', 'bench', 'throws', 'movies', 'testfire']) if (!only || only.includes(n)) await scene(n);
 } finally {
   await browser.close();
   await server.close();

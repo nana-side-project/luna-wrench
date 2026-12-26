@@ -33,6 +33,12 @@ export const menuHooks = {
   onOpen: (): void => {},
   onClose: (): void => {},
   renderMute: (): void => {},
+  /**
+   * the view (behind him, or his eyes), while its button on the screen is another one's: what the row and its choices are
+   * called, or null where it has its own button
+   */
+  view: (): { name: string; behind: string; eyes: string; fp: boolean } | null => null,
+  setView: (_fp: boolean): void => {},
 };
 
 const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, wordRow: null as HTMLElement | null, words: null as HTMLElement | null, nosave: null as HTMLElement | null };
@@ -63,6 +69,7 @@ export function initMenu(): void {
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
     ${volumeRowsHTML()}
     <div class="ch2-mrow"><span>画面を回す速さ</span>${seg('cam', CAM_SPEEDS.map((v, i) => [String(v), ['ゆっくり', 'ふつう', 'はやい'][i] || String(v)] as [string, string]))}</div>
+    <div class="ch2-mrow ch2-view-row" hidden><span></span>${seg('view', [['off', ''], ['on', '']])}</div>
     <div class="ch2-mrow"><span>動きを減らす</span>${seg('rm', [['on', 'ON'], ['off', 'OFF']])}</div>
     <div class="ch2-mrow"><span>きろく</span><button type="button" class="ch2-mbtn" data-act="rec">見る</button></div>
   </div>
@@ -128,7 +135,8 @@ function applySetting(k: string, v: string): void {
   else if (k === 'sound') {
     setSound(v === 'on');
     menuHooks.renderMute();
-  } else if (k === 'cam') SETTINGS.camSpeed = Number(v) || 1;
+  } else if (k === 'view') menuHooks.setView(v === 'on');
+  else if (k === 'cam') SETTINGS.camSpeed = Number(v) || 1;
   else if (k === 'rm') {
     SETTINGS.reducedMotion = v === 'on';
     document.getElementById('stage')?.classList.toggle('ch2-rm', SETTINGS.reducedMotion);
@@ -139,7 +147,11 @@ function applySetting(k: string, v: string): void {
 
 function render(): void {
   if (!dom.root) return;
+  const view = menuHooks.view(), row = dom.root.querySelector<HTMLElement>('.ch2-view-row')!;
+  row.hidden = !view;
+  if (view) [view.name, view.behind, view.eyes].forEach((t, i) => (row.querySelectorAll('span, button')[i]!.textContent = t));
   const cur: Record<string, string> = {
+    view: view?.fp ? 'on' : 'off',
     hint: SETTINGS.hintSpeed,
     sound: audio.muted ? 'off' : 'on',
     cam: String(CAM_SPEEDS.reduce((a, b) => (Math.abs(b - SETTINGS.camSpeed) < Math.abs(a - SETTINGS.camSpeed) ? b : a), CAM_SPEEDS[1] as number)),

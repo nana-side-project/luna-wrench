@@ -64,7 +64,7 @@ export const rocket: Rocket = (() => {
   lod.addLevel(far, FAR, 0.05);
   G.add(lod);
   limitCasters(near, { Rocket_Hull: 3800, Rocket_Mech: 3600, Wires_Torn: 900, Repair_1_Mesh: 700, Repair_2_Mesh: 600, Repair_3_Mesh: 400, Repair_4_Mesh: 700 },
-    { Rocket_Mech: [16000, 9], Repair_1_Mesh: [1200, 9], Repair_2_Mesh: [1000, 9], Repair_3_Mesh: [900, 9], Repair_4_Mesh: [1400, 9] });
+    { Rocket_Mech: [[16000, 9]], Repair_1_Mesh: [[1200, 9]], Repair_2_Mesh: [[1000, 9]], Repair_3_Mesh: [[900, 9]], Repair_4_Mesh: [[1400, 9]] }, true);
 
   const holeMat = new THREE.MeshStandardMaterial({ color: col('#191410'), roughness: 0.8, metalness: 0.4, emissive: col('#ff5a10'), emissiveIntensity: 0.35, side: THREE.DoubleSide });
   ember.material = holeMat;

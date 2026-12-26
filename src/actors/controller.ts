@@ -10,7 +10,7 @@ import { heightAt } from '../world/terrain';
 import { COLLIDERS } from '../world/props';
 import { cam } from '../camera/state';
 import { G, OP, S } from '../game/state';
-import { IN, joy, keys } from '../input/controls';
+import { IN, joy, keys, standStill } from '../input/controls';
 import { rocketName } from '../game/names';
 import { hideHint, toast, toastState } from '../ui/hud';
 import { D } from '../ui/dom';
@@ -20,7 +20,8 @@ export function moveBolt(dt: number): void {
   let ix = 0, iy = 0;
   const holdKind = G.holdKind;
   const ctl = S.phase === 'play' || (S.phase === 'op' && OP.canMove);
-  if (ctl && !holdKind && !S.waiting) {
+  const free = ctl && !holdKind && !S.waiting && !standStill.some((f) => f());
+  if (free) {
     if (keys.has('w') || keys.has('arrowup')) iy += 1;
     if (keys.has('s') || keys.has('arrowdown')) iy -= 1;
     if (keys.has('a')) ix -= 1;
@@ -73,7 +74,7 @@ export function moveBolt(dt: number): void {
   if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
   if (holdKind === 'install') B.face = angLerp(B.face, Math.atan2(-B.pos.x, -B.pos.z), Math.min(1, MOVE.installTurn * dt));
   const gh = heightAt(B.pos.x, B.pos.z);
-  const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && ctl && !holdKind && !S.waiting;
+  const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && free;
   IN.jumpQueued = false;
   IN.jumpBuf = Math.max(0, IN.jumpBuf - dt);
   if (B.ground) {

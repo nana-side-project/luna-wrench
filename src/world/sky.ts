@@ -39,7 +39,8 @@ const domeMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(c, 0.);
     }`,
 });
-const dome = new THREE.Mesh(new THREE.SphereGeometry(FAR, 48, 24), domeMat);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(FAR, 24, 12), domeMat);
+dome.name = 'Sky'; // a coarse one: its shader works by direction alone
 dome.renderOrder = 10; // after all solid things: only open sky pays for this shader
 sky.add(dome);
 

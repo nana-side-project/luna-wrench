@@ -9,6 +9,7 @@ import { iron, kit, pour, takeUp } from '../game/iron';
 import { G, S } from '../game/state';
 import { STREAKS } from '../world/iron';
 import { dug, dugAt, ironLeft, richAt } from '../world/iron-dug';
+import { setRepaired } from '../world/rocket';
 import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
@@ -17,6 +18,7 @@ addHooks({
   /** As after the reward of puzzle k (1 to 3), without its movie. */
   toGather: (k: number): void => {
     S.p = Math.max(1, Math.min(3, k));
+    setRepaired(S.p);
     startGather();
   },
   askMira: (): Promise<void> => {

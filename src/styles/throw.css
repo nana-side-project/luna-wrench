@@ -1,0 +1,11 @@
+/* the button that throws (ui/touch-buttons.ts): a thin rim in ten steps says how much he has on his back */
+.tb.throw{position:relative;--n:0;transition:background-color .15s,color .15s}
+.tb.throw::before{content:"";position:absolute;inset:-1px;border-radius:50%;pointer-events:none;background:conic-gradient(var(--lamp) calc(var(--n)*36deg),transparent 0);
+  -webkit-mask:repeating-conic-gradient(#000 0 31deg,transparent 31deg 36deg),radial-gradient(circle closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));-webkit-mask-composite:source-in;
+  mask:repeating-conic-gradient(#000 0 31deg,transparent 31deg 36deg) intersect,radial-gradient(circle closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}
+.tb.throw.full:not(.idle){background:#ffa552;color:#1c0d02;font-weight:700}
+.tb.throw.drawn{transform:scale(.94)}
+/* the ship is farther off than he can throw: go nearer */
+.tb.throw.far:not(.idle)::after{content:"";position:absolute;left:50%;bottom:11px;margin-left:-5px;border:5px solid transparent;border-top-color:var(--lamp);border-bottom:0}
+#kThrow.idle{opacity:.45}
+#kThrow.full:not(.idle) kbd{background:#ffa552;color:#1c0d02}

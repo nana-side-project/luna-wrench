@@ -6,6 +6,7 @@ import { RABBIT_COLLIDERS, WALL_COLLIDERS } from './banks';
 import type { HeightFn } from '../game/los';
 import { heightAt } from './terrain';
 import { WALK_EDGE } from './terrain/mesh-clip';
+import { BENCH } from '../config/tools';
 import { BASES, CRATERS, EP2, OPENING_START, P4, RABBIT, RIDGE_C, RILLES, SKIP_START, T2, VIEW, W, WALL_C, addG, type GP } from './layout';
 
 /** A stone at x, z of half-size s. */
@@ -32,7 +33,7 @@ const HATCH = 0.35;
 export const SHADOW_TIP: GP = { x: -55.6, z: -33.9 };
 /** Circles that stay clear. */
 const CLEAR: (GP & { r: number })[] = [
-  { ...VIEW, r: 5 }, { ...T2, r: 3 }, { ...P4, r: 3 }, { ...SHADOW_TIP, r: 3 }, { ...OPENING_START, r: 3 }, { ...SKIP_START, r: 2 }, { ...W(-4.5, 3.5), r: 0.9 },
+  { ...VIEW, r: 5 }, { ...T2, r: 3 }, { ...P4, r: 3 }, { ...SHADOW_TIP, r: 3 }, { ...OPENING_START, r: 3 }, { ...SKIP_START, r: 2 }, { ...W(-4.5, 3.5), r: 0.9 }, { x: BENCH.at[0], z: BENCH.at[1], r: 1.9 },
   ...BASES.map((b) => ({ ...b, r: 7 })),
 ];
 /** Walks and lines of sight that stay clear: from, to, half-width. */

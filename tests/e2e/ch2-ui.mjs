@@ -122,7 +122,7 @@ try {
     const t0a = await page.evaluate(() => window.__lw.S().t0);
     await page.keyboard.press('Escape');
     await until(menuShown, null, 'menu after Esc');
-    const labels = await page.$$eval('.ch2-mrow > span', (s) => s.map((x) => x.textContent));
+    const labels = await page.$$eval('.ch2-mrow:not([hidden]) > span', (s) => s.map((x) => x.textContent)); // the view has a row only where 「投げる」 took its button
     log('  menu items:', labels.join(' / '));
     check(JSON.stringify(labels) === JSON.stringify(['ヒントの早さ', '音', '画面を回す速さ', '動きを減らす', 'きろく']), 'menu items are exactly ヒントの早さ / 音 / 画面を回す速さ / 動きを減らす / きろく');
     const segs = await page.$$eval('.ch2-seg[data-k="hint"] button', (b) => b.map((x) => x.textContent));

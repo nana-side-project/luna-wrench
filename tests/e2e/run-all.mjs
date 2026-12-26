@@ -304,6 +304,9 @@ try {
     if (Math.abs(tip.tau - tip.tau3) > 1e-9) throw new Error('sun did not settle on the moment: ' + tip.tau);
     if (!(await page.textContent('#goalP')).includes('返事をしている場所')) throw new Error('how to go on: ' + (await page.textContent('#goalP')));
     await until(() => window.__lw.reply().light > 0.3 && window.__lw.reply().told > 0, null, "the core's screen answers, seen and heard");
+    // the view turns to it in the frame after its first answer: only then may he be placed elsewhere
+    const f0 = await page.evaluate(() => window.__lw.frames);
+    await until((f) => window.__lw.frames >= f + 3, f0, 'the view has turned to the answer');
     // and Bolt's sight frames it from beside the ship (the rock has had its turn)
     await page.evaluate(() => {
       const { P3 } = window.__lw.p3(), az = Math.atan2(P3.x - 4, -(P3.z + 7));

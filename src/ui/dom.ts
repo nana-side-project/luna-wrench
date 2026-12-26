@@ -15,6 +15,7 @@ export const D = {
   compass: $('#compass'),
   goalT: $('#goalT'),
   goalP: $('#goalP'),
+  goalLead: $('#goalLead'),
   vol: $('#vol'),
   mute: $<HTMLButtonElement>('#mute'),
   photo: $('#photo'),
@@ -35,6 +36,7 @@ export const D = {
   ring: $('#ring'),
   promptT: $('#promptT'),
   keys: $('#keys'),
+  kThrow: $('#kThrow'),
   kWait: $('#kWait'),
   toast: $('#toast'),
   // touch
@@ -42,6 +44,7 @@ export const D = {
   joy: $('#joy'),
   joyK: $('#joyK'),
   tEye: $<HTMLButtonElement>('#tEye'),
+  tThrow: $<HTMLButtonElement>('#tThrow'),
   tJump: $<HTMLButtonElement>('#tJump'),
   tWait: $<HTMLButtonElement>('#tWait'),
   tAct: $<HTMLButtonElement>('#tAct'),

@@ -1,0 +1,81 @@
+/* the workbench: its page (ui/bench-menu.ts) and the faint reminder (ui/bench-remind.ts) */
+.bench-page{--w:136px;--h:200px;--g:8px;position:absolute;z-index:14;right:max(12px,env(safe-area-inset-right,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 4px);padding:6px 10px 10px;color:var(--ink);background:rgba(8,11,18,.66);border:1px solid rgba(236,232,223,.16);border-radius:14px;opacity:0;transform:translateX(14px);transition:opacity .24s,transform .3s cubic-bezier(.2,.8,.3,1);touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.bench-page:not(.on){pointer-events:none}
+.bench-page.on{opacity:1;transform:none}
+.bench-page button{font-family:inherit;color:inherit;cursor:pointer}
+.bench-page .gr{width:.8em;height:.8em;fill:currentColor;flex:none;margin-right:.3em;vertical-align:-.06em}
+.bp-head{display:flex;align-items:center;gap:8px;height:46px;margin-bottom:6px}
+.bp-bank{flex:1;display:flex;align-items:baseline;padding-left:4px;white-space:nowrap;color:#ffe9cd}
+.bp-bank small{font-size:12px;margin-right:8px;color:#c9c5bb}
+.bp-bank .gr{font-size:18px}
+.bp-bank b{font-size:20px;font-weight:400}
+.bp-give{position:relative;overflow:hidden;height:44px;padding:0 13px;border-radius:10px;border:1px solid var(--lamp);background:rgba(255,138,61,.14);font-size:13px;white-space:nowrap;touch-action:none}
+.bp-give i{position:absolute;inset:0;background:rgba(255,138,61,.5);transform-origin:left;transform:scaleX(0)}
+.bp-give span{position:relative}
+.bp-give b{font-weight:400;font-size:15px;color:#ffe9cd}
+.bp-give.gone{visibility:hidden}
+.bp-close{height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(236,232,223,.35);background:transparent;font-size:14px}
+.bp-row{display:grid;grid-template-columns:repeat(3,var(--w));gap:var(--g)}
+.bp-note{margin:8px 4px 0;font-size:12px;color:#c9c5bb}
+.bp-row button{position:relative;overflow:hidden;width:var(--w);height:var(--h);padding:11px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:12px;border:1px solid rgba(236,232,223,.22);background:rgba(20,25,36,.82);color:#c9c5bb;transition:background .15s,border-color .15s;touch-action:manipulation}
+.bp-row button>*{position:relative}
+.bp-row .ic{width:42px;height:42px;fill:currentColor;flex:none}
+.bp-row .o{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linejoin:round}
+.bp-row .l{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+.bp-row .d{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-dasharray:3 6}
+.bp-row .nm{font-size:15px;line-height:1.3;color:var(--ink)}
+.bp-row .pips{display:flex;gap:4px;height:10px;align-items:center}
+.bp-row .pips i{width:12px;height:6px;border-radius:2px;border:1px solid currentColor;opacity:.55}
+.bp-row .pips .on{background:var(--mira);border-color:var(--mira);opacity:1}
+.bp-row .pips .new{border-color:var(--mira);opacity:1}
+.bp-row .what{font-size:11.5px;line-height:1.35;min-height:2.7em;display:grid;place-content:center;text-align:center;text-wrap:balance;word-break:auto-phrase}
+.bp-row .say{font-size:14px;line-height:1.3;white-space:nowrap;color:var(--ink)}
+.bp-row .cost{padding:0 12px;font-size:17px;line-height:27px;font-weight:700;border-radius:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bp-row .miss{margin-top:auto;font-size:12px;line-height:1.2;color:#ffcf96;font-variant-numeric:tabular-nums}
+.bp-row .bar{position:absolute;left:10px;right:10px;bottom:6px;height:3px;border-radius:2px;background:rgba(236,232,223,.16);overflow:hidden;text-decoration:none;display:none}
+.bp-row .bar :is(i,s){position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:rgba(216,163,104,.45)}
+.bp-row .bar s{background:#d8a368}
+.bp-row .short .bar{display:block}
+.bp-row .fill{position:absolute;inset:0;background:linear-gradient(0deg,#a8581a,#cf7a2c);transform-origin:bottom;transform:scaleY(0);opacity:.75}
+/* it can be made: the one pale card */
+.bp-row .can{background:#ece2d0;border-color:#fff4e2;color:#3a2a18}
+.bp-row .can :is(.nm,.say){color:#241a10}
+.bp-row .can .cost{background:#ffb04f;color:#241204}
+.bp-row .can .pips .on{background:#c4641a;border-color:#c4641a}
+.bp-row .can:active{transform:scale(.97)}
+.bp-row :is(.now,.next){border-color:var(--mira);color:#fff4e2}
+.bp-row .next{border-style:dashed}
+.bp-row :is(.now,.next) .say{font-size:21px;font-weight:700;margin-block:auto}
+.bp-row :is(.now,.next) :is(.what,.cost,.miss){display:none}
+.bp-row :is(.later,.max){border-style:dashed;cursor:default}
+.bp-row :is(.later,.max) .cost{font-size:12px;font-weight:400;padding:0;color:#d5cdbd}
+.bp-row .max{border-style:solid;border-color:#b98a55}
+.bp-row .max .cost{font-size:15px;letter-spacing:.14em;color:#ffc98a}
+.bp-row .hit{animation:bp-hit .22s ease-out}
+.bp-row .no .miss{animation:bp-no .5s ease-out}
+.bp-row button:focus-visible{outline:3px solid var(--bolt);outline-offset:2px}
+@keyframes bp-hit{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:none}}
+@keyframes bp-no{30%{transform:scale(1.25);color:#fff}}
+/* four, and later two rows of four */
+.bench-page[data-n="4"]{--w:118px}
+.bench-page[data-n="4"] .bp-row,.bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .bp-row{grid-template-columns:repeat(4,var(--w))}
+.bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]){--w:114px;--h:142px}
+.bench-page:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .what{display:none}
+@media (max-width:760px){.bench-page{--w:120px;--g:6px;padding-inline:8px}.bench-page[data-n="4"]{--w:98px}.bp-row .say{font-size:13px}.bp-row .later .cost{font-size:11px;letter-spacing:-.03em}.bp-head{gap:6px}.bp-give{padding:0 9px}.bp-close{padding:0 11px}}
+@media (min-width:1100px) and (min-height:600px){.bench-page{--w:184px;--h:272px;--g:10px;right:24px;top:50%;transform:translate(14px,-54%);padding:10px 14px 14px}.bench-page.on{transform:translateY(-54%)}.bench-page[data-n="4"]{--w:160px}.bp-row button{padding:20px 8px 18px;gap:6px}.bp-row .ic{width:58px;height:58px}.bp-row .nm{font-size:18px}.bp-row .what{font-size:13.5px}.bp-row .say{font-size:16.5px}.bp-row .cost{font-size:20px;line-height:32px}.bp-row .miss{font-size:14px}.bp-row :is(.later,.max) .cost{font-size:14px}.bp-give{font-size:14px}}
+/* it has the picture to itself, but for the amounts, the way to the pause and her words; the stick stays: walking closes it */
+#stage.bench-open :is(.tbtns,.goal,.compass,.hint,.toast,.keys,.photo,.words,.sig,.clock,.lw-vol){visibility:hidden}
+#stage.bench-open #joy{opacity:.45}
+#stage.bench-open #sub{bottom:max(8px,env(safe-area-inset-bottom,0px))}
+
+.bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:rgba(236,232,223,.86);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 2px #05070d,0 0 4px #05070d,0 0 9px rgba(5,7,13,.8);pointer-events:none}
+.bench-remind.on{opacity:.9}
+@media (min-width:1100px) and (min-height:600px){.bench-remind{font-size:18px}}
+/* the way to the first tool, one line under the goal */
+.goal .lead{margin-top:4px;font-size:13px;color:var(--lamp)}
+.goal .lead[hidden]{display:none}
+/* before the bench the signal of puzzle 2 waits */
+.sig{transition:opacity .4s ease}
+.sig.rests{opacity:.25}
+.tb.throw.idle{opacity:.45}
+@media (prefers-reduced-motion:reduce){.bench-page,.bp-row *{transition:none!important;animation:none!important}}

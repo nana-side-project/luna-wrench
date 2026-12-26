@@ -39,7 +39,7 @@ function newReach(): Reach {
 let anim = new BoltAnim(() => 0);
 const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
-  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, give: false, load: 0, glad: false,
+  dig: false, weld: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false,
 };
 const mark = new THREE.Group();
 const feel = { happy: 0, worry: 0, focus: 0 };

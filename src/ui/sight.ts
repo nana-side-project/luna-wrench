@@ -37,6 +37,8 @@ export interface SightThing {
    * where Bolt stands before it its circle slides up over his head instead of giving way
    */
   through?: boolean;
+  /** he knows where it is: nothing hides it, the ship neither (its circle leads him round her) */
+  known?: boolean;
 }
 /** Filled by the content, the most important first. */
 export const sightThings: SightThing[] = [];
@@ -122,7 +124,7 @@ function readBoxes(): void {
   const o = D.stage.getBoundingClientRect();
   boxes.all = [];
   boxes.few = [];
-  for (const e of [D.status, D.goal, D.vol, D.compass, D.photo, D.words, D.clock, D.sigL, D.hint, D.toast, D.sub, D.joy, D.tEye, D.tJump, D.tAct, D.tWait, D.keys]) {
+  for (const e of [D.status, D.goal, D.vol, D.compass, D.photo, D.words, D.clock, D.sigL, D.hint, D.toast, D.sub, D.joy, D.tEye, D.tThrow, D.tJump, D.tAct, D.tWait, D.keys]) {
     const r = e.getBoundingClientRect();
     if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
     const b = { x0: r.left - o.left - 4, y0: r.top - o.top - 2, x1: r.right - o.left + 4, y1: r.bottom - o.top + 2 };
@@ -186,7 +188,7 @@ function look(dt: number): void {
       k.p = null;
       continue;
     }
-    k.out = hidden(k.p, !!t.through) ? Math.min(0.4, k.out + dt) : Math.max(0, k.out - dt);
+    k.out = !t.known && hidden(k.p, !!t.through) ? Math.min(0.4, k.out + dt) : Math.max(0, k.out - dt);
     k.blocked = k.blocked ? k.out > 0.05 : k.out > 0.3;
   }
 }

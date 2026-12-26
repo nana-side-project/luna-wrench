@@ -1,7 +1,8 @@
 // The iron Bolt gathers: how much is on his back and in the ship, scooping it up, pouring it over, and the events in
 // between. Pure: no scene, no DOM, no clock of its own. The contract between the side one feels (fx/gather-feel.ts), the
 // side that leads (game/interact.ts, game/gather.ts, ui/amounts.ts) and the save. All amounts are whole grains.
-// The numbers of his gear are read from `kit` each time, so that the tools of the workbench only have to write there.
+// The numbers of his gear are read from `kit` each time; the tools of the workbench (game/tools.ts) write them there.
+import { TOOLS } from '../config/tools';
 import { IRON } from '../config/tuning';
 
 /** What his gear gives. The tools raise these; nothing else may keep a copy. */
@@ -10,11 +11,25 @@ export const kit = {
   cap: IRON.cap as number,
   /** grains one full scoop of dark sand gives */
   scoop: IRON.scoop as number,
+  /* from here on game/tools.ts writes them, from config/tools.ts */
+  /** m: how wide his rake combs (0: he has none), and m on each side of it from which the grains come along */
+  rake: 0,
+  pull: 0,
+  /** layers of dark sand the rake reaches */
+  layers: 1,
+  /** m a ball of sand flies, and degrees beside the ship it may point and still go in */
+  reach: 0,
+  aim: 0,
+  /** times his speed on foot, and how sand goes over by itself (0: not at all; config/tools.ts) */
+  run: 1,
+  auto: 0,
 };
 
 export interface IronState {
   /** on his back */
   back: number;
+  /** thrown and not in the ship: in the air, lying about, or as a ball in his hand */
+  out: number;
   /** in the ship, to be spent */
   ship: number;
   /** handed in altogether, spent or not (the hull goes by this) */
@@ -24,13 +39,17 @@ export interface IronState {
   /** scoops that gave something, and hand-ins that did */
   scoops: number;
   pours: number;
+  /** balls that went into the ship */
+  hits: number;
+  /** balls that came down short of it and stayed there */
+  shorts: number;
   /** parts already fitted when a save from before the gathering was first opened (0: a game that has always known it) */
   old: number;
   /** this game's mark, by which its dug ground is known (world/iron-dug.ts) */
   id: string;
 }
 const newId = (): string => Math.floor(Math.random() * 0xffffffff).toString(36);
-const fresh = (): IronState => ({ back: 0, ship: 0, given: 0, dug: 0, scoops: 0, pours: 0, old: 0, id: newId() });
+const fresh = (): IronState => ({ back: 0, out: 0, ship: 0, given: 0, dug: 0, scoops: 0, pours: 0, hits: 0, shorts: 0, old: 0, id: newId() });
 /** Read it anywhere; only the functions here change it (and later the workbench, through spend()). */
 export const iron: IronState = fresh();
 export function resetIron(old = 0): void {
@@ -49,17 +68,27 @@ export const known = (): boolean => iron.dug > 0 || iron.back > 0 || iron.given 
 export interface IronEvents {
   /** a scoop in dark sand came up: got grains (0: this place is empty, or full: no room for them); first of the game */
   scoop: { x: number; z: number; got: number; full: boolean; first: boolean };
+  /** the rake brought n grains up at (x, z), several times a second; first iron of the game */
+  comb: { x: number; z: number; n: number; first: boolean };
   /** he begins to pour `whole` grains */
   pourStart: { whole: number };
   /** n grains ran over just now; k 0..1 of what was there when he began */
   pour: { n: number; k: number };
   /** he stopped: n grains in all, whether it was everything; first hand-in of the game */
   pourEnd: { n: number; all: boolean; first: boolean };
+  /** n grains left his back as a ball */
+  toss: { n: number };
+  /** a ball of n grains went into the ship, which made n + extra of them; first ball of the game that did */
+  land: { n: number; extra: number; first: boolean };
+  /** a ball came down short of the ship and stays there; first of the game */
+  short: { first: boolean };
+  /** he has picked n grains of a ball up again, onto his back */
+  back: { n: number };
   /** the amounts are new (a save, a restart): no answer, only show them */
   set: null;
 }
 type On = { [K in keyof IronEvents]: ((e: IronEvents[K]) => void)[] };
-const subs: On = { scoop: [], pourStart: [], pour: [], pourEnd: [], set: [] };
+const subs: On = { scoop: [], comb: [], pourStart: [], pour: [], pourEnd: [], toss: [], land: [], short: [], back: [], set: [] };
 /** Listen (once, at boot). What returns takes the listener away again. */
 export function onIron<K extends keyof IronEvents>(k: K, fn: (e: IronEvents[K]) => void): () => void {
   subs[k].push(fn);
@@ -80,6 +109,29 @@ export function takeUp(want: number, x: number, z: number): number {
   tellIron('scoop', { x, z, got, full, first: got > 0 && !had });
   return got;
 }
+
+/** n whole grains came up under the rake at (x, z): as many as there is room for. Returns how many. */
+export function combUp(n: number, x: number, z: number): number {
+  const had = known(), got = Math.min(room(), Math.max(0, Math.floor(n)));
+  if (!got) return 0;
+  iron.back += got;
+  iron.dug += got;
+  tellIron('comb', { x, z, n: got, first: !had });
+  return got;
+}
+
+/** The rake brings parts of a grain at a time: what is not a whole one yet. */
+let part = 0;
+/** Grains (and parts of one) the rake may still bring until his back is full. */
+export const siftRoom = (): number => room() - part;
+/** The rake brought n grains, or a part of one, up at (x, z). */
+export function sift(n: number, x: number, z: number): void {
+  part += n;
+  const whole = Math.floor(part + 1e-6); // ten tenths are one, also for a computer
+  if (whole) part = Math.max(0, part - combUp(whole, x, z));
+  if (isFull()) part = 0;
+}
+onIron('set', () => (part = 0));
 
 /* ---------- into the ship ---------- */
 
@@ -122,6 +174,40 @@ export function endPour(): void {
   tellIron('pourEnd', { n, all: n >= pour.whole, first });
 }
 
+/* ---------- through the air ---------- */
+// What is thrown stays his until it is in the ship: iron.out holds it, so that nothing is ever lost. Where the balls are
+// is the business of whoever throws them; each keeps its own number of grains.
+
+/** All that is on his back becomes one ball; returns its grains (0: there is nothing, or he is pouring). */
+export function toss(): number {
+  const n = pour.on ? 0 : iron.back;
+  if (!n) return 0;
+  iron.back = 0;
+  iron.out += n;
+  tellIron('toss', { n });
+  return n;
+}
+/** A ball of n grains went into the ship; extra: the ship's thanks for the middle. */
+export function land(n: number, extra = 0): void {
+  const k = Math.min(iron.out, Math.max(0, Math.floor(n))), more = k ? Math.max(0, Math.floor(extra)) : 0;
+  if (!k) return;
+  iron.out -= k;
+  iron.ship += k + more;
+  iron.given += k + more;
+  tellIron('land', { n: k, extra: more, first: iron.hits++ === 0 });
+}
+/** A ball came down short of the ship and stays there. */
+export const fellShort = (): void => tellIron('short', { first: iron.shorts++ === 0 });
+/** He picks up a ball of n grains: as many as there is room for go on his back. Returns how many; the rest stays a ball. */
+export function pickUp(n: number): number {
+  const k = Math.min(iron.out, room(), Math.max(0, Math.floor(n)));
+  if (!k) return 0;
+  iron.out -= k;
+  iron.back += k;
+  tellIron('back', { n: k });
+  return k;
+}
+
 /** Take a price from the ship; false (and nothing changed) when there is not enough. For the workbench. */
 export function spend(price: number): boolean {
   if (!(price >= 0) || iron.ship < price) return false;
@@ -140,9 +226,15 @@ export function loadIron(v: unknown): void {
   resetIron(iron.old); // known before (flow.ts, from the snapshot), and not lost with a damaged entry
   if (v && typeof v === 'object') {
     const d = v as Record<string, unknown>;
-    for (const k of ['ship', 'dug', 'scoops', 'pours'] as const) iron[k] = grains(d[k]);
-    iron.back = Math.min(kit.cap, grains(d.back));
+    for (const k of ['ship', 'dug', 'scoops', 'pours', 'hits', 'shorts'] as const) iron[k] = grains(d[k]);
+    const back = grains(d.back);
+    iron.back = Math.min(kit.cap, back);
     iron.given = Math.max(iron.ship, grains(d.given));
+    // what was still on its way when he left has reached her meanwhile, and so has what his back no longer holds (the tools
+    // could not be read); more than any basket holds was never sand
+    const out = grains(d.out) + (back <= TOOLS.basket.levels.at(-1)!.v ? back - iron.back : 0);
+    iron.ship += out;
+    iron.given += out;
     if (typeof d.old === 'number') iron.old = Math.min(4, grains(d.old));
     if (typeof d.id === 'string' && d.id) iron.id = d.id.slice(0, 16);
   }

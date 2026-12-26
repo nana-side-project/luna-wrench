@@ -1,4 +1,4 @@
-> Status: proposal, waiting for the owner (2026-12-26).
+> Status: approved by the owner with all five recommendations (2026-12-26).
 
 # BUILD PLAN: the ship that heals, the first iron, the movies
 

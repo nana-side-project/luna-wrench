@@ -120,11 +120,13 @@ export const G = {
 };
 
 export interface Interaction {
-  /** give: hand in the sand on his back; ask: ask Mira about the next part (it ends the gathering time) */
-  type: 'talk' | 'install' | 'dig' | 'give' | 'ask';
+  /** give: hand in the sand on his back; ask: ask Mira about the next part (it ends the gathering time); bench: open the workbench, or (raise) put it together */
+  type: 'talk' | 'install' | 'dig' | 'give' | 'ask' | 'bench';
   near?: boolean;
   /** dig: dark sand that gives iron lies before him */
   iron?: boolean;
+  /** bench: it is still a wreck, and the ship has iron enough for it */
+  raise?: boolean;
 }
 
 /** Puzzle 2 signal reading; Bolt's antenna tip shows it. */

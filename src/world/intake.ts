@@ -19,8 +19,9 @@ const SEEN = 45;
 
 interface Port {
   at: THREE.Matrix4;
-  /** the mouth, in the world */
+  /** the mouth, in the world, and which way it faces (level, unit) */
   mouth: THREE.Vector3;
+  out: THREE.Vector3;
   open: number;
 }
 /** The hull's radius at the height of the hatches, and how much it narrows per metre up. */
@@ -32,7 +33,7 @@ function onHull(deg: number, y: number): THREE.Matrix4 {
 }
 const ports: Port[] = PLACES.map(([deg, y]) => {
   const at = onHull(deg, y);
-  return { at, mouth: V(0, 0, 0.02).applyMatrix4(at).applyMatrix4(rocket.inner.matrixWorld), open: 0 };
+  return { at, mouth: V(0, 0, 0.02).applyMatrix4(at).applyMatrix4(rocket.inner.matrixWorld), out: V(0, 0, 1).transformDirection(at).transformDirection(rocket.inner.matrixWorld).setY(0).normalize(), open: 0 };
 });
 
 function paint(g: THREE.BufferGeometry, hex: string, k = 0.8): THREE.BufferGeometry {
@@ -110,6 +111,17 @@ function nearestPort(x: number, z: number): number {
 }
 /** The mouth (world) that serves someone at (x, z): do not change it. */
 export const intakeFrom = (x: number, z: number): THREE.Vector3 => ports[nearestPort(x, z)]!.mouth;
+/** The same with the way it faces (level): for whoever throws something in. Do not change them. */
+export function hatchFrom(x: number, z: number): { at: THREE.Vector3; out: THREE.Vector3 } {
+  const p = ports[nearestPort(x, z)]!;
+  return { at: p.mouth, out: p.out };
+}
+/** Held towards it in his hand, iron stirs the magnet behind the lid: it lifts by itself and its throat lights up. k 0..1: how brightly (0: no more). */
+export function hailIntake(x: number, z: number, k: number): void {
+  hail.k = k;
+  if (k > 0) hail.i = nearestPort(x, z);
+}
+const hail = { i: -1, k: 0, light: 0 };
 export function openIntake(x: number, z: number): THREE.Vector3 {
   want = last = nearestPort(x, z);
   return ports[want]!.mouth;
@@ -132,17 +144,19 @@ export function stepIntake(dt: number): void {
   const seen = camera.position.lengthSq() < SEEN * SEEN;
   frame.visible = lids.visible = seen;
   ports.forEach((p, i) => {
-    const to = i === want ? 1 : 0;
+    const to = i === want || (hail.k > 0 && i === hail.i) ? 1 : 0;
     if (p.open === to) return;
     p.open = Math.max(0, Math.min(1, p.open + (to ? dt / F.open : -dt / F.shut)));
     setLid(i);
   });
   shine = Math.max(0, shine - dt * 4);
+  if (want < 0 && hail.k > 0) last = hail.i;
+  hail.light += (hail.k - hail.light) * Math.min(1, dt * 12);
   const p = ports[last]!;
   warm.t += dt;
   const after = warm.k * smooth(0, 0.25, warm.t) * (1 - smooth(0.7, 1.3, warm.t));
   glow.visible = seen && p.open > 0;
   if (!glow.visible) return;
-  glow.material.opacity = Math.max(p.open * (0.2 + 0.2 * shine), after);
+  glow.material.opacity = Math.max(p.open * (0.2 + 0.2 * shine), after, last === hail.i ? p.open * hail.light : 0);
   glow.matrix.copy(p.at).multiply(hinge.makeTranslation(0, 0, 0.012));
 }

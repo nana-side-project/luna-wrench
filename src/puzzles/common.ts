@@ -82,8 +82,14 @@ export function stepLookThere(rdt: number): void {
 export function glint(hex: string, scale: number, x: number, z: number, up: number): THREE.Sprite {
   const s = glowSprite(hex, scale, 0);
   s.position.set(x, heightAt(x, z) + up, z);
+  s.visible = false;
   scene.add(s);
   return s;
+}
+/** How bright it is; dark it is not drawn at all. */
+export function lightGlint(s: THREE.Sprite, k: number): void {
+  s.material.opacity = Math.max(0, k);
+  s.visible = k > 0;
 }
 
 /** Each part casts shadows and carries a glow sprite (shown while it floats up and while carried). */

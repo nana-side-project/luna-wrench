@@ -5,7 +5,11 @@ import { GATHER_SIGHT } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { B, notice } from '../actors/bolt';
 import { camera } from '../render/renderer';
-import { gather, gatherText, gathering } from '../game/gather';
+import { gather, gatherText, gathering, isOccupied } from '../game/gather';
+import { THROW } from '../config/throwing';
+import { balls, type Ball } from '../game/throwing';
+import { benchStage, leadToBench } from '../game/tools';
+import { benchAt } from '../world/bench';
 import { iron, isFull } from '../game/iron';
 import { S, sig } from '../game/state';
 import { inLaterChapter } from '../game/chapters';
@@ -19,9 +23,10 @@ import { rocket } from '../world/rocket';
 import { lampAt, lastHintAt } from '../puzzles/last-hint';
 import { p3State } from '../puzzles/p3-shadow';
 import { photo } from '../ui/cards';
-import { sightHooks, sightThings } from '../ui/sight';
+import { wayMarks } from '../ui/hud';
+import { lookAgain, sightHooks, sightThings } from '../ui/sight';
 
-const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0) };
+const v = { sign: V(0, 0, 0), rock: V(0, 0, 0), ship: V(0, 0, 0), iron: V(0, 0, 0), dir: V(0, 0, 0), ball: V(0, 0, 0), heap: V(0, 0, 0) };
 
 /** The dark sand he has his eye on: the same place as long as it lies before him. */
 const eye = { on: false };
@@ -44,7 +49,30 @@ function hatch(): typeof v.iron | null {
   return h.x * (c.x - h.x) + h.z * (c.z - h.z) > 0 ? h : null;
 }
 
+/** The workbench, or the heap it will be made of: lower, and smaller. */
+function benchPlace(): typeof benchAt | null {
+  const s = gathering() ? benchStage() : 'none';
+  return s === 'up' ? benchAt : s === 'ready' ? v.heap.set(benchAt.x, benchAt.y - 0.75, benchAt.z) : null;
+}
+/** The nearest ball that stays where it came down (the first of all, and one close to the ship, go to her by themselves). */
+const down = { last: null as Ball | null };
+function ballDown(): Ball | null {
+  if (!gathering() || !iron.hits) return null;
+  let best: Ball | null = null, d = Infinity;
+  for (const b of balls) {
+    if (b.way !== 'lie' || b.t < 0.8 || Math.hypot(b.at.x, b.at.z) < THROW.magnet) continue;
+    const e = Math.hypot(b.at.x - B.pos.x, b.at.z - B.pos.z);
+    if (e < d) (best = b), (d = e);
+  }
+  return best;
+}
+
 export function initSight(): void {
+  // on the compass: the way to the bench until the first tool is made, and a dot for a ball that lies about
+  wayMarks.push(
+    { name: () => gatherText.bench, at: () => (leadToBench() ? benchPlace() : null), clamps: true },
+    { name: () => '', at: () => ballDown()?.at ?? null, clamps: false },
+  );
   sightThings.push(
     {
       // what his eyes have just found (he turns his head to it as well): the pump's pipe in puzzle 1, the screen that
@@ -98,6 +126,41 @@ export function initSight(): void {
       far: GATHER_SIGHT.ironFar,
     },
     {
+      // the workbench: he is led there until the first tool is made; after that it is only named when he comes upon it
+      id: 'bench',
+      name: () => gatherText.bench,
+      at: benchPlace,
+      get r() {
+        return benchStage() === 'up' ? 1.3 : 0.9;
+      },
+      get stays() {
+        return leadToBench();
+      },
+      get known() {
+        return leadToBench();
+      },
+      near: 3.2,
+      far: 60,
+    },
+    {
+      // a ball of sand that came down short of the ship: he may take it up again
+      id: 'ball',
+      name: () => gatherText.ball,
+      at: () => {
+        const b = ballDown();
+        if (b && b !== down.last) lookAgain('ball'); // another one
+        down.last = b;
+        return b ? v.ball.set(b.at.x, b.at.y + 0.15, b.at.z) : null;
+      },
+      r: 0.4,
+      // it has just come down, straight before him: his own back must not hide it
+      get through() {
+        return !!down.last && down.last.t < 7;
+      },
+      near: 2.2,
+      far: 40,
+    },
+    {
       // where the sand goes: until the first hand-in, and when his back is full. Only between puzzles, so that nothing pushes
       id: 'port',
       name: () => gatherText.port,
@@ -123,5 +186,5 @@ export function initSight(): void {
   // in chapter 1 pale blue is also the colour of 「あっている」: no circle while the photo, the signal or the shadow answers
   // (the numbers of the photo stand still once its puzzle is solved: they count only before that)
   const photoAnswers = (): boolean => (S.p === 1 || S.p === 3) && !S.matched && !S.found && (photo.pulse > 0 || photo.hold > 0);
-  sightHooks.busy = () => gather.calm || (!S.gather && (photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap));
+  sightHooks.busy = () => gather.calm || isOccupied() || (!S.gather && (photoAnswers() || (S.p === 2 && !S.found && sig.clear) || !!p3State.snap));
 }
