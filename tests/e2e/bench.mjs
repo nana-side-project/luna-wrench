@@ -60,7 +60,7 @@ if (touch) { await page.locator('#tThrow').dispatchEvent('pointerdown', { pointe
 else await page.keyboard.press('r');
 await at(() => window.__lw.gather().ship === 12 || window.__lw.gather().ship > 12, null, 'the first ball in the ship');
 let g = await G();
-check(g.back === 0 && g.out === 0 && g.hits === 1, 'every grain is over', g);
+check(g.back === 0 && g.out === 0 && g.hits === 1 && g.ship === 15, 'every grain is over, and three more for the middle', g);
 if (touch) {
   await page.evaluate(() => window.__lw.menu?.(true));
   await page.evaluate(() => document.querySelector('.mv-pause').click());
@@ -116,7 +116,7 @@ t = await T();
 check(t.lv.width === 1 && t.kit.rake === 0.8 && t.lead === null, 'the first tool is made, and nothing leads him any more', t);
 check(!(await shown('#goalLead')), 'the line under the goal is gone');
 g = await G();
-check(g.ship === 5 && g.given === 17, 'it cost twelve grains', g);
+check(g.ship === 8 && g.given === 20, 'it cost twelve grains', g);
 await page.keyboard.down('s');
 await at(() => !window.__lw.tools().open, null, 'walking closes the page');
 await page.keyboard.up('s');

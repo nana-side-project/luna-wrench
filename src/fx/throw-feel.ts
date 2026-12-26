@@ -174,7 +174,7 @@ function drawLine(dt: number, shown: boolean): void {
       // it begins clear of his hand, and comes up from there
       const near = smooth(0.5, 1.5, Math.hypot(p.x - w.from.x, p.z - w.from.z)), up = smooth(k, k + 0.25, now.line * 1.25);
       spot.setXYZ(GLOWS + i, p.x, p.y, p.z);
-      look.setXYZW(GLOWS + i, 1, 0.2, 0, (0.6 + 0.35 * warm) * near * up * (1 - smooth(0.93, 1, k)));
+      look.setXYZW(GLOWS + i, 1, 0.15, 0, (0.6 + 0.35 * warm) * near * up * (1 - smooth(0.93, 1, k)));
     }
     spot.setXYZ(ALL - 1, w.to.x, w.to.y + (warm ? 0 : 0.15), w.to.z);
     look.setXYZW(ALL - 1, j.centre ? 4 : warm ? 3 : 2, 1.0, 0, now.line * (0.75 + 0.25 * warm));
