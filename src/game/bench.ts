@@ -6,7 +6,7 @@ import { BENCH } from '../config/tools';
 import { CAMERA } from '../config/tuning';
 import { angLerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
-import { B } from '../actors/bolt';
+import { B, turnBolt } from '../actors/bolt';
 import { wear } from '../actors/bolt-gear';
 import { cue } from '../audio/sfx';
 import { cineShot, releaseCine } from '../camera/rig';
@@ -90,7 +90,9 @@ function leave(): void {
   walk.k = 1;
   if (OP.cineCam?.pos !== shot.pos) return; // a scene has taken over
   // with his first tool on him he sees at once where to walk: outwards, along the dark sand behind the bench
-  cam.yaw = leadStep() === 'comb' ? Math.atan2(-OUT.x, -OUT.z) : run.yaw;
+  const out = leadStep() === 'comb';
+  if (out) turnBolt(OUT.a);
+  cam.yaw = out ? OUT.a + Math.PI : run.yaw;
   releaseCine(F.ease);
 }
 /** Round the bench to his place at it. */

@@ -33,7 +33,8 @@ export const line = { mode: 'off' as 'off' | 'dark' | 'view' | 'work' | 'end', t
 /** The tear is closed: puzzle 2 begins (flow.ts). */
 export const lineHooks = { done: (): void => {} };
 const shot = { pos: V(0, 0, 0), look: V(0, 0, 0) };
-let mark = '';
+/** How things stood when something last went on, and which step it was. */
+let mark = '', last = '';
 
 function speak(how: 'call' | 'again' | 'rise'): void {
   line.calls[how]++;
@@ -95,7 +96,7 @@ export function resetLine(): void {
   if (line.mode === 'dark' || line.mode === 'view') endCalm();
   go('off');
   Object.assign(line, { seen: false, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false });
-  mark = '';
+  mark = last = '';
 }
 function endCalm(): void {
   gather.calm = false;
@@ -110,6 +111,7 @@ function setOff(): void {
   turnBolt(Math.PI / 2 - face);
   leaveTear(-Math.PI / 2 - look, GATHER.view.pitch);
 }
+const showWay = (): void => ['iron', 'port', 'bench'].forEach(lookAgain);
 /** While there is something to do. */
 function work(rdt: number): void {
   const step = leadStep();
@@ -120,6 +122,10 @@ function work(rdt: number): void {
     requestSave();
     onTear(LINE.back);
     return;
+  }
+  if (step !== last) {
+    last = step;
+    showWay(); // what is wanted next is named once more
   }
   // she tries again to speak, unless he looks at the bench or fills her just now
   if (!isOccupied() && !pour.on && (line.again += rdt) >= LINE.speakEvery) {
@@ -134,7 +140,7 @@ function work(rdt: number): void {
     line.stuck = 0;
     glowGoal();
     speak('rise');
-    for (const id of ['iron', 'port', 'bench']) lookAgain(id);
+    showWay();
   }
 }
 /** The tear is closed: her windows rise, she speaks, and the view goes back to him. */
