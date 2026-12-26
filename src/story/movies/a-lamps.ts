@@ -15,8 +15,26 @@ import { boltAt, enterCabin, lookUpAt, moonShot, shipPoint, showRim } from './ou
 const FIRST = [1, 5, 9], NEXT: [number, string][] = [[3, 'A4'], [7, 'D5'], [11, 'F#5']];
 const RECAP = '船の中に、大事な箱がある';
 
+/** Outside, without a sound: far below, somebody small looks up at `n` lit windows. The view comes a little nearer, and goes on doing so the second time. */
+function windows(n: number, from: number, to: number): void {
+  boltAt(-20, 5.8);
+  lightWindows(litSet(n), 0.01);
+  lookUpAt(shipPoint(0, 7, 1.55));
+  showRim(false);
+  dimWorld(0.5, 0); // the hull held back, so that the windows are what shines
+  swellWindows(n > 3 ? 0.4 : 0.7, 0);
+  const at = (k: number): ReturnType<typeof V> => shipPoint(2.2 - 0.18 * k, 13.4 - 0.55 * k, 9.2 - 0.42 * k);
+  moonShot(at(from), shipPoint(-0.5, 4.9, 2.2), at(to), 3);
+}
+
 async function body(q: SeqCtx): Promise<void> {
   cast.stage = 'new'; // she has just said her name
+  windows(3, 0, 1);
+  await q.hold(100);
+  veil(0, 0.45);
+  await q.hold(1450);
+  veil(1, 0.3);
+  await q.hold(320);
   if (await enterCabin()) {
     showProps(['Seed_Box', 'Straps_On', 'Tag', 'Scuff', 'Harness_Off', 'Socket_Cover', 'Charm', 'Door']);
     write([]);
@@ -56,23 +74,16 @@ async function body(q: SeqCtx): Promise<void> {
     darkWord(null);
     await q.hold(900);
   }
-  // outside, without a sound: far below, somebody small looks up at six lit windows
-  boltAt(-20, 5.8);
-  lightWindows(litSet(6), 0.01);
-  lookUpAt(shipPoint(0, 7, 1.55));
-  showRim(false);
-  dimWorld(0.5, 0); // the hull held back, so that the windows are what shines
-  swellWindows(0.4, 0);
-  moonShot(shipPoint(2.2, 13.4, 9.2), shipPoint(-0.5, 4.9, 2.2), shipPoint(2.1, 13.1, 9), 6);
-  await q.hold(150);
-  veil(0, 0.8);
+  // the same picture as at the start, three windows richer
+  windows(6, 1.5, 2.5);
+  await q.hold(100);
+  veil(0, 0.4);
+  swellWindows(1, 0.8);
+  await q.hold(1000);
+  swellWindows(0.4, 0.9);
   await q.hold(500);
-  swellWindows(1, 1.2);
-  await q.hold(1300);
-  swellWindows(0.4, 1.4);
-  await q.hold(1500);
-  veil(1, 0.6);
-  await q.hold(650);
+  veil(1, 0.5);
+  await q.hold(550);
 }
 
 export const lamps: Movie = { id: 'ch1-A', after: 1, title: '灯りの部屋', recap: RECAP, body };
