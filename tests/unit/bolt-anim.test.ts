@@ -2,7 +2,7 @@
 // nothing becomes NaN, bones keep their length, knees bend forward, and a planted boot does not slide.
 import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BoltAnim, FORE, JOINTS, SHIN, THIGH, UPPER, cadence, contact, duty, twoBone, type BoltInput, type Pose } from '../../src/actors/bolt-anim';
+import { BoltAnim, FORE, JOINTS, SHIN, THIGH, UPPER, cadence, contact, duty, strokeOf, twoBone, type BoltInput, type Pose } from '../../src/actors/bolt-anim';
 
 const flat = (): number => 0;
 const hills = (x: number, z: number): number => 0.35 * (Math.sin(x * 0.9) + Math.cos(z * 1.1 + 1));
@@ -49,6 +49,27 @@ function sole(A: BoltAnim, i: BoltInput, k: 0 | 1, z: number): Vector3 {
   const j = k === 0 ? A.joints.FootL : A.joints.FootR;
   return new Vector3(0, -0.135, z).applyQuaternion(j.q).add(j.p).applyAxisAngle(new Vector3(0, 1, 0), i.face).add(new Vector3(i.x, i.y, i.z));
 }
+
+describe('a dig in pale soil', () => {
+  it('is two strokes, the second shorter, and his hand follows without a jump', () => {
+    const far: number[] = [], i = { ...start(flat), dig: true, stroke: 0 }, A = new BoltAnim(flat);
+    let was: Vector3 | null = null, jump = 0;
+    for (let n = 0; n <= 51; n++) {
+      i.t += i.dt;
+      i.stroke = n / 51;
+      A.update(i);
+      const hand = A.joints.HandR.p.clone();
+      if (n > 12 && was) jump = Math.max(jump, hand.distanceTo(was));
+      was = hand;
+      far.push(strokeOf(i.stroke).reach);
+    }
+    const tops = far.filter((r, n) => n && n < 51 && r > far[n - 1]! && r >= far[n + 1]!);
+    expect(tops.length).toBe(2);
+    expect(tops[1]).toBeLessThan(tops[0]! * 0.8);
+    expect(jump).toBeLessThan(0.16); // m in a sixtieth of a second
+    expect(finite(A)).toBe(true);
+  });
+});
 
 describe('two-bone IK', () => {
   it('reaches every target in range, with bones of constant length', () => {

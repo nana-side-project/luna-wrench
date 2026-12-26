@@ -255,7 +255,7 @@ export function updateInteract(dt: number): void {
       G.inter = S.phase === 'play' ? findInteract() : null; // the prompt goes with it: the line about the find stands low
     }
   } else G.holdT = 0;
-  updatePrompt(bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(G.holdKind, !!G.inter?.iron) : 0, gathering() ? '' : curPart().name);
+  updatePrompt(bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(G.holdKind, !!G.inter?.iron) : G.inter?.type === 'install' ? fit.t / HOLDS.fit.all : 0, gathering() ? '' : curPart().name);
   if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
     D.tAct.classList.toggle('idle', D.tAct.textContent === '…');

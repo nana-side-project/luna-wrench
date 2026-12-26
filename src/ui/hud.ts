@@ -1,5 +1,6 @@
 // The thin in-world HUD: status box, mission goal (with chapter 2's 「？ ミラに聞く」 button), toasts, hints, cues, the
 // action prompt with its hold ring, the action/jump button labels, the compass strip and the clock pill.
+import { HOLDS } from '../config/line';
 import { HOLD_CH2, TOAST } from '../config/tuning';
 import { azOf } from '../world/layout';
 import { inShadow } from '../world/terrain';
@@ -196,9 +197,17 @@ export const talkPrompt = (): boolean => {
   const ov = actionNow();
   return ov ? ov.verb === 'talk' : G.inter?.type === 'talk';
 };
+/** The bar of a part he fits is cut at its three fastenings. */
+const NOTCHES = `linear-gradient(90deg,${HOLDS.fit.marks.map((m) => `#000 0 calc(${((m / HOLDS.fit.all) * 100).toFixed(1)}% - 2px),#0000 0 calc(${((m / HOLDS.fit.all) * 100).toFixed(1)}% + 2px)`).join()},#000 0)`;
 export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | null, holdP: number, partName: string): void {
   const pr = D.prompt, ring = D.ring;
   const ov = actionNow();
+  // of a part he fits, the fastenings that hold stay to be seen when he lets go
+  const fits = !ov && inter?.type === 'install';
+  if (fits !== ring.classList.contains('fits')) {
+    ring.classList.toggle('fits', fits);
+    ring.style.maskImage = fits ? NOTCHES : '';
+  }
   // while a line is on the screen she cannot be asked again: the subtitle has the place of 「…の声を聞く」
   if (talkPrompt() && D.stage.classList.contains('sub-on')) {
     pr.hidden = true;
@@ -235,8 +244,8 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
       D.promptT.dataset.t = txt;
     }
     pr.hidden = false;
-    ring.hidden = !holdKind;
-    if (holdKind) ring.style.setProperty('--p', Math.min(100, holdP * 100) + '%');
+    ring.hidden = !holdKind && !(fits && holdP > 0);
+    if (!ring.hidden) ring.style.setProperty('--p', Math.min(100, holdP * 100) + '%');
   } else pr.hidden = true;
 }
 

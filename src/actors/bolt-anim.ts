@@ -2,6 +2,7 @@
 // Pure maths, no scene and no DOM, so tests/unit/bolt-anim.test.ts can run it. All joints are given in model space:
 // origin on the ground under him, +z ahead of him, +x his left. Nothing here moves him; actors/controller.ts does.
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { HOLDS } from '../config/line';
 import { THROW } from '../config/throwing';
 import { IRON_FEEL } from '../config/tuning';
 import { angLerp, lerp, smooth } from '../core/math';
@@ -24,6 +25,7 @@ const HOSE = [new Vector3(-0.36, 0.76, -0.6), new Vector3(-0.4, 0.62, -0.64), ne
 /** Toe and heel edges of the sole, from the ankle. */
 const TOE = 0.24, HEEL = -0.17;
 
+const NO_STROKE = { reach: 0, up: 0 };
 const LEG = (THIGH + SHIN) * 0.995;
 const TAU = Math.PI * 2;
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
@@ -50,7 +52,11 @@ export interface BoltInput {
   tilt: number; // > 0: head tilted
   strike: number | null; // seconds into a wrench strike
   dig: boolean;
+  /** 0..1 of a dig in pale soil: a long stroke and a shorter one (HOLDS.second); null: his hand only sifts */
+  stroke?: number | null;
   weld: boolean;
+  /** 0..1: he leans into a part he fits, as it sits and with each fastening */
+  press?: number;
   carry: boolean;
   reveal: boolean; // a part is floating up out of the hole
   look: { yaw: number; pitch: number } | null; // where to look (model space), or null for his own idea
@@ -149,6 +155,16 @@ const newFoot = (side: 1 | -1): Foot => ({
 
 /* ---------- the animator ---------- */
 
+/**
+ * A dig in pale soil, k 0..1 of it: twice his hand goes out, down into the soil and back to him, the second time less far.
+ * reach: how far before him his hand is; up: how high over the hole.
+ */
+export function strokeOf(k: number | null | undefined): { reach: number; up: number } {
+  if (k == null) return NO_STROKE;
+  const [a, b, far] = k < HOLDS.second ? [0, HOLDS.second, 1] : [HOLDS.second, 1, 0.65], u = clamp((k - a) / (b - a), 0, 1);
+  const out = smooth(0, 0.28, u) * (1 - smooth(0.34, 0.9, u)), up = Math.sin(Math.PI * clamp(u / 0.4, 0, 1)) + 0.45 * smooth(0.8, 1, u) * (1 - smooth(0.98, 1.02, k));
+  return { reach: far * out, up: far * Math.min(1, up) };
+}
 /** 0..1: how far the hand with a scoop of sand has come up from the ground, t seconds after it came out: quickly up, a little slower back. */
 export const heaved = (t: number): number => smooth(0, 0.3, t / H) * (1 - smooth(0.5, 1, t / H));
 const H = IRON_FEEL.heave;
@@ -254,7 +270,7 @@ export class BoltAnim {
     w.work = damp(w.work, i.work != null ? 1 : 0, 16, dt);
     w.proud = damp(w.proud, i.proud ? 1 : 0, 11, dt);
     const tow = w.haul * w.move * (1 - w.carry), big = w.pack * (0.35 + 0.65 * w.load); // the rake holds him back; the basket swings after him
-    const heave = i.heave == null ? 0 : heaved(i.heave) * this.dig;
+    const heave = i.heave == null ? 0 : heaved(i.heave) * this.dig, stroke = strokeOf(i.stroke);
     const throwing = i.throw != null && i.throw < 0.46;
     if (i.throw != null) this.threw = i.throw;
     w.throw = damp(w.throw, throwing ? 1 : 0, throwing ? 26 : 9, dt);
@@ -344,6 +360,7 @@ export class BoltAnim {
     bp = lerp(bp, 0.10, this.weld);
     bp += 0.46 * w.give + (0.05 + 0.04 * w.pack) * w.load * (1 - this.dig) * (1 - sit) * (1 - w.give) - 0.16 * heave + 0.09 * tow + (0.1 + 0.07 * (i.work ?? 0)) * w.work - 0.17 * w.proud;
     bp += 0.22 * over - 0.12 * back2;
+    bp += 0.16 * (i.press ?? 0) * this.weld + 0.07 * stroke.reach * this.dig;
     let by = -legYaw * 0.75 + this.lean.yaw + 0.5 * wind - 0.42 * hit + 0.1 * this.dig - 0.42 * back2 + 0.5 * over;
     by = lerp(by, legYaw * 0.15, w.carry * (1 - this.weld));
     by = lerp(by, 0.16, this.weld) - 0.2 * heave + (0.12 - 0.2 * (i.work ?? 0)) * w.work;
@@ -703,9 +720,10 @@ export class BoltAnim {
 
       // dig: right hand in the soil, left on his knee
       if (this.dig > 0.001) {
-        const sift = Math.sin(i.t * 19);
+        const sift = Math.sin(i.t * 19), stroke = strokeOf(i.stroke);
         if (n === 1) {
-          this.armTo(a, s, this.dig, 0.20 + 0.05 * sift, 0.16 + 0.02 * Math.cos(i.t * 19), 0.52, 0.12, -0.35, 0, 0, 0.12, 0.25, false);
+          if (i.stroke != null) this.armTo(a, s, this.dig, 0.22, 0.13 + 0.26 * stroke.up, 0.46 + 0.3 * stroke.reach, 0.12, -0.35 - 0.5 * stroke.up, 0, 0, 0.12, 0.3, false);
+          else this.armTo(a, s, this.dig, 0.20 + 0.05 * sift, 0.16 + 0.02 * Math.cos(i.t * 19), 0.52, 0.12, -0.35, 0, 0, 0.12, 0.25, false);
           // a scoop goes up over his shoulder
           if (i.heave != null) this.armTo(a, s, heaved(i.heave) * this.dig, 0.47, 1.42, 0.02, 0.75, -2.5, 0, 0.2, 0.1, 0.1);
         }
@@ -747,9 +765,9 @@ export class BoltAnim {
       }
       // weld: torch in the right hand, the left one steadies the part
       if (this.weld > 0.001) {
-        const jit = 0.004 * Math.sin(i.t * 31), draw = Math.sin(i.t * 5.2) * 0.022;
+        const press = i.press ?? 0, jit = 0.004 * Math.sin(i.t * 31), draw = Math.sin(i.t * 5.2) * 0.022;
         if (n === 1) this.armTo(a, s, this.weld, 0.30 - draw, 1.0 + jit, 0.46, 0.2, -0.93, -0.34, 0, 0, 1);
-        else this.armTo(a, s, this.weld, 0.42, 1.03, 0.78, 0.25, -1.5, 0, 0, 0.26, 0.35);
+        else this.armTo(a, s, this.weld, 0.42, 1.03 - 0.05 * press, 0.78 + 0.07 * press, 0.25, -1.5, 0, 0, 0.26, 0.35);
       }
 
       // solve

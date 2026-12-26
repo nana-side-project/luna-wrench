@@ -34,6 +34,12 @@ export function fitTo(t: number): 0 | 1 | 2 | 3 | null {
   if (n > fit.marks) return (fit.marks = n) as 1 | 2 | 3;
   return was < HOLDS.fit.seat && t >= HOLDS.fit.seat ? 0 : null;
 }
+/** 0..1: how hard he leans into it at t seconds: as it sits, with each fastening, and for the last turn. */
+export function fitPress(t: number): number {
+  const { seat, marks, all } = HOLDS.fit, last = marks.at(-1)!;
+  if (t > last + 0.25) return Math.min(1, (t - last - 0.25) / (all - last - 0.3));
+  return [seat, ...marks].reduce((k, m) => Math.max(k, t < m ? 1 - (m - t) / 0.14 : 1 - (t - m) / 0.22), 0);
+}
 /** He let go. */
 export function fitRest(): void {
   if (fit.on) Object.assign(fit, { on: false, t: fitFrom() });
