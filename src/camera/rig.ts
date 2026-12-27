@@ -15,6 +15,7 @@ import { B } from '../actors/bolt';
 import { IN } from '../input/controls';
 import { ghost } from '../ui/cards';
 import { G, OP, SETTINGS, playNow, reduced } from '../game/state';
+import { place } from '../game/place';
 import { cam } from './state';
 
 export { cam };
@@ -115,7 +116,7 @@ function stepRelease(w: NonNullable<typeof OP.release>, want: THREE.Vector3, at:
 }
 /** Out of the big things that stand about, and off the ground. */
 function clear(p: THREE.Vector3): void {
-  for (const c of COLLIDERS) {
+  for (const c of place.now ? place.now.colliders : COLLIDERS) {
     if (c.r < 1.5) continue;
     const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 1e-3, m = clearOf(c, dx, dz, d);
     if (d < m) {
@@ -241,9 +242,10 @@ export function updateCamera(dt: number): void {
     const pt = cam.pitch + CAMERA.waitPitch * G.waitK;
     const off = V(Math.sin(cam.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(cam.yaw) * Math.cos(pt)).multiplyScalar(cam.dist + CAMERA.waitPull * G.waitK);
     const want = target.clone().add(off);
+    place.now?.view(want, target);
     clear(want);
     clearRim(want, target, dt);
-    const at = tmpV.set(target.x, target.y + CAMERA.lookAbove, target.z);
+    const at = tmpV.set(target.x, target.y + (place.now?.lookAbove ?? CAMERA.lookAbove), target.z);
     if (OP.snap) OP.release = null;
     if (OP.release) stepRelease(OP.release, want, at.clone());
     else {

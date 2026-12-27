@@ -10,6 +10,7 @@ import { heightAt } from '../world/terrain';
 import { COLLIDERS } from '../world/props';
 import { cam } from '../camera/state';
 import { carriesInArms } from '../game/carry';
+import { place } from '../game/place';
 import { G, OP, S } from '../game/state';
 import { IN, joy, keys, standStill } from '../input/controls';
 import { rocketName } from '../game/names';
@@ -49,7 +50,8 @@ export function moveBolt(dt: number): void {
   B.vel.z += (mz * spd - B.vel.z) * Math.min(1, a * dt);
   B.pos.x += B.vel.x * dt;
   B.pos.z += B.vel.z * dt;
-  for (const c of COLLIDERS) {
+  const where = place.now;
+  for (const c of where ? where.colliders : COLLIDERS) {
     if (c.h != null && B.pos.y - heightAt(c.x, c.z) > c.h) continue;
     const dx = B.pos.x - c.x, dz = B.pos.z - c.z, d = Math.hypot(dx, dz), m = c.r + MOVE.bodyRadius;
     if (d < m && d > 1e-4) {
@@ -58,7 +60,11 @@ export function moveBolt(dt: number): void {
     }
   }
   const dR = Math.hypot(B.pos.x, B.pos.z), R = MOVE.commsRadius;
-  if (dR > R) {
+  if (where) {
+    const p = where.keep(B.pos.x, B.pos.z);
+    B.pos.x = p.x;
+    B.pos.z = p.z;
+  } else if (dR > R) {
     B.pos.x *= R / dR;
     B.pos.z *= R / dR;
     if (!toastState.timer || D.toast.hidden) toast(`これ以上離れると、${rocketName()}との通信が届かない`, '', MOVE.commsToastMs);
@@ -71,7 +77,7 @@ export function moveBolt(dt: number): void {
     const d = (((Math.atan2(-B.vel.x, -B.vel.z) - cam.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     // swings round briskly, capped so a held sideways input still makes a wide circle
     if (Math.abs(d) < CAMERA.followMaxAngle) cam.yaw += Math.sign(d) * Math.min(Math.abs(d) * CAMERA.follow, CAMERA.followCap) * B.moveAmt * dt;
-    cam.pitch += (CAMERA.pitchRest - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
+    cam.pitch += ((where?.pitch ?? CAMERA.pitchRest) - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
   }
   if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
   const gh = heightAt(B.pos.x, B.pos.z);
