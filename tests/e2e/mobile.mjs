@@ -35,6 +35,7 @@ const browser = await chromium.launch({
 async function phone(viewport) {
   const ctx = await browser.newContext({ viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(SLOW); // a tap waits for the next picture, and software may take long over one
   page.on('pageerror', (e) => {
     errors.push(e.message);
     console.log('[pageerror]', e.message);
@@ -215,11 +216,12 @@ try {
       await quiet();
       await page.waitForTimeout(300);
       await page.evaluate((t) => window.__lw.sayNow(t), text);
-      await until(() => document.querySelector('#sub').textContent.length > 3, null, 'a line', 60000);
-      return page.evaluate(() => {
+      // all of it is read at the moment the line is there: a short one may be over before a second question reaches the page
+      const seen = await until(() => {
         const el = document.querySelector('#sub'), r = el.getBoundingClientRect();
-        return { x: r.left - 4, y: r.top - 4, r: r.right + 4, b: r.bottom + 4, w: r.width, h: r.height, shown: true, tag: el.dataset.tag, low: el.classList.contains('low'), t: performance.now(), text: el.textContent };
-      });
+        return el.textContent.length > 3 && el.dataset.who && { x: r.left - 4, y: r.top - 4, r: r.right + 4, b: r.bottom + 4, w: r.width, h: r.height, shown: true, tag: el.dataset.tag, low: el.classList.contains('low'), t: performance.now(), text: el.textContent, hint: getComputedStyle(document.querySelector('#hint')).visibility };
+      }, null, 'a line', 60000);
+      return seen.jsonValue();
     };
     await page.evaluate(() => window.__lw.teleport(20, -60)); // nothing to do here: no prompt but digging
     for (const vp of [{ width: 667, height: 375 }, LAND]) {
@@ -242,7 +244,8 @@ try {
     await quiet();
     const hint = () => page.evaluate(() => getComputedStyle(document.querySelector('#hint')).visibility);
     await page.evaluate(() => (document.querySelector('#hint').hidden = false));
-    check((await say('……チガウ……')).low && (await hint()) === 'hidden', 'a line that begins under a hint stands low, and the hint waits');
+    const under = await say('……チガウ……');
+    check(under.low && under.hint === 'hidden', 'a line that begins under a hint stands low, and the hint waits');
     await quiet();
     check((await hint()) === 'visible', 'the hint is back when the line has gone');
     await page.evaluate(() => (document.querySelector('#hint').hidden = true));
