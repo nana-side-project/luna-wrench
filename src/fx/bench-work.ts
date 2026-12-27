@@ -18,7 +18,7 @@ import { OUT, PIECES, assemble, atPlate, benchAt, hangSigns, layWork, onBench, s
 import { intakeFrom } from '../world/intake';
 import { heightAt } from '../world/terrain';
 import { fly } from './grains';
-import { canFilm, endFilm, filmAt, filming, startFilm, stepFilm } from './bench-film';
+import { canFilm, endFilm, filmAt, filming, firstView, startFilm, stepFilm } from './bench-film';
 import { glint } from './bench-glint';
 import { dust, emit } from './particles';
 
@@ -149,7 +149,11 @@ export function cutFilm(): void {
   endFilm();
   queue.shift();
   hang();
+  const next = filmNext();
+  if (next) firstView(next, filmView);
 }
+/** The scene that comes next or runs now: between two of them the page stays away. */
+export const filmNext = (): ToolId | null => (queue[0]?.film ? (queue[0].id as ToolId) : null);
 /** Once a frame while he stands at his place there. Which way he looks is part of it. */
 export function stepWork(dt: number): void {
   const j = queue[0];

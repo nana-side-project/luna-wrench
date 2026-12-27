@@ -93,6 +93,22 @@ const s2 = await look();
 check(Math.hypot(s2.x, s2.z) > r + 1 && s2.back > s.back, 'straight on is over the dark sand, and it gathers', [r, Math.hypot(s2.x, s2.z), s.back, s2.back]);
 await shot('after');
 
+// the rake is seen as he puts it on: from over his shoulder down to the ground it stays in the picture
+await atFirst();
+await make('width');
+await go(4.75, 'window.__lw.crafting()?.t > 4.62');
+let out = 0, on = 0;
+for (let i = 0; i < 24; i++) {
+  const p = await L(() => window.__lw.crafting()?.seen);
+  if (p) (on++, (Math.abs(p[0]) > 0.98 || Math.abs(p[1]) > 0.98) && out++);
+  await go(0.034);
+}
+check(on > 18 && out === 0, 'the rake stays in the picture while he hangs it behind him', [on, out]);
+// F does nothing unseen
+await page.keyboard.press('f');
+await go(0.1);
+check(!(await L(() => window.__lw.cam().fp)), 'the way of seeing is not changed behind the scene');
+
 // left with the stick at any moment
 for (const [t, what] of [[0.8, 'at the first blow'], [4.2, 'while he holds it up'], [5.2, 'while it swings over his shoulder'], [6.2, 'on the way']]) {
   await atFirst();
@@ -176,7 +192,15 @@ await L(() => { window.__lw.setTools({ basket: 0, throw: 0 }); window.__lw.toBen
 await go(1.2);
 await make('basket');
 await make('throw');
-await go(12, '!window.__lw.crafting() && window.__lw.tools().worn.throw');
+let between = 0;
+for (let i = 0, on = false; i < 120; i++) {
+  await go(0.1);
+  s = await look();
+  if (!s.film && s.worn.throw) break;
+  on ||= !!s.film;
+  if (on && s.buttons.length) between++;
+}
+check(between === 0, 'the page does not flash up between two scenes', between);
 await go(1);
 s = await look();
 check(s.worn.basket === 1 && s.worn.throw === 1 && s.open && !s.film, 'two bought at once come one after the other', s);

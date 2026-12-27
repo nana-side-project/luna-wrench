@@ -8,6 +8,7 @@ import { RAKE } from '../config/throwing';
 import { B } from '../actors/bolt';
 import { worn } from '../actors/bolt-gear';
 import { cam } from '../camera/state';
+import { V } from '../core/three-helpers';
 import { filmState } from '../fx/bench-film';
 import { bench, benchHere, closeBench, openBench } from '../game/bench';
 import { leadStep, remind, reminder } from '../game/gather';
@@ -15,11 +16,14 @@ import { combUp, iron, kit, land } from '../game/iron';
 import { rake } from '../game/raking';
 import { balls, canThrow, throwDown, throwUp, throwing } from '../game/throwing';
 import { benchStage, loadTools, madeCount, make, offers, raiseBench, saveTools, tools } from '../game/tools';
-import { scene } from '../render/renderer';
+import { camera, scene } from '../render/renderer';
 import { combCover } from '../world/comb-lines';
 import { rakeOut } from '../world/iron-dug';
 import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
+
+/** Where a thing stands in the picture: -1 .. 1 from left to right and from below to above. */
+const inPicture = (name: string): number[] | null => scene.getObjectByName(name)?.getWorldPosition(V(0, 0, 0)).project(camera).toArray().slice(0, 2) ?? null;
 
 addHooks({
   tools: () => ({ lv: { ...tools.lv }, up: tools.up, visits: tools.visits, made: madeCount(), stage: benchStage(), seen: !!scene.getObjectByName('Bench')?.visible, here: benchHere(), open: bench.open, lead: leadStep(), offers: offers(), kit: { ...kit }, remind: remind.on, reminder: { ...reminder }, canThrow: canThrow(), aiming: throwing.aiming, raking: rake.down, face: B.face, worn: { ...worn }, body: ['GearBack', 'GearArm', 'Rake'].filter((n) => scene.getObjectByName(n)?.visible) }),
@@ -35,8 +39,8 @@ addHooks({
     cam.yaw = Math.atan2(x, z);
   },
   raiseBench,
-  /** The scene in which the first of a tool is made. */
-  crafting: () => filmState() && { ...filmState(), at: { ...B.pos }, face: B.face, page: bench.page },
+  /** The scene in which the first of a tool is made; seen: where in the picture the piece stands (or the rake behind him). */
+  crafting: () => filmState() && { ...filmState(), at: { ...B.pos }, face: B.face, page: bench.page, seen: inPicture(scene.getObjectByName('BenchWork')?.visible ? 'BenchWork' : 'Rake') },
   openBench: (on = true): void => (on ? openBench() : closeBench()),
   make: (id: ToolId): boolean => make(id),
   setTools: (lv: Partial<Record<ToolId, number>>): void => loadTools({ ...saveTools(), up: true, lv: { ...tools.lv, ...lv } }),

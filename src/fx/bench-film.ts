@@ -92,6 +92,11 @@ export function startFilm(id: ToolId): void {
 }
 /** Where the grains for it come down. */
 export const filmAt = (id: ToolId, o: THREE.Vector3): THREE.Vector3 => bench(CRAFT[id]!.lie.at, o);
+/** Where it is seen from as it begins. */
+export function firstView(id: ToolId, view: { pos: THREE.Vector3; look: THREE.Vector3 }): void {
+  bench(CRAFT[id]!.view.eye, view.pos);
+  bench(CRAFT[id]!.view.look, view.look);
+}
 /** On the table. */
 const benchQ = new THREE.Quaternion().setFromAxisAngle(UP, OUT.a);
 function lies(f: Film, o: Pose): Pose {
@@ -188,7 +193,7 @@ function rakeWay(f: Film, t: number): void {
   const palm = show.p, head = v.copy(HOOK).setZ(HOOK.z + len).applyQuaternion(show.q).negate().add(palm).clone();
   const p = f.took.p.clone().lerp(head, k), q = f.took.q.clone().slerp(show.q, k);
   p.y += 0.25 * Math.sin(Math.PI * k);
-  p.x -= 0.32 * Math.sin(Math.PI * k); // past his face, not before it
+  p.x -= 0.8 * Math.sin(Math.PI * k); // past his face, not before it
   if (h > 0) {
     const u = smooth(0, 1, h), over = V(-0.3, 2.75, -0.35), end = V(0, heightAt(B.pos.x - Math.sin(B.face) * 1.15, B.pos.z - Math.cos(B.face) * 1.15) - B.pos.y, -1.15), i = 1 - u;
     p.multiplyScalar(i * i).addScaledVector(over, 2 * i * u).addScaledVector(end, u * u);

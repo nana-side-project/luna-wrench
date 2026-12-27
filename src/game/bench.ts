@@ -12,7 +12,7 @@ import { cue } from '../audio/sfx';
 import { cineShot, releaseCine } from '../camera/rig';
 import { cam } from '../camera/state';
 import { filmState, filming } from '../fx/bench-film';
-import { busy, cutFilm, filmView, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
+import { busy, cutFilm, filmNext, filmView, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
 import { IN, joy, keys, standStill } from '../input/controls';
 import { camera } from '../render/renderer';
 import { backBenchPage, benchPageLeft, hideBenchPage, layBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
@@ -120,12 +120,13 @@ function stepWalk(dt: number): void {
 /* ---------- the first of a tool is a scene ---------- */
 /** The page makes room for it, and comes back after it; after the first rake he goes on along the dark sand instead. */
 function stepFilmView(): void {
-  const id = filming();
+  const id = filming() ?? (bench.film && filmNext());
   if (id === bench.film) return;
   const was = bench.film;
   bench.film = id;
   D.stage.classList.toggle('bench-film', !!id);
   if (id) {
+    if (was) toPlace(); // straight on to the next one
     hideBenchPage();
     cineShot(filmView.pos, filmView.look, F.ease);
   } else if (was === 'width' && !busy()) {
@@ -147,7 +148,7 @@ function filmKeys(e: KeyboardEvent): void {
   if (!bench.film || e.repeat) return;
   if (e.key === ' ' && bench.film === 'width') closeBench();
   else if ([' ', 'e', 'E', 'Enter'].includes(e.key)) tapFilm();
-  else return;
+  else if (e.key.toLowerCase() !== 'f') return; // through whose eyes one sees is not changed unseen
   e.preventDefault();
   e.stopImmediatePropagation();
 }
