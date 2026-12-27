@@ -40,6 +40,8 @@ async function give(page, timeout) {
   await page.keyboard.down('e');
   await at(page, (n) => window.__lw.gather().given > n && !window.__lw.gather().pouring, was, 'handed in', timeout);
   await page.keyboard.up('e');
+  // he drives the plate home and comes down where he stood: whoever is put elsewhere meanwhile is brought back
+  await at(page, () => !window.__lw.line().driving, null, 'his plates are on her', timeout);
 }
 /** The steps of the first iron, each as a player does it: with E, his feet and a tap on the card. on: called at every step. */
 export const LINE_STEPS = {
