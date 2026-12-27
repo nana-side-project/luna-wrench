@@ -9,7 +9,7 @@
 import type * as THREE from 'three';
 import { CAMERA } from '../config/tuning';
 import { V } from '../core/three-helpers';
-import { B, bolt } from '../actors/bolt';
+import { B, bolt, turnBolt } from '../actors/bolt';
 import { cam, type CamState } from '../camera/state';
 import { OP, setPaused } from '../game/state';
 import { ignite } from '../world/rocket';
@@ -27,7 +27,7 @@ type XYZ = [number, number, number];
 addHooks({
   cam: ({ free, face, ...pose }: Partial<CamState> & { face?: number; free?: { pos: XYZ; look: XYZ } | null }) => {
     Object.assign(cam, pose);
-    if (face != null) B.face = face;
+    if (face != null) turnBolt((B.face = face)); // and a turn he was about to make by himself is off
     if (free !== undefined) OP.cineCam = free && { pos: V(...free.pos), look: V(...free.look) };
     if (OP.cineCam) camera.position.copy(OP.cineCam.pos);
     else if (cam.fp) camera.position.set(B.pos.x, heightAt(B.pos.x, B.pos.z) + CAMERA.eyeHeight, B.pos.z);
