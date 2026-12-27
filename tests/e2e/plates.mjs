@@ -42,10 +42,10 @@ async function game(kind, { reduced = false, at = BESIDE, r = 4.9, fp = false, b
       await page.waitForFunction(() => window.__lw?.frames > 1, null, { timeout: 120000 });
       await page.evaluate(() => {
         window.__film.blind = true;
-        const saw = (window.__saw = { phases: [], beats: 0, kan: 0, swell: 0, p2: 0, feet: 9, high: 0, badSave: '', at: [], most: 0 });
+        const saw = (window.__saw = { phases: [], beats: 0, kan: 0, swell: 0, p2: 0, feet: 9, high: 0, rake: 0, badSave: '', at: [], most: 0 });
         window.__look = () => { const L = window.__lw, s = L.S(), l = L.line(), m = L.mending(), at = L.boltAt(); return { phase: s.phase, p: s.p, lined: s.lined, m, l, bits: l.bits, seated: l.plates.seated.length, up: l.plates.flying.length + l.plates.loose.length, driving: !!l.driving, cine: !!L.op().cineCam, high: L.boltFeet(), bolt: [at.x, at.z], back: L.gather().back, inter: L.gather().inter, saw, t: performance.now() / 1000 }; };
         window.__watch = () => {
-          const x = window.__look(), c = JSON.parse(localStorage.getItem('lw-save-v2') || '{}').ch1;
+          const L = window.__lw, x = window.__look(), c = JSON.parse(localStorage.getItem('lw-save-v2') || '{}').ch1;
           if (saw.phases.at(-1) !== x.phase) saw.phases.push(x.phase);
           if (x.m) (saw.beats = x.m.beat), (saw.at = x.m.at), (saw.kan = x.t - x.m.t + Math.max(...x.m.at.filter((v) => v < 1e9 && v !== null))), (saw.high = Math.max(saw.high, x.high));
           saw.feet = Math.min(saw.feet, x.high);
@@ -53,6 +53,7 @@ async function game(kind, { reduced = false, at = BESIDE, r = 4.9, fp = false, b
           if (!saw.p2 && x.l.mode === 'end' && x.l.t >= 2.3) saw.p2 = x.t;
           if (c && (c.B.y ?? 0) > window.__lw.boltAt().y + 5) saw.badSave = JSON.stringify(c.B);
           if (c?.rw) saw.badSave = 'rw';
+          if (x.m) saw.rake = Math.max(saw.rake, L.rakeAt().below);
         };
       });
       await page.evaluate(() => document.querySelector('#continue').click());
@@ -114,6 +115,7 @@ const CASES = {
     if (x.saw.beats !== 9) fail('beats ' + x.saw.beats);
     if (!(swell - kan > 1.2 && swell - kan < 2.6)) fail(`her windows rise ${swell - kan} s after the last blow`);
     if (!(p2 > swell && p2 - swell < 0.6)) fail(`and she speaks ${p2 - swell} s later`);
+    if (!(x.saw.rake > 0.5 && x.saw.rake < 2)) fail(`the rake is ${x.saw.rake} m below him`); // it comes with him, its rod does not stretch
     if (x.l.settled !== was) fail('the plates were put on her at once');
     if (x.lined !== 1 || x.p !== 2) fail(`p ${x.p}, lined ${x.lined}`);
     return [g, `last blow to windows ${(swell - kan).toFixed(2)} s, voice ${(p2 - kan).toFixed(2)} s`];

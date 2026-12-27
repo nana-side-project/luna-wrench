@@ -46,7 +46,8 @@ addHooks({
   balls: () => balls.map((b) => ({ way: b.way, n: b.n, x: b.at.x, y: b.at.y, z: b.at.z, t: b.t, secs: b.arc?.secs ?? 0, hits: b.hits, centre: b.centre })),
   lined: () => throwing.lined && { ...throwing.lined, drawn: throwing.drawn },
   combed: combCover,
-  rakeAt: () => ({ ...rake.at, up: rake.up, down: rake.down }),
+  /** Where the rake is; below: m from him down to its bar, as drawn. */
+  rakeAt: () => ({ ...rake.at, below: B.pos.y - (scene.getObjectByName('Rake')?.position.y ?? 0), up: rake.up, down: rake.down }),
   rakeTo: (x: number, z: number): number => {
     const m2 = rakeOut(B.pos.x, B.pos.z, x, z, kit.rake || 0.8, kit.layers);
     B.pos.set(x, heightAt(x, z), z);

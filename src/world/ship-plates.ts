@@ -1,7 +1,7 @@
 // The holes in the ship and the iron plates Bolt's sand becomes (numbers: config/ship.ts). How many are closed is a matter of
 // the game's rules; which one comes next, how it flies there and how it looks is a matter of this file.
 import * as THREE from 'three';
-import { HOLES, LOOSE, PLATES, PLATE_ORDER, TEAR, TEAR_ORDER } from '../config/ship';
+import { HOLES, LOOSE, PLATES, TEAR, TEAR_ORDER } from '../config/ship';
 import { cue } from '../audio/sfx';
 import { note } from '../audio/synth';
 import { smooth } from '../core/math';
@@ -43,9 +43,6 @@ function show(): void {
   on.arc = false;
   showPieces(on);
 }
-
-/** The first n plates in the order an old save, which knows only how much iron she has had, is taken to have them. */
-export const platesFor = (n: number): number => PLATE_ORDER.slice(0, n).reduce<number>((a, p) => a | (1 << p), 0);
 
 /** Exactly these plates are on her, at once and without a sound (a loaded game, a restart). */
 export function setPlates(bits: number): void {

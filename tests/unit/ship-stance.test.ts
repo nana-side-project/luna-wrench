@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { PLATES, PLATE_ORDER, POSE, TEAR_ORDER, type ShipStage } from '../../src/config/ship';
+import { POSE, type ShipStage } from '../../src/config/ship';
 import { heightAt } from '../../src/world/terrain';
 import { OUTER, STANDING, hurtAt, pol, stance, wingMid } from '../../src/world/ship-stance';
 
@@ -72,11 +72,5 @@ describe('how the ship lies and stands', () => {
     expect(tip(5)).toBeLessThan(5);
     expect(stance(hurtAt(5)).longer).toBeGreaterThan(0.3);
     expect(stance(hurtAt(4)).longer).toBe(0);
-  });
-});
-describe('the plates of an old save', () => {
-  it('names every plate once, the tear first', () => {
-    expect([...PLATE_ORDER].sort((a, b) => a - b)).toEqual(Array.from({ length: PLATES.all }, (_, i) => i));
-    expect(PLATE_ORDER.slice(0, 4)).toEqual([...TEAR_ORDER]);
   });
 });

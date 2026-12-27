@@ -2,6 +2,7 @@
 // magnets at its ends once he has the pull. Where it is and whether it works says game/raking.ts; this only shows it.
 // Two draw calls and one in the shadow map.
 import * as THREE from 'three';
+import { RAKE } from '../config/throwing';
 import { TOOLS } from '../config/tools';
 import { HUE, box, hardwareMat, merge, paint, rod as stick } from '../core/hardware';
 import { getNode } from '../core/models';
@@ -112,10 +113,13 @@ export function drawRake(dt: number, shown: boolean): void {
   bar.position.set(x, Math.max(y, (yl + yr) / 2) + (0.36 + 0.3 * now.high) * up + tremble, z);
   // lifted, its teeth hang back towards him; it lies along the ground where it works (+x is his left)
   bar.rotation.set((-0.5 - 0.4 * now.high) * up, Math.atan2(hx, hz), Math.atan2(yl - yr, 2 * h) * (1 - 0.5 * up));
+  back.localToWorld(b.set(HITCH.x, HITCH.y, HITCH.z));
+  // its rod does not stretch: when he leaps, or hangs on the ship, it comes with him and dangles below his pack
+  const far = a.set(0, now.hook, 0.02).applyEuler(bar.rotation).add(bar.position).distanceTo(b), most = RAKE.rod[now.worn - 1]! - HITCH.z;
+  if (far > most) bar.position.addScaledVector(a.subVectors(b, a), 1 - most / far);
   bar.scale.set(1 + (now.from - 1) * (1 - u) ** 3 + 0.12 * Math.sin(u * Math.PI) * (1 - u), 1, 1);
   if (!rod.visible) return;
   a.set(0, now.hook, 0.02).applyEuler(bar.rotation).add(bar.position);
-  back.localToWorld(b.set(HITCH.x, HITCH.y, HITCH.z));
   rod.position.copy(a);
   rod.scale.set(1, 1, a.distanceTo(b));
   rod.lookAt(b);

@@ -46,5 +46,3 @@ export const LOOSE = { out: 0.16, askew: 17, tip: 7, fly: 1.25, home: 0.35 } as 
 
 /** The torn line in hole 0: where its two ends nearly meet [az, y]. */
 export const TEAR = { at: [111, 6.72] } as const;
-/** In which order the plates of an old save, or of a debug pose, have come: the tear first, then a few on every side. */
-export const PLATE_ORDER = [0, 2, 1, 3, 4, 5, 8, 12, 16, 6, 20, 9, 13, 7, 17, 21, 10, 14, 18, 22, 11, 15, 19, 23] as const;
