@@ -345,9 +345,9 @@ function drawWays(w: number, facing: number): void {
       m.side = side;
       m.el.innerHTML = `<span>${side < 0 ? '◀ ' : ''}${t.name()}${side > 0 ? ' ▶' : ''}</span>`;
     }
-    const meets = t.clamps && rkItem && rkItem.el.style.display !== 'none' && Math.abs(x - rk.x) < 60;
-    st.opacity = meets ? (1 - rk.lit).toFixed(2) : '';
-    if (meets) rkItem!.el.style.opacity = rk.lit.toFixed(2);
+    const meets = t.clamps && rkItem && rkItem.el.style.display !== 'none' && Math.abs(x - rk.x) < 60, ship = place.now ? 0 : rk.lit; // away from the plain what he is on his way to goes before the ship
+    st.opacity = meets ? (1 - ship).toFixed(2) : '';
+    if (meets) rkItem!.el.style.opacity = ship.toFixed(2);
     // the small names of the sky step back for it
     if (t.clamps) for (const it of compassItems) if (it.sub && it !== rkItem && Math.abs(parseFloat(it.el.style.left) - x) < 56) it.sub.style.opacity = '0';
   }

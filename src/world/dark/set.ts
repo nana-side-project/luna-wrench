@@ -15,7 +15,7 @@ import { stage, type Stage } from '../../render/stage';
 import { heightAt } from '../terrain';
 import { contacts } from '../terrain/mesh-material';
 import { sunAt } from '../sky';
-import { ANSWER, beamWay, normalOf, trace, way, type Hit, type Turning } from './beams';
+import { ANSWER, apart, beamWay, normalOf, trace, way, type Hit, type Turning } from './beams';
 import { F, FLOOR_Y, ICE, MIRROR, ROCKS, SHADOW_ENTRY, floorR, keepIn, type P3 } from './plan';
 import { darkMaterial, groundGeometry } from './ground';
 import { U, groundTile } from './shade';
@@ -57,7 +57,7 @@ export const dark = {
   hit: { near: { len: 0, on: 'none' }, far: { len: 0, on: 'none' } } as Record<Turning, Hit>,
 };
 /** The far mirror has the sun and passes it on. */
-export const linked = (): boolean => dark.up >= 1 && Math.abs(Math.atan2(Math.sin(dark.turn.near - ANSWER.near), Math.cos(dark.turn.near - ANSWER.near))) < 0.004;
+export const linked = (): boolean => dark.up >= 1 && Math.abs(apart(dark.turn.near, ANSWER.near)) < 0.004;
 
 export interface DarkSet extends Stage {
   things: ReturnType<typeof darkThings>;
@@ -120,7 +120,9 @@ function build(): DarkSet {
       far.plate.quaternion.premultiply(q.copy(far.root.quaternion).invert());
     } else far.plate.quaternion.identity();
     things.mirrors.near.lit.value = dark.on[0] * smooth(0.95, 1, dark.front[0]);
-    things.mirrors.far.lit.value = dark.on[2];
+    // before the light stays it flashes there when it passes: here, a little back
+    const past = dark.on[2] || dark.up < 1 ? 0 : dark.on[1] * smooth(0.11, 0.03, Math.abs(apart(dark.turn.near, ANSWER.near)));
+    things.mirrors.far.lit.value = Math.max(dark.on[2], past);
     things.mirrors.rim.lit.value = 1;
     dark.won += (dark.want - dark.won) * (1 - Math.exp(-rdt * 0.9));
     dark.burst = Math.max(0, dark.burst - rdt);
@@ -158,6 +160,7 @@ function build(): DarkSet {
     const s = Math.sin(lampYaw), c = Math.cos(lampYaw);
     lampAt.set(B.pos.x + s * 0.34, B.pos.y + 1.62, B.pos.z + c * 0.34);
     lampDir.set(s, -0.13, c).normalize();
+    air.him.value.set(B.pos.x, B.pos.y + 1.05, B.pos.z);
     U.uLampAt.value.copy(lampAt);
     U.uLampDir.value.copy(lampDir);
     U.uLamp.value = dark.lamp;
@@ -289,6 +292,7 @@ export function enterDark(): DarkSet {
     pitch: 0.13,
     lookAbove: 1.45,
     view: clearView,
+    gaze: overFloor,
     step: (x, z) => (heightAt(x, z) < FLOOR_Y + 12.4 ? 'stepFrost' : null),
     music: () => (dark.won > 0.45 ? 'lit' : 'well'),
     cold: coldAt,
@@ -307,8 +311,20 @@ function coldAt(x: number, z: number): number {
   const y = heightAt(x, z) - FLOOR_Y;
   return Math.round(lerp(-231, -58, smooth(10.5, 14.6, y)));
 }
+/** 0..1: he is on the way down, neither on the rim nor on the floor. */
+const onWay = (): number => smooth(0.8, 4, B.pos.y - FLOOR_Y) * (1 - smooth(13.2, 14.4, B.pos.y - FLOOR_Y));
+/** On the way down the view leans out over the edge: the lit mirror and the floor stay in the picture, not a black wall. */
+function overFloor(at: THREE.Vector3): void {
+  const k = onWay();
+  if (k <= 0) return;
+  const m = MIRROR.near, dx = m.x - at.x, dz = m.z - at.z, l = Math.hypot(dx, dz) || 1;
+  at.set(at.x + (dx / l) * 2.5 * k, at.y - 0.9 * k, at.z + (dz / l) * 2.5 * k);
+}
 /** The camera stays inside the walls: where one stands behind him it comes nearer instead of climbing it. */
 function clearView(want: THREE.Vector3, at: THREE.Vector3): void {
+  // on the way down what rises behind him is the way itself: over that it goes, and does not come nearer
+  const behind = heightAt(want.x, want.z) + 1.5;
+  if (onWay() > 0.05 && behind < at.y + 4.6) return void (want.y = Math.max(want.y, behind));
   for (let k = 1; k > 0.3; k -= 0.06) {
     const x = lerp(at.x, want.x, k), z = lerp(at.z, want.z, k);
     if (heightAt(x, z) < Math.max(want.y, at.y) - 0.4 && heightAt(x, z) < at.y + 2.2) {
@@ -320,5 +336,9 @@ function clearView(want: THREE.Vector3, at: THREE.Vector3): void {
       return;
     }
   }
+  // his back is against the wall: close over his shoulder, not up on top of it
+  want.x = lerp(at.x, want.x, 0.32);
+  want.z = lerp(at.z, want.z, 0.32);
+  want.y = Math.max(at.y + 1.1, heightAt(want.x, want.z) + 0.5);
 }
 export { F, SHADOW_ENTRY, floorR };

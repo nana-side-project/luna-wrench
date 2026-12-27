@@ -26,8 +26,9 @@ import { heightAt } from '../../../world/terrain';
 import { AIM, ANSWER, apart, normalOf, toward, turned, way, type Turning } from '../../../world/dark/beams';
 import { F, FLOOR_Y, ICE, MIRROR, PLATES, SHADOW_ENTRY, START, keepIn, type P2, type P3 } from '../../../world/dark/plan';
 import { DARK_TAU, dark, darkSet, enterDark, inDark } from '../../../world/dark/set';
+import { U } from '../../../world/dark/shade';
 import { noSand, stepSand, toss } from '../../../world/dark/sand';
-import { look, pingGap } from './find';
+import { FIND, look, pingGap } from './find';
 import { GOAL, HINTS, HOW, MARK, SAY, TITLE } from './lines';
 import { raise } from './raise';
 
@@ -45,6 +46,8 @@ const run = {
   ping: 1, note: 0, inLight: 0,
   /** the mirror he turns; still: s it has stood right */
   aim: null as Turning | null, still: 0, tick: 0, view: 0,
+  /** the light has just passed over its goal; s it has lain on the great boulder */
+  passed: false, onRock: 0, sawRock: false,
   /** a throw: s since his arm went back */
   arm: -1, ran: 0,
   /** he has been at the near mirror since the far one stood up */
@@ -53,11 +56,12 @@ const run = {
   pin: null as { at: Vec3Like; left: number } | null,
   grains: 0,
 };
-const fresh = (): void => void Object.assign(run, { said: {}, seen: false, plates: 0, up: false, lost: 0, told: 0, ping: 1, note: 0, inLight: 0, aim: null, still: 0, arm: -1, left: false, busy: false, over: false, pin: null });
-const once = (key: string, lines: readonly string[]): void => {
+const fresh = (): void => void Object.assign(run, { said: {}, seen: false, plates: 0, up: false, lost: 0, told: 0, ping: 1, note: 0, inLight: 0, aim: null, still: 0, passed: false, onRock: 0, arm: -1, left: false, busy: false, over: false, pin: null });
+/** fits: whoever is quick is already elsewhere when her turn comes; what belongs to a place he has left is then not said. */
+const once = (key: string, lines: readonly string[], fits?: () => boolean): void => {
   if (run.said[key]) return;
   run.said[key] = true;
-  for (const text of lines) void sayLine({ text, prio: 'story' });
+  for (const text of lines) void sayLine({ text, prio: 'story', fits });
 };
 const onFloor = (): boolean => B.pos.y < FLOOR_Y + 1.2;
 const dist = (p: P2): number => Math.hypot(B.pos.x - p.x, B.pos.z - p.z);
@@ -130,8 +134,8 @@ function face(): Promise<unknown> {
   run.seen = true;
   run.busy = true;
   return runSequence({ id: 'c2-dark-face', skipFirst: true }, async (q) => {
-    const to = at(1.5, -0.35, 0), t0 = here(), close: Eye = { pos: at(2.9, 1.8, 1.55), look: at(0.2, 0.2, 1.12) };
-    travel(2.6, t0, { pos: at(4.4, 1.9, 2.3), look: at(0, 0, 1.2) }, close);
+    const to = at(FACE.out, FACE.side, 0), t0 = here(), close = faceView();
+    travel(2.6, t0, { pos: at(4.6, 1.9, 2.9), look: at(0, 0, 1.2) }, close);
     step.to = to;
     await q.hold(1500);
     step.face = { from: 0, to: 1, t: 0, secs: 1.6 };
@@ -149,14 +153,24 @@ function face(): Promise<unknown> {
     step.face = { from: dark.face, to: 0, t: 0, secs: 0.8 };
     dark.lampWant = 1;
     cue('lampClick', { level: 0.7 });
-    // he turns to the dark: there it was
-    cam.yaw = toward(B.pos, PLATES[0]!) + 0.95 + Math.PI;
+    // he turns to the dark: there it was, in the picture but beside his lamp
+    cam.yaw = toward(B.pos, PLATES[0]!) + 0.42 + Math.PI;
+    B.face = cam.yaw - Math.PI;
     back(1500);
     run.busy = false;
     onward(PLATES_KEY);
-    once('glint', SAY.glint);
-    step.glint = 1.4;
+    once('glint', SAY.glint, () => run.plates < 1);
+    step.glint = GLINT;
   });
+}
+/** Where he stands before the glass (m out, m aside), and how far behind him the view does. */
+const FACE = { out: 1.5, side: -0.62, eyes: 1.62, back: 3.1 } as const, GLINT = 3.4;
+/** From where his face stands in the middle of the glass: on the line from its image behind the mirror through the middle, and on. */
+function faceView(): Eye {
+  const m = MIRROR.near, w = { x: Math.sin(dark.turn.near), y: 0, z: Math.cos(dark.turn.near) }, n0 = normalOf(way(MIRROR.rim, m), w), n = V(n0.x, n0.y, n0.z), l = Math.hypot(n.x, n.z), ux = n.x / l, uz = n.z / l;
+  const mid = V(m.x, m.y, m.z), f = V(m.x + ux * FACE.out - uz * FACE.side, FLOOR_Y + FACE.eyes, m.z + uz * FACE.out + ux * FACE.side), image = f.clone().addScaledVector(n, -2 * f.clone().sub(mid).dot(n));
+  const d = mid.clone().sub(image).normalize(), pos = mid.clone().addScaledVector(d, FACE.back);
+  return { pos, look: mid.clone().lerp(f, 0.3) };
 }
 /** s of one way of the light, from mirror to mirror; and when each of them begins in the last scene. */
 const RUN = { rim: 2.6, near: 1.7, far: 2.1 } as const;
@@ -256,27 +270,28 @@ const standBy = (): THREE.Vector3 => {
 };
 
 /* ---------- finding ---------- */
+const PLATE_FITS = [() => run.plates < 3, () => run.plates === 2, () => !run.said.fallen && !run.busy];
 const eyes = (): P2 => ({ x: B.pos.x + Math.sin(dark.beamYaw) * 0.3, z: B.pos.z + Math.cos(dark.beamYaw) * 0.3 });
 function find(rdt: number): void {
   const things = darkSet().things, from = eyes(), n = run.plates;
   step.glint = Math.max(0, step.glint - rdt);
   // whatever is found goes on answering whenever his lamp passes over it
   things.plates.forEach((p, i) => {
-    const at = PLATES[i]!, l = look(from, dark.beamYaw, at), on = l.lit && dark.lamp > 0.5 && i <= n ? smooth(0.52, 0.12, Math.abs(l.off)) : 0;
-    const want = i === n && i === 0 && step.glint > 0 ? 0.9 * Math.sin((step.glint / 1.4) * Math.PI) : i < n ? on * 1.6 : on * 0.5;
+    const at = PLATES[i]!, l = look(from, dark.beamYaw, at), on = l.lit && dark.lamp > 0.5 && i <= n ? smooth(0.33, 0.1, Math.abs(l.off)) : 0;
+    const want = i === n && i === 0 && step.glint > 0 ? 1.5 * Math.sin((step.glint / GLINT) * Math.PI) * (0.6 + 0.4 * Math.sin(step.glint * 9)) : i < n ? on * 1.6 : on * (0.75 + 0.35 * Math.sin(U.uT.value * 7));
     p.shine.value += (want - p.shine.value) * (1 - Math.exp(-rdt * (p.shine.value > want ? 2.6 : 9)));
     p.kept.value += ((i < n ? 1 : 0) - p.kept.value) * (1 - Math.exp(-rdt * 1.6));
   });
   if (n >= PLATES.length || !run.seen || run.busy || puzzleState(PLATES_KEY) !== 'active') return;
   const l = look(from, dark.beamYaw, PLATES[n]!), gap = pingGap(l);
-  run.inLight = l.lit && dark.lamp > 0.5 ? run.inLight + rdt : 0;
-  if (run.inLight > 0.16) {
+  run.inLight = l.lit && l.near && dark.lamp > 0.5 ? run.inLight + rdt : 0;
+  if (run.inLight > FIND.see) {
     run.plates++;
     run.ping = 1.6;
     things.plates[n]!.shine.value = 3.2;
     cue('plateShine', { hz: PLATE_NOTES[n], pan: Math.max(-0.8, Math.min(0.8, -l.off * 1.4)) });
     dark.want = Math.max(dark.want, 0.06 * run.plates);
-    once('plate' + n, SAY.plates[n]!);
+    once('plate' + n, SAY.plates[n]!, PLATE_FITS[n]);
     onward(PLATES_KEY);
     return;
   }
@@ -285,7 +300,7 @@ function find(rdt: number): void {
   if (run.ping > 0) return;
   run.ping = gap;
   // the dark answers: with a note, and for whoever plays without sound with a glimmer in the same moment
-  const k = 1 - Math.abs(l.off) / 1.31;
+  const k = 1 - Math.abs(l.off) / ((FIND.from * Math.PI) / 180);
   cue('darkPing', { hz: PING_NOTES[Math.min(3, Math.floor(k * 4))], level: 0.55 + 0.45 * k, pan: Math.max(-0.9, Math.min(0.9, -l.off * 1.2)) });
   if (l.clear) things.plates[n]!.shine.value = Math.max(things.plates[n]!.shine.value, 0.55 + 0.5 * k);
 }
@@ -298,7 +313,8 @@ const stick = (): number => {
 standStill.push(() => run.aim !== null || step.rest > 0 || run.arm >= 0 || run.busy);
 function begin(which: Turning): void {
   run.aim = which;
-  run.still = run.view = 0;
+  run.still = run.view = run.onRock = 0;
+  run.sawRock = false;
   run.lost = Math.min(run.lost, 10);
   B.face = toward(B.pos, MIRROR[which]);
   shot.path = null;
@@ -315,9 +331,11 @@ function letGo(reply = true): void {
   hideHint();
   cam.yaw = dark.turn[w] + Math.PI;
   back(900);
+  requestSave();
   if (!reply) return;
   const off = Math.abs(apart(dark.turn[w], ANSWER[w])), hit = dark.hit[w];
-  const lines = off < 0.2 ? SAY.close : hit.on === 0 ? SAY.rock : hit.on === 'ground' ? SAY.wall : null;
+  const lines = off < 0.2 ? SAY.close : hit.on === 0 ? (run.sawRock ? null : SAY.rock) : hit.on === 'ground' ? SAY.wall : null;
+  if (lines === SAY.rock) run.said.rock = true;
   if (lines) void sayLine({ text: lines[0], prio: 'wrong', kind: 'c2-light' });
 }
 function turn(rdt: number): void {
@@ -341,9 +359,16 @@ function turn(rdt: number): void {
   // he stands behind it, out of the light, and goes round with it
   const by = V(m.x - dx * 1.25 - dz * 1.05, 0, m.z - dz * 1.25 + dx * 1.05), round = toward(m, B.pos), short = apart(toward(m, by), round), step1 = round + Math.max(-0.7, Math.min(0.7, short));
   walk(rdt, { x: m.x + Math.sin(step1) * 1.63, z: m.z + Math.cos(step1) * 1.63 }, view.yaw - 0.35, 4.5);
-  // it has come to rest where it should
-  run.still = Math.abs(apart(now, ANSWER[w])) < AIM.catch ? run.still + rdt : 0;
-  if (run.still < 0.4) return;
+  // the straight way ends at the great boulder: she sees it with him, and from then on it is the other mirror that counts
+  run.onRock = w === 'near' && dark.hit.near.on === 0 ? run.onRock + rdt : 0;
+  if (run.onRock > 0.8 && !run.said.rock) run.sawRock = true;
+  if (run.onRock > 0.8) once('rock', SAY.rock, () => run.aim === 'near');
+  // passing over what it has to reach it answers, but only a hand that stops there makes it stay: turning on and on finds nothing
+  const on = Math.abs(apart(now, ANSWER[w])) < AIM.catch;
+  if (on && !run.passed) cue('darkPing', { hz: PING_NOTES[3] });
+  run.passed = on;
+  run.still = on && Math.abs(s) < 0.15 ? run.still + rdt : 0;
+  if (run.still < 0.3) return;
   dark.turn[w] = ANSWER[w];
   caught(w);
 }
@@ -358,13 +383,14 @@ function caught(w: Turning): void {
     send(2, 1.4);
     cam.yaw = Math.PI; // down the light, to the next mirror
     step.rest = 1.5;
-    once('first', SAY.first);
+    once('first', SAY.first, () => run.aim !== 'far' && !run.busy);
     onward(MIRRORS_KEY);
     requestSave();
     return;
   }
   cue('lightOn', { hz: LIGHT_NOTES[2] });
   dark.shown[2] = 1.3;
+  requestSave(); // whoever closes the page now sees the scene when he comes back (enter)
   void finale();
 }
 
@@ -376,7 +402,8 @@ function deed(): Deed {
   if (!onFloor()) return null;
   if (puzzleState(PLATES_KEY) === 'active') return run.plates >= PLATES.length && dist(MIRROR.far) < NEAR.fallen ? 'raise' : null;
   if (mirrorsOn()) {
-    if (dist(MIRROR.near) < NEAR.mirror) return 'aimNear';
+    // once it stands right it stays: it is not to be lost again by a press too many
+    if (!dark.on[2] && dist(MIRROR.near) < NEAR.mirror) return 'aimNear';
     if (dark.on[2] > 0 && dist(MIRROR.far) < NEAR.mirror) return 'aimFar';
   }
   return 'throw';
@@ -414,7 +441,7 @@ async function lift(): Promise<void> {
   run.lost = run.told = 0;
   abilities.ask = false;
   once('raised', SAY.raised);
-  once('aim', SAY.aim);
+  once('aim', SAY.aim, () => !dark.on[2]);
   renderGoal();
 }
 function throwing(rdt: number): void {
@@ -429,7 +456,7 @@ function throwing(rdt: number): void {
       cue('sandBurst');
       if (beam < 0) return;
       cue('sandGold');
-      once('sand', SAY.sand);
+      once('sand', SAY.sand, () => dark.burst > 0);
     });
   }
   if (run.arm < 0.62) return;
@@ -462,7 +489,7 @@ function stir(rdt: number): void {
     if (along < 0.6 || along > dark.hit[w].len || side > 1) continue;
     run.ran += rdt;
     dark.burst = Math.max(dark.burst, 2.2);
-    if (run.ran > 0.1 && mirrorsOn()) once('sand', SAY.sand);
+    if (run.ran > 0.1 && mirrorsOn()) once('sand', SAY.sand, () => dark.burst > 0);
   }
 }
 /** Somebody stands still in the dark: first one line, then the button to ask her; each step forward takes both away. */
@@ -521,14 +548,14 @@ function update(rdt: number): void {
     } else if (!below && dark.lampWant > 0 && B.pos.y > SHADOW_ENTRY.y + 0.5) dark.lampWant = 0;
   }
   if (playing) {
-    if (B.pos.y < FLOOR_Y + 8) once('frost', SAY.frost);
-    if (onFloor()) once('floor', SAY.floor);
-    if (onFloor() && B.pos.x > F.L(-13, 0).x) once('up', SAY.lookUp);
+    if (B.pos.y < FLOOR_Y + 8) once('frost', SAY.frost, () => !run.seen);
+    if (onFloor()) once('floor', SAY.floor, () => !run.seen);
+    if (onFloor() && B.pos.x > F.L(-13, 0).x) once('up', SAY.lookUp, () => !run.seen);
     if (!run.seen && onFloor() && dist(MIRROR.near) < NEAR.face) void face();
     if (run.plates >= PLATES.length && puzzleState(PLATES_KEY) === 'active' && !run.said.fallen) {
       const l = look(eyes(), dark.beamYaw, MIRROR.far);
       if (l.dist < 6 || (l.lit && l.dist < 11 && Math.abs(l.off) < 0.3)) {
-        once('fallen', SAY.fallen);
+        once('fallen', SAY.fallen, () => !run.busy && !run.up);
         onward(PLATES_KEY);
       }
     }
@@ -561,7 +588,10 @@ function goal(): Goal {
 function toGo(): Turning | 'ice' | null {
   if (!inDark() || seqState.id) return null;
   if (run.over) return 'ice';
-  if (mirrorsOn()) return run.aim === 'far' ? 'ice' : dark.on[2] > 0 || run.aim ? 'far' : 'near';
+  if (mirrorsOn()) {
+    if (run.aim === 'near') return run.said.rock ? 'far' : 'ice'; // straight to the ice, until he has seen what stands between
+    return run.aim === 'far' ? 'ice' : dark.on[2] > 0 ? 'far' : 'near';
+  }
   if (!run.seen) return 'near';
   return run.said.fallen ? 'far' : null;
 }
@@ -645,8 +675,10 @@ function enter(first: boolean): Promise<void> {
   if (!first && B.pos.y < SHADOW_ENTRY.y) craterTone(1, 6);
   IN.camManualT = 0;
   S.phase = 'play';
+  if (run.up && !mine) solve(PLATES_KEY); // the page was closed in the breath between the last blow and its reward
   renderGoal();
-  return first ? arrive() : Promise.resolve();
+  if (first) return arrive();
+  return !solved && loaded && Math.abs(apart(dark.turn.far, ANSWER.far)) < 1e-6 ? finale() : Promise.resolve();
 }
 /** For the tests and the films. */
 export const visit = { run, step, finale, face, begin, letGo, press, deed, goal, lift };

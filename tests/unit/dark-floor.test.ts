@@ -61,6 +61,14 @@ describe('the way of the light', () => {
       expect(turned(w, ANSWER[w] + 0.5, 0, 1 / 60)).toBe(ANSWER[w] + 0.5);
     }
   });
+  it('is found by whoever stops there, not by whoever goes on turning', () => {
+    // the stick held: it goes on past, on a slow machine too
+    for (const fps of [20, 60]) {
+      let a = ANSWER.near - 0.5, passed = 0;
+      for (let t = 0; t < 4; t += 1 / fps) (a = turned('near', a, 1, 1 / fps)), (passed ||= a > ANSWER.near + AIM.near ? 1 : 0);
+      expect(passed).toBe(1);
+    }
+  });
   it('is slow past the right place, slow enough to stop, and quick elsewhere', () => {
     const v = (a: number): number => Math.abs(turned('near', a, 1, 1 / 60) - a) * 60;
     expect(v(ANSWER.near + 0.01)).toBeLessThan(0.4);
@@ -79,8 +87,13 @@ describe('finding a plate', () => {
     const behind = { x: BOULDER.x + 4, z: BOULDER.z }, past = { x: BOULDER.x - 4, z: BOULDER.z };
     expect(look(behind, toward(behind, past), past)).toMatchObject({ lit: false, clear: false });
   });
+  it('is a way of three plates: from no plate can the next one but one be made out, and never two at one spot by a turn alone', () => {
+    const made = (from: { x: number; z: number }, p: (typeof PLATES)[number]): boolean => { const l = look(from, toward(from, p), p); return l.lit && l.near; };
+    for (const p of PLATES) expect(made(MIRROR.near, p), 'from the lit mirror it only twinkles').toBe(false);
+    PLATES.slice(0, -1).forEach((p, i) => expect(made(p, PLATES[i + 1]!), `from plate ${i}`).toBe(false));
+  });
   it('answers quicker the nearer he looks, and not at all behind his back', () => {
-    const gap = (deg: number): number | null => pingGap({ off: (deg * Math.PI) / 180, dist: 9, clear: true, lit: false });
+    const gap = (deg: number): number | null => pingGap({ off: (deg * Math.PI) / 180, dist: 9, clear: true, lit: false, near: false });
     expect(gap(0)!).toBeLessThan(gap(30)!);
     expect(gap(30)!).toBeLessThan(gap(FIND.from - 1)!);
     expect(gap(FIND.from + 1)).toBeNull();

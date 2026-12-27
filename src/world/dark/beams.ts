@@ -17,7 +17,7 @@ export const GOAL: Readonly<Record<Turning, P3>> = { near: MIRROR.far, far: { x:
 export const ANSWER: Readonly<Record<Turning, number>> = { near: toward(MIRROR.near, GOAL.near), far: toward(MIRROR.far, GOAL.far) };
 
 /** Within this it is there; within this it helps along (rad). */
-export const AIM = { catch: 0.05, near: 0.17, hold: 0.45 } as const;
+export const AIM = { catch: 0.05, near: 0.17 } as const;
 
 /** The beam that leaves a mirror turned to `a`: level, but near its goal it tips to what it has to reach. */
 export function beamWay(which: Turning, a: number): P3 {

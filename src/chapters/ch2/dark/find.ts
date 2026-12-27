@@ -4,8 +4,12 @@ import { ROCKS, type P2 } from '../../../world/dark/plan';
 import { apart, toward } from '../../../world/dark/beams';
 
 const RAD = Math.PI / 180;
-/** cone: half of what the lamp covers, and a little that a plate gives (deg); reach: m; ping: s between two, far off and dead ahead; from: so far off it is heard at all (deg); see: s it must lie in the light. */
-export const FIND = { cone: 30, reach: 40, ping: [2.4, 0.42], from: 75, see: 0.16 } as const;
+/**
+ * cone: half of the bright middle of his lamp (deg); reach: m, as far as a plate is made out as what it is: from farther away it only
+ * twinkles, and draws him there (so three of them are a way, and not one turn on the spot); ping: s between two, far off and dead ahead;
+ * from: so far off it is heard at all (deg); see: s it must lie in the light.
+ */
+export const FIND = { cone: 19, reach: 9, ping: [2.4, 0.42], from: 100, see: 0.2 } as const;
 
 /** Nothing of the big rocks between two points over the floor. */
 export function clear(a: P2, b: P2): boolean {
@@ -20,11 +24,13 @@ export interface Look {
   off: number;
   dist: number;
   clear: boolean;
+  /** in the bright middle of the light; near: and near enough to be made out */
   lit: boolean;
+  near: boolean;
 }
 export function look(from: P2, yaw: number, at: P2): Look {
   const dist = Math.hypot(at.x - from.x, at.z - from.z), off = apart(toward(from, at), yaw), free = clear(from, at);
-  return { off, dist, clear: free, lit: free && dist < FIND.reach && Math.abs(off) < FIND.cone * RAD };
+  return { off, dist, clear: free, lit: free && Math.abs(off) < FIND.cone * RAD, near: dist < FIND.reach };
 }
 /** Seconds until the next ping, or null: it is not heard this way. */
 export function pingGap({ off, clear }: Look): number | null {

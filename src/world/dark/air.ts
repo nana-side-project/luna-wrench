@@ -7,7 +7,7 @@ import { BEAMS, LIGHT_GLSL, U } from './shade';
 import { FLOOR_Y, ICE } from './plan';
 
 /** Written by set.ts: how clearly each beam shows (0..1), how far along it the light has come (0..1). */
-export const air = { shown: { value: new THREE.Vector3() }, front: { value: new THREE.Vector3(1, 1, 1) }, cone: { value: 1 }, steam: { value: 0 }, at: { value: new THREE.Vector3() } };
+export const air = { shown: { value: new THREE.Vector3() }, front: { value: new THREE.Vector3(1, 1, 1) }, cone: { value: 1 }, steam: { value: 0 }, him: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() } };
 const uH = { value: 400 }, size = new THREE.Vector2();
 const height = (r: THREE.WebGLRenderer): void => {
   const t = r.getRenderTarget();
@@ -54,7 +54,7 @@ function shafts(): THREE.InstancedMesh {
   g.deleteAttribute('uv');
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
-    uniforms: { ...U, uShown: air.shown, uFront: air.front },
+    uniforms: { ...U, uShown: air.shown, uFront: air.front, uHim: air.him },
     vertexShader: `uniform vec3 uShown; varying vec3 vP; varying float vI;
       ${LIGHT_GLSL}
       void main(){
@@ -63,7 +63,7 @@ function shafts(): THREE.InstancedMesh {
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); if (uFrom[i].w * uShown[i] < .002) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     // how much of the shaft the eye looks through: the way through a box, worked out, not marched
-    fragmentShader: `uniform vec3 uShown, uFront; varying vec3 vP; varying float vI; ${LIGHT_GLSL}
+    fragmentShader: `uniform vec3 uShown, uFront, uHim; varying vec3 vP; varying float vI; ${LIGHT_GLSL}
       void main(){
         int i = int(vI + .5); vec3 w = uWay[i].xyz, s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w), v = normalize(vP - cameraPosition), o = cameraPosition - uFrom[i].xyz;
         vec2 p = vec2(dot(o, s), dot(o, u)), k = vec2(dot(v, s), dot(v, u)); float h = .78;
@@ -74,7 +74,9 @@ function shafts(): THREE.InstancedMesh {
         vec2 q = vec2(dot(c, s), dot(c, u)) / h; float thick = min(t1 - t0, 2.6), core = max(1. - q.x * q.x, 0.) * max(1. - q.y * q.y, 0.) * 1.25;
         float n = texture2D(uTile, vec2(along * .021 - uT * .006, dot(c, u) * .09 + vI * .3)).b, n2 = texture2D(uTile, vec2(along * .043 + uT * .004, dot(c, s) * .12 + .5)).b;
         float seen = smoothstep(uFront[i] * (full + 1.), uFront[i] * (full + 1.) - 1.6, along), far_ = (along - uFront[i] * full) * .5, tip = exp(-far_ * far_) * step(uFront[i], .995);
-        float soft = smoothstep(0., .5, along) * smoothstep(0., .8, full - along + .4) * smoothstep(.6, 5., mid);
+        float soft = smoothstep(0., .5, along) * smoothstep(0., .8, full - along + .4) * smoothstep(.8, 6.5, mid);
+        // what hangs between the eye and him draws aside: he is never lost in it
+        vec3 him = uHim - cameraPosition; float deep = dot(him, v); soft *= 1. - .8 * smoothstep(1.9, .5, length(him - v * deep)) * smoothstep(deep + .5, deep - .7, mid);
         vec3 col = uGold * thick * core * (.42 + 1.7 * n * n2) * soft * uShown[i] * uFrom[i].w * (seen + tip * 1.5) * .30;
         gl_FragColor = vec4(col, 1.);${END}
       }`,

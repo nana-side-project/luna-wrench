@@ -17,9 +17,9 @@ export const U = {
   uTile: { value: null as THREE.Texture | null },
   uT: { value: 0 },
   /** starlight: colour and strength */
-  uStar: { value: new THREE.Color(0.026, 0.034, 0.088) },
+  uStar: { value: new THREE.Color(0.038, 0.050, 0.120) },
   /** the deep colour that far things sink into */
-  uDeep: { value: new THREE.Color(0.0045, 0.0060, 0.022) },
+  uDeep: { value: new THREE.Color(0.0070, 0.0095, 0.032) },
   uEarth: { value: new THREE.Color(0.10, 0.22, 0.46) },
   uSun: { value: new THREE.Color(1, 0.55, 0.2) },
   uSunDir: { value: new THREE.Vector3(0, 0.3, 1) },

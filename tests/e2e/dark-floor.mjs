@@ -1,6 +1,7 @@
 // The first trial of chapter 2, the light in the dark, played from the start button to the grains over the ice, with keys and nothing
 // else: down the ramp, his face in the mirror, three plates by the lamp, the fallen mirror, two mirrors turned, the ice. On the way it
-// stands lost for a while (Mira has to help), lets go of a mirror in the wrong place, throws sand into a beam, and loads the page anew twice.
+// stands lost for a while (Mira has to help), lets go of a mirror in the wrong place, throws sand into a beam, and loads the page anew three times,
+// once in the middle of the last scene.
 // Then it looks that the finished game knows nothing of all this.
 //   LW_URL=http://localhost:4173/ node tests/e2e/dark-floor.mjs [folder for pictures]
 // The page's clock is moved on by hand (clock.mjs), so a slow machine plays at the pace of a real one, and the time told at the end is the player's.
@@ -77,11 +78,14 @@ try {
   ok((await step()).plates === 0 && (await step()).deed !== 'aimNear', 'nothing is found without looking, and the mirror cannot be turned yet');
   s = await until((s) => s.told > 0, 'help from Mira', 60);
   ok(await page.evaluate(() => !document.querySelector('#ask')?.hidden), 'whoever stands lost hears her, and may ask');
+  // on the spot by the mirror, once round: they twinkle, but none is found from here
+  for (let i = 0; i < 50; i++) { await page.evaluate(() => window.__lw.cam({ yaw: window.__lw.bolt().yaw + 0.14 })); await page.keyboard.down('w'); await step(1); await page.keyboard.up('w'); s = await step(2); }
+  ok(s.plates === 0, 'a turn on the spot finds nothing: he has to go there');
   // to the west, by the lamp
   await go(-6, 0.5, 1, (s) => s.plates > 0);
   if ((await step()).plates < 1) await look((s) => s.plates > 0, 'the first plate');
   ok(true, 'the first plate answers the lamp');
-  await go(-11, 0, 1.4);
+  await go(-6.5, 3.2, 1);
   await look((s) => s.plates > 1, 'the second plate');
   ok(true, 'the second');
   await go(-4, 4.2, 1.6);
@@ -90,7 +94,7 @@ try {
   await page.evaluate(() => document.querySelector('#continue').click());
   s = await until((s) => s.phase === 'play', 'the game goes on');
   ok(s.plates === 2 && s.seen && s.lampWant !== 0, 'loaded anew: two plates are still found');
-  await go(-5.5, -1, 1);
+  await go(-4.5, -2.5, 1);
   await look((s) => s.plates > 2, 'the third plate');
   ok(true, 'the third');
   await go(-2.6, -9.6, 1);
@@ -124,11 +128,18 @@ try {
   await go(4.4, 1.4, 0.7);
   await press('e');
   await step(20);
+  // the stick held: over the far mirror and on; it flashes, and does not stay
+  await page.keyboard.down('a');
+  await step(150);
+  ok((await step()).on[2] === 0, 'turning on and on finds nothing by itself');
+  await page.keyboard.up('a');
   await aim('near', 0, 'a', 0.12);
   s = await until((s) => s.on[2] === 1, 'the light reaches the second mirror', 10);
   ok(s.turn.near === 0 || Math.abs(s.turn.near) < 1e-6, 'it comes to rest by itself');
   await shot('second');
   await step(60);
+  s = await step();
+  ok(Math.hypot(s.bolt.x + 20, s.bolt.z - 262) < 3.5 && s.deed === 'throw', 'a press too many at the mirror that stands right does not turn it away again');
   await open('?tier=phone&try=dark');
   await page.evaluate(() => document.querySelector('#continue').click());
   s = await until((s) => s.phase === 'play', 'the game goes on');
@@ -141,12 +152,24 @@ try {
   await step(20);
   await aim('far', -Math.PI / 2, 'a', 0.12);
   await until((s) => s.phase === 'cine', 'the light goes to the ice', 10);
+  await step(40);
+  await open('?tier=phone&try=dark');
+  await page.evaluate(() => document.querySelector('#continue').click());
+  s = await until((s) => s.phase === 'cine' && s.busy, 'the last scene, from its beginning', 20);
+  ok(true, 'the page closed in the last scene: he sees it when he comes back, and need not turn the mirror again');
   await until((s) => s.ice > 8, 'light in the ice', 40);
   await shot('ice');
   s = await until((s) => s.phase === 'play', 'the end of the scene', 60);
   ok(s.over && s.state[1] === 'solved' && s.won > 0.9, 'light stands in the ice');
   await step(40);
   await shot('after');
+  await page.evaluate(() => window.__lw.visitDo('finale'));
+  await step(60);
+  await page.keyboard.press('Enter');
+  await step(24);
+  await page.keyboard.press('Enter');
+  s = await step(20);
+  ok(s.phase === 'play' && s.ice >= 0 && s.on.every((x) => x === 1), 'the last scene can be left, and leaves the same light behind');
   const all = secs;
   const keys = await page.evaluate(() => Object.keys(localStorage));
   ok(keys.length > 0 && keys.every((k) => k.startsWith('try-dark:')), "the trial has not touched the player's own game");

@@ -246,6 +246,7 @@ export function updateCamera(dt: number): void {
     clear(want);
     clearRim(want, target, dt);
     const at = tmpV.set(target.x, target.y + (place.now?.lookAbove ?? CAMERA.lookAbove), target.z);
+    place.now?.gaze(at);
     if (OP.snap) OP.release = null;
     if (OP.release) stepRelease(OP.release, want, at.clone());
     else {
