@@ -6,7 +6,7 @@ import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { rad } from '../core/math';
-import { cue, endLampChord, hush, impact, lampChord, lampChordLeft, rumble } from '../audio/sfx';
+import { cue, endLampChord, hush, impact, lampChord, rumble } from '../audio/sfx';
 import { cueMusic, hushMusic } from '../audio/music';
 import { col, V } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
@@ -58,8 +58,7 @@ async function flight(over: () => boolean): Promise<boolean> {
   }
   D.lids.hidden = true; // he does not dream it: it is seen from outside
   spaceShot('O1');
-  lampChord(2.4);
-  lampChordLeft(5); // very low: only her deepest voices
+  lampChord(2.4, 5); // very low: only her deepest voices
   veil(0, O.flightIn / 1000);
   await step(opHold(SPACE_SHOTS.O1.secs * 1000 - O.flightOut));
   endLampChord(0.5); // her voices go with her light

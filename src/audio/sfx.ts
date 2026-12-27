@@ -761,15 +761,16 @@ export function roar(dur: number): void {
 /** The living ship in a memory: one very quiet voice for each lit lamp, low ones first. */
 const LAMP_VOICES = ['D3', 'A3', 'D4', 'E4', 'F#4', 'A4', 'B4', 'D5', 'E5', 'F#5', 'A5', 'B5'];
 let chord: { o: OscillatorNode; g: GainNode }[] = [];
-/** The chord of twelve lamps swells out of the silence over `secs`. */
-export function lampChord(secs: number): void {
+/** The chord of twelve lamps, or only its `voices` lowest, swells out of the silence over `secs`. */
+export function lampChord(secs: number, voices = LAMP_VOICES.length): void {
   const ctx = live(true);
   if (!ctx) return;
   endLampChord(0.3);
   const t = ctx.currentTime, to = lane(ctx, 'world', 'mid');
-  chord = LAMP_VOICES.map((n, i) => {
+  chord = LAMP_VOICES.slice(0, voices).map((n, i) => {
     const o = ctx.createOscillator(), g = ctx.createGain(), hz = note(n);
     o.frequency.value = hz * 2 ** ((((i * 5) % 7) - 3) / 1200);
+    g.gain.value = 0; // a voice that is cut off in the moment it begins must not stand at 1
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.0048 * Math.min(1.4, (330 / hz) ** 0.7), t + secs * (0.5 + (0.5 * i) / 11));
     o.connect(g).connect(to);
