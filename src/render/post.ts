@@ -131,6 +131,8 @@ export interface Look {
   amber: number;
   bloom: number;
   bloomThreshold: number;
+  /** it is the plain itself, seen by another camera: the light, glare and exposure of the hour; `exposure` only multiplies it, and `amber` lies on top */
+  plain?: boolean;
 }
 
 /** The buffers of one picture size. */
@@ -157,8 +159,8 @@ class Chain {
     this.buffer.samples = n;
     this.buffer.dispose(); // three.js makes it again, with the new sample count, on the next frame
   }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null, photo: boolean, own?: Look): void {
-    const r = getRenderer(), u = grade.uniforms;
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null, photo: boolean, look?: Look): void {
+    const r = getRenderer(), u = grade.uniforms, own = look?.plain ? undefined : look;
     this.bloom.strength = own ? own.bloom : GRADE.bloom;
     this.bloom.materialHighPassFilter.uniforms.luminosityThreshold!.value = own ? own.bloomThreshold : GRADE.bloomThreshold;
     r.setRenderTarget(this.buffer);
@@ -167,8 +169,8 @@ class Chain {
     u.tScene!.value = this.buffer.texture;
     u.tBloom!.value = this.bloom.result;
     u.uAspect!.value = this.w / this.h;
-    u.uExposure!.value = own ? own.exposure : light.exposure * light.hold;
-    u.uAmber!.value = own ? own.amber : 0;
+    u.uExposure!.value = own ? own.exposure : light.exposure * light.hold * (look?.exposure ?? 1);
+    u.uAmber!.value = look ? look.amber : 0;
     u.uShoulder!.value = own ? 0 : GRADE.shoulder;
     u.uWarm!.value = light.warm;
     u.uContrast!.value = own ? GRADE.contrast : lerp(GRADE.contrast, GRADE.contrastNoon, light.high);
@@ -218,7 +220,7 @@ export const hasChain = (): boolean => !!screenChain(getRenderer());
 export function renderFrame(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadows?: boolean, own?: Look): void {
   const r = getRenderer(), c = screenChain(r);
   r.info.reset();
-  if (!own) updateEnvironment(r);
+  if (!own || own.plain) updateEnvironment(r);
   // While Bolt runs or the sun moves the map follows closely; otherwise only idle motion changes it.
   const every = shadowState.moved ? Math.min(2, Math.max(1, live.shadowEvery - 2)) : live.shadowEvery * 3;
   if (shadows ?? frame++ % every === 0) {
@@ -229,7 +231,7 @@ export function renderFrame(scene: THREE.Scene, cam: THREE.PerspectiveCamera, sh
     c.fit(r.domElement.width, r.domElement.height, live.bloomScale);
     c.render(scene, cam, null, false, own);
   } else {
-    r.toneMappingExposure = own ? own.exposure : light.exposure * light.hold;
+    r.toneMappingExposure = own && !own.plain ? own.exposure : light.exposure * light.hold * (own?.exposure ?? 1);
     r.render(scene, cam);
   }
 }

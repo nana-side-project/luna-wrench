@@ -15,6 +15,7 @@ import { getRenderer } from '../render/renderer';
 import type { Stage } from '../render/stage';
 import { speech } from '../story/speech';
 import { reduced } from '../game/state';
+import { buildMemoryUnit, memoryAt } from './memory-unit';
 
 /** What the movies switch on and off; everything else always stands there. */
 export const PROPS = ['Seed_Box', 'Straps_On', 'Straps_Off', 'Tag', 'Tag_Written', 'Harness_On', 'Harness_Off', 'Core', 'Socket_Cover', 'Scuff', 'Lifeline', 'Charm', 'Door'] as const;
@@ -29,6 +30,8 @@ export interface CabinShot {
   toPos?: THREE.Vector3;
   toAt?: THREE.Vector3;
   secs?: number;
+  /** the room is thrown about: how far it is tilted (degrees) and how hard it trembles (0..1), at this second of the shot; not with reduced motion */
+  sway?: (t: number) => { roll: number; shake: number };
 }
 
 const scene = new THREE.Scene();
@@ -43,6 +46,8 @@ const lamps = { now: new Float32Array(LAMPS), want: new Float32Array(LAMPS), rat
 /** The key light by hand (null: it follows the lamps). k: how far it has got there. */
 const aim = { pos: V(0, 0, 0), at: V(0, 0, 0), k: 0, want: 0, secs: 1 };
 const view = { shot: null as CabinShot | null, t: 0, shake: 0, dip: 0 };
+/** Seconds since the blow that broke the memory unit (Infinity: long ago; -1: not yet), and whether they run. */
+const memory = { t: Infinity, on: false };
 /** Turning stars: radians a second now and wanted, and where the sky stands. */
 export const spin = { v: 0, want: 0, ease: 1.2, angle: 0 };
 const charm = { q: new THREE.Quaternion(), a: 0, v: 0, want: 0 };
@@ -96,6 +101,7 @@ function build(): void {
   screen.tex.colorSpace = THREE.SRGBColorSpace;
   basic('Screen_Mesh', { map: screen.tex, color: new THREE.Color(1.9, 1.9, 1.9) });
   charm.q.copy(getNode(model, 'Charm').quaternion);
+  buildMemoryUnit(scene);
   key.castShadow = true;
   key.shadow.mapSize.set(tier.shadow, tier.shadow);
   key.shadow.bias = -0.0035;
@@ -156,6 +162,11 @@ export function lightLamps(list: readonly number[] | null, secs = 0.9): void {
     lamps.want[i] = list?.includes(i) ? 1 : 0;
     if (secs <= 0) lamps.now[i] = lamps.want[i]!;
   }
+}
+/** The memory unit: whole, struck now, or as it has been since. */
+export function memoryUnit(how: 'whole' | 'struck' | 'broken'): void {
+  Object.assign(memory, { t: how === 'broken' ? Infinity : how === 'whole' ? -1 : 0, on: how === 'struck' });
+  memoryAt(memory.t);
 }
 export const lampsLit = (): number => lamps.want.reduce((a, b) => a + b, 0);
 /** The shadow light goes to `pos` and shines at `at` over `secs`; null: back under the lit lamps. */
@@ -223,6 +234,7 @@ export function resetCabin(): void {
   Object.assign(aim, { k: 0, want: 0 });
   view.shake = view.dip = 0;
   swingCharm(0, true);
+  memoryUnit('broken');
   cabin.look.amber = 0;
   time = 0;
 }
@@ -279,8 +291,16 @@ function place(rdt: number): void {
     from.y += Math.sin(time * 53 + 1) * a;
     to.y += Math.sin(time * 37 + 2) * a;
   }
+  const sway = s.sway && !reduced() ? s.sway(view.t) : null;
+  if (sway) {
+    const a = sway.shake * 0.02;
+    from.x += Math.sin(time * 43) * a;
+    from.y += Math.sin(time * 57 + 1) * a;
+    to.y += Math.sin(time * 39 + 2) * a;
+  }
   camera.position.copy(from);
   camera.lookAt(to);
+  if (sway) camera.rotateZ(THREE.MathUtils.degToRad(sway.roll));
   // the shots are composed for a wide picture: a narrow one keeps their width
   const wide = Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), fov = Math.min(96, 2 * THREE.MathUtils.radToDeg(Math.atan(wide * Math.max(1, 1.5 / camera.aspect))));
   if (Math.abs(camera.fov - fov) > 0.01) {
@@ -292,6 +312,7 @@ function place(rdt: number): void {
 function update(rdt: number): void {
   time += rdt;
   light(rdt);
+  if (memory.on) memoryAt((memory.t += rdt));
   if (exposure.t < exposure.secs) {
     exposure.t += rdt;
     cabin.look.exposure = exposure.from + (exposure.to - exposure.from) * smooth(0, 1, exposure.t / exposure.secs);

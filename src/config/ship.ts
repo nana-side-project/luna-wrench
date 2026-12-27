@@ -4,6 +4,8 @@
 /** 0 the wreck, 1 to 4 after each part of chapter 1, 5 as she stands at the end of the story. */
 export type ShipStage = 0 | 1 | 2 | 3 | 4 | 5;
 
+/** The ship on the ground is turned by so much about the vertical (radians). */
+export const OUTER = 0.35;
 /** Poses (world/ship-pose.ts). `until`: the last stage in which it is so. */
 export const POSE = {
   /** she leans so many degrees more, about the line through these two feet [az, r] */

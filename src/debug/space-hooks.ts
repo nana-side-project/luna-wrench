@@ -1,5 +1,6 @@
 // Debug hooks for the space set of the movies (window.__lw).
 import { holdSpace, leaveSpace, playSpace, spaceNow, spaceReady } from '../world/space';
+import { holdLanding, landingNow, landingReady, leaveLanding } from '../world/landing';
 import { addHooks } from './hooks';
 
 addHooks({
@@ -13,4 +14,13 @@ addHooks({
     return true;
   },
   spaceNow,
+  /** The same for the shots on the plain (config/landing.ts). */
+  landingAt: async (name?: Parameters<typeof holdLanding>[0], t = 0, amber = 0): Promise<boolean> => {
+    if (!name) return leaveLanding(), true;
+    if (!(await landingReady(120000))) return false;
+    leaveSpace();
+    holdLanding(name, t, amber);
+    return true;
+  },
+  landingNow,
 });

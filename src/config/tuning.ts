@@ -406,6 +406,8 @@ export const OPENING = {
   flightIn: 1200, // the first picture comes out of the dark
   flightOut: 250,
   flightLast: 800, // the falling ship goes into the dark with 「3、2……」
+  plainFirst: 2100, // she comes down over the plain so long before 「ショウトツ マデ」
+  plainLate: 700, // so long the last line waits for the plain to be ready
   dark: 1500, // the dark ship falls in silence, then the alarm
   start: 700, // the same without the pictures
   afterImpact: 2600,

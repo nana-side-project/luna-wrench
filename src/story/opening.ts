@@ -6,7 +6,7 @@ import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { rad } from '../core/math';
-import { cue, endLampChord, hush, impact, lampChord, rumble } from '../audio/sfx';
+import { burning, cue, endLampChord, hush, impact, lampChord, rumble } from '../audio/sfx';
 import { cueMusic, hushMusic } from '../audio/music';
 import { col, V } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
@@ -17,6 +17,8 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { craneOut, releaseCine, zoomCam } from '../camera/rig';
 import { SPACE_SHOTS } from '../config/space';
+import { LANDING_SHOTS } from '../config/landing';
+import { landingReady, landingShot, leaveLanding } from '../world/landing';
 import { leaveSpace, spaceReady, spaceShot } from '../world/space';
 import { G, OP, S, reduced, setPaused } from '../game/state';
 import { keys, touch } from '../input/controls';
@@ -43,12 +45,13 @@ function strike(): void {
 /** What is seen before the crash is over, or never was: his closed eyes again. */
 function shutEyes(): void {
   leaveSpace();
+  leaveLanding();
   endLampChord(0.4);
   veil(0, 0);
   D.lids.hidden = false;
 }
 
-/** The ship on her way, all windows lit; then the same ship dark, turning and sinking. `false`: this device cannot show it, and it stays black. */
+/** The ship on her way, all windows lit; then the same ship dark, turning end over end. `false`: this device cannot show it, and it stays black. */
 async function flight(over: () => boolean): Promise<boolean> {
   veil(1, 0);
   const up = await spaceReady(over);
@@ -120,7 +123,17 @@ export async function runOpening(): Promise<void> {
     await step(opWait(outside ? O.dark : O.start));
     cue('alarm');
     await step(say('ケイコク……ケイコク……', 85, 350, { who: 'ship' }));
-    rumble(3.4);
+    // down on the real plain, from the ground: out of the sky and over us. When the plain is not ready, she goes on turning
+    const plain = outside && (await landingReady(O.plainLate, () => opCtl.skip || mine !== run));
+    await step(Promise.resolve());
+    if (plain) {
+      const l0 = LANDING_SHOTS.L0;
+      clearSub();
+      landingShot('L0');
+      burning(l0.burn, 0.8);
+      for (const [at, , , , level] of l0.gas) cue('gas', { at, level });
+      await step(opHold(O.plainFirst));
+    } else rumble(3.4);
     const last = 'ショウトツ マデ……ザザッ……3、2……', count = last.indexOf('3');
     // the picture goes with the count; with reduced motion the line stands there whole, and it goes after it
     await step(say(last, 80, 250, { who: 'ship', onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
@@ -130,15 +143,6 @@ export async function runOpening(): Promise<void> {
     }
     impact();
     clearSub();
-    const fl = D.flash;
-    if (!RM) {
-      fl.style.transition = 'opacity .18s ease-out';
-      fl.style.opacity = '.6';
-      setTimeout(() => {
-        fl.style.transition = 'opacity 2s ease';
-        fl.style.opacity = '0';
-      }, 220);
-    }
     await step(opWait(O.afterImpact));
     OP.actLabel = '目を開ける';
     OP.touchOK = false;

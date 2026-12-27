@@ -3,7 +3,7 @@
 // joint, __lw.plateSeek(plates, t, bits) second t of his work on these iron plates while `bits` are on her already, from the ground beside her, __lw.partTop() where the part he carries is and where its upper side looks (null: he carries none), __lw.dishTop() the same of the antenna on her, __lw.mendBlows(n) the second and the point of every blow of part n, __lw.steel() the new pieces on her, __lw.boltFeet() how high his lower foot is, __lw.mendPlay(n) the scene from where he stands, __lw.sounds(on) the list of all sounds since then: [game second, name, options].
 import * as THREE from 'three';
 import { B, bolt } from '../actors/bolt';
-import { onCue } from '../audio/sfx';
+import { onCue, onLong } from '../audio/sfx';
 import { onCueMusic } from '../audio/music';
 import { MENDS } from '../config/mend';
 import { G, S } from '../game/state';
@@ -21,6 +21,7 @@ import { addHooks } from './hooks';
 const heard: [number, string, unknown][] = [];
 let on = false;
 onCue.push((name, o) => on && heard.push([performance.now() / 1000, name, o]));
+onLong.push((name, args) => on && heard.push([performance.now() / 1000, 'long:' + name, args]));
 onCueMusic.push((name, n) => on && heard.push([performance.now() / 1000, 'music:' + name, n]));
 addHooks({
   mending: () => mendState() && { ...mendState(), T: G.T, bolt: B.pos.toArray(), high: B.pos.y - heightAt(B.pos.x, B.pos.z), raise: B.mend?.raise, work: B.mend?.work },

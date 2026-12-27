@@ -9,6 +9,7 @@ import { reduced, OP, playNow } from '../../game/state';
 import { camera, scene } from '../../render/renderer';
 import { stage } from '../../render/stage';
 import { cabin, resetCabin } from '../../world/cabin';
+import { nameMemoryUnit } from '../../world/memory-unit';
 import { rocket } from '../../world/rocket';
 import { heightAt } from '../../world/terrain';
 
@@ -17,6 +18,7 @@ const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
 export async function enterCabin(): Promise<boolean> {
   if (!(await needPack('cabin', PACK.late, frame, playNow))) return false;
   resetCabin();
+  nameMemoryUnit('記憶装置');
   goCabin();
   return true;
 }

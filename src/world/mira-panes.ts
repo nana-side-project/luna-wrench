@@ -6,6 +6,9 @@ export const PANES = 12;
 /** Azimuth of a window in the ship's own frame (radians, 0 = the porthole). */
 export const paneAz = (i: number): number => ((15 + 30 * i) * Math.PI) / 180;
 
+/** The window over Bolt's seat, and the lamp behind it: the one she keeps on for him while she comes down. */
+export const BOLT_PANE = 4;
+
 /** Which windows are lit for a count of 3, 6, 9 or 12: always spread round the whole ship. */
 export function litSet(count: number): number[] {
   const all = Array.from({ length: PANES }, (_, i) => i);

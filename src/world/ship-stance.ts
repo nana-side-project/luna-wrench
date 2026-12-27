@@ -3,7 +3,7 @@
 // (story/mending.ts) run the values down one by one, shipPose() (ship-pose.ts) sets them by stage.
 // Frames: the ship's own (rocket.inner: azimuth in degrees, 0 = the porthole; y up along the hull) and the ground's (rocket.outer).
 import * as THREE from 'three';
-import { POSE, type ShipStage } from '../config/ship';
+import { OUTER, POSE, type ShipStage } from '../config/ship';
 import { smooth } from '../core/math';
 import { heightAt } from './terrain';
 
@@ -45,8 +45,7 @@ const about = (p: THREE.Vector3, axis: THREE.Vector3, deg: number): THREE.Matrix
   M().makeTranslation(p).multiply(M().makeRotationAxis(axis, rad(deg))).multiply(M().makeTranslation(-p.x, -p.y, -p.z));
 const times = (...m: THREE.Matrix4[]): THREE.Matrix4 => m.slice(1).reduce((a, b) => a.multiply(b), m[0]!.clone());
 
-/** rocket.outer turns her by so much about the vertical (rocket.ts). */
-export const OUTER = 0.35;
+export { OUTER };
 /** As she stood when Bolt found her in the first version, and stands from stage 1 to 4: rocket.inner against the ground. */
 export const STANDING = M().makeTranslation(0, -0.5, 0).multiply(M().makeRotationFromEuler(new THREE.Euler(0.06, 0, -0.2)));
 /** The soil's height at a place of the ground frame, above that under her middle. */
