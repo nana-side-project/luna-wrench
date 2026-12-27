@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { heldClock, prepare }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { heldClock, prepare }, { SPACE_SHOTS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -112,7 +112,11 @@ async function render(name) {
     end = 180;
   } else if (name === 'opening') {
     st.phase = 'opening';
-    let t = O.start / 1000;
+    // the ship on her way: only her deepest voices; then she is dark and falls in silence
+    on(0, () => sfx.lampChord(2.4, 5), 'her voices');
+    let t = SPACE_SHOTS.O1.secs - O.flightOut / 1000;
+    on(t, () => sfx.endLampChord(0.5));
+    t += (2 * O.flightOut + 120 + O.dark) / 1000;
     on(t, () => sfx.cue('alarm'), 'alarm');
     t = opSay(t, 'ケイコク……ケイコク……', 85, 350, 'ship');
     on(t, () => sfx.rumble(3.4), 'rumble');
@@ -125,8 +129,8 @@ async function render(name) {
     t += O.afterSitUp / 1000;
     on(t, () => sfx.cue('huh'));
     t += O.tilt / 1000;
-    on(t, () => sfx.swoosh(O.pullOut / 1000), 'pull-out');
-    t += O.afterPull / 1000;
+    on(t, () => sfx.swoosh(O.overview.rise / 1000), 'over the plain');
+    t += (O.overview.rise + O.overview.hold + O.overview.fall + 100) / 1000;
     walk(t, t + 10);
     jump(t + 5);
     t += 11;

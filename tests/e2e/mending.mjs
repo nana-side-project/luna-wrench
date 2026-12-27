@@ -296,6 +296,8 @@ const CASES = {
     await g.step(0.05, 3);
     await g.page.evaluate(() => window.__lw.toGather(1));
     await g.step(0.1, 5);
+    // the first iron begins with a view of its own, on the tear: when he goes on from it nothing of the mending may be left
+    for (let i = 0; i < 80 && (await g.page.evaluate(() => window.__lw.line().mode !== 'work' || !!window.__lw.op().cineCam)); i++) await g.step(0.1);
     const e = await g.end();
     if (e.phase !== 'play' || e.mending || e.cls || e.cine || e.label || e.reward || e.parts !== 1 || e.steel.length !== 3 || say(e.pose) !== '[0,0,1,1,1,1]') fail('left behind: ' + say(e));
     return [g, ''];
