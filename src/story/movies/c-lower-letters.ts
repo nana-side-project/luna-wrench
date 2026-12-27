@@ -167,7 +167,7 @@ async function body_(q: SeqCtx): Promise<void> {
   near(at(760, 215), 0.76);
   await Promise.all([q.say('なぞって。……H、O、M、E。ホームワード。『うちへ』。', { speed: 115 }), q.hold(650).then(() => tracing(q, HOME, NOTES.home, 0.64, 0.06))]);
 
-  near(at(700, 280), 0.64);
+  near(at(745, 280), 0.76);
   await Promise.all([q.say('下にも、ある。……O、U、T。『外へ』。', { speed: 115 }), (async () => {
     hand.at = nameAt(WIPES.out[0]!, 0.03); // his palm is there before the soot goes
     await wiping(q, WIPES.out, 1.5, 350);
