@@ -90,7 +90,8 @@ try {
 
   await LINE_STEPS.raise(page);
   await LINE_STEPS.open(page);
-  await page.evaluate(() => window.__lw.giveIron(20));
+  // the rake has gathered a little as he tried it
+  await page.evaluate(() => window.__lw.giveIron(20 - window.__lw.gather().back));
   r = await reload();
   must(sound(r) && r.line.step === 'comb' && r.line.toolAt === 40 && r.now.ship === 28 && r.now.back === 20, 'with the first tool, on his way over the dark sand');
   await page.evaluate(() => window.__lw.giveIron(99));

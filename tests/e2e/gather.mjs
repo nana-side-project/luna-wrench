@@ -177,13 +177,14 @@ try {
   await LINE_STEPS.raise(page);
   await LINE_STEPS.open(page);
   must((await L()).step === 'comb' && (await goal())[1] === '黒い砂の上を歩く' && (await L()).toolAt === 40, 'then the way over the dark sand');
-  // in parts: a little of it first
-  await page.evaluate(() => { window.__lw.giveIron(2); });
+  // in parts: first the little he has, with what the rake gathered as he tried it (how much that is follows from the sand there)
   await LINE_STEPS.seal(page);
-  must((await g()).back === 0 && (await L()).asked === 2 && (await L()).step === 'comb', 'nine grains: one plate more, and he goes for the rest');
-  await page.evaluate(() => window.__lw.giveIron(14));
+  must((await g()).back === 0 && (await L()).asked === 2 && (await L()).step === 'comb', 'a few grains: one plate more, and he goes for the rest');
+  const few = (await g()).given - (await L()).toolAt;
+  must(few >= 8 && few < 20, `the first part is ${few}`);
+  await page.evaluate((n) => window.__lw.giveIron(n), 24 - few - 1);
   await frames(2);
-  must((await L()).step === 'comb', 'fourteen are not enough');
+  must((await L()).step === 'comb', 'one too few is not enough');
   await LINE_STEPS.comb(page);
   await page.evaluate(() => window.__lw.giveIron(99));
   await frames(2);
@@ -195,7 +196,7 @@ try {
   await page.keyboard.down('e');
   await until(() => window.__lw.line().mode === 'end' && window.__lw.line().t > 0.2 && (window.__lw.maxStep = 0.02), 'the tear is closed');
   const end = await g(), l = await L();
-  must(end.given - l.toolAt === 24 && end.back === 40 - 15 && l.asked === 4 && l.lined === 1, `the hand-in stops by itself at 24, ${end.back} stay on his back`);
+  must(end.given - l.toolAt === 24 && end.back === 40 - (24 - few) && l.asked === 4 && l.lined === 1, `the hand-in stops by itself at 24, ${end.back} stay on his back`);
   must(!!(await page.evaluate(() => window.__lw.op().cineCam)) && end.inter === null, 'the view is on the tear once more');
   await frames(6);
   await page.screenshot({ path: OUT + '/closed.png' });

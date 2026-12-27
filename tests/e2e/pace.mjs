@@ -100,6 +100,7 @@ async function play({ who, secs }) {
       e.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       yield;
       if (T().made > was) out.made.push([o.id + ' ' + (T().lv[o.id]), +time().toFixed(1)]);
+      yield* until(() => !l.crafting()); // the first of each is a scene, and it is watched
       yield* wait(quick ? 1.4 : 3);
     }
     document.querySelector('.bench-page .bp-close, .bench-page [data-close]')?.click();

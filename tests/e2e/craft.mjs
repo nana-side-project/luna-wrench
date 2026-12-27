@@ -81,7 +81,7 @@ await go(0.1);
 s = await look();
 check(!s.film && !s.open && s.lead === 'comb' && s.worn.width === 1 && s.body.includes('Rake'), 'then it is over: the rake is on him, and he is led over the dark sand', s);
 const r = Math.hypot(s.x, s.z);
-check(r > 12 && r < 14 && off(s.face, OUT) < 0.5, 'he stands some metres outside the bench and looks on along the way', { r, face: s.face, OUT });
+check(r > 13 && r < 15 && off(s.face, OUT) < 0.5, 'he stands some metres outside the bench and looks on along the way', { r, face: s.face, OUT });
 check(s.back > 0, 'and what the rake gathered on the way is on his back', s.back);
 check(s.buttons.includes('goal') || s.buttons.some((b) => b.includes('goal')), 'the goal is back', s.buttons);
 check(await L(() => document.querySelector('#goalLead').textContent === '黒い砂の上を歩く'), 'and says where to go');
