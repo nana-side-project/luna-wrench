@@ -368,6 +368,36 @@ const CUES = {
   /** A buckle opens in the dark. */
   buckle: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.4, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.02), wood(d, 0.055, note('B5'), 0.9, r, 0.018), mode(d, 0.055, note('B5') * 1.004, 0.1, 0.1, 0.006))) },
 
+  /* --- the dark crater floor (world/dark) --- */
+  /** His lamp comes on in the dark: a small click, and the breath of a glowing wire. */
+  lampClick: { level: 0.05, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (wood(d, 0, note('A4'), 0.7, r, 0.02), mode(d, 0.03, note('D4'), 0.5, 0.45, 0.06), puff(d, 0.02, r, 200, 600, 0.08, 0.04, 0.16, 0.3))) },
+  /** Something out there answers the lamp: a drop of glass, far off. */
+  darkPing: { level: 0.03, wet: 'far', make: (_r, hz) => into(1.2, (d) => (drop(d, 0, hz, 1, 0.05), bell(d, 0.01, hz, 0.4, 0.2))) },
+  /** A plate throws his light back at him: the whole note, and its fifth after it. */
+  plateShine: { level: 0.06, wet: 'far', must: true, make: (r, hz) => into(3, (d) => (bell(d, 0, hz, 1, 0.7), mode(d, 0.02, hz / 2, 0.9, 0.35, 0.09), drop(d, 0.16, hz * 1.5, 0.32, 0.06), puff(d, 0, r, 300, 1100, 0.05, 0.02, 0.2, 0.12))) },
+  /** A mirror turns by a little on its old post. */
+  mirrorTick: { level: 0.022, wet: 'near', n: 4, vary: 40, make: (r) => into(0.3, (d) => (gourd(d, 0, note('D4'), 0.7, r, 0.03), puff(d, 0, r, 200, 800, 0.006, 0, 0.012, 0.5))) },
+  /** Light arrives in a mirror: it swells out of nothing and stands. */
+  lightOn: { level: 0.085, wet: 'far', must: true, make: (r, hz) => into(3.2, (d) => {
+    mode(d, 0, hz / 4, 1.3, 0.5, 0.35);
+    mode(d, 0, hz / 2, 1.1, 0.42, 0.22);
+    bell(d, 0.16, hz, 0.75, 0.8);
+    mode(d, 0.3, hz * 1.5, 0.8, 0.18, 0.2);
+    puff(d, 0, r, 250, 1200, 0.24, 0.05, 0.4, 0.14);
+  }) },
+  /** The ball of sand bursts in the dark, and what was hidden shimmers. */
+  sandBurst: { level: 0.055, wet: 'mid', n: 2, vary: 30, make: (r) => into(1.8, (d) => (dustPuff(d, 0, r, 0.9, 700, 0.12), gourd(d, 0, note('D4'), 0.5, r))) },
+  sandGold: { level: 0.04, wet: 'far', must: true, make: (r) => into(2.8, (d) => (['A4', 'D5', 'F#5', 'A5'].forEach((n, i) => bell(d, 0.09 * i, note(n), 0.75 - 0.12 * i, 0.5)), puff(d, 0, r, 300, 1300, 0.3, 0.1, 0.6, 0.12))) },
+  /** Old ice wakes: a low breath, then glass from below upward. */
+  iceWake: { level: 0.12, wet: 'far', must: true, make: (r) => into(3.25, (d) => {
+    mode(d, 0, note('D3') / 2, 1, 0.6, 0.5);
+    mode(d, 0, note('A3') / 2, 1, 0.45, 0.4);
+    ['D4', 'A4', 'D5', 'E5', 'F#5', 'A5'].forEach((n, i) => bell(d, 0.3 + 0.17 * i + 0.03 * r(), note(n), 0.5 - 0.05 * i, 0.6));
+    puff(d, 0, r, 200, 900, 0.6, 0.2, 0.6, 0.12);
+  }) },
+  /** White grains leave the ice, one by one. */
+  iceGrain: { level: 0.02, wet: 'far', n: 6, vary: 12, make: (_r, _hz, i) => into(1.1, (d) => drop(d, 0, note(['A5', 'B5', 'D6', 'E5', 'F#5', 'D6'][i % 6]!), 1, 0.07)) },
+
   /* --- interface --- */
   /** One neutral tap for buttons and sliders. */
   tick: { level: 0.045, ui: true, vary: 8, make: (r) => into(0.35, (d) => wood(d, 0, note('A4'), 1, r, 0.05)) },
@@ -424,20 +454,23 @@ const bed: Make = (r) => bedLoop(2.4, r);
 export const SAND_BANDS = [800, 1100, 1450] as const;
 /** Her hull, struck into the middle again and again: a step higher each time. */
 export const HULL_NOTES = ['A3', 'B3', 'D4', 'E4'].map(note);
+/** Heard on the dark crater floor alone: made when he goes there (prepareDark). */
+const DARK: readonly CueName[] = ['lampClick', 'darkPing', 'plateShine', 'mirrorTick', 'lightOn', 'sandBurst', 'sandGold', 'iceWake', 'iceGrain'];
+export const LIGHT_NOTES = ['D5', 'F#5', 'A5'].map(note), PLATE_NOTES = ['D5', 'E5', 'F#5'].map(note), PING_NOTES = ['A4', 'B4', 'D5', 'E5'].map(note);
 /** Everything the game will want, in the order it will want it, in small bites. */
+function* cueJobs(name: CueName, hz = 0): Generator<void> {
+  const D = DEFS[name];
+  for (let i = 0; i < (D.n ?? 1); i++) {
+    yield* job(keyOf(name, i, hz), (r) => D.make(r, hz, i));
+    yield;
+  }
+}
 function* plan(): Generator<void> {
-  const cueJobs = function* (name: CueName, hz = 0): Generator<void> {
-    const D = DEFS[name];
-    for (let i = 0; i < (D.n ?? 1); i++) {
-      yield* job(keyOf(name, i, hz), (r) => D.make(r, hz, i));
-      yield;
-    }
-  };
   yield* cueJobs('alarm');
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice'].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice', ...DARK].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
   for (const hz of SCALE.slice(5, 14)) yield* cueJobs('ironLamp', hz);
@@ -473,6 +506,12 @@ function prerender(): void {
 function urgently(jobs: Generator<void>): void {
   todo.unshift(jobs);
   if (!idling) prerender();
+}
+/** He goes down into the dark: its sounds are made ready. */
+export function prepareDark(): void {
+  urgently((function* () {
+    for (const n of DARK) for (const hz of n === 'lightOn' ? LIGHT_NOTES : n === 'plateShine' ? PLATE_NOTES : n === 'darkPing' ? PING_NOTES : [0]) yield* cueJobs(n, hz);
+  })());
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);
 
@@ -863,6 +902,35 @@ export function lampChordLeft(left: number, fade = 0.7): void {
 }
 export function endLampChord(fade: number): void {
   lampChordLeft(0, fade);
+}
+
+/** The floor of the crater: two low fifths that beat very slowly against each other, so far down that one hears them only when all else is still. */
+const DEEP = [['D3', 0.5, 0.011], ['A3', 0.5, 0.008], ['D3', 1, 0.0042], ['A3', 1, 0.0026], ['E4', 1, 0.0009]] as const;
+let deep: { o: OscillatorNode; g: GainNode; most: number }[] = [];
+/** level 0 (gone) .. 1, reached over `secs`. */
+export function craterTone(level: number, secs: number): void {
+  const ctx = live(true);
+  if (!ctx) return;
+  told('craterTone', level, secs);
+  const t = ctx.currentTime, to = lane(ctx, 'world', 'far');
+  if (level > 0 && !deep.length)
+    deep = DEEP.flatMap(([n, k, most], i) => [-1, 1].map((side) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = note(n) * k + side * (0.045 + 0.012 * i); // a swell of six to ten seconds
+      g.gain.value = 0;
+      g.gain.setValueAtTime(0, t);
+      o.connect(g).connect(to);
+      o.onended = () => g.disconnect();
+      o.start(t);
+      return { o, g, most };
+    }));
+  for (const { g, most } of deep) {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(most * level * 0.5, t, secs / 3);
+  }
+  if (level > 0) return;
+  for (const { o } of deep) o.stop(t + secs * 2);
+  deep = [];
 }
 
 /** The view drawing back out of Bolt's eyes: one long quiet breath. */

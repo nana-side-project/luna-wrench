@@ -12,6 +12,11 @@ export interface Place {
   lookAbove: number;
   /** last word on where the camera wants to stand; at: his chest */
   view(want: THREE.Vector3, at: THREE.Vector3): void;
+  /** what is under his boots there (null: the usual dust), and what the piano plays here */
+  step(x: number, z: number): 'stepFrost' | null;
+  music(): 'well' | 'lit';
+  /** °C where he stands */
+  cold(x: number, z: number): number;
   /** the colour of the dust he throws up */
   dust: readonly [number, number, number];
 }

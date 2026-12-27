@@ -1,6 +1,7 @@
 // What the music needs to know about the game, read once per frame: where Bolt stands, the time of day, the part of the
 // story, whether Mira speaks. The one place that lets the piano hear the game (follow.ts does the same for Bolt's sounds).
 import { B } from '../actors/bolt';
+import { place } from '../game/place';
 import { G, S, isPaused } from '../game/state';
 import { D } from '../ui/dom';
 import { mline } from '../ui/text';
@@ -15,7 +16,7 @@ const scene: MusicScene = { place: 'plain', time: 'dawn', phase: 'opening', movi
 /** Every frame with its real time (s, uncapped: the piano rings on however slow the picture is), in the pause menu too: there the music goes on, and does not dip for a line that waits. */
 export function followScene(dt: number): void {
   const paused = isPaused();
-  scene.place = placeAt(B.pos.x, B.pos.z);
+  scene.place = place.now ? place.now.music() : placeAt(B.pos.x, B.pos.z);
   scene.time = timeAt(sunState.tau);
   scene.phase = phaseOf(S.phase, !D.rwNext.hidden);
   scene.moving = !paused && B.moveAmt > 0.1;
