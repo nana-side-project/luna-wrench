@@ -110,6 +110,31 @@ try {
     await P.ctx.close();
   }
 
+  // ---------- the longest reward, that of puzzle 2, on phones held sideways ----------
+  if (!REF) {
+    for (const size of [LAND, { width: 667, height: 375 }]) {
+      const R = await phone(size);
+      await R.page.addInitScript(() => localStorage.setItem('lw-save-v1', JSON.stringify({ p: 2, phase: 'reward', opened: true, matched: true, found: true, carry: false, done: false, hints: 0, times: [80, 60, 0, 0], heard: true, B: { x: 0, y: 0, z: 6 }, el: 0, tau: 0, rw: true })));
+      await R.load();
+      await R.page.evaluate(() => document.querySelector('#continue').click());
+      await R.until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, null, 'the reward of puzzle 2');
+      const tag = await R.box('#rwTag'), next = await R.box('#rwNext'), lines = await R.page.$$eval('#rwLines p', (p) => p.length);
+      check(lines === 3 && tag.y >= 6 && next.b <= size.height - 6, `the reward of puzzle 2 fits in ${size.width} x ${size.height}: ${lines} lines, tag ${fmtBox(tag)}, button ${fmtBox(next)}`);
+      await R.shot(`reward-${size.width}`);
+      await R.ctx.close();
+      // puzzle 4 with the amounts on the screen: her three words keep clear of the stick
+      const Q = await phone(size);
+      await Q.page.addInitScript(() => localStorage.setItem('lw-save-v2', JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: { iron: { v: 1, given: 50, toolAt: 12, back: 40, dug: 90 } }, ch1: { p: 4, gather: false, lined: 1, phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 60, 60, 0], heard: true, metRocket: true, t0: 0, B: { x: 0, y: 0, z: 9 }, el: 5, tau: 0.54, rw: false } })));
+      await Q.load();
+      await Q.page.evaluate(() => document.querySelector('#continue').click());
+      await Q.until(() => !document.querySelector('#words').hidden && document.querySelector('#stage').classList.contains('iron-on'), null, 'the words of puzzle 4 and the amounts');
+      const card = await Q.box('#words'), joy = await Q.box('#joy'), line = await Q.box('.iron-line'), high = await Q.page.$$eval('#words li', (l) => Math.max(...l.map((x) => x.getBoundingClientRect().height)));
+      check(card.shown && joy.shown && !overlap(card, joy) && !overlap(card, line) && high < 30, `her words in ${size.width} x ${size.height}: ${fmtBox(card)}, a line ${high.toFixed(0)} px high; the stick ${fmtBox(joy)}, the amounts ${fmtBox(line)}`);
+      await Q.shot(`words-${size.width}`);
+      await Q.ctx.close();
+    }
+  }
+
   // ---------- landscape play ----------
   const L = await phone(LAND);
   const { page, until } = L;
