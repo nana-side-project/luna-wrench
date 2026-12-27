@@ -37,6 +37,18 @@ const evening = async (tools = {}) => {
 const ALL = { width: 3, pull: 2, basket: 3, throw: 2 };
 
 const PARTS = {
+  /** The first of each tool is made at the bench, with all the others on him and in puzzle 3's long shadows. */
+  async craft() {
+    await evening();
+    await page.evaluate((all) => { const L = window.__lw; L.setTools(all); L.giveIron(700); L.giveShip(9000); }, ALL);
+    for (const id of ['basket', 'throw', 'pull', 'width']) {
+      await page.evaluate(([id, all]) => { const L = window.__lw; L.maxStep = 0.2; L.setTools({ ...all, [id]: 0 }); L.toBench(); L.openBench(); }, [id, ALL]);
+      await frames(3);
+      await page.evaluate((id) => window.__lw.make(id), id);
+      await until((id) => window.__lw.crafting()?.id === id, 'the scene of ' + id, id);
+      while (await page.evaluate(() => !!window.__lw.crafting())) { await measure('making ' + id); await frames(1); }
+    }
+  },
   /** She stands (or lies) there in every stage, 0 to 4, seen from all round, near by and from afar. */
   async ship() {
     await dugUp();
