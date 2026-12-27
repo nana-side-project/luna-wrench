@@ -21,7 +21,7 @@ import { cleanShare, nameAt, showName, sootBack, wipe, wipeAlong, type UV } from
 import { setSun } from '../../world/sky';
 import { heightAt } from '../../world/terrain';
 import { place } from '../mend-score';
-import { pressState, type SeqCtx } from '../sequencer';
+import type { SeqCtx } from '../sequencer';
 import type { Movie } from './index';
 import { lookUpAt, moonShot, shipPoint } from './outside';
 
@@ -67,16 +67,16 @@ function soot(p: UV): void {
 const azFor = (u: number): number => 151 + 17 * u;
 const HANG_Y = 2.66;
 
-/** The palm wipes along a path: by itself after `alone` ms, and at once and a little faster while the player holds. */
-async function wiping(q: SeqCtx, p: readonly UV[], secs: number, alone: number): Promise<void> {
-  const t0 = playNow(), offered = pressState.on; // the second time nobody is asked
+/** The palm wipes along a path in `secs`, from `after` ms on. */
+async function wiping(q: SeqCtx, p: readonly UV[], secs: number, after: number): Promise<void> {
+  const t0 = playNow();
   let k = 0, last = t0, rub = 0, was = p[0]!, grain = 0;
   hand.flat = 1;
   leadHand(() => {
-    const now = playNow(), dt = Math.min(0.25, (now - last) / 1000), on = pressState.held || now - t0 > alone;
+    const now = playNow(), dt = Math.min(0.25, (now - last) / 1000);
     last = now;
-    if (!on || k >= 1) return;
-    k = Math.min(1, k + dt / (secs * (pressState.held ? 1 : 1.25)));
+    if (now - t0 < after || k >= 1) return;
+    k = Math.min(1, k + dt / secs);
     const to = along(p, k);
     for (let i = 1; i <= 8; i++) wipe([was[0] + ((to[0] - was[0]) * i) / 8, was[1] + ((to[1] - was[1]) * i) / 8]);
     was = to;
@@ -84,9 +84,8 @@ async function wiping(q: SeqCtx, p: readonly UV[], secs: number, alone: number):
     hand.look = hand.at;
     if ((rub -= dt) <= 0) (rub = 0.36), cue('palmRub');
     if (!reduced() && (grain -= dt) <= 0) (grain = 0.07), soot(to);
-    if (pressState.on) pressState.t = Math.max(pressState.t, k * pressState.secs - 0.001);
   });
-  await q.until(() => k >= 1 || (offered && !pressState.on));
+  await q.until(() => k >= 1);
   leadHand(null);
   wipeAlong(p);
 }
@@ -159,21 +158,19 @@ async function body_(q: SeqCtx): Promise<void> {
   near(at(700, 250), 1.35);
   hand.at = nameAt(WIPES.home[0]!, 0.03);
   hand.look = hand.at;
-  const offer = q.press({ label: '長押しで　ぬぐう', secs: 3.6, auto: 9000 });
   // she feels it while he is still at it
   await Promise.all([
-    offer,
-    wiping(q, WIPES.home, 3.6, 1300).then(() => void (pressState.done = true)),
-    q.until(() => cleanShare() > 0.06 || !pressState.on).then(() => q.say('……いま、さわった？', { speed: 110, hesitate: true })),
+    wiping(q, WIPES.home, 4.5, 800),
+    q.until(() => cleanShare() > 0.06).then(() => q.say('……いま、さわった？', { speed: 110, hesitate: true })),
   ]);
 
   near(at(760, 215), 0.76);
   await Promise.all([q.say('なぞって。……H、O、M、E。ホームワード。『うちへ』。', { speed: 115 }), q.hold(650).then(() => tracing(q, HOME, NOTES.home, 0.64, 0.06))]);
 
-  near(at(700, 280), 0.64);
+  near(at(745, 280), 0.76);
   await Promise.all([q.say('下にも、ある。……O、U、T。『外へ』。', { speed: 115 }), (async () => {
     hand.at = nameAt(WIPES.out[0]!, 0.03); // his palm is there before the soot goes
-    await wiping(q, WIPES.out, 1.2, 350);
+    await wiping(q, WIPES.out, 1.5, 350);
     hand.at = null; // a moment to see it, before she counts
     await q.hold(300);
     await tracing(q, OUT, NOTES.out, 0.58, 0.06);

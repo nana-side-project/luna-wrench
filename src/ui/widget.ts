@@ -52,12 +52,11 @@ export function pickOwner(st: OwnerState, cands: readonly WidgetCandidate[], bx:
   return st.key;
 }
 
-/** onOwnerChange: the goal panel follows (and glows once); onPlaced: the slot moved or resized. The game wires them. */
+/** onOwnerChange: the goal panel follows (and glows once). The game wires it. */
 export const widgetHooks = {
   onOwnerChange: (key: string | null): void => {
     void key;
   },
-  onPlaced: (): void => {},
 };
 
 interface Mounted {
@@ -130,7 +129,6 @@ export function layoutWidget(): void {
     root.style.top = Math.round(y - base.top) + 'px';
     root.style.transform = 'none';
   }
-  widgetHooks.onPlaced();
 }
 
 function show(key: string | null, cands: readonly WidgetCandidate[]): void {
@@ -155,8 +153,7 @@ function show(key: string | null, cands: readonly WidgetCandidate[]): void {
     layoutWidget();
   } else if (!dom.root.hidden) {
     dom.root.hidden = true;
-    widgetHooks.onPlaced();
-  }
+    }
   shownKey = key && spec ? key : null;
 }
 

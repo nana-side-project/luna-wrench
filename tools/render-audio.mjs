@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { heldClock, prepare }, { SPACE_SHOTS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { FAILS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'world/memory-unit'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -56,8 +56,8 @@ async function render(name) {
   };
   const found = () => (sfx.cue('found', { at: 0.12 }), music.cueMusic('found'));
   const install = (t, n) => {
-    // Bolt mends her (story/mending.ts, for whoever holds the button; the whole of it with its picture: npm run film:mend)
-    const { beats } = MENDS[n], at = heldClock(prepare(n, MENDS[n])).at, last = t + at.at(-1);
+    // Bolt mends her (story/mending.ts; the whole of it with its picture: npm run film:mend)
+    const { beats } = MENDS[n], at = clockOf(prepare(n, MENDS[n])).at, last = t + at.at(-1);
     beats.forEach((b, i) => {
       const hz = note(b.note ?? 'D5'), blow = { ton: [['tonk', 0.6], ['tapIron', 0.55]], ten: [['tapIron', 1.6]], kan: [['tapIron', 1.6], ['shipSeat', 1]], tap: [['tapWood', 0.5]], turn: [['tapIron', 0.9], ['ratchet', 1]], heave: [['shipLift', 0.3], ['tapIron', 0.8]], set: [['snapOn', 0.8]] }[b.do] ?? [];
       on(t + at[i], () => blow.forEach(([name, level]) => sfx.cue(name, name.startsWith('tap') ? { hz, level } : { level })), i ? '' : 'install');
@@ -119,7 +119,9 @@ async function render(name) {
     t += (2 * O.flightOut + 120 + O.dark) / 1000;
     on(t, () => sfx.cue('alarm'), 'alarm');
     t = opSay(t, 'ケイコク……ケイコク……', 85, 350, 'ship');
-    on(t, () => sfx.rumble(3.4), 'rumble');
+    on(t, () => sfx.burning(LD.L0.burn, 0.6), 'over the plain: her engine');
+    for (const [at, , , , level] of LD.L0.gas) on(t + at, () => sfx.cue('gas', { level }));
+    t += O.plainFirst / 1000;
     t = opSay(t, 'ショウトツ マデ……ザザッ……3、2……', 80, 250, 'ship');
     on(t, () => sfx.impact(), 'crash');
     t += O.afterImpact / 1000 + 2;
@@ -259,10 +261,27 @@ async function render(name) {
     on(t, () => sfx.cue('hullKnock'), 'B: knock');
     say(t + 2.3, 'ボルト。つかまって。', 80, 3);
     t += 6;
-    for (let i = 0; i < 12; i++) on(t + 1 + (i * 7.6) / 11, () => sfx.lampChordLeft(11 - i), i % 5 ? '' : `B: ${11 - i} lamps left`);
-    t += 11;
-    on(t, () => sfx.cue('buckle'), 'B: buckle');
-    t = say(t + 5.5, '帰り道、だったのね。……わたしたち。', 100, 2);
+    for (let i = 0; i < 11; i++) on(t + 0.6 + i * 0.5, () => (sfx.lampChordLeft(11 - i), i > 6 && sfx.cue('gas')), i % 5 ? '' : `B: ${11 - i} lamps left`);
+    t += 6.6;
+    // she brings the ship down (config/landing.ts)
+    on(t, () => sfx.burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.6, 0.7], [4.7, 0]], 0.55), 'B: she catches the ship');
+    t = say(t + 0.7, 'だいじょうぶ。……ちゃんと、降ろすから。', 85, 3);
+    for (const n of ['L1', 'L2', 'L3']) {
+      const s = LD[n], at = t;
+      on(at, () => sfx.burning(s.burn), `B: ${n}`);
+      for (const g of s.gas) on(at + g[0], () => sfx.cue('gas', { level: g[4] * 0.9 }));
+      t += s.secs;
+    }
+    on(t + 0.25, () => sfx.cue('buckle'), 'B: buckle');
+    t += 1.75 - LD.L4.from;
+    on(t, () => sfx.cue('touchDown'), 'B: touch');
+    on(t + DOWN.hop, () => (sfx.cue('touchDown', { level: 0.6 }), sfx.dragging(DOWN.blow - DOWN.hop - 0.1)), 'B: she drags');
+    t += DOWN.blow;
+    on(t, () => sfx.cue('blow'), 'B: the blow');
+    FAILS.forEach((at, i) => at < 9 && on(t + 0.7 + at, () => sfx.cue('cellOut', { hz: [1174.7, 987.8, 880, 740, 659.3][i % 5], level: 1 - at * 0.15 }), i ? '' : 'B: the memory unit fails'));
+    on(t + 3.6, () => sfx.endLampChord(0.6));
+    t = say(t + 14, '……着陸、あまり上手じゃなかったわね。', 100, 2);
+    t = say(t + 3.5, '帰り道、だったのね。……わたしたち。', 100, 2);
     t = say(t + 0.8, '……ユイ。……だれ、だったかしら。', 110, 2) + 4;
     on(t, () => sfx.cue('ping', { hz: note('A5') }), 'C: the line to the Earth');
     on(t + 4.5, () => sfx.cue('jump', { level: 0.45 }), 'C: he leaps up');

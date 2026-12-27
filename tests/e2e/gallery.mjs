@@ -4,6 +4,7 @@
 // Without a mode both run side by side, in two browsers. Pictures are <mode>-<name>.png, and <mode>.json has the
 // triangles and draw calls of each. The game runs in a tiny window between pictures and is frozen for each of them
 // (__lw.freeze), because software GL needs seconds for a full-size frame. It checks no behaviour: run-all.mjs does.
+import { leaveScene } from './leave-helper.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,10 +101,8 @@ async function digAndInstall(p, { carry = false, sparks = false } = {}) {
 async function nextPuzzle(n) {
   await until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, 'reward');
   await lw(() => document.querySelector('#rwNext').click());
-  if (await lw(() => window.__lw.movie().id)) { // a short movie: hold it away
-    await page.keyboard.down('Enter');
-    await until(() => !window.__lw.movie().id, 'the movie skipped');
-    await page.keyboard.up('Enter');
+  if (await lw(() => window.__lw.movie().id)) { // a short movie: leave it
+    await leaveScene(page, () => !window.__lw.movie().id);
   }
   if (n) await askNext(page, n);
 }

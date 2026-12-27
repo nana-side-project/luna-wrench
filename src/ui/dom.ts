@@ -56,6 +56,7 @@ export const D = {
   cue: $('#cue'),
   hint: $('#hint'),
   skip: $<HTMLButtonElement>('#skip'),
+  leave: $<HTMLButtonElement>('#leave'),
   rotate: $('#rotate'),
   cold: $('#cold'),
   start: $<HTMLButtonElement>('#start'),

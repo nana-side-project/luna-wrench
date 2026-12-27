@@ -3,20 +3,18 @@
 // shot's own time, so a slow device sees the same movement, a pause holds it, and a picture can be taken of any moment.
 // It is made ready bit by bit behind the start screen; nothing of it may be used before spaceReady() has said yes.
 import * as THREE from 'three';
-import { NOSE, SPACE_READY as READY, SPACE_SHOTS, STONE, fallFrom, type SpaceShot, type SpaceShotName } from '../config/space';
+import { NOSE, SPACE_READY as READY, SPACE_SHOTS, STONE, BRAKE, type SpaceShot, type SpaceShotName } from '../config/space';
 import { mulberry32, rad, smooth } from '../core/math';
 import { getModel, getNode, getTexture } from '../core/models';
-import { V, canvasTex, col } from '../core/three-helpers';
+import { V } from '../core/three-helpers';
 import { playNow, reduced } from '../game/state';
 import { buildShaders, uploadScene } from '../render/post';
 import { tier } from '../render/quality';
 import { getRenderer } from '../render/renderer';
 import { stage, type Stage } from '../render/stage';
-import { halo } from './halo';
-import { PANES, nearest, paneAz } from './mira-panes';
+import { HOLE, beacon, beginShip, body, buildScreen, buildShip, burn, chipSeed, chips, endShip, jet, lightShip, plume, point, puffAt, ship, skin, strike, takeShip } from './flying-ship';
+import { BOLT_PANE, nearest } from './mira-panes';
 import { moonMap, type MoonJob } from './moon-map';
-import { pastShip, type PastShip } from './ship-past';
-import { ship as plainShip } from './rocket';
 import { earth as plainEarth } from './sky';
 
 const scene = new THREE.Scene();
@@ -25,8 +23,6 @@ const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 7000);
 /** Where the sun stands: behind the camera's left shoulder in every shot. */
 const SUN = V(-0.8, 0.2, 0.56).normalize();
 const MOON_R = 3000, MAP = 1024, CAP = rad(44);
-/** The ship turns about this height of hers (m over her feet). */
-const MIDDLE = 6;
 const AT_FAR = 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w;';
 
 /* ---------- stars, all round ---------- */
@@ -62,6 +58,7 @@ let moon: THREE.Mesh | null = null, ground: THREE.DataTexture | null = null;
 function makeMoon(): void {
   const t = (ground = new THREE.DataTexture(new Uint8Array(4), 1, 1)), detail = getTexture('regolithMid').clone();
   t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = tier.anisotropy;
@@ -87,15 +84,23 @@ function makeMoon(): void {
   moon = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { uMap: { value: t }, uDetail: { value: detail }, uSun: moonSun },
     vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    // the one map three times, each finer and turned: near by its craters would be a blur, and a sharper picture would have to be fetched
     fragmentShader: `varying vec2 vUv; varying vec3 vN; uniform sampler2D uMap, uDetail; uniform vec3 uSun;
+      vec2 slope(vec4 q){ vec2 e = q.rg * 2. - 1.004; return e * abs(e) * 3.15; }
+      vec3 finer(float k, vec2 off, mat2 R){ // tiles are mirrored, and the slopes turn over with them
+        vec2 p = R * vUv * k + off; vec4 q = texture2D(uMap, p);
+        return vec3((slope(q) * (1. - 2. * mod(floor(p), 2.))) * R, q.b);
+      }
       void main(){
         vec4 q = texture2D(uMap, vUv);
-        vec2 e = q.rg * 2. - 1.004, g = e * abs(e) * 3.15;
+        vec3 a1 = finer(5.3, vec2(.13, .41), mat2(.8, .6, -.6, .8)), a2 = finer(19., vec2(.7, .2), mat2(.28, -.96, .96, .28));
+        vec2 g = slope(q) + a1.xy * .62 + a2.xy * .42;
         vec3 n0 = normalize(vN), tx = normalize(cross(vec3(0., 0., 1.), n0)), tz = cross(tx, n0);
         vec3 n = normalize(n0 + tx * g.x - tz * g.y);
-        float a = dot(n, uSun), b = dot(n0, uSun), lit = smoothstep(-.04, .30, b) * smoothstep(-.02, .42, a);
-        float fine = .35 + .65 * (texture2D(uDetail, vUv * 22.).g + texture2D(uDetail, vUv * 61. + .3).g);
-        vec3 c = mix(vec3(1., .80, .60), vec3(1., .93, .84), smoothstep(.0, .4, b)) * pow(q.b * 1.5, 1.3) * lit * .29 * fine;
+        float a = dot(n, uSun), b = dot(n0, uSun), lit = smoothstep(-.04, .30, b) * smoothstep(-.01, .40, a);
+        float fine = .35 + .65 * (texture2D(uDetail, vUv * 61. + .3).g + texture2D(uDetail, vUv * 190.).g);
+        float soil = q.b * (.55 + .675 * a1.z) * (.8 + .3 * a2.z);
+        vec3 c = mix(vec3(1., .80, .60), vec3(1., .93, .84), smoothstep(.0, .4, b)) * pow(soil * 1.5, 1.3) * lit * .36 * fine;
         gl_FragColor = vec4(c + vec3(.0022, .0034, .0062) * q.b, 1.);
       }`,
   }));
@@ -121,121 +126,8 @@ const earth = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), (plainEarth.material
   earth.frustumCulled = false;
 }
 
-/* ---------- the ship ---------- */
-/** Turns about her middle; `body` is her own frame, feet at y = 0. */
-const ship = new THREE.Group(), body = new THREE.Group();
-body.position.y = -MIDDLE;
-ship.add(body);
-let past: PastShip | null = null, screen: THREE.Object3D | null = null;
-/** Her windows, as world/mira-lights.ts draws them, but with no voice behind them. */
-const RING = { y: 8.44, r: 1.258, off: 0.056, glowOff: 0.09, tilt: rad(14.2) };
-const AMBER = col('#FFA64D').multiplyScalar(2.6), GLOW = col('#FF8A2E').multiplyScalar(0.6), tint = new THREE.Color();
-const softTex = canvasTex(64, 64, (g) => {
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  for (let i = 0; i <= 12; i++) r.addColorStop(i / 12, `rgba(255,255,255,${(Math.exp(-2.2 * (i / 12)) * (1 - i / 12) ** 1.3).toFixed(4)})`);
-  g.fillStyle = r;
-  g.fillRect(0, 0, 64, 64);
-});
-const quad = new THREE.PlaneGeometry(1, 1);
-const ring = (material: THREE.MeshBasicMaterial, off: number, w: number, h: number): THREE.InstancedMesh => {
-  const m = new THREE.InstancedMesh(quad, material, PANES);
-  for (let i = 0; i < PANES; i++) {
-    const az = paneAz(i), r = RING.r + off, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-RING.tilt, az, 0, 'YXZ'));
-    m.setMatrixAt(i, new THREE.Matrix4().compose(V(Math.sin(az) * r, RING.y, Math.cos(az) * r), q, V(w, h, 1)));
-    m.setColorAt(i, tint.setScalar(0));
-  }
-  m.frustumCulled = false;
-  body.add(m);
-  return m;
-};
-const panes = ring(new THREE.MeshBasicMaterial({ color: AMBER }), RING.off, 0.24, 0.32);
-const glows = ring(new THREE.MeshBasicMaterial({ color: GLOW, map: softTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), RING.glowOff, 1.3, 1.5);
-const port = new THREE.Mesh(new THREE.CircleGeometry(0.33, 28), new THREE.MeshBasicMaterial());
-port.position.set(0, 7, 1.55);
-/** The small red light at her nose: the one thing that is alive in the fall, and what Bolt sees first from far away. */
-const beacon = halo('#ff3b2f', 1.5, 0);
-beacon.position.set(0, 12, 0);
-body.add(port, beacon);
-
-/** Exhaust: two soft shells in the frame of the bell, thin as gas is where there is no air. */
-const burn = { value: 0 }, plume = new THREE.Group();
-{
-  const shell = (p: [number, number][], f: string): THREE.Mesh => new THREE.Mesh(
-    new THREE.LatheGeometry(new THREE.SplineCurve(p.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(20), 40),
-    new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-      uniforms: { uK: burn },
-      vertexShader: 'varying vec2 vUv; varying float vF; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vF = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
-      fragmentShader: `varying vec2 vUv; varying float vF; uniform float uK; void main(){ ${f} }`,
-    }),
-  );
-  plume.add(
-    shell([[0.5, 0.2], [1, -1.2], [2, -4.5], [3.4, -10], [4.6, -16]], 'gl_FragColor = vec4(vec3(1., .62, .32) * .5 * uK * pow(vF, 1.6) * pow(1. - vUv.y, 2.2) * smoothstep(0., .05, vUv.y), 0.);'),
-    shell([[0.34, 0.3], [0.5, -0.6], [0.6, -2.2], [0.5, -4.5], [0.2, -6.5]], 'gl_FragColor = vec4(vec3(2.6, 1.7, .95) * uK * pow(vF, 2.) * pow(1. - vUv.y, 1.5), 0.);'),
-  );
-  plume.position.set(-0.24, 1, -0.04);
-  body.add(plume);
-}
-
-/* ---------- small things: gas and dust, chips, the stone, the panel that is torn off ---------- */
-const SOFT = 90;
-const softAt = new THREE.InstancedBufferAttribute(new Float32Array(SOFT * 4), 4), softC = new THREE.InstancedBufferAttribute(new Float32Array(SOFT * 3), 3);
-/** Soft light in the ship's own frame, one draw call: place and size, colour. */
-const soft = ((): THREE.Mesh => {
-  const g = new THREE.InstancedBufferGeometry();
-  g.index = quad.index;
-  g.setAttribute('position', quad.getAttribute('position'));
-  g.setAttribute('aP', softAt);
-  g.setAttribute('aC', softC);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    vertexShader: 'attribute vec4 aP; attribute vec3 aC; varying vec2 vQ; varying vec3 vC; void main(){ vQ = position.xy * 2.; vC = aC; vec4 p = modelViewMatrix * vec4(aP.xyz, 1.); p.xy += position.xy * aP.w; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'varying vec2 vQ; varying vec3 vC; void main(){ float t = min(1., length(vQ)); gl_FragColor = vec4(vC * exp(-2.2 * t) * pow(1. - t, 1.3), 0.); }',
-  }));
-  m.frustumCulled = false;
-  body.add(m);
-  return m;
-})();
-let softN = 0;
-const puffAt = (p: THREE.Vector3, size: number, r: number, g: number, b: number): void => {
-  if (softN >= SOFT) return;
-  softAt.setXYZW(softN, p.x, p.y, p.z, size);
-  softC.setXYZ(softN++, r, g, b);
-};
-const CHIPS = 150;
-const chips = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide }), CHIPS);
-chips.frustumCulled = false;
-body.add(chips);
-const chipSeed = ((): { v: THREE.Vector3; axis: THREE.Vector3; turn: number; from: number; size: number }[] => {
-  const r = mulberry32(3), pal = ['#ff7a24', '#e9dfcc', '#e9dfcc', '#8c8880'].map(col);
-  return Array.from({ length: CHIPS }, (_, i) => {
-    chips.setColorAt(i, pal[Math.floor(r() * 4)]!);
-    return {
-      // most of them straight out of the hole, each at its own pace, so that the cloud opens slowly and stays open
-      v: V(r() - 0.5, r() - 0.5, 0).multiplyScalar(1.7).add(V(0, 0, -0.35 - 1.1 * r())).multiplyScalar(0.25 + 0.95 * r()),
-      axis: V(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), turn: 0.5 + 2.5 * r(), from: r() * 6.28, size: 0.018 + 0.075 * r() ** 3,
-    };
-  });
-})();
-let stone: THREE.Mesh | null = null, stoneK = 1, skin: THREE.Object3D | null = null;
-/** The hole in her tail, in her own frame, and the way out of it. */
-const HOLE = V(0, 1.45, -2.03);
-
-/** Her own plate of the tail (ship-past.ts), hung by the middle of the hole so that it can drift off and turn; dark on its inside. */
-function tornPlate(plate: PastShip['plate']): THREE.Object3D {
-  const holder = new THREE.Group();
-  holder.position.copy(HOLE);
-  plate.position.copy(HOLE).negate();
-  plate.add(new THREE.Mesh(plate.geometry, new THREE.MeshStandardMaterial({ color: 0x2b2621, roughness: 0.75, metalness: 0.35, side: THREE.BackSide })));
-  holder.add(plate);
-  return holder;
-}
-/** The stone has touched her, or she is whole. The plate is seen either way: at home, or drifting. */
-function strike(on: boolean): void {
-  if (!past || past.rig.shown.torn === on) return;
-  past.struck(on);
-  past.plate.visible = true;
-}
+/* ---------- the stone ---------- */
+let stone: THREE.Mesh | null = null, stoneK = 1;
 
 /* ---------- light ---------- */
 const sun = new THREE.DirectionalLight(0xfff0dc, 4.2);
@@ -244,7 +136,7 @@ sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 });
 sun.shadow.bias = -0.001;
 sun.shadow.normalBias = 0.04;
-scene.add(sun, sun.target, new THREE.HemisphereLight(0x3a4a6c, 0x8d7f70, 0.75), stars, earth, ship);
+scene.add(sun, sun.target, new THREE.HemisphereLight(0x3a4a6c, 0x8d7f70, 0.75), stars, earth);
 function reflections(): void {
   const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(getRenderer());
   s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.ShaderMaterial({
@@ -264,12 +156,8 @@ const ready = { state: 'making' as 'making' | 'ready' | 'broken', busy: false, m
 const steps: Work[] = [
   makeMoon,
   () => {
-    past = pastShip();
-    body.add(past.root);
-    past.root.visible = true;
-    for (const m of Object.values(past.rig.meshes)) m.frustumCulled = false;
-    past.rig.show({ tip4: false }); // the igniter's small blue lamp would shine out of the hole like a fire
-    body.add((skin = tornPlate(past.plate)));
+    buildShip();
+    takeShip(scene);
   },
   () => {
     const src = getNode<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>(getModel('rocks'), 'Rock_0');
@@ -278,13 +166,7 @@ const steps: Work[] = [
     stoneK = STONE.size / stone.geometry.boundingSphere!.radius;
     stone.castShadow = true;
     scene.add(stone);
-    // the core's screen, on while she is awake: the one of the ship on the plain, where it hangs there
-    const from = plainShip.bones.rep3.getObjectByName('Repair_3_Screen');
-    if (from?.parent) {
-      screen = from.clone();
-      screen.position.copy(from.parent.position);
-      past!.rig.bones.rep3.add(screen);
-    }
+    buildScreen();
   },
   reflections,
   () => buildShaders(scene, camera, scene),
@@ -360,10 +242,6 @@ const nothing: Stage = { scene: new THREE.Scene(), camera: new THREE.Perspective
 
 /* ---------- the shots ---------- */
 const UP = V(0, 1, 0), nose = V(...NOSE).normalize(), q1 = new THREE.Quaternion(), v1 = V(0, 0, 0), v2 = V(0, 0, 0), m1 = new THREE.Matrix4();
-/** She points along `dir`, turned about her own axis. */
-function point(dir: THREE.Vector3, spin: number): void {
-  ship.quaternion.setFromUnitVectors(UP, dir).multiply(q1.setFromAxisAngle(UP, rad(spin)));
-}
 /** Turned as the picture sees it: clockwise by so many degrees. */
 function turnOnScreen(s: SpaceShot, deg: number): void {
   v1.set(...s.look).sub(v2.set(...s.pos)).normalize();
@@ -377,40 +255,12 @@ function overMoon(x: number, y: number, z: number, way: number, along: THREE.Vec
   moon.quaternion.setFromAxisAngle(v2.crossVectors(along, v1).normalize(), rad(way));
   moonSun.value.copy(SUN).applyQuaternion(q1.copy(moon.quaternion).invert());
 }
-/** Which windows are lit, each 0..1, and with them the porthole and the core's screen. */
-function lightShip(of: (i: number) => number, rest = 1, haze = 1): void {
-  for (let i = 0; i < PANES; i++) {
-    const k = of(i);
-    panes.setColorAt(i, tint.setRGB(0.012 + k, 0.011 + k, 0.014 + k)); // dark glass, not a hole
-    glows.setColorAt(i, tint.setScalar(k * haze));
-  }
-  panes.instanceColor!.needsUpdate = glows.instanceColor!.needsUpdate = true;
-  port.material.color.setRGB(1.6, 0.72, 0.17).multiplyScalar(rest).addScalar(0.006);
-  if (screen) screen.visible = rest > 0.3;
-  if (past) past.rig.meshes.lamps.visible = rest > 0.3;
-}
-/** One breath of cold gas from a small thruster, `t` s ago (her own frame). */
-function gas(from: THREE.Vector3, dir: THREE.Vector3, t: number, strength = 1): void {
-  const r = mulberry32(9);
-  for (let i = 0; i < 14; i++) {
-    const age = t - i * 0.022, x = r() - 0.5, y = r() - 0.5, z = r() - 0.5;
-    if (age <= 0 || age > 1.6) continue;
-    const way = (2.6 + 1.6 * r()) * (1 - Math.exp(-1.9 * age)), a = 0.2 * strength * (1 - age / 1.6) ** 1.6;
-    v1.copy(from).addScaledVector(dir, 0.15 + way).add(v2.set(x, y, z).multiplyScalar(way * 0.34));
-    puffAt(v1, 0.26 + way * 0.36, 0.62 * a, 0.72 * a, a);
-  }
-}
-const THRUSTER = V(0.95, 7.2, 1.3), OUT = V(0.75, 0.1, 0.66).normalize();
 
 type Draw = (t: number, s: SpaceShot) => void;
-/** O2 and B7: nothing holds her any more. She turns, slowly and not by herself, and sinks towards the dark ground. */
-const fall: Draw = (t, s) => {
-  point(v1.set(0.45, 0.8, 0.4).normalize(), 6 * t);
-  turnOnScreen(s, 24 - 6 * t);
-  ship.position.set(0.25 * t, 3.4 - 0.7 * t - 0.05 * t * t, 0);
-  overMoon(-350, -3160 + 9 * t + 1.2 * t * t, -900, 0.06 * t);
-  lightShip(() => 0, 0);
-  beacon.material.opacity = t % 1.1 < 0.45 ? 0.9 : 0.05;
+/** The integral of a soft step that takes BRAKE.secs: how long, in effect, a breath has worked. */
+const after = (x: number): number => {
+  const w = BRAKE.secs, u = Math.min(1, x / w);
+  return x <= 0 ? 0 : w * (u ** 3 - u ** 4 / 2) + Math.max(0, x - w);
 };
 const DRAW: Record<SpaceShotName, Draw> = {
   /** On her way: twelve lit windows, and the last soft burn ends. */
@@ -423,7 +273,15 @@ const DRAW: Record<SpaceShotName, Draw> = {
     burn.value = k * (1 + 0.05 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37));
     plume.scale.set(0.75, 0.32 + 0.18 * k, 0.75);
   },
-  O2: fall,
+  /** Nothing holds her any more: end over end, without a sound, away from us and down. */
+  O2(t, s) {
+    point(v1.set(0.62, 0.74, 0.25).normalize(), 118 + 7 * t);
+    turnOnScreen(s, 30 + 62 * t);
+    ship.position.set(-2.6 + 1.5 * t, 4.4 - 1.9 * t - 0.12 * t * t, 5 - 6.5 * t);
+    overMoon(-350, -3160 + 14 * t + 3 * t * t, -900, 0.16 * t);
+    lightShip(() => 0, 0);
+    beacon.material.opacity = t % 1.1 < 0.45 ? 0.9 : 0.05;
+  },
   B0(t, s) {
     point(nose, s.spin!);
     ship.position.copy(nose).multiplyScalar(-1.2 + 0.6 * t);
@@ -465,22 +323,38 @@ const DRAW: Record<SpaceShotName, Draw> = {
       puffAt(v1, 0.5 + way * (0.9 + r()), k, 0.86 * k, 0.7 * k);
     }
   },
-  /** She gives her light away: with every window that goes dark, a breath of gas slows her turning. */
+  /** Still turning end over end. With every window that goes dark a breath of gas, against the turn, from her nose and her tail at once: slower, slower, a little too far back, and still. Her tail points at the Moon now. */
   B5(t, s) {
-    point(v1.set(-0.25, 0.93, 0.3).normalize(), s.spin!);
-    turnOnScreen(s, 15 * t - 2.6 * t * t - 14);
-    overMoon(120, -3240, -500, 0.22 * t);
+    const { at, off, turn } = BRAKE;
+    // degrees turned until now: the turn she has, less what each breath has taken from it
+    let deg = turn * t, end = turn * s.secs;
+    at.forEach((a, i) => {
+      deg -= off[i]! * after(t - a);
+      end -= off[i]! * after(s.secs - a);
+    });
+    point(v1.set(-0.12, 0.97, 0.2).normalize(), s.spin!);
+    turnOnScreen(s, deg - end - 9);
+    ship.position.set(0.5 - 0.1 * t, 1.4 - 0.25 * t, 0.6 * t);
+    overMoon(120, -3240 + 9 * t, -500, 0.22 * t);
     ship.updateMatrixWorld(true);
-    const eye = body.worldToLocal(v1.set(...s.pos)), seen = nearest(Math.atan2(eye.x, eye.z)).slice(0, 6), out = [seen[4], seen[2], seen[3], seen[1]], AT = [0.2, 0.76, 1.32, 1.88];
+    // the way her nose goes, in her own frame: the gas goes there, and that holds her
+    const eye = body.worldToLocal(v1.set(...s.pos)), seen = nearest(Math.atan2(eye.x, eye.z), [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11]).slice(0, at.length);
+    v1.set(...s.look).sub(v2.set(...s.pos)).normalize();
+    v2.copy(UP).applyQuaternion(ship.quaternion);
+    v2.crossVectors(v1, v2.clone()).applyQuaternion(q1.copy(ship.quaternion).invert());
+    const az = THREE.MathUtils.radToDeg(Math.atan2(v2.x, v2.z));
     lightShip((i) => {
-      if (i === seen[5]) return 0;
-      const n = out.indexOf(i);
-      return n < 0 ? (seen.includes(i) ? 1 : 0) : 1 - smooth(0, 0.3, t - AT[n]!);
-    }, 0.25);
-    gas(THRUSTER, OUT, t + 0.36);
-    for (const at of AT) gas(THRUSTER, OUT, t - at);
+      if (i === BOLT_PANE) return 1;
+      const n = seen.indexOf(i);
+      return n < 0 ? 0 : 1 - smooth(0, 0.3, t - at[n]!);
+    }, 0.25, 1.4);
+    beacon.material.opacity = t % 1.1 < 0.45 ? 0.9 : 0.05;
+    at.forEach((a, i) => {
+      const back = off[i]! < 0 ? 180 : 0;
+      jet(az + back, 8.6, t - a, BRAKE.secs, 1.1);
+      jet(az + 180 + back, 2.2, t - a, BRAKE.secs, 0.9);
+    });
   },
-  B7: (t, s) => fall(t + fallFrom, s),
 };
 
 /** What stands in the picture: the shot, when it began, and what else must go on meanwhile (the cabin, whose lamps go out). */
@@ -488,24 +362,14 @@ const on = { name: null as SpaceShotName | null, t0: 0, at: null as number | nul
 /** Set the picture for a moment of a shot. */
 function draw(name: SpaceShotName, t: number): void {
   const s: SpaceShot = SPACE_SHOTS[name], k = smooth(0, 1, Math.min(1, t / s.secs));
-  softN = 0;
+  takeShip(scene);
+  beginShip();
   ship.position.set(0, 0, 0);
-  chips.visible = earth.visible = false;
+  earth.visible = false;
   if (stone) stone.visible = false;
-  burn.value = 0;
-  beacon.material.opacity = 0;
-  if (skin) {
-    skin.position.copy(HOLE);
-    skin.quaternion.identity();
-  }
   if (name !== 'B2') strike(false);
   DRAW[name](t, s);
-  (soft.geometry as THREE.InstancedBufferGeometry).instanceCount = softN;
-  softAt.needsUpdate = softC.needsUpdate = true;
-  soft.visible = softN > 0;
-  plume.visible = burn.value > 0.004;
-  beacon.visible = beacon.material.opacity > 0;
-  ship.updateMatrixWorld(true);
+  endShip();
   // the camera
   camera.up.set(Math.sin(rad(s.roll)), Math.cos(rad(s.roll)), 0);
   camera.position.set(...s.pos);

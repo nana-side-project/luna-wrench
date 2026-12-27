@@ -3,6 +3,7 @@
 // every state and opened again, and a game that goes on without any tool. (bench.mjs has the page's touches and
 // throw-rake.mjs the feel of hand and rake.)
 // LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] node tests/e2e/tools-flow.mjs
+import { leaveScene } from './leave-helper.mjs';
 import { LINE_STEPS, askNext, inGather } from './gather-helper.mjs';
 
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -236,9 +237,7 @@ try {
   await at(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, null, 'the reward');
   await L(() => document.querySelector('#rwNext').click());
   if (await L(() => window.__lw.movie().id)) {
-    await page.keyboard.down('Enter');
-    await at(() => !window.__lw.movie().id, null, 'the movie skipped');
-    await page.keyboard.up('Enter');
+    await leaveScene(page, () => !window.__lw.movie().id);
   }
   await inGather(page, 3);
   await frames(2);

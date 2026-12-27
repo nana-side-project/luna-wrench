@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { tier } from '../../render/quality';
 import { IRON_HALF, ironLanding, ironOld, mayBeIron } from '../iron';
 import { DUG_SIDE, STAIN, dug, dugBytes } from '../iron-dug';
+import { uTracks } from './track-map';
 
 const TEXEL = 0.25, SIZE = (2 * IRON_HALF) / TEXEL, BLOCK = 8 / TEXEL;
 
@@ -57,15 +58,18 @@ export function ironUniforms(): Record<string, THREE.IUniform> {
 
 /** Things that stand by the ship only since she came down: whoever builds one (the workbench) puts it here once. */
 export const sinceLanding: THREE.Object3D[] = [];
-/** Take a picture of the plain as it was before the ship came down: no streaks, no scars and nothing dug, only the old patches. */
+/** How far she has come down, for the movies that show it: 0 the plain without her streaks and scars and with nothing dug, 1 as in the game. */
+export const showLanded = (k: number): void => void (uLanded.value = k);
+export const landedNow = (): number => uLanded.value;
+/** Take a picture of the plain as it was before the ship came down: no streaks, no tracks, no scars and nothing dug, only the old patches. */
 export function beforeLanding<T>(take: () => T): T {
-  const seen = sinceLanding.filter((o) => o.visible);
-  uLanded.value = 0;
+  const seen = sinceLanding.filter((o) => o.visible), was = [uLanded.value, uTracks.value] as const;
+  uLanded.value = uTracks.value = 0;
   for (const o of seen) o.visible = false;
   try {
     return take();
   } finally {
-    uLanded.value = 1;
+    [uLanded.value, uTracks.value] = was;
     for (const o of seen) o.visible = true;
   }
 }

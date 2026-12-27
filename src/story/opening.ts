@@ -6,7 +6,7 @@ import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { rad } from '../core/math';
-import { cue, endLampChord, hush, impact, lampChord, rumble } from '../audio/sfx';
+import { burning, cue, endLampChord, hush, impact, lampChord, rumble } from '../audio/sfx';
 import { cueMusic, hushMusic } from '../audio/music';
 import { col, V } from '../core/three-helpers';
 import { applyPower, flicker, rocket } from '../world/rocket';
@@ -17,9 +17,11 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { craneOut, releaseCine, zoomCam } from '../camera/rig';
 import { SPACE_SHOTS } from '../config/space';
+import { LANDING_SHOTS } from '../config/landing';
+import { landingReady, landingShot, leaveLanding } from '../world/landing';
 import { leaveSpace, spaceReady, spaceShot } from '../world/space';
 import { G, OP, S, reduced, setPaused } from '../game/state';
-import { joy, keys, touch } from '../input/controls';
+import { keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { showPhoto } from '../ui/cards';
 import { hideCue, hideHint, renderGoal, showCue, showHint } from '../ui/hud';
@@ -30,6 +32,7 @@ import { endShot, firstWord, shipView } from './first-word';
 import { speechReset } from './speech';
 import { earthSight, sitUpSight, tiltSight, wakeSight } from './bolt-sight';
 import { robotView } from '../ui/robot-view';
+import { scenes } from '../ui/watch';
 import { OPSKIP, opCtl, opHold, opWait, step, until } from './timing';
 
 /** Bolt makes a wrench strike, facing the rocket. */
@@ -42,12 +45,13 @@ function strike(): void {
 /** What is seen before the crash is over, or never was: his closed eyes again. */
 function shutEyes(): void {
   leaveSpace();
+  leaveLanding();
   endLampChord(0.4);
   veil(0, 0);
   D.lids.hidden = false;
 }
 
-/** The ship on her way, all windows lit; then the same ship dark, turning and sinking. `false`: this device cannot show it, and it stays black. */
+/** The ship on her way, all windows lit; then the same ship dark, turning end over end. `false`: this device cannot show it, and it stays black. */
 async function flight(over: () => boolean): Promise<boolean> {
   veil(1, 0);
   const up = await spaceReady(over);
@@ -102,10 +106,14 @@ export function primeOpening(): void {
   D.touch.hidden = true;
 }
 
+/** He asks for something: the eyes, the walk, the two whacks. In all the rest the player watches. */
+const turn = { yours: false };
+scenes.push({ on: () => S.phase === 'op' && !turn.yours, leave: () => finishOpening(true) });
+
 let run = 0;
 export async function runOpening(): Promise<void> {
   const mine = ++run, away = (): void => setPaused('away', document.hidden);
-  opCtl.skip = false;
+  opCtl.skip = turn.yours = false;
   S.phase = 'op';
   D.skip.hidden = false;
   document.addEventListener('visibilitychange', away); // as a movie, it waits for whoever looks away
@@ -115,7 +123,17 @@ export async function runOpening(): Promise<void> {
     await step(opWait(outside ? O.dark : O.start));
     cue('alarm');
     await step(say('ケイコク……ケイコク……', 85, 350, { who: 'ship' }));
-    rumble(3.4);
+    // down on the real plain, from the ground: out of the sky and over us. When the plain is not ready, she goes on turning
+    const plain = outside && (await landingReady(O.plainLate, () => opCtl.skip || mine !== run));
+    await step(Promise.resolve());
+    if (plain) {
+      const l0 = LANDING_SHOTS.L0;
+      clearSub();
+      landingShot('L0');
+      burning(l0.burn, 0.6);
+      for (const [at, , , , level] of l0.gas) cue('gas', { at, level });
+      await step(opHold(O.plainFirst));
+    } else rumble(3.4);
     const last = 'ショウトツ マデ……ザザッ……3、2……', count = last.indexOf('3');
     // the picture goes with the count; with reduced motion the line stands there whole, and it goes after it
     await step(say(last, 80, 250, { who: 'ship', onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
@@ -125,21 +143,14 @@ export async function runOpening(): Promise<void> {
     }
     impact();
     clearSub();
-    const fl = D.flash;
-    if (!RM) {
-      fl.style.transition = 'opacity .18s ease-out';
-      fl.style.opacity = '.6';
-      setTimeout(() => {
-        fl.style.transition = 'opacity 2s ease';
-        fl.style.opacity = '0';
-      }, 220);
-    }
     await step(opWait(O.afterImpact));
     OP.actLabel = '目を開ける';
     OP.touchOK = false;
     showCue(touch.mode ? '画面をタップして　目を開ける' : '<kbd>E</kbd>　目を開ける');
     OP.press = false;
+    turn.yours = true;
     await step(until(() => OP.press));
+    turn.yours = false;
     hideCue();
     wakeSight(); // drawn over the lids below, which open unseen behind it
     D.canvas.classList.add('blur');
@@ -182,7 +193,7 @@ export async function runOpening(): Promise<void> {
     releaseCine(v.fall, true);
     await step(opWait(v.fall + 100));
     OP.lock = false;
-    OP.canMove = true;
+    OP.canMove = turn.yours = true;
     OP.touchOK = true;
     if (touch.mode) D.touch.hidden = false;
     OP.actLabel = '…';
@@ -211,12 +222,7 @@ export async function runOpening(): Promise<void> {
     OP.press = false;
     await step(until(() => OP.press));
     hideHint();
-    // from here to the end of the opening there is nothing to press: the picture is free of the buttons
-    OP.touchOK = false;
-    D.touch.hidden = true;
-    joy.id = null;
-    joy.x = joy.y = 0;
-    D.joyK.style.transform = '';
+    turn.yours = false; // from here to the end of the opening there is nothing to press
     strike();
     await step(opWait(O.strikeHit));
     cue('powerOn');
@@ -267,6 +273,7 @@ export async function runOpening(): Promise<void> {
     cue('photo');
     await step(opWait(O.photoDelay));
     D.stage.classList.remove('op');
+    D.photo.classList.add('told'); // she sends it, so it is seen while the rest of the screen still waits (styles/watch.css)
     showPhoto(true);
     await step(opWait(O.afterPhoto));
     await step(say('……ポンプ……ココ……ドコ？', 150, 700));
@@ -296,6 +303,11 @@ export function finishOpening(skipped: boolean): void {
   }
   S.opened = true;
   D.stage.classList.remove('op');
+  if (D.photo.classList.contains('told')) {
+    D.photo.classList.remove('told');
+    D.stage.classList.add('told-over');
+    setTimeout(() => D.stage.classList.remove('told-over'), 1300);
+  }
   D.skip.hidden = true;
   D.cold.hidden = true;
   shutEyes();
