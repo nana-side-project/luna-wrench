@@ -61,7 +61,6 @@ async function flight(over: () => boolean): Promise<boolean> {
     return false;
   }
   D.lids.hidden = true; // he does not dream it: it is seen from outside
-  void landingReady(); // the plain's shaders too, behind the black: not at the cut to it
   spaceShot('O1');
   lampChord(2.4, 5); // very low: only her deepest voices
   veil(0, O.flightIn / 1000);
@@ -69,6 +68,7 @@ async function flight(over: () => boolean): Promise<boolean> {
   endLampChord(0.5); // her voices go with her light
   veil(1, O.flightOut / 1000);
   await step(opHold(O.flightOut + 120));
+  void landingReady(); // the plain's shaders, behind this short black: neither before the first picture nor at the cut to the plain
   spaceShot('O2');
   veil(0, 0.35);
   return true;
