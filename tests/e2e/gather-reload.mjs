@@ -102,12 +102,13 @@ try {
   must(sound(r) && r.line.step === 'seal' && r.line.lined === 0 && r.line.asked >= 2 && r.line.asked < 4, `while the tear closes: ${r.now.given - 40} of 24 are in, ${r.line.asked} plates`);
   await toShip('give');
   await page.keyboard.down('e');
-  await until(() => window.__lw.line().mode === 'end', 'the tear is closed');
-  await page.evaluate(() => { window.__lw.maxStep = 0.001; });
+  // the view is over in a second: it is stopped with the very look that finds it
+  await until(() => window.__lw.line().mode === 'end' && !!(window.__lw.maxStep = 0.001), 'the tear is closed');
   await frames(1);
   const ended = await S();
   r = await reload();
-  must(ended.gather && r.now.given === 64 && r.now.back === 16 && r.s.p === 2 && !r.s.gather && r.s.lined === 1 && r.line.asked === 5 && !(await page.isHidden('#sig')), 'in the last view: puzzle 2 at once');
+  must(ended.gather && ended.phase === 'play', 'the page is closed while the view is still on her');
+  must(r.now.given === 64 && r.now.back === 16 && r.s.p === 2 && !r.s.gather && r.s.lined === 1 && r.line.asked === 5 && !(await page.isHidden('#sig')), 'in the last view: puzzle 2 at once');
 
   await page.evaluate(() => window.__lw.giveIron(6));
   r = await reload();
