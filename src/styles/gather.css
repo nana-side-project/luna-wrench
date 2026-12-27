@@ -16,6 +16,9 @@
   #stage.iron-on .photo{margin-top:22px}
   /* as much smaller as it hangs lower: it must not reach the stick */
   #stage.iron-on .photo:not(.big){width:min(148px,calc(24vw - 28px))}
+  /* the words of puzzle 4 hold one line each: broken into two they would reach it */
+  #stage .photo.words,#stage.iron-on .photo.words:not(.big){width:max-content}
+  .words li{white-space:nowrap}
   #stage.iron-on .photo.big{width:min(calc((100vh - 132px)*4/3),calc(100vw - 32px))}
 }
 /* a gathering time has only just begun: what she said last rings on before the goal comes up */
