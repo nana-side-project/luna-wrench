@@ -275,8 +275,7 @@ export function stepFilm(dt: number, view: { pos: THREE.Vector3; look: THREE.Vec
   } else M.look = [0.05, 0];
   B.mend = M;
   B.work = null;
-  const hop = stepOf(c, 'hop');
-  B.proud = k.work < 0.1 && ((f.next !== null && share(hang, t) < 0.2) || (hop !== null && t > hop.at));
+  B.proud = k.work < 0.1 && f.next !== null && share(hang, t) < 0.2;
   if (hang && t >= hang.at + hang.s.secs!) putOn(f, false);
   // the view
   const s = viewAt(c, at, t, still);

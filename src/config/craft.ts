@@ -68,10 +68,10 @@ export const CRAFT: Partial<Record<ToolId, Craft>> = {
       { do: 'ten', gap: 0.3, aim: tine(0), note: 'E5' },
       { do: 'kan', gap: 0.48, aim: [0, 0.2, 0], note: 'A5' },
       { do: 'lift', gap: 0.28, secs: 0.72, turned: -PI / 2 + 0.35, held: { at: [-0.52, 1.92, 0.36], along: [0.26, -0.1, -0.95], roll: 0.16 }, cam: { eye: [-2.95, 1.3, 1.9], look: [-0.1, 1.74, 1.45], secs: 0.85 } },
-      { do: 'hang', gap: 1.42, secs: 0.72, turned: 0, cam: { eye: [-2.25, 2.1, 1.35], look: [0, 0.62, 3.75], secs: 1.7 } },
-      { do: 'walk', gap: 0.08, secs: 2.5, far: 3.5 },
+      { do: 'hang', gap: 1.42, secs: 0.72, turned: 0, cam: { eye: [-2.3, 2.15, 1.9], look: [0, 0.62, 4.35], secs: 1.9 } },
+      { do: 'walk', gap: 0.08, secs: 2.9, far: 4.4 },
     ],
-    end: 2.55,
+    end: 2.95,
   },
   // four walls out of one torn sheet, one with each blow, and the rim; then it sits on his back and its lamps run through
   basket: {

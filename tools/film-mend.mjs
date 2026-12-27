@@ -60,7 +60,14 @@ async function atBench() {
   }, [bench, level]);
   await page.evaluate(() => (window.__film.blind = true));
   await step(200, bench === 'width' && level === 1 ? 5 : 60);
-  for (let i = 0; i < 90 && (await page.evaluate(() => document.querySelector('#sub').textContent.trim() && getComputedStyle(document.querySelector('#sub')).opacity > 0)); i++) (await step(100), await page.waitForTimeout(400)); // Mira has spoken
+  // what Mira says as puzzle 2 begins is said before the film
+  for (let i = 0, said = false; bench !== 'width' && i < 200; i++) {
+    const on = await page.evaluate(() => { const e = document.querySelector('#sub'); return !!e.textContent.trim() && !e.hidden && getComputedStyle(e).opacity > 0; });
+    if (said && !on) break;
+    said ||= on;
+    await step(100);
+    await page.waitForTimeout(150);
+  }
   await page.evaluate((first) => { const L = window.__lw; L.giveShip(first ? 12 : 900); if (!first) L.giveIron(14); L.toBench(); }, bench === 'width' && level === 1);
   await step(100, 10);
   await page.evaluate(() => window.__lw.openBench());
