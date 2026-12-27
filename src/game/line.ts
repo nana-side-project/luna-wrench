@@ -22,7 +22,7 @@ import { gather, gathering, isOccupied, leadStep } from './gather';
 import { iron, onIron, pour } from './iron';
 import { plating, tearView } from './plating';
 import { requestSave } from './save';
-import type { LeadStep } from './line-rules';
+import { clearOfShip, type LeadStep } from './line-rules';
 import { OP, S } from './state';
 import { tools } from './tools';
 
@@ -156,7 +156,7 @@ function finish(): void {
     lineHooks.done();
   }
   if (line.t < E.most && !now) return;
-  leaveTear(-rad(330), 0.18); // where the signal's echo comes from (puzzles/p2-signal.ts)
+  leaveTear(clearOfShip(-rad(330), B.pos), 0.18); // where the signal's echo comes from (puzzles/p2-signal.ts)
   go('off');
 }
 

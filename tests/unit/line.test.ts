@@ -6,7 +6,7 @@ import { PLATES } from '../../src/config/ship';
 import { mendCh1 } from '../../src/game/ch1-save';
 import { giveSecs, needOf, newPress, scooped } from '../../src/game/holds';
 import { iron, loadIron, notSpent } from '../../src/game/iron';
-import { countBits, fillPlates, lineStep, linedOf, plateCount, sealLack, tearPlates, type Amounts } from '../../src/game/line-rules';
+import { clearOfShip, countBits, fillPlates, lineStep, linedOf, plateCount, sealLack, tearPlates, type Amounts } from '../../src/game/line-rules';
 import type { SaveData } from '../../src/game/puzzle';
 import { fresh } from '../../src/game/state';
 import { canMakeAny, loadTools, make, resetTools } from '../../src/game/tools';
@@ -150,5 +150,20 @@ describe('the holds', () => {
     expect(giveSecs(40, 40)).toBeCloseTo(1.6);
     expect(giveSecs(1e4, 40)).toBeCloseTo(1.6);
     expect(giveSecs(12, 40, true)).toBeCloseTo(1.6);
+  });
+});
+
+describe('the view when the line is over', () => {
+  /** m the ship's axis is off the line from the camera, 8 m behind him, over him; at or before him: she is beside or behind the camera's back */
+  const aside = (yaw: number, deg: number, r = 4.6): number => Math.abs(r * Math.sin((deg * Math.PI) / 180 - yaw));
+  it('looks where the signal echoes from, unless she would stand before him', () => {
+    const want = -(330 * Math.PI) / 180;
+    for (let deg = 0; deg < 360; deg += 5) {
+      const at = (deg * Math.PI) / 180, yaw = clearOfShip(want, { x: 4.6 * Math.sin(at), z: 4.6 * Math.cos(at) });
+      const off = Math.abs(((((deg - 30) % 360) + 540) % 360) - 180);
+      if (off <= 104) expect(yaw).toBeCloseTo(want, 9);
+      else expect(aside(yaw, deg)).toBeGreaterThan(4.4);
+      expect(Math.abs(yaw - want)).toBeLessThan(1.32);
+    }
   });
 });

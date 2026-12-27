@@ -38,6 +38,12 @@ export const tearPlates = (a: Amounts): number => (a.given >= BENCH.raiseAt ? 1 
 /** ... and on the whole ship after it. good: hand-ins since then that brought at least half of what his back holds. */
 export const plateCount = (given: number, good: number): number => Math.min(PLATES.all, PLATES.each + Math.max(PLATE_AT.given.filter((n) => given >= n).length, Math.min(PLATE_AT.goodMost, good)));
 
+/** This yaw of the view behind him at p, or the nearest one from which the ship does not stand before him: he has come down close to her side. */
+export function clearOfShip(yaw: number, p: { x: number; z: number }): number {
+  const off = Math.atan2(p.x, p.z) - yaw, a = Math.atan2(Math.sin(off), Math.cos(off));
+  return yaw + Math.sign(a) * Math.max(0, Math.abs(a) - LINE.clear);
+}
+
 const ALL = 2 ** (HOLES.length * PLATES.each) - 1;
 export function countBits(bits: number): number {
   let n = 0;

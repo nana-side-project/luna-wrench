@@ -10,6 +10,7 @@ export const LINE = {
   back: 900, // ms from there to the camera behind him
   /** the view on the tear: m from the ship to him and so much farther, never nearer than least; rad beside him, and beside the tear at most; m over the ground; how far down from the tear towards the ground it looks (0..1) */
   view: { back: 6.2, least: 12.5, side: 0.2, aside: 0.5, over: 1.3, down: 0.36 },
+  clear: 1.83, // at the end the view goes back behind him, at most so far (rad) round from her side of him
   speakEvery: 8, // the ship tries to speak again
   comb: 36, // grains on his back until he is sent home with them
   seal: 24, // grains since the tool that close the tear, and ...

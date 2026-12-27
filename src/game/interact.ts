@@ -48,6 +48,7 @@ const hand = (): { x: number; z: number } => ({ x: B.pos.x + Math.sin(B.face) * 
 export function findInteract(): Interaction | null {
   if (S.done || line.seen || gather.calm || plating.on) return null; // the view is on the ship, or he is up at his plates
   const step = leadStep();
+  if (gathering() && !step && !pour.on) return null; // the tear is closed: the view goes there with the next picture
   // on the bench's own page there is only handing in (its button calls actDown and actUp), and in the first iron only the
   // one tool; while he aims his hands are full
   if (bench.open) return bench.page && !step && iron.back >= 1 ? { type: 'give' } : null;
