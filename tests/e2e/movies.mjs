@@ -1,6 +1,6 @@
 // The short movies of chapter 1: they play after the reward, play by themselves and may be left (ui/watch.ts), survive a reload in the middle,
 // can be watched again from the pause menu, never start by themselves in a save that is past them, and do without the
-// cabin when it does not come. LW_URL as in run-all.mjs; LW_ONLY: comma list of parts (play, grip, reload, skip, down, cut, wipe, wiped, again, held, away, end, past, late).
+// cabin when it does not come. LW_URL as in run-all.mjs; LW_SHOTS: the shots in which `down` leaves (L2,L5); LW_ONLY: comma list of parts (play, grip, reload, skip, down, shut, cut, wipe, wiped, again, held, away, end, past, late).
 import { leaveScene } from './leave-helper.mjs';
 import { askNext, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -124,7 +124,7 @@ const parts = {
     await inPlay(3);
     await until(() => window.__lw.movie().pack === 'ready' && window.__lw.landingNow().state === 'ready', null, 'the cabin and the landing, made ready in play');
     const before = await lw(() => JSON.stringify(window.__lw.plainState()));
-    for (const shot of ['L2', 'L5']) {
+    for (const shot of (process.env.LW_SHOTS || 'L2,L5').split(',')) {
       await lw(() => window.__lw.recall('ch1-B'));
       await until((s) => window.__lw.movie().plain === s, shot, shot);
       await leaveScene(page, () => !window.__lw.movie().id);
@@ -132,6 +132,23 @@ const parts = {
       const after = await lw(() => JSON.stringify(window.__lw.plainState()));
       must(after === before && !(await movie()).plain, `left in ${shot}: the plain, its ship and its sun are as before` + (after === before ? '' : `: ${before} -> ${after}`));
     }
+  },
+  /** The page is put away or closed while she comes down: the save keeps the hour of the game, not that of the fall (it is the answer of puzzle 3). */
+  async shut() {
+    await from(2, true);
+    const tau = await lw(() => window.__lw.plainState().tau);
+    await next();
+    await until(() => window.__lw.movie().plain === 'L1', null, 'the landing');
+    const s = await lw(() => { window.dispatchEvent(new Event('pagehide')); const d = JSON.parse(localStorage.getItem('lw-save-v2')); return { sun: window.__lw.plainState().tau, land: window.__lw.plainState().landed.join(), ch1: d.ch1.tau, tau: d.tau, B: d.ch1.B }; });
+    must(s.sun === 0.54 && tau !== 0.54 && s.land === '0,0', 'the sun stands as it did when she fell, and nothing is dug or raked yet');
+    must(s.ch1 === tau && s.tau === tau, 'closed in the middle of the landing, the save keeps the hour of the game: ' + JSON.stringify(s));
+    await resume();
+    await next();
+    await until(() => window.__lw.movie().id === 'ch1-B', null, 'movie B from its start');
+    await leaveScene(page, () => !window.__lw.movie().id);
+    await inGather(page, 3);
+    const after = await lw(() => window.__lw.plainState());
+    must(after.tau === tau && !after.unseen && after.landed.join() === '1,1', 'and the game goes on in its own morning');
   },
   async cut() {
     // skipped while the ship is speaking: her first line of the next puzzle must still come

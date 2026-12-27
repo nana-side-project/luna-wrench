@@ -52,8 +52,8 @@ const INSIDE = { lamps: 7, gap: 330, first: 250, secs: 2700 } as const;
 const HELD = { pos: V(0.84, 1.02, 0.98), at: V(0.64, 1.6, -0.5), fov: 78 } as const;
 /** The memory unit, close. */
 const UNIT = { pos: V(0.6, 1.56, 0.45), at: V(1.45, 1.56, 0.25), fov: 50 } as const;
-/** Him, and the memory unit behind him. */
-const FACE = { pos: V(0.42, 1.48, 0.7), at: V(0.88, 1.52, -0.3), fov: 54 } as const;
+/** His whole face, and the whole memory unit beside it, past Mira's column. */
+const FACE = { pos: V(0.52, 1.5, 0.94), at: V(0.96, 1.52, -0.1), fov: 55 } as const;
 /** The room while she catches the ship: thrown over, too far back, level; then the engine shakes it. */
 const caught = (t: number): { roll: number; shake: number } => ({
   roll: 13 * Math.exp(-1.5 * t) * Math.cos(3.1 * t) + 2.2 * Math.sin(1.9 * t) * smooth(1.6, 2.4, t),
@@ -185,11 +185,11 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     memoryUnit('broken');
     exposeCabin(2.2, 0);
     actor.mood = 'worry';
-    actor.look = { yaw: 0.14, pitch: 0.04 };
-    cabinShot({ ...FACE, toPos: V(0.42, 1.48, 0.66), secs: 5, sway: () => ({ roll: -11, shake: 0 }) });
+    actor.look = { yaw: 0.4, pitch: 0.03 };
+    cabinShot({ ...FACE, toPos: V(0.52, 1.5, 0.89), secs: 5, sway: () => ({ roll: -9, shake: 0 }) });
     veil(0, 0.5);
     await q.hold(1500);
-    actor.look = { yaw: 0.34, pitch: 0.22 };
+    actor.look = { yaw: 0.58, pitch: 0.27 };
     await q.hold(1700);
     veil(1, 0.5);
     await q.hold(700);
