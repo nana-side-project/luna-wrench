@@ -357,6 +357,11 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   #stage.touchui.sub-on .hint{visibility:hidden}
   /* between the memory card (wider than the stick) and the buttons, above the prompt, in at most two rows */
   #stage.touchui #sub{left:calc(max(16px,env(safe-area-inset-left,0px)) + min(176px,24vw) + 8px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);bottom:max(33%,calc(max(12px,env(safe-area-inset-bottom,0px)) + 124px));font-size:clamp(16px,calc(3.4vw - 6.7px),23px)}
+  /* the longest reward (puzzle 2: four lines) with its name tag and its button, without scrolling */
+  .rw{gap:10px}
+  .rw-lines{gap:6px}
+  .rw-lines p{font-size:clamp(18px,2.9vw,25px);line-height:1.45}
+  .rw h3{margin-top:2px}
   #end .card{padding:14px 20px;max-height:calc(100vh - 24px);overflow-y:auto}
   #end .earthball{display:none}
   #end h2{font-size:22px!important;margin-top:0}
