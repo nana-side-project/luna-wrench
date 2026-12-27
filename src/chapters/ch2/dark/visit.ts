@@ -44,6 +44,8 @@ const run = {
   /** s without getting on, and how many hints of her own she has given for this step */
   lost: 0, told: 0,
   ping: 1, note: 0, inLight: 0,
+  /** s his lamp has lain on the first plate from too far away to tell what it is */
+  spied: 0,
   /** the mirror he turns; still: s it has stood right */
   aim: null as Turning | null, still: 0, tick: 0, view: 0,
   /** the light has just passed over its goal; s it has lain on the great boulder */
@@ -52,11 +54,13 @@ const run = {
   arm: -1, ran: 0,
   /** he has been at the near mirror since the far one stood up */
   left: false,
+  /** the light stands in the far mirror (the last scene takes it out of the picture for a breath: that is not to be saved) */
+  linked: false,
   busy: false, over: false,
   pin: null as { at: Vec3Like; left: number } | null,
   grains: 0,
 };
-const fresh = (): void => void Object.assign(run, { said: {}, seen: false, plates: 0, up: false, lost: 0, told: 0, ping: 1, note: 0, inLight: 0, aim: null, still: 0, passed: false, onRock: 0, arm: -1, left: false, busy: false, over: false, pin: null });
+const fresh = (): void => void Object.assign(run, { said: {}, seen: false, plates: 0, up: false, lost: 0, told: 0, ping: 1, note: 0, inLight: 0, spied: 0, aim: null, still: 0, passed: false, onRock: 0, arm: -1, left: false, linked: false, busy: false, over: false, pin: null });
 /** fits: whoever is quick is already elsewhere when her turn comes; what belongs to a place he has left is then not said. */
 const once = (key: string, lines: readonly string[], fits?: () => boolean): void => {
   if (run.said[key]) return;
@@ -285,6 +289,11 @@ function find(rdt: number): void {
   if (n >= PLATES.length || !run.seen || run.busy || puzzleState(PLATES_KEY) !== 'active') return;
   const l = look(from, dark.beamYaw, PLATES[n]!), gap = pingGap(l);
   run.inLight = l.lit && l.near && dark.lamp > 0.5 ? run.inLight + rdt : 0;
+  if (!n && l.lit && !l.near && dark.lamp > 0.5) {
+    const was = run.spied;
+    run.spied += rdt;
+    if (was <= 1 && run.spied > 1) renderGoal(); // he has it: now the way there counts
+  }
   if (run.inLight > FIND.see) {
     run.plates++;
     run.ping = 1.6;
@@ -376,6 +385,7 @@ function caught(w: Turning): void {
   run.aim = null;
   hideHint();
   if (w === 'near') {
+    run.linked = true;
     dark.want = Math.max(dark.want, 0.32);
     cue('lightOn', { hz: LIGHT_NOTES[1] });
     dark.shown[1] = 1.3;
@@ -581,7 +591,7 @@ function goal(): Goal {
   if (run.over || puzzleState(MIRRORS_KEY) === 'solved') return GOAL.done;
   if (mirrorsOn()) return dark.on[2] > 0 ? GOAL.far : GOAL.near;
   if (!run.seen) return onFloor() ? GOAL.mirror : GOAL.down;
-  if (run.plates < PLATES.length) return run.plates ? GOAL.follow(run.plates) : GOAL.find;
+  if (run.plates < PLATES.length) return run.plates ? GOAL.follow(run.plates) : run.spied > 1 ? GOAL.go : GOAL.find;
   return run.said.fallen ? GOAL.raise : GOAL.fallen;
 }
 /** Where the strip under the sky shows the way to; while he looks for the plates there is only the lit mirror to go by, without a word. */
@@ -623,12 +633,12 @@ export function registerDark(): void {
       {
         key: MIRRORS_KEY, title: TITLE.mirrors, goal, hints: { lines: [HINTS.mirrors.lines[0], HINTS.mirrors.lines[1], () => (dark.on[2] > 0 ? HINTS.mirrors.far : HINTS.mirrors.near)], marker, profile: 'normal' },
         progress: () => dark.on[2] / 2,
-        save: () => ({ near: dark.turn.near, far: dark.turn.far, linked: dark.on[2] > 0 }),
+        save: () => ({ near: dark.turn.near, far: dark.turn.far, linked: run.linked }),
         load: (d) => {
           const v = (d ?? {}) as { near?: number; far?: number; linked?: boolean };
           if (Number.isFinite(v.near)) dark.turn.near = v.near!;
           if (Number.isFinite(v.far)) dark.turn.far = v.far!;
-          loaded = !!v.linked;
+          run.linked = !!v.linked;
         },
       },
     ],
@@ -647,7 +657,6 @@ export function registerDark(): void {
     { name: () => MARK.ice, clamps: true, at: () => (toGo() === 'ice' ? ICE : null) },
   );
 }
-let loaded = false;
 /** Into the place, as far as one had come. first: from the very beginning. */
 function enter(first: boolean): Promise<void> {
   const solved = puzzleState(MIRRORS_KEY) === 'solved', mine = puzzleState(PLATES_KEY) === 'solved';
@@ -659,10 +668,10 @@ function enter(first: boolean): Promise<void> {
   noSand();
   if (mine) Object.assign(run, { up: true, seen: true, plates: PLATES.length });
   if (first) Object.assign(dark.turn, { near: -1.3, far: 2.4 });
-  if (solved || loaded) dark.turn.near = ANSWER.near;
+  if (solved || run.linked) dark.turn.near = ANSWER.near;
   if (solved) dark.turn.far = ANSWER.far;
-  const won = solved ? 1 : loaded ? 0.32 : run.up ? 0.24 : 0.06 * run.plates;
-  Object.assign(dark, { up: run.up ? 1 : 0, on: [1, 1, solved || loaded ? 1 : 0], front: [1, 1, 1], shown: [...mean], burst: 0, ice: solved ? 60 : -1, won, want: won, lamp: 0, lampWant: 0, lampTo: null, face: 0 });
+  const won = solved ? 1 : run.linked ? 0.32 : run.up ? 0.24 : 0.06 * run.plates;
+  Object.assign(dark, { up: run.up ? 1 : 0, on: [1, 1, solved || run.linked ? 1 : 0], front: [1, 1, 1], shown: [...mean], burst: 0, ice: solved ? 60 : -1, won, want: won, lamp: 0, lampWant: 0, lampTo: null, face: 0 });
   run.over = solved;
   abilities.ask = false;
   const p = first ? START : keepIn(saveCur.save?.bolt.x ?? START.x, saveCur.save?.bolt.z ?? START.z);
@@ -678,7 +687,7 @@ function enter(first: boolean): Promise<void> {
   if (run.up && !mine) solve(PLATES_KEY); // the page was closed in the breath between the last blow and its reward
   renderGoal();
   if (first) return arrive();
-  return !solved && loaded && Math.abs(apart(dark.turn.far, ANSWER.far)) < 1e-6 ? finale() : Promise.resolve();
+  return !solved && run.linked && Math.abs(apart(dark.turn.far, ANSWER.far)) < 1e-6 ? finale() : Promise.resolve();
 }
 /** For the tests and the films. */
 export const visit = { run, step, finale, face, begin, letGo, press, deed, goal, lift };

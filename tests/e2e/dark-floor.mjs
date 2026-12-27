@@ -81,6 +81,9 @@ try {
   // on the spot by the mirror, once round: they twinkle, but none is found from here
   for (let i = 0; i < 50; i++) { await page.evaluate(() => window.__lw.cam({ yaw: window.__lw.bolt().yaw + 0.14 })); await page.keyboard.down('w'); await step(1); await page.keyboard.up('w'); s = await step(2); }
   ok(s.plates === 0, 'a turn on the spot finds nothing: he has to go there');
+  await page.evaluate(() => { const b = window.__lw.bolt(); window.__lw.cam({ yaw: Math.atan2(-37 - b.x, 263 - b.z) + Math.PI, face: Math.atan2(-37 - b.x, 263 - b.z) }); });
+  s = await step(40);
+  ok(s.plates === 0 && s.goal.t.startsWith('光ったほう'), 'the lamp rests on the twinkle: now the goal is to go there');
   // to the west, by the lamp
   await go(-6, 0.5, 1, (s) => s.plates > 0);
   if ((await step()).plates < 1) await look((s) => s.plates > 0, 'the first plate');
@@ -112,10 +115,12 @@ try {
   await press('e');
   await step(20);
   await aim('near', -0.9, 'a', 0.1);
-  await until((s) => !s.sub, 'she has said all she had to say', 40);
+  s = await until((s) => s.sub.startsWith('岩に当たってる'), 'her word for it', 40);
+  ok(s.on[2] === 0, 'straight to the ice there is the boulder: she sees it with him, while he still holds the mirror');
+  await until((s) => !s.sub, 'she has said it', 20);
   await press('e');
-  s = await until((s) => /当たってる。$/.test(s.sub), 'her word for it', 6);
-  ok(s.aim === null && s.on[2] === 0, 'let go in the wrong place: she says why, softly: ' + s.sub);
+  s = await step(30);
+  ok(s.aim === null && !s.sub, 'let go there, and she does not say it twice');
   // sand into the beam from the rim
   await go(2.5, 5, 0.8);
   await page.evaluate(() => { const b = window.__lw.bolt(); const a = Math.atan2(-19 - b.x, 258 - b.z); window.__lw.cam({ yaw: a + Math.PI, face: a }); });
@@ -168,7 +173,7 @@ try {
   await page.keyboard.press('Enter');
   await step(24);
   await page.keyboard.press('Enter');
-  s = await step(20);
+  s = await step(40);
   ok(s.phase === 'play' && s.ice >= 0 && s.on.every((x) => x === 1), 'the last scene can be left, and leaves the same light behind');
   const all = secs;
   const keys = await page.evaluate(() => Object.keys(localStorage));
