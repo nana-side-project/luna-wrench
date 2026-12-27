@@ -544,7 +544,7 @@ export const SAVE_V2 = {
 /** The widget slot's owner rule (3.8). */
 export const WIDGET_OWNER = { tapHold: 60, hysteresis: 8, minSwitch: 5 } as const;
 
-/** Cinematic sequencer (9 #17): hold 1 s to skip; first viewing only after 3 s where allowed; reduced motion caps waits. */
+/** Cinematic sequencer (9 #17): reduced motion caps waits (ms). */
 export const SEQ = { reducedWait: 60 } as const;
 /** The word that leaves a scene (ui/watch.ts): it stays so long after the last touch (s), and is heard only after `least`. */
 export const WATCH = { stays: 4, least: 0.4 } as const;

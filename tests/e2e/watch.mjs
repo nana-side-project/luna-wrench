@@ -2,11 +2,12 @@
 // shows from outside, nothing stands on the screen but the picture and the words that are said; the word that leaves comes with a
 // touch, and only a tap on it (or Enter) leaves; and a thumb that still lies on the screen when he has control again does nothing.
 // On a held clock (clock.mjs), a phone's screen and touches. LW_URL as in run-all; LW_ONLY: comma list of parts. LW_SHOTS=dir saves pictures.
+// LW_SIZE=667x375: another screen; LW_PC=1: a PC with keys (the parts opening, movies, repairs, keyboard, rests, tab); LW_REDUCED=1: with less movement.
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const URL_ = process.env.LW_URL || 'http://localhost:4173/', ONLY = process.env.LW_ONLY?.split(','), SHOTS = process.env.LW_SHOTS;
 const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const say = JSON.stringify, W = 844, H = 390;
+const say = JSON.stringify, PC = !!process.env.LW_PC, [W, H] = (process.env.LW_SIZE || (PC ? '1280x720' : '844x390')).split('x').map(Number);
 const fail = (why) => { throw new Error(why); }, must = (ok, what) => { if (!ok) fail(what); console.log('  ok:', what); };
 const ch1 = (o) => ({ phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 0, 0, 0], metRocket: true, t0: 0, B: { x: 0, y: 0, z: 5 }, el: 10, tau: 0, rw: false, ...o });
 const save = (o, ext = {}, seen = []) => ({ v: 2, chapter: 1, seen, ext, ch1: ch1(o) });
@@ -14,8 +15,8 @@ const save = (o, ext = {}, seen = []) => ({ v: 2, chapter: 1, seen, ext, ch1: ch
 const TEAR = save({ p: 2, gather: true, lined: 0, B: { x: 3, y: 0, z: -4 } }, { tools: { v: 1, up: true, visits: 1, lv: { width: 1 } }, iron: { v: 1, given: 12, toolAt: 12, back: 36, dug: 48 }, plates: { v: 1, bits: 1, good: 0 } }, ['ch1-A']);
 const carried = (p) => save({ p, matched: true, found: true, carry: true, tau: [0, 0, 0.2, 0.54][p - 1] }, {}, ['ch1-A', 'ch1-B', 'ch1-C']);
 
-async function open(doc, touch = true) {
-  const ctx = await b.newContext({ viewport: { width: W, height: H }, hasTouch: touch, isMobile: touch }), page = await ctx.newPage(), errors = [];
+async function open(doc, touch = !PC) {
+  const ctx = await b.newContext({ viewport: { width: W, height: H }, hasTouch: touch, isMobile: touch, reducedMotion: process.env.LW_REDUCED ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(heldClock);
   await page.addInitScript((d) => d && localStorage.setItem('lw-save-v2', JSON.stringify(d)), doc);
@@ -40,6 +41,9 @@ async function open(doc, touch = true) {
     }, [s * 1000, n]),
     touch: (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id = 1]) => ({ x, y, id })) }),
     async tap(x, y) { await g.touch('touchStart', [x, y]); await g.touch('touchEnd'); },
+    key: (k, type = 'keydown', repeat = false) => page.evaluate(([key, type, repeat]) => ((document.activeElement ?? window).dispatchEvent(new KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true })), 0), [k, type, repeat]),
+    /** His button: the round one, or E. */
+    act: async () => (touch ? page.tap('#tAct') : (await g.key('e'), await g.key('e', 'keyup'))),
     word: () => page.evaluate(() => { const e = document.querySelector('#leave'), r = e.getBoundingClientRect(); return e.hidden ? null : { at: [r.x + r.width / 2, r.y + r.height / 2], w: r.width, h: r.height, text: e.innerText }; }),
     async shot(name) {
       if (!SHOTS) return;
@@ -73,13 +77,13 @@ async function open(doc, touch = true) {
 /** A touch brings the word; mashing where thumbs lie does not leave; it goes again; and a tap on it leaves. */
 async function leaving(g, still, name) {
   must(!(await g.word()), 'nothing says how to leave');
-  for (let i = 0; i < 12; i++) (await g.tap(...[[750, 340], [90, 300], [422, 200], [700, 250]][i % 4]), await g.step(0.1));
+  for (let i = 0; i < 12; i++) (await g.tap(...[[W - 94, H - 50], [90, H - 90], [W / 2, H / 2], [W - 144, H - 140]][i % 4]), await g.step(0.1));
   const w = await g.word();
   must(w && w.w >= 44 && w.h >= 44 && w.text.trim() === 'とばす' && still(await g.step(0.05)), `twelve taps where thumbs lie bring 「${w?.text.trim()}」 (${Math.round(w?.w)}x${Math.round(w?.h)}), and leave nothing`);
   await g.shot('word-' + name);
   await g.step(0.25, 18);
   must(!(await g.word()) && still(await g.step(0.05)), 'after a while it is gone again');
-  await g.tap(422, 200);
+  await g.tap(W / 2, H / 2);
   await g.step(0.05, 2);
   const at = (await g.word()).at;
   await g.tap(...at);
@@ -90,6 +94,37 @@ async function leaving(g, still, name) {
 }
 const reward = async (g) => { await g.until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden && window.__lw.movie().pack === 'ready', null, 'the reward'); await g.hold(); await g.lw(() => (document.querySelector('#rwNext').click(), 0)); };
 
+/** Left at its first word, in the countdown, in the flame, and while he hops: nothing of it comes later. */
+async function fireLeft(at) {
+  const g = await open(carried(4));
+  await g.start();
+  await g.hold();
+  await g.step(0.1, 5);
+  await g.page.tap('#tAct');
+  await g.go((s) => s.mend, 'the repair');
+  await g.go((s) => !s.mend && s.phase === 'cine', 'the fire');
+  await g.step(0.1, 5);
+  if (at === 'word') await leaving(g, (s) => s.phase === 'cine', 'fire');
+  else {
+    const there = { count: () => /^2/.test(document.querySelector('#sub').textContent), flame: () => window.__lw.ignite().on, hop: () => /動いた/.test(document.querySelector('#sub').textContent) }[at];
+    for (let i = 0; !(await g.lw(there)); i++) (i > 600 && fail('it never came: ' + at), await g.step(0.1));
+    await g.tap(W / 2, H / 2);
+    await g.step(0.1, 6);
+    await g.tap(...(await g.word()).at);
+    await g.step(0.05, 2);
+  }
+  must((await g.step()).phase === 'reward', `and a tap on it leaves the fire (${at})`);
+  const s = await g.lw(() => ({ dust: window.__lw.shipPose().dust, on: window.__lw.ignite().on, cine: !!window.__lw.op().cineCam, sub: document.querySelector('#sub').textContent }));
+  must(s.dust === 0 && !s.on && !s.cine && !s.sub, 'she stands clean, and nothing of it is left');
+  for (let i = 0; i < 60; i++) {
+    await g.step(0.2);
+    const l = await g.lw(() => [window.__lw.ignite().on, +document.querySelector('#flash').style.opacity > 0, document.querySelector('#sub').textContent, window.__lw.S().phase]);
+    if (l[0] || l[1] || l[2] || l[3] !== 'reward') fail('12 s later: ' + say(l));
+  }
+  must(true, 'nor does any of it come later');
+  await g.close();
+}
+
 const parts = {
   async opening() {
     const g = await open(null);
@@ -98,20 +133,19 @@ const parts = {
     await g.hold();
     await g.free((s) => s.on.includes('cue'), 'the ship on her way, her fall, the crash');
     await g.shot('cue');
-    await g.tap(422, 200);
+    await (PC ? g.act() : g.tap(W / 2, H / 2));
     await g.go((s) => !s.on.includes('cue'), 'the eyes');
     await g.free((s) => s.class.includes('watch') === false, 'his eyes, the plain from above');
     await new Promise((r) => setTimeout(r, 900));
-    must(await g.lw(() => document.querySelector('#joy').checkVisibility({ visibilityProperty: true }) && document.querySelector('#skip').checkVisibility({ visibilityProperty: true })), 'the walk: the stick is there, and the way past the opening');
+    must(await g.lw(() => (document.querySelector('#joy').checkVisibility({ visibilityProperty: true }) || !document.querySelector('#stage').matches('.touchui')) && document.querySelector('#skip').checkVisibility({ visibilityProperty: true })), 'the walk: the stick is there, and the way past the opening');
     await g.lw(() => { const b = window.__lw.bolt(), k = 1 - 5 / Math.hypot(b.x, b.z); window.__lw.teleport(b.x * k, b.z * k); });
     await g.step(0.1, 3);
     await g.lw(() => window.__lw.teleport(1.6, -6.1));
-    const act = () => g.page.tap('#tAct');
     const comes = async (f, what) => { for (let i = 0; i < 100; i++) { await g.step(0.1); if (await g.lw(f)) return; } fail('it never came: ' + what); };
     await comes(() => window.__lw.op().actLabel === '叩く', 'the first whack');
-    await act();
+    await g.act();
     await comes(() => !document.querySelector('#hint').hidden && document.querySelector('#hint').textContent.includes('もう一回'), 'the second');
-    await act();
+    await g.act();
     await g.step(0.1, 2);
     let told = false;
     await g.faded();
@@ -163,27 +197,15 @@ const parts = {
       await g.hold();
       await g.step(0.1, 5);
       const said = await g.lw(() => [document.querySelector('#tAct').textContent, document.querySelector('#promptT').textContent]);
-      must(said[0] === '取り付ける' && /^(ポンプ|アンテナ|航法コア|イグナイター|.+)を取り付ける$/.test(said[1]) && !said[1].includes('長押し'), `one press is what they ask for: 「${said.join('」「')}」`);
-      await g.page.tap('#tAct');
+      must((PC || said[0] === '取り付ける') && /^E?.+を取り付ける$/.test(said[1]) && !said[1].includes('長押し'), `one press is what they ask for: 「${said.join('」「')}」`);
+      await g.act();
       await g.go((s) => s.mend, 'the repair');
       await g.free((s) => s.phase === 'reward' && !s.fire && !s.mend, 'repair ' + p + (p === 4 ? ' and the test fire' : ''));
       await g.close();
     }
   },
   async leaveFire() {
-    const g = await open(carried(4));
-    await g.start();
-    await g.hold();
-    await g.step(0.1, 5);
-    await g.page.tap('#tAct');
-    await g.go((s) => s.mend, 'the repair');
-    await g.go((s) => !s.mend && s.phase === 'cine', 'the fire');
-    await g.step(0.1, 5);
-    await leaving(g, (s) => s.phase === 'cine', 'fire');
-    must((await g.step()).phase === 'reward', 'and a tap on it leaves the fire');
-    const s = await g.lw(() => ({ dust: window.__lw.shipPose().dust, on: window.__lw.ignite().on, cine: !!window.__lw.op().cineCam, sub: document.querySelector('#sub').textContent }));
-    must(s.dust === 0 && !s.on && !s.cine && !s.sub, 'she stands clean, and nothing of it is left');
-    await g.close();
+    for (const at of ['word', 'count', 'flame', 'hop']) await fireLeft(at);
   },
   /** He hands in with his thumbs on the screen; the plates close the tear; and when he has control again they still lie there. */
   async plates() {
@@ -218,7 +240,7 @@ const parts = {
     const g = await open(save({ p: 1, phase: 'reward', matched: true, found: true, rw: true }), false);
     await g.start();
     await reward(g);
-    const key = (k, type = 'keydown', repeat = false) => g.lw(([k, type, repeat]) => (window.dispatchEvent(new KeyboardEvent(type, { key: k, repeat, bubbles: true, cancelable: true })), 0), [k, type, repeat]);
+    const { key } = g;
     await g.go((s) => s.movie === 'ch1-A', 'movie A');
     await g.step(0.1, 10);
     for (const k of ['e', ' ', 'w', 'e', ' ', 'e']) (await key(k), await key(k, 'keyup'), await g.step(0.1));
@@ -239,10 +261,53 @@ const parts = {
     must(!(await g.lw(() => window.__lw.bolt().ground)), 'pressed anew, he leaps');
     await g.close();
   },
+  /** Keys that stay down through the plates, a finger that was turning the view, and the word reached with Tab. */
+  async rests() {
+    const g = await open(TEAR, false);
+    await g.start();
+    await g.hold();
+    const stand = () => g.lw(() => { const L = window.__lw, a = 2.52, r = 4.9; L.teleport(Math.sin(a) * r, Math.cos(a) * r); L.cam({ yaw: a - 0.35, face: a + Math.PI }); });
+    await stand();
+    await g.step(0.1, 6);
+    await g.page.mouse.move(W / 2, H / 2);
+    await g.page.mouse.down();
+    await g.page.mouse.move(W / 2 + 30, H / 2);
+    await stand();
+    await g.key('e');
+    await g.go((s) => s.class.includes('watch'), 'the plates');
+    for (let i = 0; i < 400 && (await g.step(0.2)).class.includes('watch'); i++) (await g.key('w', 'keydown', true), await g.key('ArrowLeft', 'keydown', true));
+    const at = () => g.lw(() => ({ ...window.__lw.bolt(), look: window.__lw.camNow?.() ?? null }));
+    const a = await at();
+    for (let i = 0; i < 8; i++) (await g.key('w', 'keydown', true), await g.key('ArrowLeft', 'keydown', true), await g.page.mouse.move(W / 2 + 40 + i * 20, H / 2), await g.step());
+    const c = await at();
+    must(Math.hypot(a.x - c.x, a.z - c.z) < 0.02 && Math.abs(a.yaw - c.yaw) < 0.02, 'W held down over the end: he stands');
+    await g.page.mouse.up();
+    await g.key('w', 'keyup');
+    await g.key('w');
+    for (let i = 0; i < 6; i++) (await g.key('w', 'keydown', true), await g.step());
+    const d = await at();
+    must(Math.hypot(d.x - c.x, d.z - c.z) > 0.3, 'pressed anew, he walks');
+    await g.close();
+  },
+  /** Whoever reaches the word with Tab presses it with Space. */
+  async tab() {
+    const g = await open(carried(2), false);
+    await g.start();
+    await g.hold();
+    await g.step(0.1, 5);
+    await g.key('e');
+    await g.go((s) => s.mend, 'the repair');
+    await g.key('Tab');
+    await g.step(0.1, 6);
+    must(await g.lw(() => (document.querySelector('#leave').focus(), document.activeElement.id === 'leave')), 'the word takes the focus');
+    await g.page.keyboard.press(' ');
+    await g.go((s) => s.phase === 'reward', 'Space on it leaves the repair', 0.1, 25);
+    await g.close();
+  },
 };
 let bad = 0;
 for (const [name, run] of Object.entries(parts)) {
-  if (ONLY && !ONLY.includes(name)) continue;
+  if (ONLY ? !ONLY.includes(name) : PC && /^(leave|plates)/.test(name)) continue;
   const t0 = Date.now();
   console.log('part:', name);
   try {

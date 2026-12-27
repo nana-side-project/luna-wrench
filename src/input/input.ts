@@ -154,13 +154,16 @@ export function initInput(): void {
     if (watch.on && S.phase !== 'reward') {
       if (MOVE_KEYS.includes(k)) e.preventDefault();
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (k === 'enter') {
+      if (k === 'enter' || (k === ' ' && e.target === D.leave)) {
         e.preventDefault();
         leaveScene();
       } else askLeave();
       return;
     }
-    if (k === ' ' && e.repeat && !keys.has(k)) return e.preventDefault(); // held since a scene: no leap
+    if (e.repeat && !keys.has(k) && (S.phase === 'op' || S.phase === 'play')) {
+      if (MOVE_KEYS.includes(k)) e.preventDefault();
+      return; // held since a scene: no step and no leap until it is pressed anew
+    }
     if (S.phase === 'op') {
       if (MOVE_KEYS.includes(k)) e.preventDefault();
       if ((k === 'e' || k === 'enter' || k === ' ') && !e.repeat) OP.press = true;
