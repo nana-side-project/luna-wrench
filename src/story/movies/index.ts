@@ -4,6 +4,7 @@
 import { MOVIE } from '../../config/tuning';
 import { B, gaze } from '../../actors/bolt';
 import { returnBolt, updateActor } from '../../actors/bolt-stage';
+import { stepWipe } from '../../actors/bolt-wipe';
 import { hushMusic } from '../../audio/music';
 import { endLampChord, hush } from '../../audio/sfx';
 import { cam } from '../../camera/state';
@@ -20,6 +21,7 @@ import { clearSub, mline } from '../../ui/text';
 import { D } from '../../ui/dom';
 import { leaveCabin } from '../../world/cabin';
 import { leaveSpace, tickSpace } from '../../world/space';
+import { nameShown, showName } from '../../world/ship-name';
 import { resetWindows } from '../../world/mira-lights';
 import { setSun, sunState } from '../../world/sky';
 import { cast } from '../../game/names';
@@ -27,6 +29,7 @@ import { runSequence, seen, seqState, type SeqCtx } from '../sequencer';
 import { showRim } from './outside';
 import { lamps } from './a-lamps';
 import { threeDays } from './b-three-days';
+import { lowerLetters, wipeName } from './c-lower-letters';
 
 export interface Movie {
   /** in the save's `seen` list: never change it */
@@ -39,14 +42,15 @@ export interface Movie {
   recap: string;
   body: (q: SeqCtx) => Promise<void>;
 }
-/** In order of the story. C (id 'ch1-C', after puzzle 3: 「だれかが、船の名前を書きかえていた」) waits for the ship with the two names. */
-export const MOVIES: readonly Movie[] = [lamps, threeDays];
+/** In order of the story. */
+export const MOVIES: readonly Movie[] = [lamps, threeDays, lowerLetters];
 
 /** The game as it stands before one is watched again, put away; what it returns gives everything a movie may touch back. */
 function remember(): () => void {
   const pos = B.pos.clone(), face = B.face, view = { ...cam }, mlv = G.mlv, phase = S.phase, end = D.end.hidden, hint = D.hint.hidden ? '' : D.hint.dataset.h || '', t0 = playNow();
-  const tau = sunState.tau, wide = shadowReachWide();
+  const tau = sunState.tau, wide = shadowReachWide(), held = B.carryMesh?.m;
   D.end.hidden = true;
+  if (held) held.visible = false; // the part he carries by now is not in these pictures yet
   flushSave(); // as the game stands now: nothing is saved until the movie is over
   mline.wait = true;
   setSun(0); // the shots on the Moon are made for the morning they first play in
@@ -54,6 +58,7 @@ function remember(): () => void {
   return () => {
     B.pos.copy(pos);
     B.face = face;
+    if (held) held.visible = true;
     Object.assign(cam, view);
     G.mlv = mlv;
     S.t0 += playNow() - t0; // the puzzle's clock stood still (a pause has already moved it)
@@ -127,6 +132,13 @@ export function initMovies(): void {
   menuHooks.recall = recall;
 }
 
+/** From movie C on the small name on her tail is wiped clean, in every save (also when the movie was skipped). */
+function nameFollows(): void {
+  const on = S.p > lowerLetters.after || S.done;
+  if (on === nameShown()) return;
+  if (on) wipeName();
+  showName(on);
+}
 /** Once a frame, after Bolt's own animation and before the picture is drawn. */
 export function updateMovies(rdt: number): void {
   if (isPaused()) return;
@@ -135,6 +147,8 @@ export function updateMovies(rdt: number): void {
   // the space set is needed right after the first tap: it is made ready behind the start screen, and what is left of it in quiet moments
   tickSpace(!stage.now && !seqState.id && (S.phase === 'cold' || reward || (S.phase === 'play' && B.moveAmt < 0.05 && B.ground)));
   tickMovieUi(rdt);
+  stepWipe(rdt);
+  if (seqState.id !== lowerLetters.id) nameFollows();
   if (stage.now) {
     updateActor(rdt);
     stage.now.update(rdt);

@@ -30,6 +30,7 @@
     "e2e:mending": "node tests/e2e/mending.mjs",
     "e2e:plates": "node tests/e2e/plates.mjs",
     "film:mend": "node tools/film-mend.mjs",
+    "film:movie": "node tools/film-movie.mjs",
     "e2e:heal": "node tests/e2e/heal.mjs",
     "e2e:budget": "node tests/e2e/budget.mjs",
     "e2e:old-saves": "node tests/e2e/old-saves.mjs",

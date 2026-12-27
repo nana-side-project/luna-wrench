@@ -240,7 +240,7 @@ async function render(name) {
     st.place = 'cold';
     end += 6;
   } else if (name === 'movies') {
-    // the two short movies one after the other (story/movies), in time only
+    // the three short movies one after the other (story/movies), in time only
     st.phase = 'opening';
     let t = 1;
     on(t, () => music.hushMusic(MV.musicFade));
@@ -257,7 +257,20 @@ async function render(name) {
     t += 11;
     on(t, () => sfx.cue('buckle'), 'B: buckle');
     t = say(t + 5.5, '帰り道、だったのね。……わたしたち。', 100, 2);
-    say(t + 0.8, '……ユイ。……だれ、だったかしら。', 110, 2);
+    t = say(t + 0.8, '……ユイ。……だれ、だったかしら。', 110, 2) + 4;
+    on(t, () => sfx.cue('ping', { hz: note('A5') }), 'C: the line to the Earth');
+    on(t + 4.5, () => sfx.cue('jump', { level: 0.45 }), 'C: he leaps up');
+    on(t + 5.6, () => sfx.cue('tapWood', { hz: note('D4'), level: 0.7 }));
+    t += 7.5;
+    for (let i = 0; i < 12; i++) on(t + i * 0.36, () => sfx.cue('palmRub'), i ? '' : 'C: he wipes');
+    t = say(t + 4.5, '……いま、さわった？', 110, 2);
+    ['D5', 'E5', 'F#5', 'A5'].forEach((n, i) => on(t + 1.3 + i * 0.7, () => sfx.cue('lampOn', { hz: note(n) }), i ? '' : 'C: HOME'));
+    t = say(t + 9, '下にも、ある。……O、U、T。『外へ』。', 115, 2);
+    for (let i = 0; i < 4; i++) on(t + 0.35 + i * 0.4, () => sfx.cue('palmRub'));
+    ['F#5', 'E5', 'D5'].forEach((n, i) => on(t + 2.8 + i * 0.64, () => sfx.cue('lampOn', { hz: note(n) }), i ? '' : 'C: OUT'));
+    on(t + 5, () => sfx.cue('huh'));
+    t = say(t + 6, 'だれが、書きかえたのかしら。', 110, 2);
+    on(t, () => sfx.cue('lampOn', { hz: note('A4') }), 'C: the late window');
     end += 3;
   } else {
     let t = install(1, 4) + F.before / 1000;

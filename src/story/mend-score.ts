@@ -60,7 +60,8 @@ export const place = (az: number, r: number, h = 0): THREE.Vector3 => pol(az, r,
 
 /** On her hull: how far his hips are from it, and how high up his feet's origin the point of the hull is he hangs before. */
 export const CLING = { wall: 0.6, up: 0.95 } as const;
-function hang([az, y]: readonly [number, number], v: Values): { at: THREE.Vector3; q: THREE.Quaternion } {
+/** He hangs before the point [az, y] of her hull: his place and his whole turn. */
+export function hang([az, y]: readonly [number, number], v: Values): { at: THREE.Vector3; q: THREE.Quaternion } {
   const on = (h: number, r = hullR(h)): THREE.Vector3 => onShip([az, r, h], undefined, v), skin = on(y), up = on(y + 0.6).sub(on(y - 0.6)).normalize(), out = skin.clone().sub(on(y, hullR(y) - 1)).normalize();
   const z = out.clone().negate().addScaledVector(up, out.dot(up)).normalize(), x = new THREE.Vector3().crossVectors(up, z);
   return { at: skin.addScaledVector(z, -CLING.wall).addScaledVector(up, -CLING.up), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z)) };
