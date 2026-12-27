@@ -16,6 +16,7 @@ import { G, S, reduced } from '../game/state';
 import { light } from '../render/lighting';
 import { keyDir, scene, sun } from '../render/renderer';
 import { COLLIDERS, RABBIT_GROUP } from '../world/props';
+import { ironNow } from '../world/iron-dug';
 import { smallRabbitIdx, smallRabbitPos } from '../world/small-rabbit';
 import { heightAt, shadowAmt } from '../world/terrain';
 import { plain } from '../world/terrain/mesh';
@@ -117,21 +118,27 @@ function cast(): void {
 }
 
 /* ---------- when, and where ---------- */
-/** A place beside him, a little before him, where nothing stands: to his left, as the picture is. */
+/**
+ * A place beside him, a little before him, where nothing stands: to his left, unless the shadow would then fall on him while
+ * the day runs on. From dawn to dusk every shadow turns from west by north to east, so the rock stands north-west of him.
+ * On dark sand neither it nor its shadow is seen: only where there is nothing else.
+ */
 function place(): boolean {
   const s = E.sizes.find(([grains]) => iron.back >= grains);
   if (!s) return false;
-  const size = s[1], fp = cam.fp, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), room = 0.5 * size + 0.15;
-  // to his right when its shadow would fall to the right: else he stands in the middle of it
-  const side = keyDir.x * fz - keyDir.z * fx > 0.25 * Math.hypot(keyDir.x, keyDir.z) ? -1 : 1;
-  for (const [ahead, out] of fp ? [[2.6, 0.7], [2.6, -0.7]] : [[0.5, 1.15 + size / 2], [1.6, 0.9 + size / 2], [0.5, -1.15 - size / 2]]) {
-    const left = out! * side, x = B.pos.x + fx * ahead! + fz * left, z = B.pos.z + fz * ahead! - fx * left;
-    if (Math.hypot(x, z) < 4.5 || COLLIDERS.some((c) => (c.x || c.z) && Math.hypot(c.x - x, c.z - z) < c.r + room)) continue;
-    now.size = size;
-    now.foot.set(x, soil(x, z), z);
-    now.tilt = [(soil(x + 0.4, z) - soil(x - 0.4, z)) / 0.8, (soil(x, z + 0.4) - soil(x, z - 0.4)) / 0.8];
-    return true;
-  }
+  const size = s[1], fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), room = 0.5 * size + 0.15, out = 1.15 + size / 2;
+  const side = 0.87 * fx - 0.5 * fz >= 0 ? 1 : -1;
+  // through his own eyes so far off that its foot and its shadow are in the picture
+  const far = 2 + 2 * size, places = cam.fp ? [[far, 0.5 * size], [far, -0.5 * size], [far + 1.5, 0]] : [[0.5, out], [1.6, out - 0.25], [-0.6, out], [2.8, -out]]; // on the other side so far ahead that its shadow passes before him
+  for (const pale of [true, false])
+    for (const [ahead, beside] of places) {
+      const left = beside! * side, x = B.pos.x + fx * ahead! + fz * left, z = B.pos.z + fz * ahead! - fx * left;
+      if (Math.hypot(x, z) < 4.5 || (pale && ironNow(x, z) > 0.4) || COLLIDERS.some((c) => (c.x || c.z) && Math.hypot(c.x - x, c.z - z) < c.r + room)) continue;
+      now.size = size;
+      now.foot.set(x, soil(x, z), z);
+      now.tilt = [(soil(x + 0.4, z) - soil(x - 0.4, z)) / 0.8, (soil(x, z + 0.4) - soil(x, z - 0.4)) / 0.8];
+      return true;
+    }
   return false;
 }
 const here = V(0, 0, 0);
