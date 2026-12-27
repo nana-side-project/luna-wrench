@@ -377,6 +377,14 @@ export const P2 = {
   ballBeat: 0.45, // s between two beats while a ball of sand is up there and passes it on: a flight has room for six or more
   call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800, clear: 0.1 }, // the start: the view on the calling windows (rad), for this long (ms) once the dark is thinner than `clear`, then round to the signal
 } as const;
+/** The small rabbit rock of iron sand that stands up beside him while he waits in puzzle 3 (fx/sand-ears.ts). */
+export const SAND_EARS = {
+  sizes: [[260, 1.8], [40, 1.4], [12, 0.9]], // from so many grains on his back, so high (m)
+  after: 0.15, rise: 0.9, fall: 0.5, linger: 0.25, // s until it begins, comes up and flows back; how much of the wait's view is left when it does
+  specks: 34, // a second, on their way there and back
+  far: 9, // m its shadow is drawn at most
+  dark: 0.86,
+} as const;
 export const P3 = {
   waitAccel: 0.045, // lunar day fraction per s^2 while holding "wait"
   waitMax: 0.065, // top speed (day fraction per second)

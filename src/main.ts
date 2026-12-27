@@ -69,6 +69,7 @@ import { registerCommonLines } from './chapters/common/lines';
 import { registerGatherText } from './chapters/ch1/gather-text';
 import { initRakeFeel, stepRakeFeel } from './fx/rake-feel';
 import { initThrowFeel, stepThrowFeel } from './fx/throw-feel';
+import { initSandEars, stepSandEars } from './fx/sand-ears';
 import { initGatherFeel, loadStep, stepGatherFeel } from './fx/gather-feel';
 import { updateAmounts } from './ui/amounts';
 import { finishOpening, primeOpening, runOpening } from './story/opening';
@@ -178,6 +179,7 @@ if (!renderer) {
   initRake();
   initRakeFeel();
   initThrowFeel();
+  initSandEars();
   onAudioStart(startMusic);
   initInput();
   initFramework();
@@ -230,6 +232,7 @@ if (!renderer) {
     stepLine(rdt);
     stepRakeFeel(dt, rdt);
     stepThrowFeel(dt, rdt);
+    stepSandEars(rdt);
     stepGatherFeel(rdt);
     // chapter 2 on: the chapter, hints, the widget slot and the save clock
     const later = inLaterChapter();
