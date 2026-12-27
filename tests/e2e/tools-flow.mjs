@@ -260,6 +260,8 @@ try {
     t = await T();
     check(t.made === 0 && t.lead === null && !(await shown('#goalLead')), `puzzle ${n} without a tool, and no line leads to the bench`, t);
     if (n !== 3) continue;
+    // as above: on a slow machine the puzzle's own hint about waiting is there by now, and has the place of the reminder
+    await L(() => { window.__lw.S().wHint = true; document.querySelector('#hint').hidden = true; });
     await soon();
     await at(() => document.querySelector('.bench-remind.on'), null, 'the faint words').then(() => check(true, 'only the faint words speak of it'), (e) => check(false, e.message));
     // while he waits for the shadow nothing disturbs him
