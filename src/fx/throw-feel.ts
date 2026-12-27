@@ -10,13 +10,14 @@ import { overTray } from '../actors/bolt-load';
 import { HULL_NOTES, cue } from '../audio/sfx';
 import { smooth } from '../core/math';
 import { V } from '../core/three-helpers';
-import { S, reduced } from '../game/state';
+import { S, reduced, sig } from '../game/state';
 import { iron, pour } from '../game/iron';
 import { along } from '../game/throw-rules';
 import { balls, throwHooks, throwing, type Ball } from '../game/throwing';
 import { camera, getRenderer, scene } from '../render/renderer';
 import { closeIntake, hailIntake, openIntake, warmIntake } from '../world/intake';
 import { callOut } from '../world/mira-lights';
+import { inShadow } from '../world/terrain';
 import { sinceLanding } from '../world/terrain/iron-map';
 import { fly } from './grains';
 import { addHole } from './ground-marks';
@@ -36,9 +37,12 @@ const lump = ((): THREE.BufferGeometry => {
 })();
 /** Dark iron. In flight (aHeat) its edge catches a warm light: it has to be followed against a black sky, and stays a ball of sand. */
 const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.055, 0.046, 0.04), roughness: 0.55, metalness: 0.45 });
+/** 0..1: in puzzle 2 it passes the signal on, and lights up with each beat in the colour of his antenna's tip. */
+const uCall = { value: 0 };
 mat.onBeforeCompile = (sh) => {
+  sh.uniforms.uCall = uCall;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHeat; varying float vHeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = aHeat;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHeat;').replace('#include <emissivemap_fragment>', 'float rim = 1. - max(0., dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(.95, .5, .2) * vHeat * (.05 + rim * rim * rim);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHeat; uniform float uCall;').replace('#include <emissivemap_fragment>', 'float rim = 1. - max(0., dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vHeat * (vec3(.95, .5, .2) * (.05 + rim * rim * rim) + vec3(.05, .8, 1.1) * uCall * (.25 + rim));');
 };
 const heat = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
 lump.setAttribute('aHeat', heat);
@@ -52,7 +56,7 @@ mesh.count = 0;
 
 /* ---------- points: the line, the ring at its end, the glow of what flies, the ring of a hit in the middle ---------- */
 const GLOWS = 4, DOTS = F.dots, ALL = GLOWS + DOTS + 1, BELL = ALL;
-const spot = new THREE.BufferAttribute(new Float32Array((ALL + 1) * 3), 3), look = new THREE.BufferAttribute(new Float32Array((ALL + 1) * 4), 4); // look: kind (0 glow, 1 dot, 2 ring, 3 ring with a small middle, 4 with a large one, 5 the ring of a hit), size (m), nothing, strength
+const spot = new THREE.BufferAttribute(new Float32Array((ALL + 1) * 3), 3), look = new THREE.BufferAttribute(new Float32Array((ALL + 1) * 4), 4); // look: kind (0 glow, 1 dot, 2 ring, 3 ring with a small middle, 4 with a large one, 5 the ring of a hit), size (m), how much of it is the signal's colour, strength
 spot.setUsage(THREE.DynamicDrawUsage);
 look.setUsage(THREE.DynamicDrawUsage);
 const uH = { value: 400 };
@@ -76,7 +80,7 @@ const marksMat = new THREE.ShaderMaterial({
     void main(){
       float r = length(gl_PointCoord - .5) * 2., w = 2.4 / vPx;
       vec3 col = vec3(.66, .92, 1.15);
-      if (vL.x < .5) { float g = exp(-r * 3.2) * smoothstep(1., .7, r); gl_FragColor = vec4(vec3(1., .55, .2) * g * vL.w, 0.); }
+      if (vL.x < .5) { float g = exp(-r * 3.2) * smoothstep(1., .7, r); gl_FragColor = vec4(mix(vec3(1., .55, .2), vec3(.06, .85, 1.2), vL.z) * g * vL.w, 0.); }
       else if (vL.x > 4.5) { float t = max(.02, 1.3 / vPx), g = 1. - smoothstep(t, t + w, abs(r - .9)); gl_FragColor = vec4(vec3(1.5, .82, .34) * g * vL.w, 0.); }
       else {
         // a thin dark edge: it is read on bright soil and on the black sky alike
@@ -122,6 +126,7 @@ const now = { bell: 9, hand: 0, line: 0, flow: 0, was: false, tick: 0, row: 0, s
 
 function drawBalls(dt: number, shown: boolean): void {
   let n = 0, g = 0;
+  const call = (uCall.value = sig.ball && S.p === 2 ? Math.min(1, sig.flash) : 0);
   const put = (x: number, y: number, z: number, r: number, h: number, a: number, b: number): void => {
     if (n >= MOST || r < 0.01) return;
     mesh.setMatrixAt(n, m4.compose(p.set(x, y, z), q.setFromEuler(e.set(a, b, 0, 'YXZ')), s3.setScalar(r)));
@@ -134,7 +139,7 @@ function drawBalls(dt: number, shown: boolean): void {
       put(b.at.x, b.at.y, b.at.z, size, warm, b.t * 1.7, b.t * 1.1);
       if (g < GLOWS && near > 0.5) {
         spot.setXYZ(g, b.at.x, b.at.y, b.at.z);
-        look.setXYZW(g++, 0, 1.3 + 0.03 * far, 0, 0.16 * warm);
+        look.setXYZW(g++, 0, (1.3 + 0.03 * far) * (1 + F.call * call), call && 0.4 + 0.6 * call, 0.16 * warm + 0.6 * call);
       }
       if (!reduced() && Math.random() < dt * 30 * near * warm) emit(sparks, b.at.x, b.at.y, b.at.z, (Math.random() - 0.5) * 0.3, 0.12, (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.6, 0.6, 0.34, 0.16);
     } else if (b.way === 'grab') {
@@ -232,6 +237,7 @@ export function initThrowFeel(): void {
     now.row = 0;
     addHole(b.at.x, b.at.z, true);
     cue('ballDown', { level: farOff(b.at.x, b.at.z) });
+    if (inShadow(b.at.x, b.at.z)) frostUp(b);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * 6.283;
       emit(dust, b.at.x, b.at.y + 0.05, b.at.z, Math.cos(a) * 1.3, 0.35 + Math.random() * 0.3, Math.sin(a) * 1.3, 1 + Math.random() * 0.4, 0.68, 0.64, 0.58);
@@ -239,6 +245,14 @@ export function initThrowFeel(): void {
   };
   throwHooks.grab = () => cue('ballUp');
   throwHooks.arrive = arrived;
+}
+/** Where the sun never comes frost lies on the soil: a ball throws it up, pale and glittering, with a thin note. In every cold place alike. */
+function frostUp(b: Ball): void {
+  cue('frostUp', { level: Math.sqrt(farOff(b.at.x, b.at.z)), at: 0.05 });
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * 6.283 + Math.random() * 0.2, v = 0.35 + Math.random() * 0.75;
+    emit(sparks, b.at.x, b.at.y + 0.1, b.at.z, Math.cos(a) * v, 1.1 + Math.random() * 1.5, Math.sin(a) * v, 1.1 + Math.random() * 0.8, 0.5, 0.85, 1.3);
+  }
 }
 function arrived(b: Ball): void {
   const x = b.arc!.to.x, z = b.arc!.to.z, k = farOff(x, z);

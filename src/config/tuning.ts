@@ -374,6 +374,7 @@ export const SIGNAL_INSIST = 20000;
 export const P2 = {
   clearNear: 12, // within 12 m ...
   flyAir: 0.9, // ... or higher than 0.9 m the signal is clear
+  ballBeat: 0.45, // s between two beats while a ball of sand is up there and passes it on: a flight has room for six or more
   call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800, clear: 0.1 }, // the start: the view on the calling windows (rad), for this long (ms) once the dark is thinner than `clear`, then round to the signal
 } as const;
 export const P3 = {

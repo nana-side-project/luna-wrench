@@ -59,6 +59,8 @@ const run = { down: false, held: 0, out: false, sent: false, slid: 0, turned: 0,
 export const canThrow = (): boolean => canGather() && known() && S.lined > 0 && !S.gather;
 /** He could throw this moment (else the button steps back); not while the view is on the ship. */
 export const readyToThrow = (): boolean => canThrow() && S.phase === 'play' && !bench.open && !S.carry && !B.carryMesh && !G.holdKind && !S.waiting && !OP.cineCam && iron.back >= 1;
+/** He has never thrown yet: the button's rim is lit, until he does. */
+export const neverThrown = (): boolean => !iron.hits && !iron.shorts && !balls.length;
 /** The ship lies beyond his reach: the button says so. */
 export const outOfReach = (): boolean => Math.hypot(B.pos.x, B.pos.z) > kit.reach + T.mouth;
 
