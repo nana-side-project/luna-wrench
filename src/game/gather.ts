@@ -58,6 +58,9 @@ export const gather = { calm: false };
 /** grace: s the hint clock still stands after a scoop; unsaved: s since the first scoop that is not in the save yet (0: none). */
 const run = { grace: 0, unsaved: 0 };
 
+/** The hints' clocks stand still for what he does with the sand (GATHER.hintHold a puzzle at most). */
+export const gatherHolds = (): boolean => run.grace > 0 && S.held < GATHER.hintHold;
+
 /** The bare plain, with nothing of a puzzle on the screen: the first iron begins, or another puzzle will at once. */
 export function gatherScene(): void {
   run.grace = 0;

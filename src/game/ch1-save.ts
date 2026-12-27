@@ -21,7 +21,9 @@ export function mendCh1(d: SaveData): SaveData {
   s.phase = PHASES.includes(d.phase as Phase) ? d.phase : 'play';
   s.times = Array.from({ length: LAST }, (_, i) => pos(Array.isArray(d.times) ? d.times[i] : 0));
   for (const k of ['hints', 'hintLv', 'talkN', 'tMatch', 'held', 'heldM', 'el'] as const) s[k] = pos(d[k]);
-  // left out where there is no number: an older build's (game/line-rules.ts, linedOf)
+  // left out where there is no number: an older build's (puzzles/p2-signal.ts; game/line-rules.ts, linedOf)
+  if (typeof d.lost === 'number') s.lost = pos(d.lost);
+  else delete s.lost;
   if (typeof d.lined === 'number' && [0, 1, 2].includes(d.lined)) s.lined = d.lined;
   else delete s.lined;
   s.tau = num(d.tau);
@@ -37,6 +39,7 @@ export function mendCh1(d: SaveData): SaveData {
   if (s.gather) {
     s.matched = s.found = s.carry = s.heard = false;
     s.hintLv = s.held = s.heldM = s.el = 0;
+    delete s.lost;
   }
   if (s.carry) s.found = true;
   return s;

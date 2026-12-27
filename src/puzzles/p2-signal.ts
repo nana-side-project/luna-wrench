@@ -1,14 +1,14 @@
 // Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
 // in the air (a jump, or a ball of iron sand that he throws) it arrives straight from the antenna at the bottom of the
 // northern rille.
-import { HINTS, P2, SIGNAL_INSIST, TEXT } from '../config/tuning';
-import { hintEl } from '../game/hints';
+import { HINTS, LOST, P2, SIGNAL_INSIST, TEXT } from '../config/tuning';
+import { goingOn, longestAgo, lostFor } from '../game/lost';
 import { lerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
 import { signalDue } from '../audio/follow';
 import { cue, sigBeep } from '../audio/sfx';
 import { camera } from '../render/renderer';
-import { RABBIT, T2, azOf } from '../world/layout';
+import { RABBIT, T2, azOf, dirOf } from '../world/layout';
 import { heightAt } from '../world/terrain';
 import { aimLamp } from '../world/lamp';
 import { callOut } from '../world/mira-lights';
@@ -18,12 +18,13 @@ import { cam } from '../camera/state';
 import { atBench } from '../game/bench';
 import { ballUp } from '../game/throwing';
 import { G, S, reduced, sig } from '../game/state';
-import type { Puzzle, StartHow } from '../game/puzzle';
+import type { Puzzle, SaveData, StartHow } from '../game/puzzle';
 import { IN, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { veilNow } from '../ui/movie-ui';
-import { hideHintLater, renderGoal, showHint } from '../ui/hud';
+import { hideHint, hideHintLater, renderGoal, showHint } from '../ui/hud';
 import { miraLine, sayRest } from '../ui/text';
+import { words } from '../ui/words';
 import { pdelay } from '../story/timing';
 import { buildAntenna, homePart, partGlow } from './common';
 
@@ -56,6 +57,8 @@ function update(rdt: number, now: number): void {
   if (S.phase !== 'play') return;
   if ((fly || sig.ball) && far && !S.heard) {
     S.heard = true;
+    goingOn();
+    if (D.stage.classList.contains('jump-lit')) hideHint(); // he has done it
     renderGoal();
     cue('heard');
     // a ball says it by its light and its sound alone
@@ -73,41 +76,83 @@ function update(rdt: number, now: number): void {
     sig.flash = 1;
   }
   sig.flash = Math.max(0, sig.flash - rdt * 3);
-  const el = (performance.now() - S.t0) / 1000;
-  const hel = hintEl(el); // 「ヒントの早さ」: ふつう = el unchanged
-  if (!S.heard) {
-    if (S.hintLv < 1 && hel > H.echo) {
-      S.hintLv = 1;
-      S.hints++;
-      void miraLine('……オト……ハネカエッテル……');
-    }
-    if (S.hintLv < 2 && hel > H.high) {
-      S.hintLv = 2;
-      S.hints++;
-      void miraLine('……タカク……キイテ……');
-    }
-    if (S.hintLv < 3 && hel > H.jumpHint) {
-      S.hintLv = 3;
-      S.hints++;
-      showHint(touch.mode ? '「ジャンプ」で跳んでいるあいだだけ、信号がまっすぐ届く' : '<kbd>SPACE</kbd>で跳んでいるあいだだけ、信号がまっすぐ届く');
-    }
-    if (!S.echoHint && Math.hypot(B.pos.x - RABBIT.x, B.pos.z - RABBIT.z) < H.echoRadius) {
-      S.echoHint = true;
-      void miraLine('……ココ……チガウ……ハネカエリ……', undefined, { now: true });
-    }
-  } else {
-    if (S.hintLv < 4 && hel > H.north) {
-      S.hintLv = 4;
-      S.hints++;
-      void miraLine('……キタ……ノ……ミゾ……');
-    }
-    if (S.hintLv < 5 && hel > H.lamp) {
-      S.hintLv = 5;
-      S.hints++;
-      aimLamp(T2);
-      void miraLine('……ライト……ミテ……');
-    }
+  since.clear = clear && far ? 0 : since.clear + rdt;
+  if (!S.echoHint && !S.heard && !rest && Math.hypot(B.pos.x - RABBIT.x, B.pos.z - RABBIT.z) < H.echoRadius) {
+    S.echoHint = true;
+    void miraLine('……ココ……チガウ……ハネカエリ……', undefined, { now: true });
   }
+  const n = far ? nextStep() : NEAR;
+  // that jumping helps is said to whoever has not heard it yet, wherever he walks; after that a step nearer starts the clock again
+  if (lostFor(rdt, n === NEAR ? H.near : n > STEP.lamp ? LOST.again : WAITS[n]!, { far: dT, counts: n !== STEP.jump })) help(n);
+}
+
+/* ---------- what she says to whoever is lost (the clock: game/lost.ts) ---------- */
+
+/** S.hintLv: the last step given. Each is plainer than the one before; after the lamp some of them come again, in turn. */
+const STEP = { jump: 1, echo: 2, again: 3, way: 4, rille: 5, lamp: 6 } as const;
+const NEAR = 0;
+const WAITS = [0, HINTS.p2.jump, HINTS.p2.echo, HINTS.p2.again, HINTS.p2.way, HINTS.p2.rille, HINTS.p2.lamp];
+/** s since the signal last came straight, far from the antenna. */
+const since = { clear: 1e9 };
+const SAYS = {
+  jump: '……ジャンプ……ヨク……キコエル……',
+  echo: '……オト……ハネカエッテル……',
+  again: '……トンデ……ムキ……タシカメテ……',
+  rille: '……キタ……ノ……ミゾ……',
+  lamp: '……ライト……ミテ……',
+  near: ['……チカイ……ホッテ……', '……ミゾ……ノ……ソコ……'],
+} as const;
+const KANA: Record<string, string> = { 北: 'キタ', 東: 'ヒガシ', 南: 'ミナミ', 西: 'ニシ' };
+/** Which way it is from where he stands: the compass at the top has the same words. */
+const wayLine = (): string => `……${KANA[dirOf(azOf(T2.x - B.pos.x, T2.z - B.pos.z))]}……ノ……ホウ……`;
+
+/** The next step for him: how to hear it only to whoever has not, to check it again only to whoever has not just done so. */
+function nextStep(): number {
+  const n = S.hintLv + 1;
+  if (!S.heard) return n === STEP.again ? STEP.way : n;
+  return n <= STEP.again ? (since.clear < HINTS.p2.flewLately ? STEP.way : STEP.again) : n;
+}
+/** Her words for a step, and what comes with them on the screen. */
+function sayStep(n: number): void {
+  const H = HINTS.p2, plain = (h: string, jump: boolean): void => (showHint(h, jump), hideHintLater(H.lineMs)), t = touch.mode;
+  if (n === STEP.jump) {
+    void miraLine(SAYS.jump);
+    plain(t ? '「ジャンプ」ボタンで跳ぶと、信号を拾いやすいかも' : '<kbd>SPACE</kbd>でジャンプすると、信号を拾いやすいかも', true);
+  } else if (n === STEP.echo) {
+    void miraLine(SAYS.echo);
+    plain(t ? '「ジャンプ」で跳んでいるあいだだけ、信号がまっすぐ届く' : '<kbd>SPACE</kbd>で跳んでいるあいだだけ、信号がまっすぐ届く', true);
+  } else if (n === STEP.again) {
+    void miraLine(SAYS.again);
+    plain('ときどき跳ぶと、信号の来る向きを確かめられる', true);
+  } else if (n === STEP.way) void miraLine(wayLine());
+  else if (n === STEP.rille) void miraLine(SAYS.rille);
+  else {
+    aimLamp(T2);
+    void miraLine(SAYS.lamp);
+  }
+}
+/** The clock says that he needs help. */
+function help(n: number): void {
+  S.hints++;
+  if (n === NEAR) return void miraLine(longestAgo(SAYS.near, words()));
+  if (n <= STEP.lamp) {
+    S.hintLv = n;
+    return sayStep(n);
+  }
+  // all has been said: now and then one of these again, never the same twice in a row
+  const hear = S.heard ? STEP.again : STEP.jump, way = wayLine(), line = longestAgo([S.heard ? SAYS.again : SAYS.jump, way, SAYS.lamp], words());
+  sayStep(line === way ? STEP.way : line === SAYS.lamp ? STEP.lamp : hear);
+}
+/** He asks her: the step she has given last, in her words. Whoever asks twice and has not heard it straight is told to jump. */
+function answer(): void {
+  if (!S.heard && ++S.talkN >= 2 && S.hintLv < STEP.jump) {
+    S.hintLv = STEP.jump;
+    S.hints++;
+  }
+  if (S.hintLv >= STEP.way) sayStep(S.hintLv);
+  else if (S.heard) void miraLine('……トンデ……キイテ……');
+  else if (S.hintLv >= STEP.jump) sayStep(STEP.jump);
+  else void miraLine(CALLS);
 }
 
 const calls = { n: 0 };
@@ -169,7 +214,8 @@ export const p2: Puzzle = {
   start,
   update,
   talk() {
-    void miraLine(S.found ? '……ハヤク……' : S.heard ? '……トンデ……キイテ……' : CALLS);
+    if (S.found) void miraLine('……ハヤク……');
+    else answer();
   },
   goal: () => ({ t: '通信アンテナを探す', p: S.heard ? '跳んで、信号の来る方向を確かめよう' : '信号の来る方へ行って、掘ってみよう' }),
   reward: {
@@ -189,10 +235,12 @@ export const p2: Puzzle = {
     antGl.material.opacity = 0;
     D.sig.hidden = true;
   },
-  restore() {
+  restore(data: SaveData) {
     D.photo.hidden = true;
     D.sig.hidden = S.done || S.found;
     G.mlv = 1;
+    // a save from before the clock counts other steps: 1 to 3 how to hear it (3: that jumping helps), 4 the rille, 5 the lamp
+    if (typeof data.lost !== 'number') S.hintLv = S.hintLv > 3 ? Math.min(S.hintLv, 5) + 1 : S.hintLv === 3 || S.heard ? S.hintLv : 0;
     if (!S.heard && !S.found && !S.done) sayRest([CALLS], 130);
   },
 };

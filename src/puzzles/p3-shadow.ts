@@ -1,7 +1,7 @@
 // Puzzle 3: the rabbit's shadow. Mira saw the navigation core fall at the tip of the long ear's shadow, when it
 // pointed straight at Earth. Holding "wait" (Q) runs the lunar day until the shadow matches her memory.
 import * as THREE from 'three';
-import { HINTS, P3 as T } from '../config/tuning';
+import { HINTS, LOST, P3 as T } from '../config/tuning';
 import { rad, smooth } from '../core/math';
 import { getNode } from '../core/models';
 import { V, glowSprite } from '../core/three-helpers';
@@ -23,13 +23,14 @@ import { B, notice, withoutBolt } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
 import { hintAfter, hintEl } from '../game/hints';
+import { goingOn, lostFor } from '../game/lost';
 import type { Puzzle, SaveData } from '../game/puzzle';
 import { IN, keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { photo, resetPhotoState, setPhoto, showPhoto } from '../ui/cards';
 import { hideHint, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { miraLine, miraSay, sayRest } from '../ui/text';
-import { buildCore, homePart, lookThere, matchChime, partGlow } from './common';
+import { buildCore, homePart, lookThere, matchChime, partGlow, sayAgain } from './common';
 
 // lunar time of day: TAU 0..1 is one cycle (sky.ts sunAt). Holding "wait" runs it forward.
 
@@ -192,6 +193,10 @@ function start(): void {
   );
 }
 
+/** Said again, now and then, once every hint has been given; and while he does not dig where the core answers (her words, or the goal's). */
+const AGAIN = ['記憶の写真が、いちばんはっきりするとき。それが、あのときよ。', '影は、太陽の反対側にのびるの。太陽が回れば、影も回る。', 'ライトを見て。そこよ。'];
+const TIP = ['長いほうの耳の影の、いちばん先よ。', 'ナビコアは、長いほうの耳の影の、いちばん先よ。'];
+
 function wakeCore(): void {
   bedCore();
   core.visible = true;
@@ -199,6 +204,7 @@ function wakeCore(): void {
 }
 function onShadowMatch(): void {
   S.matched = true;
+  goingOn();
   S.tMatch = (performance.now() - S.t0) / 1000;
   hideHint();
   showWaitUI(false);
@@ -228,6 +234,7 @@ function update(rdt: number, now: number): void {
       S.hints++;
       void miraLine('長いほうの耳の影の、いちばん先よ。', 70);
     }
+    if (!S.found && S.hintLv >= 9 && lostFor(rdt, LOST.again)) sayAgain(TIP, 70);
     return;
   }
   const st = p3State;
@@ -302,6 +309,7 @@ function update(rdt: number, now: number): void {
     aimLamp(P3);
     void miraLine('ライトを見て。そこよ。', 70);
   }
+  if (S.hintLv >= 3 && lostFor(rdt, LOST.again)) sayAgain(AGAIN, 70);
 }
 
 /** The card of this memory (puzzle 1's says 「ロケット」: she had no name yet). */

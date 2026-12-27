@@ -1,6 +1,6 @@
 // Puzzle 4: Mira's words. She remembers how the place felt, not how it looked: very cold, frost underfoot,
 // and no Earth in the sky. Every permanent shadow is cold and frosty; only the one behind the wall rock hides Earth.
-import { HINTS, P4 as T } from '../config/tuning';
+import { HINTS, LOST, P4 as T } from '../config/tuning';
 import { smooth } from '../core/math';
 import { cue } from '../audio/sfx';
 import { ED2, EP2, P4, SHADOWZ, WALL_C, WALL_HALF, Z4 } from '../world/layout';
@@ -14,13 +14,14 @@ import { B, notice } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { G, S } from '../game/state';
 import { hintAfter, hintEl } from '../game/hints';
+import { goingOn, lostFor } from '../game/lost';
 import type { Puzzle, SaveData } from '../game/puzzle';
 import { D } from '../ui/dom';
 import { setWords } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { mayAnswer, miraLine, miraSay, sayRest } from '../ui/text';
 import { igniteCine } from '../story/test-fire';
-import { buildIgniter, glint, homePart, lightGlint, lookThere, matchChime, partGlow } from './common';
+import { buildIgniter, glint, homePart, lightGlint, lookThere, matchChime, partGlow, sayAgain } from './common';
 
 /** Earth sits 10 deg up straight along ED2, so the wall hides it in a strip behind it, as far as its top still covers 10 deg. */
 export function earthHidden(x: number, z: number): boolean {
@@ -76,8 +77,13 @@ function start(): void {
   setTimeout(() => void miraSay(OPENING, 60), HINTS.p4.introDelay);
 }
 
+/** Said again, now and then, once every hint has been given; and while he does not dig where the igniter answers. */
+const AGAIN = ['寒いのは、日の当たらない影の中。足元がきらきらしてるはずよ。', '地球が見えない……地球の方に、大きな壁があったのかも。', 'ライトを見て。そこよ。'];
+const CLICKS = ['カチ、カチって鳴ってるところ。火花が見えるでしょ？', 'カチ、カチって鳴ってるところよ。'];
+
 function onWordsMatch(): void {
   S.matched = true;
+  goingOn();
   S.tMatch = (performance.now() - S.t0) / 1000;
   hideHint();
   D.words.classList.add('done');
@@ -158,11 +164,12 @@ function update(rdt: number, now: number): void {
       aimLamp(P4);
       void miraLine('ライトを見て。そこよ。', 60);
     }
+    if (S.hintLv >= 4 && lostFor(rdt, LOST.again, { far: Math.hypot(B.pos.x - Z4.x, B.pos.z - Z4.z) })) sayAgain(AGAIN, 60);
   } else if (S.hintLv < 9 && hintAfter(el, S.tMatch, H.afterMatch)) {
     S.hintLv = 9;
     S.hints++;
     void miraLine('カチ、カチって鳴ってるところ。火花が見えるでしょ？', 60);
-  }
+  } else if (S.hintLv >= 9 && lostFor(rdt, LOST.again)) sayAgain(CLICKS, 60);
 }
 
 export const p4: Puzzle = {

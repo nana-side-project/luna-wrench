@@ -213,9 +213,10 @@ try {
   await P.shot('ship-667');
 
   // ---------- the last hint of each puzzle, looking straight at the place ----------
+  await P.lw(() => window.__lw.hintSpeed('off')); // the steps are set by hand here: no line of hers in between
   for (const [w, h] of [[667, 375], [844, 390]]) {
     await P.page.setViewportSize({ width: w, height: h });
-    for (const [n, lv] of [[2, 5], [3, 3], [4, 4], [1, 4]]) {
+    for (const [n, lv] of [[2, 6], [3, 3], [4, 4], [1, 4]]) {
       await P.lw(([n, lv]) => {
         const S = window.__lw.S();
         if (n > 1) window.__lw[`startP${n}`]();
@@ -247,6 +248,8 @@ if (!(await seen(20000))) {
       check(!none.length && !bad.size, `${w}x${h}: puzzle ${n}'s last hint has its circle from ${at.length} places, on nothing ${[...none, ...bad].join(' ')}${behind.length ? `(behind the ship, so 7 m aside: ${behind.join(' ')})` : ''}`);
     }
   }
+
+  await P.lw(() => window.__lw.hintSpeed('normal'));
 
   // ---------- what must wait ----------
   await P.page.setViewportSize({ width: 320, height: 180 });

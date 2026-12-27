@@ -31,6 +31,7 @@ export interface GameState {
   waiting: boolean; // puzzle 3: time is running forward this frame
   held: number; // s the clock of this puzzle's hints stood still while he gathered, ...
   heldM: number; // ... and how much of it after the match
+  lost: number; // s of free search since the last hint of the lost player's clock, or the last step forward (game/lost.ts)
 }
 
 export const fresh = (): GameState => ({
@@ -58,6 +59,7 @@ export const fresh = (): GameState => ({
   waiting: false,
   held: 0,
   heldM: 0,
+  lost: 0,
 });
 
 export const S: GameState = fresh();

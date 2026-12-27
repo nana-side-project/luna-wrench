@@ -16,3 +16,4 @@ import './space-hooks'; // the space set of the movies: space
 import './feel-hooks'; // what is seen of the load and the hand-in: feel, intake
 import './bond-hooks'; // iron in the puzzles: bonds, dropBall
 import './mend-hooks'; // Bolt mends the ship: mending, mendSeek, sounds
+import './lost-hooks';

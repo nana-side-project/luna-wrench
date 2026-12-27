@@ -122,6 +122,10 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .tb.wide{grid-column:span 2;width:auto;height:40px;border-radius:20px}
 .tb.wait{border-color:var(--mira);color:var(--mira)}
 .tb.wait.pulse{animation:breathe 1.6s ease-in-out infinite}
+/* while a hint about jumping stands there: a soft light on 「ジャンプ」, on a PC on its key */
+#stage.jump-lit :is(#tJump,#kJump kbd){border-color:var(--mira);color:var(--mira);box-shadow:0 0 14px 2px color-mix(in srgb,var(--mira) 45%,transparent);animation:jump-lit 2.4s ease-in-out infinite}
+#stage.jump-lit #kJump{color:var(--ink)}
+@keyframes jump-lit{50%{box-shadow:0 0 5px 0 color-mix(in srgb,var(--mira) 20%,transparent)}}
 #kWait[hidden]{display:none}
 
 /* overlays */
@@ -472,7 +476,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .ch2-confirm{display:grid;gap:12px;justify-items:center}
 .ch2-confirm p{color:var(--ink);font-size:14px}
 /* 動きを減らす (menu): the reduced paths at runtime, like the OS setting */
-#stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
+#stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm.jump-lit :is(#tJump,#kJump kbd),#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
 #stage.ch2-rm .hud,#stage.ch2-rm #lids i,#stage.ch2-rm #gl,#stage.ch2-rm .title,#stage.ch2-rm .photo{transition:none}
 /* a line stands low, clear of Bolt */
 #stage #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px)}
