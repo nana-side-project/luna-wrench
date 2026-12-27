@@ -228,7 +228,13 @@ async function render(name) {
     toss(33, 0, 'into the middle');
     toss(40, 1, 'again');
     toss(47, 'short', 'too short');
-    end = 54;
+    on(56, () => sfx.cue('ballDown', { level: 0.75 }), 'a ball in the frost');
+    on(56, () => sfx.cue('frostUp', { level: 0.87, at: 0.05 }));
+    // the small rabbit rock of puzzle 3: the sand runs down, back again, and lies on his back
+    on(60, () => sfx.cue('ironSift', { level: 0.8, at: 0.1 }), 'the small rabbit rock');
+    on(64, () => sfx.cue('ironSift', { level: 0.5 }));
+    on(64.5, () => sfx.cue('ironLand', { level: 0.7, at: 0.45 }));
+    end = 68;
   } else if (name === 'radio') {
     // the same lines beside the ship, out on the plain (the small speaker, with its click) and at the edge of the reach
     let t = 2;
