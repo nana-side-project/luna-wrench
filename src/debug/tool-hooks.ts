@@ -22,7 +22,7 @@ import { heightAt } from '../world/terrain';
 import { addHooks } from './hooks';
 
 addHooks({
-  tools: () => ({ lv: { ...tools.lv }, up: tools.up, visits: tools.visits, made: madeCount(), stage: benchStage(), seen: !!scene.getObjectByName('Bench')?.visible, here: benchHere(), open: bench.open, lead: leadStep(), offers: offers(), kit: { ...kit }, remind: remind.on, reminder: { ...reminder }, canThrow: canThrow(), aiming: throwing.aiming, raking: rake.down, worn: { ...worn }, body: ['GearBack', 'GearArm', 'Rake'].filter((n) => scene.getObjectByName(n)?.visible) }),
+  tools: () => ({ lv: { ...tools.lv }, up: tools.up, visits: tools.visits, made: madeCount(), stage: benchStage(), seen: !!scene.getObjectByName('Bench')?.visible, here: benchHere(), open: bench.open, lead: leadStep(), offers: offers(), kit: { ...kit }, remind: remind.on, reminder: { ...reminder }, canThrow: canThrow(), aiming: throwing.aiming, raking: rake.down, face: B.face, worn: { ...worn }, body: ['GearBack', 'GearArm', 'Rake'].filter((n) => scene.getObjectByName(n)?.visible) }),
   giveShip: (n: number): void => {
     iron.out += n;
     land(n);

@@ -117,7 +117,7 @@ await frames(2);
 t = await T();
 let g = await G();
 check(t.lv.width === 1 && t.worn.width === 1 && t.kit.rake === 0.8 && t.lead === 'comb', 'the first tool is made; he is sent over the dark sand', t);
-check(g.ship === 0 && g.given === 12 && g.back === 5, 'it cost twelve grains, and his back kept its own', g);
+check(g.ship === 0 && g.given === 12 && g.back > 5 && g.back === g.dug - 12, 'it cost twelve grains; his back kept its own, and what the rake gathered as he tried it', g);
 await page.evaluate(() => window.__lw.toBench());
 await frames(2);
 check((await T()).here === null && !(await shown('.bench-page')), 'the bench has nothing for him until the tear is closed');

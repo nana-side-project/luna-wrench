@@ -139,7 +139,7 @@ function goesOn(f: Film, s: Step, u: number, was: number, dt: number): void {
     const n = reduced() ? 8 : 26;
     for (f.due += dt * n; f.due >= 1; f.due--) {
       const side = Math.random() < 0.5 ? 1 : -1, a = OUT.a + f.aside, d = 0.3 + 1.1 * Math.random(), l = side * (0.75 + 0.75 * Math.random()), x = B.pos.x + Math.sin(a) * (d - 1.4) + Math.cos(a) * l, z = B.pos.z + Math.cos(a) * (d - 1.4) - Math.sin(a) * l;
-      fly({ from: v.set(x, heightAt(x, z) + 0.03, z), to: (o) => void (overRake(o).y -= 0.15), secs: 0.45 + 0.2 * Math.random(), arc: 0.28, size: 0.055, lit: 0.8 });
+      fly({ from: v.set(x, heightAt(x, z) + 0.03, z), to: (o) => void (overRake(o).y -= 0.15), secs: 0.45 + 0.2 * Math.random(), arc: 0.3, size: 0.065, lit: 0.9 });
     }
   }
 }
@@ -188,6 +188,7 @@ function rakeWay(f: Film, t: number): void {
   const palm = show.p, head = v.copy(HOOK).setZ(HOOK.z + len).applyQuaternion(show.q).negate().add(palm).clone();
   const p = f.took.p.clone().lerp(head, k), q = f.took.q.clone().slerp(show.q, k);
   p.y += 0.25 * Math.sin(Math.PI * k);
+  p.x -= 0.32 * Math.sin(Math.PI * k); // past his face, not before it
   if (h > 0) {
     const u = smooth(0, 1, h), over = V(-0.3, 2.75, -0.35), end = V(0, heightAt(B.pos.x - Math.sin(B.face) * 1.15, B.pos.z - Math.cos(B.face) * 1.15) - B.pos.y, -1.15), i = 1 - u;
     p.multiplyScalar(i * i).addScaledVector(over, 2 * i * u).addScaledVector(end, u * u);
