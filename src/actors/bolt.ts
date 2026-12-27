@@ -361,7 +361,7 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
   if (held.k < 0.002) held.k = 0;
   c.m.position.copy(held.offset).multiplyScalar(cam.fp ? 0 : held.k);
   c.m.scale.setScalar(cam.fp ? 0.5 : 1);
-  c.gl.material.opacity = cam.fp ? 0 : 0.35;
+  c.gl.material.opacity = cam.fp ? 0 : 0.35 * (1 - (B.mend?.bring ?? 0)); // the light round it is gone when it sits
   c.m.rotation.set(0, cam.fp ? 0.7 + Math.sin(t * 1.5) * 0.05 : held.spin * held.k + Math.sin(t * 1.5) * 0.06, 0);
 }
 

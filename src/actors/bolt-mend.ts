@@ -23,6 +23,8 @@ export interface Mending {
   /** the part he carries comes from over his head to `part`, 0..1 */
   bring: number;
   part: Vector3;
+  /** ... and its upper side turns to there */
+  partUp: Vector3;
   /** 0..1: he crouches before a leap, or takes up a load; pull: the wrench on a nut has come round */
   dip: number;
   pull: number;
@@ -37,7 +39,7 @@ export interface Mending {
 }
 export const newMending = (): Mending => ({
   work: 0, aim: new Vector3(0.4, 1, 0.8), dir: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), raise: 1, high: 0, crouch: 0, twist: 0, look: [0, 0],
-  bring: 0, part: new Vector3(0, 1.4, 0.9), dip: 0, pull: 0, cut: false, cling: 0, grip: 0, wall: 0.6, palm: null, palmDir: new Vector3(-0.1, 0.35, 1),
+  bring: 0, part: new Vector3(0, 1.4, 0.9), partUp: new Vector3(0, 1, 0), dip: 0, pull: 0, cut: false, cling: 0, grip: 0, wall: 0.6, palm: null, palmDir: new Vector3(-0.1, 0.35, 1),
 });
 
 /** How far the blow has come, 0 raised .. 1 on the metal: hips and back go first, the hand follows, the wrist comes last. */

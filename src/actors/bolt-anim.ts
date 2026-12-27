@@ -462,9 +462,11 @@ export class BoltAnim {
       f.down = false;
       const tx = f.side * (0.21 + 0.03 * tuck), tz = lerp(lerp(-0.17 + 0.05 * f.side, 0.10 + 0.13 * lead, tuck) + leap * lead * (1 - 0.6 * tuck), 0.05 + 0.05 * f.side, down);
       const ty = h - lerp(lerp(0.63 - leap * (f.side > 0 ? 0.55 : 0.1), 0.44 - 0.05 * f.side, tuck), 0.615, down), tp = lerp(lerp(f.side > 0 ? lerp(0.75, 0.15, leap * 4) : 0.75, f.side > 0 ? 0.1 : 0.6, tuck), 0.05, down);
-      const k = 1 - Math.exp(-(tuck > 0.5 ? 9 : 16) * dt), g = this.heightAt(i.x, i.z) - i.y;
+      const k = 1 - Math.exp(-(tuck > 0.5 ? 9 : 16) * dt), c = this.cos, s = this.sin;
       f.mx += (tx - f.mx) * k;
       f.mz += (tz - f.mz) * k;
+      // the ground under this foot, middle and toe: under his body it may lie lower
+      const under = (z: number): number => this.heightAt(i.x + f.mx * c + z * s, i.z - f.mx * s + z * c) - i.y, g = Math.max(under(f.mz), under(f.mz + TOE));
       f.my = Math.max(g, f.my + (ty - f.my) * k);
       f.myaw = angLerp(f.myaw, f.side * 0.08, k);
       f.pitch += (tp - f.pitch) * k;
@@ -704,6 +706,7 @@ export class BoltAnim {
       this.anchor.p.z += 0.22 * Math.sin(Math.PI * set);
     }
     this.anchor.q.copy(this.bodyQ);
+    if (set > 0) this.anchor.q.slerp(q1.setFromUnitVectors(v3.set(0, 1, 0), M!.partUp), set);
 
     for (const n of [0, 1] as const) {
       const a = this.arms[n], s = n === 0 ? 1 : -1;

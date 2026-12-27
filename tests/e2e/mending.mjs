@@ -252,6 +252,68 @@ const CASES = {
     compare(await g.rewarded(), 'reduced motion');
     return [g, `${places.size} places, wide picture ${before.wide.toFixed(1)} s`];
   },
+  async 'a thumb that only brushes the stick'() {
+    const g = await game(), [x, y] = await g.page.evaluate(() => { const r = document.querySelector('#joy').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    // it is pushed already when he begins: that is how he has come here
+    await g.touch('touchStart', [x, y]);
+    await g.touch('touchMove', [x, y + 60]);
+    await g.key('e');
+    let s = await g.step(0.05, 14);
+    if (!s.m || s.m.left != null && s.m.left < Infinity) fail('a stick pushed from before ends it: ' + say(s.m));
+    await g.touch('touchEnd');
+    await g.step(0.05, 3);
+    await g.touch('touchStart', [x, y]);
+    await g.touch('touchMove', [x + 60, y]);
+    await g.step(0.05, 3);
+    await g.touch('touchEnd');
+    s = await g.step(0.05, 6);
+    if (!s.m || s.m.left != null && s.m.left < Infinity) fail('a brush of the stick ends it: ' + say(s.m));
+    await g.key('e', 'keyup');
+    compare(await g.rewarded(), 'the brush');
+    return [g, ''];
+  },
+  async 'by keys alone, W and E held on the way in'() {
+    const g = await game();
+    await g.key('w');
+    await g.key('e');
+    let s = await g.step(0.05, 40);
+    if (!s.m || s.m.left != null && s.m.left < Infinity) fail('a key held from before ends it: ' + say(s.m));
+    await g.key('w', 'keyup');
+    await g.step(0.05, 2);
+    await g.key('d');
+    await g.step(0.05, 3);
+    await g.key('d', 'keyup');
+    s = await g.step(0.05, 6);
+    if (!s.m || s.m.left != null && s.m.left < Infinity) fail('a brush of a key ends it: ' + say(s.m));
+    compare(await g.rewarded(), 'by keys');
+    await g.key('e', 'keyup');
+    return [g, ''];
+  },
+  async 'another game begins meanwhile'() {
+    const g = await game();
+    await g.key('e');
+    await g.until((s) => s.m?.beat === 4, 'the middle of it', 0.05);
+    await g.step(0.05, 3);
+    await g.page.evaluate(() => window.__lw.toGather(1));
+    await g.step(0.1, 5);
+    const e = await g.end();
+    if (e.phase !== 'play' || e.mending || e.cls || e.cine || e.label || e.reward || e.parts !== 1 || e.steel.length !== 3 || say(e.pose) !== '[0,0,1,1,1,1]') fail('left behind: ' + say(e));
+    return [g, ''];
+  },
+  async 'the antenna is in his hands in one picture and on her in the next'() {
+    if (part !== 2) return [await game(), 'only of the antenna'];
+    const g = await game();
+    await g.key('e');
+    await g.step(1 / 120);
+    let held = null, on = null;
+    for (let i = 0; i < 260 && !on; i++) {
+      const r = await g.page.evaluate(() => (window.__film.step(1000 / 120), window.__lw.partTop() ?? (window.__lw.mending().seated ? window.__lw.dishTop() : 0)));
+      (await g.state()).m.seated ? (on = r) : (held = r);
+    }
+    const [a, b] = [held, on], far = Math.hypot(...a[0].map((v, i) => v - b[0][i])), turned = (Math.acos(Math.min(1, a[1].reduce((q, v, i) => q + v * b[1][i], 0))) * 180) / Math.PI;
+    if (far > 0.3 || turned > 12) fail(`it jumps ${far.toFixed(2)} m and turns ${turned.toFixed(0)} degrees`);
+    return [g, `${(far * 100).toFixed(0)} cm, ${turned.toFixed(0)} degrees`];
+  },
 };
 const only = process.argv.slice(2).map(Number), only4 = (process.env.LW_PART || '1,2,3,4').split(',').map(Number);
 let bad = 0;

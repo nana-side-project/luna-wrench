@@ -1,6 +1,6 @@
 // Debug hooks for the mending (window.__lw): __lw.mending() what the runner knows (null: nothing runs), __lw.mendSeek(n, t) second t of part n, in one
 // jump, as a player sees it who holds the button (null: gives Bolt and the camera back), __lw.mendTip() how far the wrench's head is from a point of the ship [az, r, y] on a
-// joint, __lw.mendBlows(n) the second and the point of every blow of part n, __lw.steel() the new pieces on her, __lw.boltFeet() how high his lower foot is, __lw.mendPlay(n) the scene from where he stands, __lw.sounds(on) the list of all sounds since then: [game second, name, options].
+// joint, __lw.partTop() where the part he carries is and where its upper side looks (null: he carries none), __lw.dishTop() the same of the antenna on her, __lw.mendBlows(n) the second and the point of every blow of part n, __lw.steel() the new pieces on her, __lw.boltFeet() how high his lower foot is, __lw.mendPlay(n) the scene from where he stands, __lw.sounds(on) the list of all sounds since then: [game second, name, options].
 import * as THREE from 'three';
 import { B, bolt } from '../actors/bolt';
 import { onCue } from '../audio/sfx';
@@ -9,7 +9,7 @@ import { MENDS } from '../config/mend';
 import { G, S } from '../game/state';
 import { heldClock, isBlow, prepare } from '../story/mend-score';
 import { mend, mendState, seek, unseek, type Part } from '../story/mending';
-import { rocket, setRepaired } from '../world/rocket';
+import { rocket, setRepaired, ship } from '../world/rocket';
 import { joints } from '../world/ship-pose';
 import { NEW_STEEL, shownPiece } from '../world/ship-mend';
 import { pol, type Joint } from '../world/ship-stance';
@@ -32,6 +32,16 @@ addHooks({
     const p = pol(...at);
     if (joint) p.applyMatrix4(joints[joint]);
     return bolt.tipMarker.getWorldPosition(new THREE.Vector3()).distanceTo(rocket.inner.localToWorld(p));
+  },
+  partTop: (): number[][] | null => {
+    const m = B.carryMesh?.m;
+    m?.updateWorldMatrix(true, false);
+    return m ? [m.getWorldPosition(new THREE.Vector3()).toArray(), new THREE.Vector3(0, 1, 0).transformDirection(m.matrixWorld).toArray()] : null;
+  },
+  dishTop: (): number[][] => {
+    const { dish } = ship.bones;
+    dish.updateWorldMatrix(true, false);
+    return [dish.getWorldPosition(new THREE.Vector3()).toArray(), dish.getWorldDirection(new THREE.Vector3()).toArray()];
   },
   mendBlows: (n: Part) => {
     const p = prepare(n, MENDS[n]), c = heldClock(p);
