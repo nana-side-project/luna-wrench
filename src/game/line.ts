@@ -9,11 +9,11 @@ import { rad } from '../core/math';
 import { B, turnBolt } from '../actors/bolt';
 import { cineShot, releaseCine } from '../camera/rig';
 import { cam } from '../camera/state';
-import { IN, joy, keys, standStill } from '../input/controls';
-import { D } from '../ui/dom';
+import { standStill } from '../input/controls';
 import { glowGoal } from '../ui/hud';
 import { veil } from '../ui/movie-ui';
 import { lookAgain } from '../ui/sight';
+import { scenes } from '../ui/watch';
 import { firstLook } from '../world/iron-ahead';
 import { callOut } from '../world/mira-lights';
 import { tearSpeak } from '../world/ship-plates';
@@ -28,10 +28,10 @@ import { tools } from './tools';
 
 /**
  * mode: dark (he is put before the tear), view (on the tear), work (the steps), end (the view on it once more). t: s in this
- * mode; seen: the view on the tear stands; free: no key has been held since it began, so that a movement is a new one;
+ * mode; seen: the view on the tear stands; over: the player has left it;
  * again, stuck: s since the ship tried to speak, and since something went on; calls: what the tear was asked to do so far.
  */
-export const line = { mode: 'off' as 'off' | 'dark' | 'view' | 'work' | 'end', t: 0, seen: false, free: false, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false };
+export const line = { mode: 'off' as 'off' | 'dark' | 'view' | 'work' | 'end', t: 0, seen: false, over: false, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false };
 /** The tear is closed: puzzle 2 begins (flow.ts). */
 export const lineHooks = { done: (): void => {} };
 const shot = { pos: V(0, 0, 0), look: V(0, 0, 0) };
@@ -43,7 +43,7 @@ function speak(how: 'call' | 'again' | 'rise'): void {
   tearSpeak(how);
 }
 function go(mode: typeof line.mode): void {
-  Object.assign(line, { mode, t: 0, free: false });
+  Object.assign(line, { mode, t: 0, over: false });
 }
 
 /** From behind him up to the tear, a little aside of him. */
@@ -60,12 +60,6 @@ function leaveTear(yaw: number, pitch: number): void {
   Object.assign(cam, { fp: false, yaw, pitch, dist: GATHER.view.dist });
   releaseCine(LINE.back);
 }
-/** Whether a movement of his begins now (one that was already under way does not count at once). */
-function moves(after: number): boolean {
-  const on = Math.hypot(joy.x, joy.y) > 0.3 || IN.eHeld || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].some((k) => keys.has(k));
-  if (!on) line.free = true;
-  return on && line.free && line.t >= after;
-}
 
 /** It begins: in the dark after the movie he is put before the tear. */
 export function startLine(): void {
@@ -76,7 +70,6 @@ export function startLine(): void {
   resetLine();
   go('dark');
   gather.calm = true;
-  D.goal.classList.add('goal-waits');
   veil(1, 0);
   onTear(0);
 }
@@ -97,7 +90,6 @@ export function resetLine(): void {
 }
 function endCalm(): void {
   gather.calm = false;
-  D.goal.classList.remove('goal-waits');
 }
 
 /** Round to the dark sand, and the first thing to do. */
@@ -121,7 +113,8 @@ function work(rdt: number): void {
     requestSave();
     // after his last blow the view stands on the tear already, and she answers at once
     onTear(plating.how === 'seen' ? 0 : LINE.back);
-    if (plating.how) line.t = LINE.end.swell - (plating.how === 'left' ? 1 : 0);
+    if (plating.how === 'seen') line.t = LINE.end.swell;
+    line.over = plating.how === 'left'; // who has left the work need not leave this too
     return;
   }
   if (step !== last) {
@@ -146,7 +139,7 @@ function work(rdt: number): void {
 }
 /** The tear is closed: her windows rise, she speaks, and the view goes back to him. */
 function finish(): void {
-  const E = LINE.end, now = line.seen && moves(E.act);
+  const E = LINE.end, now = line.over && line.t >= E.act;
   if (!line.swelled && (line.t >= E.swell || now)) {
     line.swelled = true;
     callOut();
@@ -172,10 +165,12 @@ export function stepLine(rdt: number): void {
     go('view');
     veil(0, LINE.light);
     speak('call');
-  } else if (line.t >= LINE.look || moves(LINE.light * 0.5)) setOff();
+  } else if (line.t >= LINE.look || line.over) setOff();
 }
 export function initLine(): void {
-  // he stands still in the dark, and while a movement from before it is still held
-  standStill.push(() => line.mode === 'dark' || line.mode === 'view' || (line.mode === 'end' && line.seen));
+  // the view is on the tear: he stands still, and the player watches
+  const shown = (): boolean => line.mode === 'dark' || line.mode === 'view' || (line.mode === 'end' && line.seen);
+  standStill.push(shown);
+  scenes.push({ on: shown, can: () => line.mode !== 'dark' && !line.over, leave: () => void (line.over = true) });
   onIron('set', resetLine);
 }

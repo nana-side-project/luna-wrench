@@ -19,8 +19,8 @@ import { giveSecs, needOf, newPress, scooped } from './holds';
 import { line } from './line';
 import { sealLack } from './line-rules';
 import { rocketName } from './names';
-import { mending } from '../story/mending';
 import { lookAgain } from '../ui/sight';
+import { watching } from '../ui/watch';
 import { goOn, miraLine } from '../ui/text';
 import { darkUnder, ironLeft, richAt } from '../world/iron-dug';
 import { curPart, curPuzzle, finishInstall } from './flow';
@@ -199,7 +199,7 @@ function digFeel(u0: number, u1: number, iron: boolean): void {
 /** What the button on a touch screen reads. */
 const LABEL: Record<Interaction['type'], (i: Interaction) => string> = {
   talk: () => `${rocketName()}の声`,
-  install: () => '長押しで取付',
+  install: () => '取り付ける',
   // with a full back there is nothing to dig for, unless a part may lie here
   dig: (i) => (isFull() && (gathering() || (i.iron && !i.near)) ? '…' : i.iron ? gatherText.digButton : '長押しで掘る'),
   give: () => gatherText.giveButton,
@@ -251,8 +251,8 @@ export function updateInteract(dt: number): void {
     }
   } else G.holdT = 0;
   updatePrompt(bench.open ? null : G.inter, G.holdKind, G.holdKind === 'give' ? pour.out / Math.max(1, pour.whole) : G.holdKind ? G.holdT / needOf(!!G.inter?.iron) : 0, gathering() ? '' : curPart().name);
-  if (mending.on && !OP.actLabel) return; // the word he pressed stays until the part sits
-  if (S.phase === 'op' || mending.on) {
+  if (watching()) return; // the buttons are going, with the word he has pressed
+  if (S.phase === 'op') {
     D.tAct.textContent = OP.actLabel || '…';
     D.tAct.classList.toggle('idle', D.tAct.textContent === '…');
     return;

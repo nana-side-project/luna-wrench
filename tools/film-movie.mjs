@@ -1,6 +1,6 @@
 // Pictures or a film of a short movie, on a machine far too slow to play it: the page's clock (and its timers) is held still and moved on
 // by exactly one step at a time, so every pose, ease and camera is the game's own. It starts as in the game: with 「続ける」 on the reward.
-//   node tools/film-movie.mjs <out folder> --after 3 [--w 844] [--fps 2] [--sub 100: ms of one step of the clock] [--from s --to s] [--hold: E is held where it is offered] [--reduced] [--mp4] [--name film]
+//   node tools/film-movie.mjs <out folder> --after 3 [--w 844] [--fps 2] [--sub 100: ms of one step of the clock] [--from s --to s] [--reduced] [--mp4] [--name film]
 // LW_URL: a built game, served. Without sound (npm run audio:check has it).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -25,15 +25,14 @@ await until(() => window.__lw?.frames > 1);
 await page.evaluate(() => (document.querySelector('#continue').click(), 0));
 await until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden);
 await page.evaluate(() => (window.__film.hold(), (window.__film.timers = true), window.__lw.sounds(true), document.querySelector('#rwNext').click()));
-const t0 = await page.evaluate(() => performance.now()), key = (type) => page.evaluate((type) => window.dispatchEvent(new KeyboardEvent(type, { key: 'e', code: 'KeyE', bubbles: true })), type);
+const t0 = await page.evaluate(() => performance.now());
 const every = Math.max(1, Math.round(1000 / fps / sub));
-let shot = 0, down = false;
+let shot = 0;
 for (let n = 1; ; n++) {
   const t = (n * sub) / 1000, take = t >= from && t <= to && n % every === 0;
-  const s = await page.evaluate(([ms, take]) => ((window.__film.blind = !take), window.__film.step(ms), { id: window.__lw.movie().id, on: window.__lw.movie().press.on }), [sub, take]);
+  const s = await page.evaluate(([ms, take]) => ((window.__film.blind = !take), window.__film.step(ms), { id: window.__lw.movie().id }), [sub, take]);
   if (n > 5 && !s.id) break;
   if (t > to) break;
-  if (has('hold') && s.on !== down) await key((down = s.on) ? 'keydown' : 'keyup');
   if (take) await page.screenshot({ path: path.join(dir, `${String(++shot).padStart(4, '0')}_${t.toFixed(2)}.jpg`), type: 'jpeg', quality: 90 });
 }
 const heard = (await page.evaluate(() => window.__lw.sounds(false))).map(([t, k, o]) => [+(t - t0 / 1000).toFixed(2), k, o]);

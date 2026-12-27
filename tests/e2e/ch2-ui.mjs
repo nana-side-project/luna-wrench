@@ -18,6 +18,7 @@
 // - a cinematic closed mid-way may be skipped after 3 s on its second viewing (7.3)
 // - a save made in the air resumes at the nearest remembered safe spot (10 test 12)
 // Needs a server at LW_URL (default http://localhost:4173/). LW_SHOTS=dir saves e2e-ch2ui-*.png.
+import { leaveScene } from './leave-helper.mjs';
 import path from 'node:path';
 const PW = process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs';
 const { chromium } = await import(PW);
@@ -77,7 +78,7 @@ async function open(viewport, touch) {
     await until(() => window.__lw && window.__lw.frames > 1, null, 'game running after clearing storage');
     await press('#start');
     await until(() => !document.querySelector('#skip').hidden, null, 'skip button');
-    await press('#skip');
+    await leaveScene(page, () => window.__lw.S().phase !== 'op');
     await until(() => window.__lw.S().phase === 'play' && window.__lw.S().opened, null, 'play after skip');
   };
   return { ctx, page, until, shot, box, press, start };
@@ -276,17 +277,19 @@ try {
     check(!greet.some((t) => t.includes('おかえり')), 'the greeting never says 「おかえり」');
     const after = await page.evaluate(() => ({ st: window.__lw.chapterState(), h: window.__lw.hints(), rows: [...document.querySelectorAll('.ch2-check-row.done')].map((r) => r.dataset.k) }));
     check(after.st.current === 99 && after.st.states['dev-a'] === 'solved' && after.st.states['dev-c'] === 'solved' && after.rows.join() === 'dev-a,dev-c', 'puzzle states and the checklist came back');
-    // a cinematic: 「長押しで飛ばす」 appears after 3 s on a first viewing; holding Enter for 1 s skips it
+    // a cinematic: nothing says that it can be left; the first key brings 「とばす」, Enter then leaves
     await page.evaluate(() => window.__lw.devSeq());
     check((await page.evaluate(() => window.__lw.devSeqState().phase)) === 'cine', 'a running sequence is a cinematic (phase cine)');
-    check(!(await box('.ch2-skip')).shown, 'no skip button in the first 3 s of a first viewing');
     await until(() => document.querySelector('#ask').hidden, null, 'ask button hidden in the cinematic', 30000);
     check(true, '「？ ミラに聞く」 hides during a cinematic');
-    await until(() => !document.querySelector('.ch2-skip').hidden, null, 'skip button after 3 s', 60000);
-    const skipBox = await box('.ch2-skip'), goalBox = await box('#goal');
-    check(skipBox.shown && skipBox.h >= 44 && (!goalBox.shown || skipBox.y >= goalBox.b), `skip button ${fmtBox(skipBox)} under the goal panel ${fmtBox(goalBox)}`);
-    await page.keyboard.down('Enter');
-    await until(() => window.__lw.devSeqState().result === 'skipped', null, 'skipped by holding Enter', 60000).finally(() => page.keyboard.up('Enter'));
+    await until(() => document.querySelector('#stage').matches('.scene'), null, 'the scene is watched');
+    await page.waitForTimeout(3500);
+    check(!(await box('#leave')).shown && !(await page.evaluate(() => document.querySelector('#goal').checkVisibility({ visibilityProperty: true }))), 'nothing offers to leave it, and the goal is away');
+    await page.keyboard.press('e');
+    await until(() => !document.querySelector('#leave').hidden, null, 'the word after a key', 60000);
+    const skipBox = await box('#leave'), volBox = await box('#vol');
+    check(skipBox.shown && skipBox.h >= 38 && !overlap(skipBox, volBox), `「とばす」 ${fmtBox(skipBox)} beside the sound button ${fmtBox(volBox)}`);
+    await leaveScene(page, () => window.__lw.devSeqState().result === 'skipped');
     const sq = await page.evaluate(() => window.__lw.devSeqState());
     check(sq.seen && sq.id === null && sq.phase === 'play', 'after the skip: seen, no sequence running, back to play');
 
@@ -319,10 +322,10 @@ try {
     await page.evaluate(() => window.__lw.skip());
     await until(() => window.__lw.devSeqState().id === null, null, 'playable cinematic ended', 30000);
 
-    // a cinematic that may not be skipped on a first viewing, closed mid-way, may be skipped after 3 s next time
+    // a cinematic that may not be skipped on a first viewing, closed mid-way, may be left next time
     await page.evaluate(() => window.__lw.devSeqReplay());
     await page.waitForTimeout(4000);
-    check(!(await page.evaluate(() => window.__lw.devSeqState().canSkip)) && !(await box('.ch2-skip')).shown, 'first viewing (no skipFirst): no skip after 3 s');
+    check(!(await page.evaluate(() => window.__lw.devSeqState().canSkip)) && (await page.keyboard.press('e'), await page.waitForTimeout(600), !(await box('#leave')).shown), 'first viewing (no skipFirst): a key brings no word');
     const sdoc = await page.evaluate(() => window.__lw.saveDoc());
     check(sdoc.ext && Array.isArray(sdoc.ext.seqStarted) && sdoc.ext.seqStarted.includes('dev-replay') && !sdoc.seen.includes('dev-replay'), 'the save knows the cinematic was started but not seen');
     await page.reload({ waitUntil: 'load', timeout: SLOW });
@@ -338,11 +341,8 @@ try {
       }).observe(document.querySelector('#sub'), { childList: true, characterData: true, subtree: true });
     });
     await page.evaluate(() => window.__lw.devSeqReplay());
-    check(!(await page.evaluate(() => window.__lw.devSeqState().canSkip)), 'second viewing: not skippable in its first 3 s');
-    await until(() => window.__lw.devSeqState().canSkip && !document.querySelector('.ch2-skip').hidden, null, 'second viewing: skippable after 3 s', 60000);
-    check(true, 'a cinematic closed mid-way may be skipped after 3 s on its second viewing');
-    await page.keyboard.down('Enter');
-    await until(() => window.__lw.devSeqState().id === null, null, 'replay skipped by holding Enter', 60000).finally(() => page.keyboard.up('Enter'));
+    check(await page.evaluate(() => window.__lw.devSeqState().canSkip), 'a cinematic closed mid-way may be left on its second viewing');
+    await leaveScene(page, () => window.__lw.devSeqState().id === null);
 
     // chapter 2: a line stays its typing time + linger with reduced motion
     await watchSubTimes(page);

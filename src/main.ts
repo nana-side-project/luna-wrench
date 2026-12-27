@@ -54,6 +54,7 @@ import { placeHeadWords } from './ui/overhead';
 import { stepSight } from './ui/sight';
 import { updateView } from './ui/view';
 import { initOverlays } from './ui/overlays';
+import { initWatch, stepWatch } from './ui/watch';
 import { knockRing } from './ui/knock';
 import { mline, speakLine } from './ui/text';
 import { sayLine, tickVoice, voice, voiceOut } from './ui/mira-voice';
@@ -61,7 +62,7 @@ import { initWidget, layoutWidget, tapOwner, updateWidget, widgetHooks } from '.
 import { checklistHooks, initChecklist, setLeftOwner } from './ui/checklist';
 import { volumeHooks } from './ui/volume';
 import { initMenu, menuHooks, type RecordRow } from './ui/menu';
-import { seqState, skipLayoutDirty, tickSequencer } from './story/sequencer';
+import { seqState } from './story/sequencer';
 import { initSight } from './story/sight-things';
 import { firstListen } from './story/first-word';
 import { initMovies, updateMovies } from './story/movies';
@@ -119,7 +120,6 @@ function initFramework(): void {
     glowGoal();
     setLeftOwner(key);
   };
-  widgetHooks.onPlaced = skipLayoutDirty; // the skip button keeps under the goal panel and the slot
   checklistHooks.onTap = (key) => {
     tapOwner(key, playNow() / 1000);
     ask(key);
@@ -183,6 +183,7 @@ if (!renderer) {
   initSandEars();
   onAudioStart(startMusic);
   initInput();
+  initWatch();
   initFramework();
   new ResizeObserver(() => resize(D.stage)).observe(D.stage);
   resize(D.stage);
@@ -268,7 +269,7 @@ if (!renderer) {
     }
     showAsk(askable);
     tickVoice();
-    tickSequencer(rdt);
+    stepWatch(rdt);
     updateIgnite(rdt);
     updateFire(rdt);
     stepPool(dust, dt, false);

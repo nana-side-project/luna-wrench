@@ -545,7 +545,9 @@ export const SAVE_V2 = {
 export const WIDGET_OWNER = { tapHold: 60, hysteresis: 8, minSwitch: 5 } as const;
 
 /** Cinematic sequencer (9 #17): hold 1 s to skip; first viewing only after 3 s where allowed; reduced motion caps waits. */
-export const SEQ = { skipHold: 1, firstSkipAfter: 3, reducedWait: 60 } as const;
+export const SEQ = { reducedWait: 60 } as const;
+/** The word that leaves a scene (ui/watch.ts): it stays so long after the last touch (s), and is heard only after `least`. */
+export const WATCH = { stays: 4, least: 0.4 } as const;
 
 /* ---------- later packs and the short movies (core/packs.ts, story/movies) ---------- */
 /**

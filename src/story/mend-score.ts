@@ -9,11 +9,10 @@ import { OUTER, hullR, hurtAt, pol, stance, type Hurt } from '../world/ship-stan
 import { heightAt } from '../world/terrain';
 
 export type Values = Record<Value, number>;
-/** When each beat is. at: its moment, from: when he sets out for it (infinite: it is not decided yet); quick: a tap has called it. */
+/** When each beat is. at: its moment, from: when he sets out for it (infinite: the player has left before it). */
 export interface Clock {
   at: number[];
   from: number[];
-  quick: boolean[];
   /** the player left at this second: what is left comes home by itself */
   left: number;
 }
@@ -32,12 +31,10 @@ export interface Play {
   low: THREE.Vector3 | null;
 }
 
-/** Waits for the finger. */
+/** He strikes, or works with the wrench; else he sets the part or goes somewhere. */
 export const isBlow = (d: Deed): boolean => d !== 'set' && d !== 'go';
 /** The wrench stays where it is and moves what it holds, with an even hand. */
 export const isPull = (d: Deed): boolean => d === 'turn' || d === 'heave';
-/** The shortest time from one beat to a blow. */
-export const leastGap = (before: Deed, next: Deed): number => (before === 'turn' ? (next === 'turn' ? BLOW.turned.least : BLOW.turned.tap) : before === 'heave' ? BLOW.turned.least : isBlow(before) ? BLOW.least : next === 'turn' ? 0.36 : BLOW.first[before as 'set' | 'go']);
 /** How the numbers of a part stand before it: only what this part mends is 1. What is left of the dust after the last part waits for the test fire. */
 export function valuesAt(stage: ShipStage, part: number): Values {
   const h = hurtAt(stage);
@@ -96,15 +93,14 @@ export function setsOut(b: Beat, at: number, was: number): number {
   if (!b.way) return at;
   return isBlow(b.do) ? was + BLOW.step : at - (b.way.early ?? 0) - b.way.secs;
 }
-/** The clock of somebody who holds the button all the time. */
-export function heldClock({ score }: Play): Clock {
-  const c: Clock = { at: [], from: [], quick: [], left: Infinity };
+/** The clock of a list: his own rhythm, and there is no other. */
+export function clockOf({ score }: Play): Clock {
+  const c: Clock = { at: [], from: [], left: Infinity };
   let t = 0;
   for (const b of score.beats) {
     const was = t;
     c.at.push((t += b.gap));
     c.from.push(setsOut(b, t, was));
-    c.quick.push(false);
   }
   return c;
 }
@@ -112,7 +108,13 @@ export function heldClock({ score }: Play): Clock {
 export const tail = (p: Play, still: boolean): number => (!p.score.wide ? WIDE.after : still ? WIDE.still : viewOf(p).after + viewOf(p).secs + viewOf(p).rest);
 /** The times of its wide picture. */
 export const viewOf = (p: Play): { after: number; secs: number; rest: number } => p.score.view ?? WIDE;
-export const heldSecs = (p: Play): number => heldClock(p).at.at(-1)! + tail(p, false);
+export const secsOf = (p: Play): number => clockOf(p).at.at(-1)! + tail(p, false);
+/** The player leaves at t, before beat n: that one is under way and still comes, those after it do not. */
+export function leaveAt(c: Clock, t: number, n: number): void {
+  c.left = t;
+  c.at = c.at.map((x, i) => (i > n ? Infinity : x));
+  c.from = c.from.map((x, i) => (i > n ? Infinity : x));
+}
 
 /** Struck iron: it leaps, goes a little too far, and sits. s: seconds since, secs: until it is home, over: share it goes too far. */
 export function struck(s: number, secs: number, over: number): number {
@@ -125,11 +127,6 @@ export function struck(s: number, secs: number, over: number): number {
 }
 /** A pull: the wrench goes round evenly, a little too far, and what hangs on it sinks back. */
 export const pulled = (s: number, secs: number, over: number): number => (1 + over) * smooth(0, secs, s) - over * smooth(secs, secs + 0.26, s);
-/** How long a way takes when a tap may have hurried it. */
-function onWay(b: Beat, at: number, from: number): number {
-  const w = b.way!;
-  return isBlow(b.do) ? w.secs : ((at - from) * w.secs) / (w.secs + (w.early ?? 0));
-}
 /** Off softly, then evenly: the path of a wing (ship-stance.ts) floats in by itself. */
 const softly = (u: number): number => (u < 0.08 ? (u * u) / 0.16 : u - 0.04) / 0.96;
 /** Something loose that swings on after a stop, and comes to rest. */
@@ -167,7 +164,7 @@ export function valuesOf(p: Play, c: Clock, t: number, still = false): Values {
     if (b.ride) {
       // it flies while he is on his way beside it
       if (!(t > c.from[i]!)) return;
-      k = still ? 1 : softly(Math.min(1, (t - c.from[i]!) / onWay(b, c.at[i]!, c.from[i]!)));
+      k = still ? 1 : softly(Math.min(1, (t - c.from[i]!) / b.way!.secs));
       s = 0;
     } else if (!(s > 0)) return;
     else k = still ? smooth(0, 0.2, s) : isPull(b.do) ? pulled(s, b.secs ?? BLOW.turned.secs, b.over ?? 0.06) : struck(s, b.secs ?? 0.3, b.over ?? 0.04);
@@ -205,7 +202,7 @@ export interface Bolt {
   i: number;
   body: number;
   hand: number;
-  /** 0 the wrench on the metal .. 1 raised, a little more before a blow in his rhythm */
+  /** 0 the wrench on the metal .. 1 raised, a little more before a blow */
   raise: number;
   /** 0..1: how far a pull at the nut has come */
   pull: number;
@@ -221,9 +218,9 @@ function lifted(s: number, d: Deed): number {
   return 0.07 * Math.sin(Math.PI * smooth(rest, rest + 0.1, s)) * (1 - smooth(rest + 0.05, rest + 0.12, s)) + smooth(rest + 0.05, Math.max(BLOW.up, rest + 0.36), s);
 }
 /** How high it is at t, between the beat before (at `was`) and a blow at `at`. */
-function raised(t: number, was: number, before: Deed, at: number, quick: boolean): number {
+function raised(t: number, was: number, before: Deed, at: number): number {
   const up = isBlow(before) ? lifted(t - was, before) : smooth(before === 'go' ? -0.4 : 0.02, before === 'go' ? 0 : 0.28, t - was);
-  const back = quick || at - was < 0.44 ? 0 : 0.16 * smooth(at - BLOW.fall - 0.17, at - BLOW.fall - 0.03, t);
+  const back = at - was < 0.44 ? 0 : 0.16 * smooth(at - BLOW.fall - 0.17, at - BLOW.fall - 0.03, t);
   return up + back;
 }
 /** He floats: he still rises a little, and sinks again. */
@@ -254,7 +251,7 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
   let way = -1, sinks = false, air = p.floats[n]! > 0, cling = q0 ? 1 : 0, turn = q0, dip = 0, grip = 0;
   if (t < from && prior?.drive && !still) pos.lerpVectors(p.spots[n - 1]!, a, smooth(0, 0.38, since)); // he goes in with what he has struck
   if (n <= last && b.way && t >= from) {
-    const secs = onWay(b, at, from), all = still ? 1 : Math.min(1, (t - from) / secs), d0 = (b.way.dip ?? 0) / b.way.secs, u = Math.max(0, (all - d0) / (1 - d0));
+    const all = still ? 1 : Math.min(1, (t - from) / b.way.secs), d0 = (b.way.dip ?? 0) / b.way.secs, u = Math.max(0, (all - d0) / (1 - d0));
     dip = d0 && all < 1 ? smooth(0, d0 * 0.75, all) * (1 - smooth(d0 * 0.9, d0 + 0.12, all)) : 0;
     air = p.floats[n + 1]! > 0;
     cling = q1 ? 1 : 0;
@@ -319,7 +316,7 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
   let raise = 1, pull = 0;
   if (n <= last && pulls(b.do)) raise = before === 'turn' ? 0 : 1 - smooth(-0.1, 0.26, since); // the jaws go onto the nut, or under the edge, and stay there
   else if (before === 'turn' && n <= last) raise = 0.55 * smooth(BLOW.turned.secs + 0.12, BLOW.turned.secs + 0.45, since) * (t < fall ? 1 : 1 - ((t - fall) / BLOW.fall) ** 1.7);
-  else if (n <= last && isBlow(b.do)) raise = t < fall ? raised(t, was, before, at, c.quick[n]!) : raised(fall, was, before, at, c.quick[n]!) * (1 - ((t - fall) / BLOW.fall) ** 1.7);
+  else if (n <= last && isBlow(b.do)) raise = t < fall ? raised(t, was, before, at) : raised(fall, was, before, at) * (1 - ((t - fall) / BLOW.fall) ** 1.7);
   else if (n && isBlow(before)) raise = lifted(since, before);
   else if (b.do === 'set') raise = 0; // both hands are at the part, the wrench goes up from there
   if (n <= last && isPull(b.do)) dip = Math.max(dip, 0.55 * smooth(fall, at, t));
@@ -372,76 +369,16 @@ export function viewAt(p: Play, c: Clock, t: number, still = false): { pos: THRE
     v.look.lerp(s.look, k);
   };
   p.score.beats.forEach((b, i) => {
-    const own = b.way && !isBlow(b.do); // with his way, however fast it goes
-    const fast = own ? (c.at[i]! - c.from[i]!) / (b.way!.secs + (b.way!.early ?? 0)) : 1;
+    const own = b.way && !isBlow(b.do); // with his way
     for (const m of ([] as Move[]).concat(b.cam ?? [])) {
       if (still && m.moving) continue;
       if (b.cut) {
         if (t >= c.at[i]!) Object.assign(v, seen(m.to));
-      } else go(m.to, own ? c.from[i]! - (m.early ?? 0) * fast : c.at[i]!, m.secs * fast);
+      } else go(m.to, own ? c.from[i]! - (m.early ?? 0) : c.at[i]!, m.secs);
     }
   });
   if ((c.left === Infinity || (p.score.plates && c.left > last)) && p.score.wide) go(p.score.wide, last + (still ? 0.35 : viewOf(p).after), viewOf(p).secs);
   const pos = place(v.az, v.r, v.h);
   pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.5);
   return { pos, look: v.look };
-}
-
-/* ---------- when: the finger ---------- */
-
-/** What the player does. held: a finger or E is down; taps: presses not yet used (never more than one is kept); let: when he let go. */
-export interface Finger {
-  held: boolean;
-  taps: number;
-  let: number;
-}
-/** What he has decided so far. n: the next beat, alone: he works on by himself, hurried: beat n has been sped up. */
-export interface Course {
-  n: number;
-  alone: boolean;
-  hurried: number;
-}
-export const newClock = (p: Play): Clock => ({ at: p.score.beats.map(() => Infinity), from: p.score.beats.map(() => Infinity), quick: p.score.beats.map(() => false), left: Infinity });
-
-/**
- * Decides at second t when the next beat is. A blow whose wrench falls already stays as it is. Returns true in the frame in which
- * a blow (or the setting of the part) is certain and its sound may be ordered: at most BLOW.fall before it lands.
- */
-export function decide(p: Play, c: Clock, o: Course, f: Finger, t: number): boolean {
-  const { beats } = p.score, b = beats[o.n];
-  if (!b || c.left < Infinity) return false;
-  const was = o.n ? c.at[o.n - 1]! : 0, before = o.n ? beats[o.n - 1]!.do : 'go', { fall } = BLOW;
-  if (f.taps > 1) f.taps = 1;
-  if (!isBlow(b.do)) {
-    if (c.at[o.n] === Infinity) (c.at[o.n] = was + b.gap), (c.from[o.n] = setsOut(b, was + b.gap, was));
-    if (f.taps && o.hurried !== o.n && t < c.at[o.n]!) {
-      // faster from here on, without a jump; after a blow he takes the wrench off the metal first
-      const quick = (x: number): number => t + (x - t) / BLOW.hurry;
-      o.hurried = o.n;
-      const from = quick(c.from[o.n]!), late = Math.max(0, was + 0.24 - from) * (c.from[o.n]! > t && isBlow(before) ? 1 : 0);
-      c.at[o.n] = quick(c.at[o.n]!) + late;
-      c.from[o.n] = from + late;
-    }
-    return t >= c.at[o.n]! - fall;
-  }
-  if (t >= c.at[o.n]! - fall) return true;
-  const least = was + leastGap(before, b.do);
-  if (c.quick[o.n]) return false; // called already; one more tap is kept for the next one
-  let at = Infinity, quick = false;
-  if (f.taps) {
-    f.taps = 0;
-    at = t + fall;
-    quick = true;
-    o.alone = false;
-  } else if (f.held || p.score.plates) (at = was + b.gap), (o.alone = false);
-  else at = o.alone ? was + (isBlow(before) ? Math.max(BLOW.alone, b.gap) : b.gap) : Math.max(was, f.let) + BLOW.wait;
-  c.at[o.n] = Math.max(at, t + (quick || at > t + fall ? 0 : fall), least);
-  c.quick[o.n] = quick;
-  c.from[o.n] = setsOut(b, c.at[o.n]!, was);
-  return t >= c.at[o.n]! - fall;
-}
-/** Beat n has come: on to the next. */
-export function passed(p: Play, c: Clock, o: Course, f: Finger): void {
-  if (!f.held && !c.quick[o.n] && isBlow(p.score.beats[o.n]!.do)) o.alone = true;
-  o.n++;
 }

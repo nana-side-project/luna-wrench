@@ -107,7 +107,7 @@ function goal(): Goal {
     return { ...gatherText.goal, lead: step ? gatherText.lead[step] : undefined };
   }
   const nm = curPart().name;
-  if (S.carry) return { t: `${nm}をロケットへ運ぶ`, p: 'ロケットのそばで E を長押しすると取り付けられる' };
+  if (S.carry) return { t: `${nm}をロケットへ運ぶ`, p: 'ロケットのそばで E を押すと、取り付けられる' };
   if (S.found) return { t: `${nm}を見つけた`, p: '' };
   return curPuzzle().goal();
 }

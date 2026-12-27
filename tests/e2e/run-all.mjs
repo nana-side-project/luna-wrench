@@ -6,6 +6,7 @@
 // Between puzzles 1 and 2 the first iron, in line, is played. Without LW_GATHER not a grain more is dug, and nothing may
 // miss it; with LW_GATHER=1 dark sand is dug and handed in in the middle of each puzzle as well.
 // Exits non-zero on any failed step or page error.
+import { leaveScene } from './leave-helper.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { askNext, gatherSome, inGather } from './gather-helper.mjs';
@@ -146,12 +147,10 @@ async function gatherIf(where) {
   if (!s.gather && !(g.held > 0 && g.held <= 240)) throw new Error('the hint clock did not stand still: ' + g.held);
   if (!(await page.textContent('.iron-line')).includes('船' + g.ship.toLocaleString('en-US'))) throw new Error('the amounts: ' + (await page.textContent('.iron-line')));
 }
-/** A short movie may follow the reward (tests/e2e/movies.mjs plays them): hold it away. */
+/** A short movie may follow the reward (tests/e2e/movies.mjs plays them): leave it. */
 async function skipMovie() {
   if (!(await page.evaluate(() => window.__lw.movie().id))) return;
-  await page.keyboard.down('Enter');
-  await until(() => !window.__lw.movie().id, null, 'the movie skipped', SLOW);
-  await page.keyboard.up('Enter');
+  await leaveScene(page, () => !window.__lw.movie().id);
 }
 
 try {
@@ -166,8 +165,8 @@ try {
 
   await step('start -> skip the opening', async () => {
     await page.click('#start');
-    await until(() => !document.querySelector('#skip').hidden, null, 'skip button');
-    await page.click('#skip');
+    await until(() => !document.querySelector('#skip').hidden, null, 'the opening');
+    await leaveScene(page, () => window.__lw.S().phase !== 'op');
     await until(() => window.__lw.S().phase === 'play' && window.__lw.S().opened, null, 'play after skip');
     const s = await S();
     if (s.p !== 1) throw new Error('expected puzzle 1, got ' + s.p);

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HOLES, LOOSE, PLATES, TEAR_ORDER } from '../../src/config/ship';
-import { boltAt, decide, heldClock, heldSecs, isBlow, newClock, passed, place, platesOf, prepare, viewAt, type Clock, type Course, type Finger, type Play } from '../../src/story/mend-score';
+import { boltAt, clockOf, isBlow, leaveAt, place, platesOf, prepare, secsOf, viewAt, type Clock, type Play } from '../../src/story/mend-score';
 import { canHang, hangAt, plateScore, viewOn, wingBetween } from '../../src/story/plate-score';
 import { plateAt, plateBox, quarter } from '../../src/world/plate-grid';
 import { OUTER, STANDING, hullR } from '../../src/world/ship-stance';
@@ -92,10 +92,10 @@ describe('the blows', () => {
   });
 
   describe.each(WORKS)('%s', (_, p, plates, [least, most]) => {
-    const c = heldClock(p), last = c.at.at(-1)!;
+    const c = clockOf(p), last = c.at.at(-1)!;
     it('takes its time, and no longer', () => {
-      expect(heldSecs(p)).toBeGreaterThan(least);
-      expect(heldSecs(p)).toBeLessThan(most);
+      expect(secsOf(p)).toBeGreaterThan(least);
+      expect(secsOf(p)).toBeLessThan(most);
     });
     it('moves its plates only by his blows, each from where the one before has left it, and home for good', () => {
       expect([...platesOf(p, c, 0).entries()]).toEqual(plates.map((n) => [n, { k: 1, bolts: 0, since: Infinity }]));
@@ -107,19 +107,11 @@ describe('the blows', () => {
       }
       for (const still of [false, true]) for (const x of platesOf(p, c, last + 1, still).values()) expect(x).toMatchObject({ k: 0, bolts: 6 });
     });
-    it('is played the same whether the button is held or not: these are his own blows', () => {
-      const go = (held: boolean): Clock => {
-        const k = newClock(p), o: Course = { n: 0, alone: false, hurried: -1 }, f: Finger = { held, taps: 0, let: 0 };
-        for (let t = 0; t < 30 && o.n < k.at.length; t += DT) while (o.n < k.at.length && (decide(p, k, o, f, t), k.at[o.n]! <= t)) passed(p, k, o, f);
-        return k;
-      };
-      for (const held of [true, false]) go(held).at.forEach((t, i) => expect(t).toBeCloseTo(c.at[i]!, 6));
-    });
     it('never jumps, and he stays out of her hull and over the ground', () => {
       const toShip = shipFrame(), q = new THREE.Vector3();
       for (const left of [Infinity, 0.9, c.at[2]! + 0.1, last + 0.2]) {
-        // as the runner leaves it: the next beat is decided, those after it are not
-        const next = c.at.findIndex((t) => t > left), open = (_: number, i: number): number => (next >= 0 && i > next ? Infinity : _), k: Clock = { ...c, at: c.at.map(open), from: c.from.map(open), left };
+        const next = c.at.findIndex((t) => t > left), k: Clock = { ...c };
+        if (left < Infinity) leaveAt(k, left, next < 0 ? c.at.length : next);
         let b = boltAt(p, k, 0), v = viewAt(p, k, 0);
         for (let t = DT; t < (left < Infinity ? left + 1.5 : last + 3); t += DT) {
           const b1 = boltAt(p, k, t), v1 = viewAt(p, k, t);

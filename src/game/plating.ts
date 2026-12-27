@@ -15,6 +15,7 @@ import { camera } from '../render/renderer';
 import { place, prepare } from '../story/mend-score';
 import { play } from '../story/mending';
 import { canHang, hangAt, plateScore, viewOn, wingBetween } from '../story/plate-score';
+import { scenes } from '../ui/watch';
 import { holeAt, letPlate, plates } from '../world/ship-plates';
 import { shipPose } from '../world/ship-pose';
 import { OUTER } from '../world/ship-stance';
@@ -140,4 +141,5 @@ export function dropPlating(): void {
 }
 export function initPlating(): void {
   standStill.push(() => !!plating.on);
+  scenes.push({ on: () => !!plating.on }); // who leaves, leaves the runner (story/mending.ts)
 }
