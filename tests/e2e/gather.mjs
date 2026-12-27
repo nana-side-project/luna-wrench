@@ -190,6 +190,8 @@ try {
   must((await L()).step === 'seal' && (await goal())[1] === 'ロケットへ、砂をわたす', 'as soon as he has what is missing, he is sent home');
   await page.evaluate(() => window.__lw.teleport(0, 5));
   await until(() => window.__lw.gather().inter === 'give', 'hand in');
+  // from here on: after his last blow on the plates she speaks sooner than a slow machine has taken its pictures
+  await page.evaluate(() => { window.__said = ''; const s = document.querySelector('#sub'); new MutationObserver(() => { if (s.textContent.length > 3) window.__said += s.textContent + '|'; }).observe(s, { childList: true, characterData: true, subtree: true }); });
   await page.keyboard.down('e');
   await until(() => window.__lw.line().mode === 'end' && window.__lw.line().t > 0.2 && (window.__lw.maxStep = 0.02), 'the tear is closed');
   const end = await g(), l = await L();
@@ -197,7 +199,6 @@ try {
   must(!!(await page.evaluate(() => window.__lw.op().cineCam)) && end.inter === null, 'the view is on the tear once more');
   await frames(6);
   await page.screenshot({ path: OUT + '/closed.png' });
-  await page.evaluate(() => { window.__said = ''; const s = document.querySelector('#sub'); new MutationObserver(() => { if (s.textContent.length > 3) window.__said += s.textContent + '|'; }).observe(s, { childList: true, characterData: true, subtree: true }); });
   await page.keyboard.up('e');
   await page.evaluate(() => { window.__lw.maxStep = 0.25; });
   await until(() => !window.__lw.S().gather, 'puzzle 2 by itself');

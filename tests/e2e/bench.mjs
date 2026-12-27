@@ -53,6 +53,7 @@ if (touch) check(!(await shown('#tThrow')) && (await shown('#tEye')), 'nothing s
 const down = () => (touch ? page.locator('#tAct').dispatchEvent('pointerdown', { pointerId: 9 }) : page.keyboard.down('e')), up = () => (touch ? page.locator('#tAct').dispatchEvent('pointerup', { pointerId: 9 }) : page.keyboard.up('e'));
 const giveAll = async (what) => { await page.evaluate(() => window.__lw.teleport(0, 5)); await at(() => window.__lw.gather().inter === 'give', null, 'the ship takes it'); await down(); await at((n) => window.__lw.gather().back === 0, null, what); await up(); };
 await giveAll('the first iron is in the ship');
+await at(() => !window.__lw.line().driving && window.__lw.line().plates.seated.length === 1, null, 'he has driven it home: only then does the bench call him');
 
 // the bench
 await page.evaluate(() => { window.__lw.toBench(); window.__lw.giveIron(5); });
