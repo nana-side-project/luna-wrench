@@ -3,4 +3,4 @@ import { headingThere, lostOut } from '../game/lost';
 import { S } from '../game/state';
 import { addHooks } from './hooks';
 
-addHooks({ lost: () => ({ t: S.lost, step: S.hintLv, free: lostOut.free(), quiet: lostOut.quiet(), heading: headingThere() }) });
+addHooks({ lost: () => ({ t: S.lost, step: S.hintLv, free: lostOut.free(), speaking: lostOut.speaking(), gathering: lostOut.gathering(), quiet: lostOut.quiet(false), heading: headingThere() }) });

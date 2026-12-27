@@ -79,6 +79,7 @@ function update(rdt: number, now: number): void {
   since.clear = clear && far ? 0 : since.clear + rdt;
   if (!S.echoHint && !S.heard && !rest && Math.hypot(B.pos.x - RABBIT.x, B.pos.z - RABBIT.z) < H.echoRadius) {
     S.echoHint = true;
+    if (D.hint.dataset.h === FOLLOW) hideHint(); // he has followed it, to the wrong place
     void miraLine('……ココ……チガウ……ハネカエリ……', undefined, { now: true });
   }
   const n = far ? nextStep() : NEAR;
@@ -144,7 +145,7 @@ function help(n: number): void {
   sayStep(line === way ? STEP.way : line === SAYS.lamp ? STEP.lamp : hear);
 }
 /** He asks her: the step she has given last, in her words. Whoever asks twice and has not heard it straight is told to jump. */
-function answer(): void {
+function answer(): void | false {
   if (!S.heard && ++S.talkN >= 2 && S.hintLv < STEP.jump) {
     S.hintLv = STEP.jump;
     S.hints++;
@@ -152,7 +153,10 @@ function answer(): void {
   if (S.hintLv >= STEP.way) sayStep(S.hintLv);
   else if (S.heard) void miraLine('……トンデ……キイテ……');
   else if (S.hintLv >= STEP.jump) sayStep(STEP.jump);
-  else void miraLine(CALLS);
+  else {
+    void miraLine(CALLS);
+    return false; // who calls, he knows: that jumping helps comes when it would have come
+  }
 }
 
 const calls = { n: 0 };
@@ -179,8 +183,8 @@ async function callFirst(): Promise<boolean> {
   return true;
 }
 
-/** What she says as the search begins. */
-const CALLS = '……アンテナ……ヨンデル……';
+/** What she says as the search begins, and the line that comes with it. */
+const CALLS = '……アンテナ……ヨンデル……', FOLLOW = 'ボルトのアンテナが、部品の信号を拾っている。信号の来る方へ行ってみよう';
 function start({ fromLine = false }: StartHow = {}): void {
   Object.assign(S, { p: 2, found: false, carry: false, matched: true, hintLv: 0, heard: false, echoHint: false, talkN: 0, t0: performance.now() });
   G.mlv = 1;
@@ -199,8 +203,8 @@ function start({ fromLine = false }: StartHow = {}): void {
     if (!called) return;
     void pdelay(H.introDelay, H.introDelay).then(() => void miraLine(CALLS, 130));
     void pdelay(H.introHintDelay, H.introHintDelay).then(() => {
-      if (S.p !== 2 || S.heard || S.found) return;
-      showHint('ボルトのアンテナが、部品の信号を拾っている。信号の来る方へ行ってみよう');
+      if (S.p !== 2 || S.heard || S.echoHint || S.found) return;
+      showHint(FOLLOW);
       hideHintLater(H.introHintMs);
     });
   });
@@ -215,7 +219,7 @@ export const p2: Puzzle = {
   update,
   talk() {
     if (S.found) void miraLine('……ハヤク……');
-    else answer();
+    else return answer();
   },
   goal: () => ({ t: '通信アンテナを探す', p: S.heard ? '跳んで、信号の来る方向を確かめよう' : '信号の来る方へ行って、掘ってみよう' }),
   reward: {

@@ -1,5 +1,6 @@
 // The clock of a player who is lost (chapter 1; docs/design/decisions.md, "迷ったときのヒント"). Pure: main.ts wires lostOut.
-// - It runs only while he is free to search and Mira is silent (S.lost, saved), and starts again at every real step
+// - It runs only while he is free to search and Mira is silent (S.lost, saved; the first hint of puzzle 2 is put off neither by
+//   her other words nor by the sand he walks over), and starts again at every real step
 //   forward: one the puzzle knows of (goingOn), or LOST.record metres nearer to the place than he has been.
 // - When it is due and he is just then coming nearer steadily, or something stands on the screen, the hint waits.
 // - It obeys 「ヒントの早さ」: すぐ in half the time, なし never.
@@ -8,10 +9,13 @@ import { HINT_TIMES, LOST } from '../config/tuning';
 import { S, SETTINGS, type HintSpeed } from './state';
 
 export const lostOut = {
-  /** he can search: nothing else has his hands or his eyes, and she is not speaking */
+  /** he can search: nothing else has his hands or his eyes */
   free: (): boolean => true,
-  /** a hint may come now: her last words are some moments past, and no line is just being read */
-  quiet: (): boolean => true,
+  speaking: (): boolean => false,
+  /** he has just taken up or handed in iron */
+  gathering: (): boolean => false,
+  /** a hint may come now: her last words are some moments past (short: a moment), and no line is just being read */
+  quiet: (_short: boolean): boolean => true,
 };
 
 /** best: the nearest he has been; past: how far it was lately, one sample a LOST.sample, newest last. */
@@ -34,7 +38,7 @@ export function headingThere(): boolean {
 export interface LostWay {
   /** m to the place */
   far: number;
-  /** false: coming nearer does not start the clock again (what he is to learn is something else) */
+  /** false: neither coming nearer, nor her words, nor iron on the way puts it off (what he is to learn is something else) */
   counts?: boolean;
 }
 
@@ -58,8 +62,8 @@ export function lostFor(rdt: number, wait: number, to?: LostWay, speed: HintSpee
   }
   if (speed === 'off') S.lost = 0; // chosen again later, it begins from there
   if (speed === 'off' || !lostOut.free()) return false;
-  S.lost += rdt;
-  if (S.lost < wait * (speed === 'soon' ? HINT_TIMES.soonFactor : 1) || !lostOut.quiet() || (to && headingThere())) return false;
+  if (to?.counts === false || !(lostOut.speaking() || lostOut.gathering())) S.lost += rdt;
+  if (S.lost < wait * (speed === 'soon' ? HINT_TIMES.soonFactor : 1) || lostOut.speaking() || !lostOut.quiet(to?.counts === false) || (to && headingThere())) return false;
   S.lost = 0;
   return true;
 }

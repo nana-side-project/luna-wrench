@@ -123,9 +123,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .tb.wait{border-color:var(--mira);color:var(--mira)}
 .tb.wait.pulse{animation:breathe 1.6s ease-in-out infinite}
 /* while a hint about jumping stands there: a soft light on 「ジャンプ」, on a PC on its key */
-#stage.jump-lit :is(#tJump,#kJump kbd){border-color:var(--mira);color:var(--mira);box-shadow:0 0 14px 2px color-mix(in srgb,var(--mira) 45%,transparent);animation:jump-lit 2.4s ease-in-out infinite}
+#stage.jump-lit :is(#tJump,#kJump kbd){border-color:var(--mira);color:var(--mira);box-shadow:0 0 18px 4px color-mix(in srgb,var(--mira) 60%,transparent);animation:jump-lit 2.4s ease-in-out infinite}
 #stage.jump-lit #kJump{color:var(--ink)}
-@keyframes jump-lit{50%{box-shadow:0 0 5px 0 color-mix(in srgb,var(--mira) 20%,transparent)}}
+@keyframes jump-lit{50%{box-shadow:0 0 9px 1px color-mix(in srgb,var(--mira) 35%,transparent)}}
 #kWait[hidden]{display:none}
 
 /* overlays */

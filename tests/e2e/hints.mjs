@@ -1,5 +1,5 @@
 // What Mira says to a player who is lost in puzzle 2 (game/lost.ts), minute after minute, with the real game on a clock
-// moved by hand (clock.mjs): that jumping helps, about 25 s after he can act; then, step by step, more; at the end one of
+// moved by hand (clock.mjs): that jumping helps, about 21 s after he can act; then, step by step, more; at the end one of
 // these again now and then. Nothing for whoever has heard it, walks there, is at the bench or in the menu, or has chosen
 // 「なし」. Asking her, a ball that passes the signal on, and a game left in the middle agree with it. On a phone and a PC.
 // Then puzzles 1, 3 and 4: no silence of minutes after their last step.
@@ -103,10 +103,20 @@ try {
   check(hers(out).length >= 3 && all.every((l, i) => !i || l !== all[i - 1]) && new Set(words(hers(out))).size >= 3, 'in turn, never the same twice in a row', all);
   check(await L(() => window.__lw.S().hintLv === 6 && !!window.__lw.lampAt() && !!window.__lw.lastHint()), 'the lamp and his eyes point there');
 
+  log('phone: he follows the signal, to the rabbit rock');
+  await L(() => { document.querySelector('#hint').hidden = true; window.__lw.startP2(); });
+  await stand(30, 10);
+  out = await pass(8);
+  await L(() => { const r = window.__lw.rabbit(); window.__lw.teleport(r.x + 9, r.z + 9); });
+  out = out.concat((await pass(28)).map(([t, l]) => [t + 8, l]));
+  const wrong = out.find((o) => o[1].includes('ココ……チガウ')), then = out.find((o) => o[1] === JUMP), after = out.slice(out.indexOf(wrong) + 1);
+  check(wrong && then && then[0] >= 20 && then[0] <= 30, `what she says there does not put it off (${then?.[0]} s)`, out);
+  check(!after.some((o) => o[1].includes('信号の来る方へ')), 'and no line sends him to the signal any more', out);
+
   log('the light on the button');
   await anew();
   check(!(await L(() => document.querySelector('#stage').classList.contains('jump-lit'))), 'none at first');
-  await pass(21);
+  await pass(23);
   check(await L(() => document.querySelector('#stage').classList.contains('jump-lit')), 'it comes with the hint');
   await pass(8);
   await shot('phone');
@@ -139,7 +149,7 @@ try {
 
   log('a ball that passes the signal on');
   await anew();
-  await pass(21);
+  await pass(23);
   await L(() => window.__lw.dropBall(24, 10));
   out = await pass(6, 50);
   check(await L(() => window.__lw.S().heard && document.querySelector('#hint').hidden), 'counts as heard, and the words about jumping go');
@@ -173,7 +183,7 @@ try {
   out = await pass(60);
   check((await lost()).t === was && !hers(out).length, 'the workbench', [was, await lost()]);
   await L(() => window.__lw.openBench(false));
-  await L(() => { window.__lw.iron(0); window.__lw.toIron(6); });
+  await L(() => { window.__lw.S().hintLv = 1; window.__lw.iron(0); window.__lw.toIron(6); });
   await pass(2);
   was = (await lost()).t;
   await page.keyboard.down('e');
@@ -193,6 +203,13 @@ try {
   await stand(30, 10);
   out = await pass(50);
   check(words(hers(out)).join() === ECHO, 'and she does not say it again by herself: the next step', out);
+
+  log('whoever asks her before that');
+  await L(() => { document.querySelector('#hint').hidden = true; window.__lw.startP2(); window.__lw.iron(0); window.__lw.teleport(1.6, 6.2); });
+  await pass(7);
+  a = await ask();
+  out = await pass(9);
+  check(a.join() === CALLS && words(hers(out)).join() === JUMP, 'hears it no later: who calls was no help', [a, out]);
 
   log('left in the middle');
   await L(() => { window.__lw.S().heard = true; window.__lw.S().hintLv = 5; window.__lw.S().lost = 30; });
@@ -233,7 +250,7 @@ try {
   await askNext(page, 2);
   await stand(30, 10);
   log('PC');
-  out = await pass(34);
+  out = await pass(24);
   check(out.some((o) => o[1] === '# SPACEでジャンプすると、信号を拾いやすいかも') && words(hers(out)).includes(JUMP), 'the plain line names the key', out);
   check((await L(() => getComputedStyle(document.querySelector('#kJump kbd')).animationName)) === 'jump-lit', 'and its key has the light');
   await shot('pc');

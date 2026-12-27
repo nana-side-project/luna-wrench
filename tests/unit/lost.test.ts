@@ -16,6 +16,7 @@ beforeEach(() => {
   resetState();
   goingOn();
   lostOut.free = lostOut.quiet = () => true;
+  lostOut.speaking = lostOut.gathering = () => false;
 });
 
 describe('the clock of a lost player', () => {
@@ -28,6 +29,19 @@ describe('the clock of a lost player', () => {
     expect(S.lost).toBe(0);
     lostOut.free = () => true;
     expect(pass(41, 40)).toEqual([40]);
+  });
+  it('stands still while she speaks, but not for what is to come soon in any case; it never cuts in', () => {
+    lostOut.speaking = () => true;
+    expect(pass(30, 20, still(60))).toEqual([]);
+    expect(S.lost).toBe(0);
+    expect(pass(30, 20, () => ({ far: 60, counts: false }))).toEqual([]);
+    lostOut.speaking = () => false;
+    expect(pass(1, 20, () => ({ far: 60, counts: false }))).toEqual([0]);
+  });
+  it('stands still while he gathers, but whoever only walks over dark sand is told in time that jumping helps', () => {
+    lostOut.gathering = () => true;
+    expect(pass(30, 20, still(60))).toEqual([]);
+    expect(pass(21, 20, () => ({ far: 60, counts: false }))).toEqual([20]);
   });
   it('waits for a quiet moment and comes then', () => {
     lostOut.quiet = () => false;
@@ -84,9 +98,9 @@ describe('the clock of a lost player', () => {
 });
 
 describe('the spacing of the hints in chapter 1', () => {
-  it('puzzle 2: the first after about 20 s, then 30 to 45 s apart', () => {
+  it('puzzle 2: the first after 21 s, then 30 to 45 s apart', () => {
     const { jump, echo, again, way, rille, lamp, near } = HINTS.p2;
-    expect(jump).toBe(20);
+    expect(jump).toBe(21);
     for (const w of [echo, again, way, rille, lamp, near]) expect(w >= 30 && w <= 45).toBe(true);
   });
   it('no puzzle leaves a lost player alone for longer than a minute between two of its steps', () => {

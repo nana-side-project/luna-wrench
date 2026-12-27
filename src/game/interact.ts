@@ -114,8 +114,7 @@ export const talkHooks = { stage: (talk: () => void): boolean => (void talk, fal
 function talkMira(): void {
   if (!goOn()) return;
   const talk = (): void => {
-    curPuzzle().talk();
-    S.lost = 0; // she has just helped
+    if (curPuzzle().talk() !== false) S.lost = 0; // she has just helped
   };
   if (!talkHooks.stage(talk)) talk();
 }

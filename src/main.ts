@@ -109,8 +109,10 @@ function initFramework(): void {
   hintOut.glowAsk = glowAsk;
   hintOut.now = () => playNow() / 1000;
   // chapter 1's clock of a lost player: only while he can search and nothing else is going on
-  lostOut.free = () => S.phase === 'play' && !document.hidden && !OP.cineCam && !S.waiting && !G.holdKind && !pour.on && !isOccupied() && !gatherHolds() && !mline.busy && veilNow() < 0.1;
-  lostOut.quiet = () => playNow() - mline.lastEnd > LOST.breath * 1000 && !hintLeaves();
+  lostOut.free = () => S.phase === 'play' && !document.hidden && !OP.cineCam && !S.waiting && !G.holdKind && !pour.on && !isOccupied() && veilNow() < 0.1;
+  lostOut.speaking = () => mline.busy;
+  lostOut.gathering = gatherHolds;
+  lostOut.quiet = (short) => playNow() - mline.lastEnd > (short ? LOST.breathShort : LOST.breath) * 1000 && !hintLeaves();
   hintCfg.target = hintTarget;
   hintCfg.fallback = () => currentChapter()?.hint?.() ?? null;
   hintCfg.hasFallback = () => !!currentChapter()?.hint;
