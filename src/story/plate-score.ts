@@ -3,7 +3,7 @@
 // comes after it is game/plating.ts.
 //   one: ton ten KAN. Two: ton KAN, then ton ten KAN. Three: ton KAN, one swing to the other side, KAN, ton ten KAN.
 import type { Aim, Beat, Move, Score, Shot, Spot } from '../config/mend';
-import { HOLES, LOOSE } from '../config/ship';
+import { HOLES, LOOSE, POSE } from '../config/ship';
 import { plateAt, quarter } from '../world/plate-grid';
 import { hullR } from '../world/ship-stance';
 
@@ -17,12 +17,21 @@ export function canHang(n: number, stage: number): boolean {
 /** For each hole: from stage, to stage, and which of its four plates (0, 1 below; 1, 3 on the right). */
 const CAN: readonly (readonly (readonly [from: number, to: number, plates: readonly number[]])[])[] = [
   [[0, 1, [0, 1, 2, 3]]],
+  // the left ones hang over the wing at 110 degrees, which is back from stage 2 on; until stage 3 her head hangs before the upper ones
+  [[1, 1, [0]], [1, 3, [1]], [3, 3, [3]]],
+  // the wing at -42 is not back yet
+  [[1, 1, [0, 1, 2, 3]]],
+  // the torn wing stands before all of them
   [],
-  [],
-  [],
-  [],
-  [],
+  // her hanging head again: beside the lower left one there is room
+  [[1, 3, [0]], [3, 3, [1, 2, 3]]],
+  [[1, 3, [0, 1, 2, 3]]],
 ];
+/** Whether one of her wings stands between two places round her (degrees) at this stage: no bound goes through it. */
+export function wingBetween(a: number, b: number, stage: number): boolean {
+  const turn = (x: number): number => ((((x - a) % 360) + 540) % 360) - 180, to = turn(b);
+  return [POSE.loose.az, ...POSE.torn.filter((t) => stage > t.until).map((t) => t.az)].some((w) => turn(w) * to > 0 && Math.abs(turn(w)) < Math.abs(to));
+}
 
 /** Where he hangs beside a plate (degrees to its right, metres below its middle), where he strikes it, and where the view stands. */
 export const BESIDE = { right: 24, low: 0.35, strike: 5, off: 0.06, view: { az: -23, r: 6.1, h: -0.7, look: [10, 1.65, -0.95] } } as const;
@@ -75,8 +84,9 @@ export function plateScore({ plates, later, from, cam, down, wide }: PlateJob): 
     }
     for (const n of g) {
       const at = plates.indexOf(n), end = at === (later ? 0 : plates.length - 1), first = at === 0;
+      // every KAN still has a good third of the way to close, so that one sees it close.
       // the last one always gets all three, the first of several two, one in the middle a single one
-      const steps: [Beat['do'], number][] = end ? [['ton', 0.5], ['ten', 0.19], ['kan', 0]] : first ? [['ton', 0.19], ['kan', 0]] : [['kan', 0]];
+      const steps: [Beat['do'], number][] = end ? [['ton', 0.66], ['ten', 0.36], ['kan', 0]] : first ? [['ton', 0.4], ['kan', 0]] : [['kan', 0]];
       let k = 1;
       for (const [what, to] of steps) {
         const after = beats.at(-1)!;

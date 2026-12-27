@@ -1,5 +1,5 @@
 // __lw.gfx(): the cost of one whole frame, shadow pass included. Draws two frames to measure it.
-// __lw.cam({ yaw, pitch, dist, fp, fpPitch, face, free }): place the game's camera at once (radians); free: { pos, look }
+// __lw.cam({ yaw, pitch, dist, fp, fpPitch, face, free }): place the game's camera at once (radians); free: { pos, look }; gives how it stands
 // looks from anywhere, null gives the camera back. __lw.freeze(on): hold the game still while a picture is taken.
 // __lw.meshes(): [name, triangles, casts] of everything visible, before frustum culling, largest first.
 // __lw.drawn(): what one frame really draws, shadow pass included: { name: [triangles, calls, of them in the shadow map] }.
@@ -25,13 +25,14 @@ import { addHooks } from './hooks';
 const r = (a: number): number => (Math.random() - 0.5) * a;
 type XYZ = [number, number, number];
 addHooks({
-  cam: ({ free, face, ...pose }: Partial<CamState> & { face?: number; free?: { pos: XYZ; look: XYZ } | null }) => {
+  cam: ({ free, face, ...pose }: Partial<CamState> & { face?: number; free?: { pos: XYZ; look: XYZ } | null } = {}): CamState => {
     Object.assign(cam, pose);
     if (face != null) turnBolt((B.face = face)); // and a turn he was about to make by himself is off
     if (free !== undefined) OP.cineCam = free && { pos: V(...free.pos), look: V(...free.look) };
     if (OP.cineCam) camera.position.copy(OP.cineCam.pos);
     else if (cam.fp) camera.position.set(B.pos.x, heightAt(B.pos.x, B.pos.z) + CAMERA.eyeHeight, B.pos.z);
     else OP.snap = true;
+    return { ...cam };
   },
   boltPose: () => ({ dig: bolt.anim.dig }),
   freeze: (on: boolean) => setPaused('debug', on),

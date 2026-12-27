@@ -134,9 +134,9 @@ function bestHole(): number {
 }
 
 const M = (): THREE.Matrix4 => new THREE.Matrix4(), HATCH = 4.54, UP = new THREE.Vector3(0, 1, 0);
-/** Plate n standing off its place by k: out, turned askew in its own plane, the edge he strikes farther out; from half the way on only out. sway: degrees it rocks. */
+/** Plate n standing off its place by k: out, turned askew in its own plane, the edge he strikes farther out; close to her only out. sway: degrees it rocks. */
 function before(n: number, k: number, sway = 0): THREE.Matrix4 {
-  const { az, y } = plateAt[n]!, rad = THREE.MathUtils.degToRad, s = k > 0 ? smooth(0.5, 1, k) : 0, c = pol(az, hullR(y), y), out = pol(az, 1, 0);
+  const { az, y } = plateAt[n]!, rad = THREE.MathUtils.degToRad, s = k > 0 ? smooth(0.15, 1, k) : 0, c = pol(az, hullR(y), y), out = pol(az, 1, 0);
   return M().makeTranslation(c.clone().addScaledVector(out, LOOSE.out * k)).multiply(M().makeRotationAxis(out, rad((n % 2 ? 1 : -1) * LOOSE.askew * s + sway)))
     .multiply(M().makeRotationAxis(UP, rad(-LOOSE.tip * k))).multiply(M().makeTranslation(-c.x, -c.y, -c.z));
 }

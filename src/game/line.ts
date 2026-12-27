@@ -48,7 +48,7 @@ function go(mode: typeof line.mode): void {
 
 /** From behind him up to the tear, a little aside of him. */
 function onTear(ms: number): void {
-  tearView(B.pos.x, B.pos.z, shot.pos, shot.look);
+  tearView(B.pos.x, B.pos.z, shot.pos, shot.look, plating.how ? plating.eye : undefined);
   cineShot(shot.pos, shot.look, ms);
   line.seen = true;
 }

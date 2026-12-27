@@ -144,7 +144,7 @@ export function platesOf(p: Play, c: Clock, t: number, still = false): Map<numbe
     if (!plate || !x || !(s > 0)) return;
     // to her hull it goes in one clap; before that it springs a little
     x.k += (plate.to - x.k) * (still ? smooth(0, 0.2, s) : plate.to ? struck(s, secs ?? 0.15, 0.12) : smooth(0, PLATE_CLAP, s));
-    x.bolts = plate.to ? (plate.to > 0.3 ? 2 : 4) : 6;
+    x.bolts = plate.to ? (plate.to > 0.5 ? 2 : 4) : 6;
     x.since = s;
   });
   const home = 1 - smooth(0, still ? 0.2 : LEAVE.ease, t - c.left);

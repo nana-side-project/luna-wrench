@@ -11,7 +11,7 @@ import { D } from '../ui/dom';
 import { hideHint, hideHintLater, promptText, showHint, showWaitUI, shipMark, type Goal } from '../ui/hud';
 import { decodeCombed, decodeDug, digOut, dug, encodeCombed, encodeDug, resetDug } from '../world/iron-dug';
 import { IN } from '../input/controls';
-import { initPlating, plating, pourBegins, pourOver } from './plating';
+import { dropPlating, initPlating, plating, pourBegins, pourOver } from './plating';
 import { newReminder, resetReminder, stepReminder } from './bench-reminder';
 import { CH, inLaterChapter } from './chapters';
 import { lineStep, type LeadStep } from './line-rules';
@@ -61,6 +61,7 @@ const run = { grace: 0, unsaved: 0 };
 /** The bare plain, with nothing of a puzzle on the screen: the first iron begins, or another puzzle will at once. */
 export function gatherScene(): void {
   run.grace = 0;
+  dropPlating();
   hideHint(); // an old hint does not outlive its puzzle
   G.mlv = S.p - 1;
   G.waitK = 0;
@@ -185,7 +186,7 @@ export function initGather(): void {
   onIron('pourEnd', (e) => {
     const line = gathering() && inLine(), held = IN.eHeld && !isOccupied();
     if (e.n) gaveOf(e.n);
-    pourOver(line, !leadStep(), held); // Bolt goes up to his plates himself
+    pourOver(line, line && !leadStep(), held); // Bolt goes up to his plates himself
     if (!e.n) return;
     run.unsaved = 0;
     flushSave();
