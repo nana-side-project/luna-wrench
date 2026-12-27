@@ -46,7 +46,12 @@ const PARTS = {
     await frames(2);
     check(/new/.test(await button()), 'with iron its rim is lit until the first throw', await button());
     await shot('ball-button');
-    await L(() => { window.__lw.sounds(true); window.__lw.throwNow(25); });
+    await L(() => {
+      const l = window.__lw, after = () => { const b = l.balls()[0]; if (b?.way !== 'lie') return void requestAnimationFrame(after); l.teleport(b.x, b.z); };
+      l.sounds(true);
+      l.throwNow(25);
+      requestAnimationFrame(after); // he is there the moment it lies: by itself it soon rolls to her
+    });
     await at(() => window.__lw.bonds().ball, null, 'a ball up there');
     // every frame is kept by the page itself: this machine is too slow to ask for each
     await L(() => {
@@ -64,7 +69,11 @@ const PARTS = {
     check(b.heard && !b.clear, 'afterwards it is muffled again, and he has heard it', b);
     check(!(await L(() => { const h = document.querySelector('#hint'); return !h.hidden && h.textContent.includes('跳んだ'); })), 'no words about a jump');
     check(!/new/.test(await button()), 'the rim is lit no longer', await button());
-    await at(() => !window.__lw.balls().length, null, 'the ball is with her');
+    // he runs after his first ball and picks it up: he has thrown all the same
+    await at(() => !window.__lw.balls().length, null, 'he has it again');
+    await frames(3);
+    const g = await L(() => window.__lw.gather());
+    check(g.back === 20 && !g.hits && !/new/.test(await button()), 'nor when he has picked his first ball up again', [g.back, g.hits, await button()]);
     // within 12 m of the antenna the signal is clear anyway, and nothing changes
     await L(() => { const l = window.__lw, t = l.t2(); l.giveIron(20); l.teleport(t.x + 4, t.z + 4); l.throwNow(); });
     await at(() => window.__lw.balls().some((x) => x.way === 'fly'), null, 'a throw beside the antenna');
@@ -98,8 +107,11 @@ const PARTS = {
       check(r.up === 1 && r.size === size, `${n} grains: it stands ${size} m high`, r);
       check(r.off < 1e-3, 'turned the same way as the great one', r.off);
       check(near(r.to, Math.atan2(-r.sun.x, -r.sun.z)) < 0.1 && r.dark > 0.3, 'its shadow falls where every shadow falls', r);
+      // the day runs on while he waits: from west by north to where it points at Earth no shadow of it may fall on him
+      const past = [270, 300, 330, 0, 20, 40].map((az) => { const c = Math.sin((az * Math.PI) / 180), s = -Math.cos((az * Math.PI) / 180), bx = r.bolt.x - r.x, bz = r.bolt.z - r.z; return bx * c + bz * s < 0 ? 9 : Math.abs(bx * s - bz * c); });
+      check(Math.min(...past) > 0.6, 'its shadow passes him by all day', past);
       check(r.back === n, 'no grain is used', r.back);
-      check(d > 1 && d < 3.2, 'it stands beside him', d);
+      check(d > 1 && d < 3.6, 'it stands beside him', d);
       await shot('ears-' + i);
       await stop();
       check((await bonds()).ears.up === 0, 'it flows back when he lets go');
@@ -139,7 +151,23 @@ const PARTS = {
     };
     await L(() => { const l = window.__lw; l.startP2(); l.maxStep = 0.1; l.setTools({ basket: 0, width: 1 }); l.iron(30); });
     const free = await speed();
-    await L(() => window.__lw.takePart());
+    // dug up: out of the hole it goes straight over his shoulder onto the rim
+    await L(() => {
+      const l = window.__lw, t = l.t2();
+      l.setTools({ basket: 1 });
+      l.maxStep = 0.05;
+      l.teleport(t.x, t.z + 1.2);
+      l.cam({ yaw: 0, face: Math.PI });
+      const kept = (window.__seen = []), step = () => { const b = l.bonds(); if (b.part) kept.push([b.part.x, b.part.y, b.part.z, b.strapped]); if (kept.filter((x) => x[3]).length < 20) requestAnimationFrame(step); };
+      step();
+    });
+    await page.keyboard.down('e');
+    await at(() => window.__lw.S().found, null, 'dug up');
+    await page.keyboard.up('e');
+    await at(() => window.__seen.filter((x) => x[3]).length > 19, null, 'on the rim');
+    const way = await L(() => window.__seen), leap = Math.max(...way.slice(1).map((x, i) => Math.hypot(x[0] - way[i][0], x[1] - way[i][1], x[2] - way[i][2])));
+    check(leap < 0.7 && way.every((x) => Math.hypot(x[0], x[2]) < 2.5) && way.at(-1)[2] > 0.3, 'dug up it goes from the hole onto the rim without a leap', way);
+    await L(() => { window.__lw.maxStep = 0.1; window.__lw.setTools({ basket: 0 }); });
     const arms = await speed();
     let b = await bonds();
     check(b.arms && !b.strapped && b.part.y > 0.8, 'without a basket he holds it in his arms', b);
