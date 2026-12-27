@@ -43,7 +43,7 @@ rock.receiveShadow = true;
 rock.quaternion.copy(RABBIT_GROUP.quaternion); // the same way as the great one
 
 /* ---------- its shadow on the soil ---------- */
-const PX = 96, ALONG = 26, ACROSS = 2;
+const PX = 96, ALONG = 40, ACROSS = 2;
 const seen = new THREE.DataTexture(new Uint8Array(PX * PX), PX, PX, THREE.RedFormat);
 seen.magFilter = seen.minFilter = THREE.LinearFilter;
 const strip = new THREE.PlaneGeometry(1, 1, ACROSS, ALONG), spots = strip.getAttribute('position') as THREE.BufferAttribute, uvs = strip.getAttribute('uv') as THREE.BufferAttribute;
