@@ -22,22 +22,23 @@ const { cream: CREAM, orange: ORANGE, dark: DARK, steel: STEEL, black: BLACK, co
 /** m: length of the teeth by how deep they reach (1..4). */
 const TEETH = [0.22, 0.3, 0.37, 0.42];
 
-/** level 1..5 of the width w (m), the teeth's reach 1..4, the pull's level 0..4. The bar along x, pulled towards +z, the soil at y = 0. */
-export function rakeGeometry(level: number, w: number, deep: number, pull: number): { g: THREE.BufferGeometry; bar: number; hook: number } {
-  const plate = level === 1 && deep === 1, tooth = plate ? 0.1 : TEETH[deep - 1]!, y = plate ? 0.12 : tooth + 0.03;
-  // what casts, first: the bar. The first one is a plate off the wreck
-  const first = plate ? [box(w, 0.07, 0.24, DARK, 0, y, 0), box(w + 0.04, 0.05, 0.06, ORANGE, 0, y + 0.045, 0.12)] : [box(w * 0.98, 0.085, 0.1, ORANGE, 0, y, 0)], g: THREE.BufferGeometry[] = [];
-  if (plate) for (const x of [-0.5, 0.5]) g.push(box(0.09, 0.1, 0.27, CREAM, x * w, y + 0.02, 0));
+/** Its parts at level 1..5 of the width w (m), the teeth's reach 1..4, the pull's level 0..4. The bar along x, pulled towards +z, the soil at y = 0. bar: what casts; each tooth by itself, from his left. */
+export function rakeParts(level: number, w: number, deep: number, pull: number): { bar: THREE.BufferGeometry[]; ends: THREE.BufferGeometry[]; teeth: THREE.BufferGeometry[][]; more: THREE.BufferGeometry[]; hook: number } {
+  const plate = level === 1 && deep === 1, tooth = plate ? 0.19 : TEETH[deep - 1]!, y = tooth + (plate ? 0.02 : 0.03);
+  // the first one is a plate off the wreck
+  const first = plate ? [box(w, 0.06, 0.15, DARK, 0, y, 0), box(w + 0.04, 0.045, 0.05, ORANGE, 0, y + 0.045, 0.06)] : [box(w * 0.98, 0.085, 0.1, ORANGE, 0, y, 0)], ends: THREE.BufferGeometry[] = [], g: THREE.BufferGeometry[] = [];
+  if (plate) for (const x of [-0.5, 0.5]) ends.push(box(0.08, 0.1, 0.19, CREAM, x * w, y + 0.02, 0));
   else {
     g.push(box(w * 0.98, 0.045, 0.065, DARK, 0, y - 0.065, -0.01));
-    for (const s of [-1, 1]) g.push(box(0.07, 0.15, 0.17, CREAM, s * w * 0.49, y, 0));
+    for (const s of [-1, 1]) ends.push(box(0.07, 0.15, 0.17, CREAM, s * w * 0.49, y, 0));
   }
-  const n = Math.round(w / TOOTH_GAP);
+  const n = Math.round(w / TOOTH_GAP), teeth: THREE.BufferGeometry[][] = [];
   for (let i = 0; i < n; i++) {
-    const x = (i + 0.5 - n / 2) * TOOTH_GAP, rod = (r: number, l: number, hex: string, up: number, z: number): void => void g.push(paint(new THREE.CylinderGeometry(r, r * 0.75, l, 6).rotateX(0.35).translate(x, up, z), hex));
-    rod(deep > 2 ? 0.025 : 0.021, tooth, deep > 1 ? CREAM : STEEL, y - 0.03 - tooth / 2, -0.04);
+    const x = (i + 0.5 - n / 2) * TOOTH_GAP, all: THREE.BufferGeometry[] = [], rod = (r: number, l: number, hex: string, up: number, z: number): void => void all.push(paint(new THREE.CylinderGeometry(r, r * 0.75, l, 6).rotateX(0.35).translate(x, up, z), hex));
+    rod(plate || deep > 2 ? 0.025 : 0.021, tooth, deep > 1 ? CREAM : STEEL, y - 0.03 - tooth / 2, -0.04);
     if (deep > 2) rod(0.031, 0.08, AMBER, y - 0.05, -0.02);
     if (deep > 3) rod(0.033, 0.12, BLACK, y + 0.02 - tooth, -0.05 - tooth * 0.16);
+    teeth.push(all);
   }
   if (level >= 4) {
     // a wing in three pieces, held by stays from a small mast
@@ -60,8 +61,11 @@ export function rakeGeometry(level: number, w: number, deep: number, pull: numbe
   }
   // the eye in the middle, where the rod is hooked in
   g.push(paint(new THREE.CylinderGeometry(0.09, 0.1, 0.1, 8).translate(0, y + 0.075, 0.02), DARK), paint(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 8).translate(0, y + 0.1, 0.02), AMBER));
-  const b = merge(first);
-  return { g: merge([b, ...g]), bar: b.getAttribute('position').count, hook: y + 0.13 };
+  return { bar: first, ends, teeth, more: g, hook: y + 0.13 };
+}
+export function rakeGeometry(level: number, w: number, deep: number, pull: number): { g: THREE.BufferGeometry; bar: number; hook: number } {
+  const p = rakeParts(level, w, deep, pull), b = merge(p.bar);
+  return { g: merge([b, ...p.ends, ...p.teeth.flat(), ...p.more]), bar: b.getAttribute('position').count, hook: p.hook };
 }
 
 const mat = hardwareMat();
@@ -99,11 +103,19 @@ export function fitRake(lv: number, pull: number, teeth: number, unfold: boolean
 /** Over the bar (world): where the grains it lifts go first. */
 export const overRake = (o: THREE.Vector3): THREE.Vector3 => o.set(bar.position.x, bar.position.y + 0.2, bar.position.z);
 
+/** Its rod in his hand, between two points of the world, while he shows and hangs it at the workbench (fx/bench-film.ts). */
+export const inHand = { on: false, from: V(0, 0, 0), to: V(0, 0, 0) };
+function layRod(from: THREE.Vector3, to: THREE.Vector3): void {
+  rod.position.copy(from);
+  rod.scale.set(1, 1, Math.max(0.05, from.distanceTo(to)));
+  rod.lookAt(to);
+}
 const back = getNode(bolt.group, 'Bolt_Body'), a = V(0, 0, 0), b = V(0, 0, 0);
 /** Once a frame, after stepRake(). shown: false in scenes that know no gear. */
 export function drawRake(dt: number, shown: boolean): void {
   bar.visible = shown && now.worn > 0 && B.lie < 0.1;
-  rod.visible = bar.visible && bolt.group.visible;
+  rod.visible = (bar.visible || inHand.on) && bolt.group.visible;
+  if (inHand.on) layRod(inHand.from, inHand.to);
   if (!bar.visible) return;
   now.t += dt;
   now.spring = Math.min(1, now.spring + dt / 0.38);
@@ -118,9 +130,7 @@ export function drawRake(dt: number, shown: boolean): void {
   const far = a.set(0, now.hook, 0.02).applyEuler(bar.rotation).add(bar.position).distanceTo(b), most = RAKE.rod[now.worn - 1]! - HITCH.z;
   if (far > most) bar.position.addScaledVector(a.subVectors(b, a), 1 - most / far);
   bar.scale.set(1 + (now.from - 1) * (1 - u) ** 3 + 0.12 * Math.sin(u * Math.PI) * (1 - u), 1, 1);
-  if (!rod.visible) return;
+  if (!rod.visible || inHand.on) return;
   a.set(0, now.hook, 0.02).applyEuler(bar.rotation).add(bar.position);
-  rod.position.copy(a);
-  rod.scale.set(1, 1, a.distanceTo(b));
-  rod.lookAt(b);
+  layRod(a, b);
 }

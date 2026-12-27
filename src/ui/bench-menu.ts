@@ -141,6 +141,15 @@ export function hideBenchPage(): void {
   if (root.contains(document.activeElement)) D.canvas.focus();
   root.hidden = true;
 }
+/** After a scene in which it was away: as it was, the keys on the card of that tool again. */
+export function backBenchPage(id: ToolId): void {
+  if (!root) return;
+  root.hidden = false;
+  Object.assign(at, { settled: false, begun: false, w: 0 });
+  stepBenchPage(0);
+  showBenchPage();
+  if (!touch.mode) cards.get(id)?.el.focus({ preventScroll: true });
+}
 /** Where it begins, as a share of the picture's width: what lies left of it is Bolt's. */
 export function benchPageLeft(): number {
   if (root && at.w !== innerWidth) {

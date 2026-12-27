@@ -154,6 +154,16 @@ export function layWork(id: ToolId | null): THREE.Mesh<THREE.BufferGeometry, THR
   return work;
 }
 
+/** Another thing takes its place: the piece of a whole scene, in its own size (fx/bench-piece.ts). */
+export function layPiece(g: THREE.BufferGeometry): typeof work {
+  lies = null;
+  work.geometry.dispose();
+  work.geometry = g;
+  work.visible = true;
+  work.scale.setScalar(1);
+  return work;
+}
+
 /* ---------- it never hides him ---------- */
 /** Between the viewer and Bolt (at) it is thinned out, dot by dot. working: he is seen beside it then, from a place of its own. */
 export function stepBenchFade(dt: number, at: THREE.Vector3, working: boolean): void {

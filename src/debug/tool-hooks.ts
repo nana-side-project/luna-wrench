@@ -1,6 +1,6 @@
 // Debug hooks for the workbench, throwing and raking (window.__lw): __lw.tools() how things stand, __lw.giveShip(n) n
 // grains into the ship as if handed in, __lw.toBench() Bolt before it, __lw.raiseBench(), __lw.openBench(on),
-// __lw.make(id) one level of a tool, __lw.setTools({ id: level }) levels without paying, __lw.throwNow(deg) a throw at the
+// __lw.make(id) one level of a tool, __lw.crafting() the scene of a first one, __lw.setTools({ id: level }) levels without paying, __lw.throwNow(deg) a throw at the
 // ship from where he stands, or so many degrees beside it, __lw.balls() where the balls are, __lw.combed(x, z) 0..1, __lw.rakeTo(x, z) pull the rake there in a straight line, __lw.remindIn(s) as if the bench
 // had been forgotten until s seconds before the reminder.
 import { BENCH, REMIND, type ToolId } from '../config/tools';
@@ -8,6 +8,7 @@ import { RAKE } from '../config/throwing';
 import { B } from '../actors/bolt';
 import { worn } from '../actors/bolt-gear';
 import { cam } from '../camera/state';
+import { filmState } from '../fx/bench-film';
 import { bench, benchHere, closeBench, openBench } from '../game/bench';
 import { leadStep, remind, reminder } from '../game/gather';
 import { combUp, iron, kit, land } from '../game/iron';
@@ -34,6 +35,8 @@ addHooks({
     cam.yaw = Math.atan2(x, z);
   },
   raiseBench,
+  /** The scene in which the first of a tool is made. */
+  crafting: () => filmState() && { ...filmState(), at: { ...B.pos }, face: B.face, page: bench.page },
   openBench: (on = true): void => (on ? openBench() : closeBench()),
   make: (id: ToolId): boolean => make(id),
   setTools: (lv: Partial<Record<ToolId, number>>): void => loadTools({ ...saveTools(), up: true, lv: { ...tools.lv, ...lv } }),

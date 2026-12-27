@@ -2,6 +2,7 @@
 // by exactly one picture at a time, so every pose, ease and camera is the game's own. The sounds the game asked for are written down
 // with their second, rendered through the real audio code and laid under the pictures.
 //   node tools/film-mend.mjs <out folder> [--part 1 | --plates tear: the hand-in that closes the tear, with his blows on its last three plates, or first: the first plate] [--w 960] [--fps 30] [--from s --to s --every n] [--taps 0.5,0.9] [--fire s: so much of the test fire after part 4] [--reduced] [--name film] [--gain dB]
+//   ... --bench width | basket | throw | pull [--level 2]: instead, a tool is made at the workbench, from the page with its cards to what comes after (these pictures are of the whole page)
 // LW_URL: a built game; the sound needs LW_PORT (default 4611) free. Without sound: --silent. Pictures only: --stills.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import { heldClock } from '../tests/e2e/clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const args = process.argv.slice(2), has = (n) => args.includes('--' + n), opt = (n, d) => (has(n) ? args[args.indexOf('--' + n) + 1] : d);
 const out = path.resolve(args[0]), part = +opt('part', 1), W = +opt('w', 960), H = 2 * Math.round((W * 390) / 844 / 2), fps = +opt('fps', 30), every = +opt('every', 1), fire = +opt('fire', 2), from = +opt('from', 0), to = +opt('to', 99), name = opt('name', 'film');
-const plates = opt('plates', null);
+const plates = opt('plates', null), bench = opt('bench', null), level = +opt('level', 1);
 const taps = has('taps') ? opt('taps').split(',').map(Number) : null, URL = process.env.LW_URL || 'http://localhost:4173/', dir = path.join(out, name + '-frames');
 fs.mkdirSync(dir, { recursive: true });
 for (const f of fs.readdirSync(dir)) if (/^\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f));
@@ -43,10 +44,35 @@ async function dugUp() {
   await page.evaluate(() => { window.__lw.teleport(0, 5); window.__lw.fastText(false); });
   await step(100, 3);
 }
+/** At the open workbench, with enough in the ship. The first rake is made in the first iron, the others in puzzle 2. */
+async function atBench() {
+  await page.evaluate(() => (window.__lw.fastText(true), document.querySelector('#start').click()));
+  await until(() => !document.querySelector('#skip').hidden);
+  await page.evaluate(() => document.querySelector('#skip').click());
+  await until(() => window.__lw.S().phase === 'play');
+  await page.evaluate(() => window.__film.hold());
+  await page.evaluate(([id, lv]) => {
+    const L = window.__lw;
+    L.toGather(1);
+    if (id !== 'width' || lv > 1) L.endLine();
+    if (id !== 'width') L.setTools({ width: 1, ...(id === 'pull' && { basket: 1, throw: 1 }), [id]: lv - 1 });
+    else L.setTools({ width: lv - 1 });
+  }, [bench, level]);
+  await page.evaluate(() => (window.__film.blind = true));
+  await step(200, bench === 'width' && level === 1 ? 5 : 60);
+  for (let i = 0; i < 60 && (await page.evaluate(() => document.querySelector('#sub').textContent.trim() && getComputedStyle(document.querySelector('#sub')).opacity > 0)); i++) await step(250, 2); // Mira has spoken
+  await page.evaluate((first) => { const L = window.__lw; L.giveShip(first ? 12 : 900); if (!first) L.giveIron(14); L.toBench(); }, bench === 'width' && level === 1);
+  await step(100, 10);
+  await page.evaluate(() => window.__lw.openBench());
+  await step(50, 24);
+  await page.evaluate(() => (window.__film.blind = false));
+  await page.waitForTimeout(600);
+}
 const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 180000, polling: 50 });
 await page.goto(URL + '?tier=phone');
 await until(() => window.__lw?.frames > 1);
-if (part === 1 && !plates) await dugUp();
+if (bench) await atBench();
+else if (part === 1 && !plates) await dugUp();
 else {
   // a game with the part in his arms
   await page.evaluate(() => document.querySelector('#continue').click());
@@ -57,15 +83,25 @@ else {
   await step(100, 30); // the light with which the page has warmed up its shaders is gone by then
 }
 await page.evaluate(() => (window.__lw.sounds(true), (window.__film.timers = true))); // the test fire goes by timers
-await key('keydown');
+if (!bench) await key('keydown');
 if (taps) await key('keyup');
 const t0 = await page.evaluate(() => performance.now() / 1000), frame = 1000 / fps;
 const list = [...(taps ?? [])];
-let n = 0, shot = 0;
+let n = 0, shot = 0, left = 1.2;
+const CHOOSE = 0.8;
 for (; ; n++) {
   const t = (n + 1) / fps;
   while (list.length && list[0] <= t) (list.shift(), await key('keydown'), await key('keyup'));
   const take = t >= from && t <= to && n % every === 0;
+  if (bench) {
+    if (Math.abs(t - CHOOSE) < 0.5 / fps) await page.evaluate((id) => document.querySelector(`.bench-page [data-tool=${id}]`).click(), bench);
+    const r = await page.evaluate(([ms, take]) => { window.__film.blind = !take; window.__film.step(ms); return { open: window.__lw.tools().open, m: window.__lw.crafting(), busy: !!document.querySelector('.bench-page :is(.now,.next)') }; }, [frame, take]);
+    if (take) await page.screenshot({ path: path.join(dir, String(++shot).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 93 });
+    if (n % 30 === 0) console.log(t.toFixed(2), JSON.stringify(r));
+    if (t > CHOOSE + 0.2 && !r.m && !r.busy && (left -= 1 / fps) <= 0) break;
+    if (t > to) break;
+    continue;
+  }
   const r = await page.evaluate(([ms, take]) => {
     window.__film.blind = !take; // pictures nobody takes are not drawn
     window.__film.step(ms);
