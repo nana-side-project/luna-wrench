@@ -266,7 +266,8 @@ async function render(name) {
     t = say(t + 4.5, '……いま、さわった？', 110, 2);
     ['D5', 'E5', 'F#5', 'A5'].forEach((n, i) => on(t + 1.3 + i * 0.7, () => sfx.cue('lampOn', { hz: note(n) }), i ? '' : 'C: HOME'));
     t = say(t + 9, '下にも、ある。……O、U、T。『外へ』。', 115, 2);
-    ['F#5', 'E5', 'D5'].forEach((n, i) => on(t + 1 + i * 0.64, () => sfx.cue('lampOn', { hz: note(n) }), i ? '' : 'C: OUT'));
+    for (let i = 0; i < 4; i++) on(t + 0.35 + i * 0.4, () => sfx.cue('palmRub'));
+    ['F#5', 'E5', 'D5'].forEach((n, i) => on(t + 2.8 + i * 0.64, () => sfx.cue('lampOn', { hz: note(n) }), i ? '' : 'C: OUT'));
     on(t + 5, () => sfx.cue('huh'));
     t = say(t + 6, 'だれが、書きかえたのかしら。', 110, 2);
     on(t, () => sfx.cue('lampOn', { hz: note('A4') }), 'C: the late window');

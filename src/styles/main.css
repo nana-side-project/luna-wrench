@@ -319,7 +319,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #stage.touchui #end:not([hidden]) ~ .lw-vol{display:none}
 #stage.touchui #mute{width:44px;height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #stage.touchui #mute svg{width:22px;height:22px}
-.goal h3{padding-right:56px;word-break:auto-phrase;text-wrap:balance}
+.goal :is(h3,.recap){padding-right:56px;word-break:auto-phrase;text-wrap:balance} /* clear of the speaker button */
 @media (max-width:640px){
   .photo{left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:auto;top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px);width:min(168px,44vw);transform-origin:right top}
   .photo.big{width:calc(100vw - 32px)}

@@ -88,7 +88,7 @@ export const cleanShare = (): number => wiped.reduce((a, x) => a + x, 0) / (255 
 
 /* ---------- where it is ---------- */
 /** A place of the patch in the ship's frame: azimuth and height; and in the world, `out` metres before the paint. */
-export const nameAz = (u: number): number => TAIL.az[0] + (TAIL.az[1] - TAIL.az[0]) * u;
+const nameAz = (u: number): number => TAIL.az[0] + (TAIL.az[1] - TAIL.az[0]) * u;
 export function nameAt([u, v]: UV, out = 0): THREE.Vector3 {
   rocket.outer.updateMatrixWorld(true);
   return rocket.inner.localToWorld(pol(nameAz(u), R + out, TAIL.y[1] + (TAIL.y[0] - TAIL.y[1]) * v));

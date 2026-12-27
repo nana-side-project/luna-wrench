@@ -48,8 +48,9 @@ export const MOVIES: readonly Movie[] = [lamps, threeDays, lowerLetters];
 /** The game as it stands before one is watched again, put away; what it returns gives everything a movie may touch back. */
 function remember(): () => void {
   const pos = B.pos.clone(), face = B.face, view = { ...cam }, mlv = G.mlv, phase = S.phase, end = D.end.hidden, hint = D.hint.hidden ? '' : D.hint.dataset.h || '', t0 = playNow();
-  const tau = sunState.tau, wide = shadowReachWide();
+  const tau = sunState.tau, wide = shadowReachWide(), held = B.carryMesh?.m;
   D.end.hidden = true;
+  if (held) held.visible = false; // the part he carries by now is not in these pictures yet
   flushSave(); // as the game stands now: nothing is saved until the movie is over
   mline.wait = true;
   setSun(0); // the shots on the Moon are made for the morning they first play in
@@ -57,6 +58,7 @@ function remember(): () => void {
   return () => {
     B.pos.copy(pos);
     B.face = face;
+    if (held) held.visible = true;
     Object.assign(cam, view);
     G.mlv = mlv;
     S.t0 += playNow() - t0; // the puzzle's clock stood still (a pause has already moved it)

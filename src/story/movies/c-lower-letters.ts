@@ -11,6 +11,7 @@ import { dust, emit } from '../../fx/particles';
 import { cast } from '../../game/names';
 import { G, playNow, reduced } from '../../game/state';
 import { TAU3 } from '../../puzzles/p3-shadow';
+import { camera } from '../../render/renderer';
 import { veil } from '../../ui/movie-ui';
 import { earthLine } from '../../world/earth-line';
 import { EARTH_DIR } from '../../world/layout';
@@ -68,7 +69,7 @@ const HANG_Y = 2.66;
 
 /** The palm wipes along a path: by itself after `alone` ms, and at once and a little faster while the player holds. */
 async function wiping(q: SeqCtx, p: readonly UV[], secs: number, alone: number): Promise<void> {
-  const t0 = playNow();
+  const t0 = playNow(), offered = pressState.on; // the second time nobody is asked
   let k = 0, last = t0, rub = 0, was = p[0]!, grain = 0;
   hand.flat = 1;
   leadHand(() => {
@@ -85,7 +86,7 @@ async function wiping(q: SeqCtx, p: readonly UV[], secs: number, alone: number):
     if (!reduced() && (grain -= dt) <= 0) (grain = 0.07), soot(to);
     if (pressState.on) pressState.t = Math.max(pressState.t, k * pressState.secs - 0.001);
   });
-  await q.until(() => k >= 1 || !pressState.on);
+  await q.until(() => k >= 1 || (offered && !pressState.on));
   leadHand(null);
   wipeAlong(p);
 }
@@ -171,9 +172,10 @@ async function body_(q: SeqCtx): Promise<void> {
 
   near(at(700, 280), 0.64);
   await Promise.all([q.say('下にも、ある。……O、U、T。『外へ』。', { speed: 115 }), (async () => {
-    await wiping(q, WIPES.out, 1, 0);
+    hand.at = nameAt(WIPES.out[0]!, 0.03); // his palm is there before the soot goes
+    await wiping(q, WIPES.out, 1.2, 350);
     hand.at = null; // a moment to see it, before she counts
-    await q.hold(1450);
+    await q.hold(300);
     await tracing(q, OUT, NOTES.out, 0.58, 0.06);
   })()]);
 
@@ -192,9 +194,9 @@ async function body_(q: SeqCtx): Promise<void> {
   veil(1, 0.8);
   await q.hold(850);
 }
-/** The near view: before this place of the name, `d` metres off, from its right, where his arm hides nothing. */
+/** The near view: before this place of the name, `d` metres off (farther on a narrower screen, so that the word is as whole there), from its right, where his arm hides nothing. */
 function near(p: UV, d: number): void {
-  const look = nameAt(p, 0), out = nameAt([p[0] + 0.2, p[1]], d).add(V(0, 0.12, 0));
+  const look = nameAt(p, 0), out = nameAt([p[0] + 0.2, p[1]], d * Math.max(1, 2.1 / camera.aspect)).add(V(0, 0.12, 0));
   moonShot(out, look, out.clone().lerp(look, 0.05), 9);
 }
 

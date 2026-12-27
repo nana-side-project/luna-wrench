@@ -1,6 +1,6 @@
 // The short movies of chapter 1: they play after the reward, may be skipped by holding, survive a reload in the middle,
 // can be watched again from the pause menu, never start by themselves in a save that is past them, and do without the
-// cabin when it does not come. LW_URL as in run-all.mjs; LW_ONLY: comma list of parts (play, press, reload, skip, cut, wipe, wiped, again, away, end, past, late).
+// cabin when it does not come. LW_URL as in run-all.mjs; LW_ONLY: comma list of parts (play, press, reload, skip, cut, wipe, wiped, again, held, away, end, past, late).
 import { askNext, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const URL_ = process.env.LW_URL || 'http://localhost:4173/', ONLY = process.env.LW_ONLY?.split(',');
@@ -30,12 +30,12 @@ const load = async () => {
 };
 let fresh = null;
 /** Begin from a save of chapter 1: at the reward of puzzle `p` (rw), or in play at it. */
-async function from(p, rw, more = {}) {
-  await lw(([d, p, rw, more]) => {
-    Object.assign(d.ch1, { p, rw, found: rw, carry: false });
+async function from(p, rw, more = {}, ch1 = {}) {
+  await lw(([d, p, rw, more, ch1]) => {
+    Object.assign(d.ch1, { p, rw, found: rw, carry: false }, ch1);
     delete d.ch1.extra;
     sessionStorage.setItem('seed', JSON.stringify(Object.assign(d, more))); // see addInitScript
-  }, [structuredClone(fresh), p, rw, more]);
+  }, [structuredClone(fresh), p, rw, more, ch1]);
   await resume();
 }
 async function resume() {
@@ -136,6 +136,7 @@ const parts = {
     must(m.id === 'ch1-C' && !m.cabin && !m.space && m.name.on && m.name.clean < 0.05, 'it is told on the Moon, and the name is still sooty');
     must((await page.textContent('.mv-press')).includes('ぬぐう'), 'the offer says 「ぬぐう」');
     await lw(() => { const L = (window.__lines = []); clearInterval(window.__lineT); window.__lineT = setInterval(() => { const s = document.querySelector('#sub'); if (s.textContent && !s.dataset.rest && s.textContent !== L.at(-1)) L.push(s.textContent); }, 20); });
+    await lw(() => (window.__lw.sounds(true), 0));
     await page.keyboard.down('e');
     await until(() => window.__lw.movie().name.clean > 0.1, null, 'the soot goes');
     must((await movie()).press.on, 'holding E wipes it, stroke by stroke');
@@ -151,6 +152,8 @@ const parts = {
     await inGather(page, 4);
     const said = await lw(() => (clearInterval(window.__lineT), window.__lines.join('|')));
     must(['……いま、さわった？', 'なぞって。……H、O、M、E。ホームワード。『うちへ』。', '下にも、ある。……O、U、T。『外へ』。', 'だれが、書きかえたのかしら。'].every((t, i, a) => said.includes(t) && (!i || said.indexOf(t) > said.indexOf(a[i - 1]))), 'her four lines, in order');
+    const heard = await lw(() => window.__lw.sounds(false).map(([, k]) => k).filter((k) => k === 'palmRub' || k === 'lampOn').map((k) => k[0]).join(''));
+    must(/^p+l{4}p+l{4}$/.test(heard), 'he wipes, follows four letters, wipes again below and follows three; then the window: ' + heard);
     const e = await movie();
     must(e.seen.includes('ch1-C') && e.name.on && e.name.clean > 0.3 && !(await lw(() => window.__lw.op().cineCam)), 'then puzzle 4 begins, and the name is clean from now on');
   },
@@ -164,6 +167,16 @@ const parts = {
     await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
     await inGather(page, 4);
     must((await page.textContent('.goal .recap')) === 'だれかが、船の名前を書きかえていた', 'one line over the goal tells what was skipped');
+    await page.setViewportSize({ width: 844, height: 390 });
+    must(await lw(() => {
+      const st = document.querySelector('#stage'), had = st.classList.contains('touchui'), r = document.createRange();
+      st.classList.add('touchui');
+      r.selectNodeContents(document.querySelector('.goal .recap'));
+      const m = document.querySelector('#mute').getBoundingClientRect(), clear = m.width > 0 && [...r.getClientRects()].every((a) => a.right <= m.left || a.left >= m.right || a.bottom <= m.top || a.top >= m.bottom);
+      st.classList.toggle('touchui', had);
+      return clear;
+    }), 'the speaker button covers none of it on a phone');
+    await page.setViewportSize({ width: 420, height: 200 });
     const m = await movie(), now = await lw(() => { const b = window.__lw.bolt(); return [b.x, b.z]; });
     must(m.name.on && m.name.clean > 0.3 && !m.press.on, 'the name is clean all the same');
     must(Math.hypot(now[0] - was[0], now[1] - was[1]) < 1, `and he is off her hull, where he stood (${was.map((v) => v.toFixed(1))} -> ${now.map((v) => v.toFixed(1))})`);
@@ -201,6 +214,18 @@ const parts = {
     before.el = after.el;
     must(JSON.stringify(after) === JSON.stringify(before), 'the game is as it was');
     must(!(await page.$('.goal .recap:not([hidden])')), 'no summary after watching again');
+  },
+  async held() {
+    // watched again with the last part in his arms: it is not in the old pictures, and he has it afterwards
+    await from(4, false, { seen: ['ch1-A', 'ch1-B', 'ch1-C'] }, { matched: true, found: true, carry: true });
+    await inPlay(4);
+    await until(() => window.__lw.movie().carries, null, 'the part in his arms');
+    await lw(() => window.__lw.recall('ch1-C'));
+    await until(() => window.__lw.movie().press.on, null, 'the offer to wipe, again');
+    must(!(await movie()).carries, 'the part he carries by now is not in movie C');
+    await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
+    await inPlay(4);
+    must((await movie()).carries && (await lw(() => window.__lw.S().carry)), 'and he carries it on afterwards');
   },
   async away() {
     // the page is closed in the middle of a movie watched again
