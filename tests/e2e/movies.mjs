@@ -226,6 +226,22 @@ const parts = {
     await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
     await inPlay(4);
     must((await movie()).carries && (await lw(() => window.__lw.S().carry)), 'and he carries it on afterwards');
+    // on his basket: in the movie he has it off his back, and it lies there again with the first picture after it
+    await lw(() => window.__lw.setTools({ basket: 2 }));
+    await until(() => window.__lw.bonds().strapped && Math.hypot(window.__lw.bonds().part.x, window.__lw.bonds().part.z) > 0.5, null, 'the part on his basket');
+    await until((x) => window.__lw.frames >= x, (await lw(() => window.__lw.frames)) + 14, 'it has come to rest there');
+    const at = await lw(() => window.__lw.bonds().part);
+    await lw(() => window.__lw.recall('ch1-C'));
+    await until(() => window.__lw.movie().press.on, null, 'the offer to wipe, once more');
+    must(!(await movie()).carries, 'nor is it there from his basket');
+    await lw((at) => {
+      const far = (window.__far = []), see = () => { const l = window.__lw, p = l.bonds().part; if (!l.movie().id && l.S().phase === 'play') far.push(Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z)); if (far.length < 12) requestAnimationFrame(see); };
+      see();
+    }, at);
+    await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
+    await until(() => window.__far.length > 11, null, 'a dozen pictures');
+    const far = await lw(() => Math.max(...window.__far.slice(1)));
+    must(far < 0.3, `and it lies on it again at once (${far.toFixed(2)} m off at most)`);
   },
   async away() {
     // the page is closed in the middle of a movie watched again

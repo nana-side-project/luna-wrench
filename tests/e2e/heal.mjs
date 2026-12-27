@@ -53,7 +53,9 @@ for (const [n, how, act, motion = 'reduce'] of CASES) {
       await page.reload();
       await go();
     } else if (act) {
-      // how long after the touch or key she is done, on the page's own clock
+      // How long after the touch or key she is done, on the page's own clock. The game means 1.2 s (LEAVE in config/mend.ts; mending.mjs checks
+      // it). Here one picture is a quarter of a second of the game, and everything waits for the next one: the thumb comes down (one), pushes
+      // (one), and 0.95 s take four. So 1.5 s of the game are counted, or 1.75 s when the touch falls just after a picture.
       await page.evaluate(() => {
         for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { window.__in ??= performance.now(); window.__from ??= { n: window.__lw.frames, t: window.__lw.mending()?.t }; }, true);
         // a picture counts for a quarter of a second of the game at most: what a slow machine takes longer is not his doing

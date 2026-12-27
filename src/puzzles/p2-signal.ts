@@ -41,8 +41,8 @@ function update(rdt: number, now: number): void {
   D.sig.classList.toggle('rests', rest);
   const H = HINTS.p2;
   const dT = Math.hypot(B.pos.x - T2.x, B.pos.z - T2.z), air = B.pos.y - heightAt(B.pos.x, B.pos.z);
-  // in the air the signal arrives straight; on the ground it echoes off the rabbit rock
-  const fly = !B.ground && air > P2.flyAir, far = dT >= P2.clearNear, had = sig.ball;
+  // in the air the signal arrives straight; on the ground it echoes off the rabbit rock, and while he hangs on her at a plate nobody has jumped
+  const fly = !B.ground && !B.mend && air > P2.flyAir, far = dT >= P2.clearNear, had = sig.ball;
   sig.ball = far && ballUp(); // iron, up where nothing echoes: it passes the signal on to him
   const clear = fly || sig.ball || !far;
   const src = clear ? T2 : RABBIT;

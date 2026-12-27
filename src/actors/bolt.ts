@@ -374,7 +374,7 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
     }
     want.add(c.m);
   }
-  held.fresh = false;
+  held.fresh = !c.m.visible; // out of sight in a movie watched again: afterwards it lies where it lay, and does not fly there
   if (back) {
     held.k = cam.fp ? 0 : Math.max(0, held.k - dt / CARRY.over);
     const k = held.k * held.k * (3 - 2 * held.k);

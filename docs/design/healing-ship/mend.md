@@ -127,7 +127,7 @@ Then `igniteCine()` as now, Bolt put at az 168. **The fire alone cannot be the w
 | 4 | 5.8 + fire | 3.8 | 7.2 | 6.4 + fire |
 | Chapter | **31.7** | 18.2 | 39.5 | 26.1 |
 
-Brisk = every way at 1.6 times the speed, 0.4 s from blow to blow, and the wide picture ended at 1.2 s. The stick: about 1 s in all.
+Brisk = every way at 1.6 times the speed, 0.4 s from blow to blow, and the wide picture ended at 1.2 s. The stick: 1.2 s in all (0.25 until it is no brush, 0.5 until all is home, 0.45 of rest); measured at 60 and 30 pictures a second in all four.
 
 If the owner finds 2 too long, drop the TEN on the far wing first.
 

@@ -187,8 +187,9 @@ const CASES = {
         await g.touch('touchMove', [x + 60, y]);
       }
       let last = t;
-      await g.until((s) => (s.m && (last = s.m.t), !s.m), 'the end after the stick', 0.05, 40);
-      if (last - t > 1.5) fail(`he goes only after ${last - t} s`);
+      // 0.25 s until it is no brush, 0.95 s until all is home: 1.2 s, in pictures as short as a phone's (heal.mjs, with long ones, counts more)
+      await g.until((s) => (s.m && (last = s.m.t), !s.m), 'the end after the stick', 1 / 60, 120);
+      if (last - t > 1.25) fail(`he goes only after ${last - t} s`);
       await g.key('w', 'keyup');
       await g.key('e', 'keyup');
       await g.touch('touchEnd').catch(() => {});

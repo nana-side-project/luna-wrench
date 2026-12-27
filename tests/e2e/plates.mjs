@@ -23,7 +23,7 @@ async function game(kind, { reduced = false, at = BESIDE, r = 4.9, fp = false, b
   const s = structuredClone(SAVES[kind]);
   if (bits) s.ext.plates.bits = bits;
   if (given) Object.assign(s.ext.iron, { given, dug: given + s.ext.iron.back });
-  const data = { v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: s.ext, ch1: { p, gather: !s.lined, lined: s.lined ?? 0, phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 0, 0, 0], heard: true, metRocket: true, t0: 0, B: { x: 3, y: 0, z: -4 }, el: 10, tau: 0, rw: false } };
+  const data = { v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: s.ext, ch1: { p, gather: !s.lined, lined: s.lined ?? 0, phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 0, 0, 0], heard: !s.lined, metRocket: true, t0: 0, B: { x: 3, y: 0, z: -4 }, el: 10, tau: 0, rw: false } };
   await page.addInitScript((d) => { if (!sessionStorage.getItem('put')) localStorage.setItem('lw-save-v2', d); sessionStorage.setItem('put', '1'); }, JSON.stringify(data));
   await page.addInitScript(heldClock);
   const cdp = await ctx.newCDPSession(page), touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y, id: 1 })) });
@@ -215,6 +215,8 @@ const CASES = {
     const x = await g.done();
     clean(x, 5);
     if (x.l.mode !== 'off' || x.cine) fail('left behind: ' + say(x.l));
+    // puzzle 2 runs meanwhile: he hangs on her, he has not jumped
+    if (await g.page.evaluate(() => window.__lw.S().heard || document.querySelector('#hint').textContent.includes('跳んだ'))) fail('up at the plate he has heard the signal');
     return [g, `beats ${x.saw.beats}, plates ${x.bits.toString(2)}`];
   },
   async 'later, let go: it seats itself, and he can walk at once'() {
