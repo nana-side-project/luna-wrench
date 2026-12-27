@@ -2,6 +2,7 @@
 // just handed in, with the tool, while the last plates close, in the last view) and later (in a puzzle with sand on his back,
 // with a part in his arms as well, on the reward) and opened again: no grain is lost or made, the ground stays dug, and the
 // game goes on from there. And from the pump there is no way to puzzle 2 but through the line. LW_URL, LW_OUT as in run-all.
+import { leaveScene } from './leave-helper.mjs';
 import { mkdirSync } from 'node:fs';
 import { LINE_STEPS, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -133,9 +134,7 @@ try {
   await page.evaluate(() => document.querySelector('#rwNext').click());
   await until(() => window.__lw.movie().id || window.__lw.S().p === 3, 'on after the reward');
   if (await page.evaluate(() => window.__lw.movie().id)) {
-    await page.keyboard.down('Enter');
-    await until(() => !window.__lw.movie().id, 'the movie skipped');
-    await page.keyboard.up('Enter');
+    await leaveScene(page, () => !window.__lw.movie().id);
   }
   await inGather(page, 3);
   must(!(await page.isHidden('#clock')) && (await g()).back === 22, 'puzzle 3 begins by itself, the sand still on his back');

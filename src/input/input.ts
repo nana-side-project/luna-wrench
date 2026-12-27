@@ -1,8 +1,9 @@
 // Input: keyboard, pointer drag to look, wheel zoom, the touch joystick and buttons, touch mode, and the
 // portrait rotate notice (which pauses the game and the hint timers). From chapter 2's framework: Esc or a tap on
-// the BOLT-7 status opens the pause menu, H asks Mira (chapter 2 on), Enter held skips a cinematic that allows it,
+// the BOLT-7 status opens the pause menu, H asks Mira (chapter 2 on),
 // the drag-look speed follows 「画面を回す速さ」, and every input resets the idle-nudge timer. M turns the sound off and on
-// (the sound controls themselves are ui/volume.ts).
+// (the sound controls themselves are ui/volume.ts). While the player only watches (ui/watch.ts) nothing here reaches the game: what is
+// held is let go when a scene begins, and what is still held when it is over does nothing until it is used anew.
 import { CAMERA, MOVE } from '../config/tuning';
 import { audioInit } from '../audio/sfx';
 import { cam } from '../camera/state';
@@ -10,12 +11,13 @@ import { OP, S, SETTINGS, setPaused } from '../game/state';
 import { actDown, actUp } from '../game/interact';
 import { ask, noteInput } from '../game/hints';
 import { inLaterChapter } from '../game/chapters';
-import { pressHold, pressState, seqState, skipHold } from '../story/sequencer';
+import { seqState } from '../story/sequencer';
 import { D } from '../ui/dom';
 import { action, actionNow } from '../ui/hud';
 import { closeMenu, menuOpen, menuTab, openMenu } from '../ui/menu';
 import { rwSkipOK, showRotate } from '../ui/overlays';
 import { rwState } from '../ui/text';
+import { askLeave, leaveScene, onWatch, watch } from '../ui/watch';
 import { initVolume, renderVolume, switchSound, volumeKey } from '../ui/volume';
 import { bench, closeBench } from '../game/bench';
 import { cancelThrow, throwDown, throwSlide, throwUp } from '../game/throwing';
@@ -88,13 +90,13 @@ export function checkRotate(): void {
   }
 }
 
-/** Let go of everything held (the rotate notice or the pause menu took over). */
+/** Let go of everything held (the rotate notice, the pause menu or a scene took over). */
 export function releaseHeld(): void {
   keys.clear();
   actRelease();
   cancelThrow();
-  IN.waitHeld = false;
-  skipHold.key = skipHold.pointer = pressHold.key = pressHold.pointer = false;
+  IN.waitHeld = IN.actHeld = IN.jumpQueued = false;
+  IN.jumpBuf = 0;
   joy.id = null;
   joy.x = joy.y = 0;
   D.joyK.style.transform = '';
@@ -149,12 +151,16 @@ export function initInput(): void {
       openMenu();
       return;
     }
-    if (k === 'enter' && S.phase === 'cine') skipHold.key = true;
-    if (pressState.on && (k === 'e' || k === ' ')) {
-      e.preventDefault();
-      pressHold.key = true;
+    if (watch.on && S.phase !== 'reward') {
+      if (MOVE_KEYS.includes(k)) e.preventDefault();
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (k === 'enter') {
+        e.preventDefault();
+        leaveScene();
+      } else askLeave();
       return;
     }
+    if (k === ' ' && e.repeat && !keys.has(k)) return e.preventDefault(); // held since a scene: no leap
     if (S.phase === 'op') {
       if (MOVE_KEYS.includes(k)) e.preventDefault();
       if ((k === 'e' || k === 'enter' || k === ' ') && !e.repeat) OP.press = true;
@@ -191,7 +197,6 @@ export function initInput(): void {
       ask();
       return;
     }
-    if (k === 'enter') skipHold.key = true;
     if (k === 'f' && !e.repeat) {
       cam.fp = !cam.fp;
       if (cam.fp) cam.fpPitch = 0.06;
@@ -216,25 +221,41 @@ export function initInput(): void {
     keys.delete(k);
     if (k === 'e') actRelease();
     if (k === 'r') throwUp();
-    if (k === 'e' || k === ' ') pressHold.key = false;
-    if (k === 'enter') skipHold.key = false;
   });
   window.addEventListener('blur', () => {
     keys.clear();
     actRelease();
     cancelThrow();
     IN.waitHeld = false;
-    skipHold.key = pressHold.key = pressHold.pointer = false;
   });
   window.addEventListener('pointerdown', () => noteInput(), { capture: true, passive: true });
+
+  // a finger that lay on the screen while a scene ended turns nothing; where the stick is, it is his thumb, and takes it up again once it moves
+  const lay = new Map<number, { x: number; y: number }>(), thumbAt = { x: 0, y: 0 };
+  const takesUp = (e: PointerEvent): boolean => {
+    const p = lay.get(e.pointerId);
+    if (!p) return false;
+    if (watch.on) return Object.assign(p, { x: e.clientX, y: e.clientY }), true;
+    const r = D.joy.getBoundingClientRect();
+    if (joy.id !== null || p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14) return true;
+    lay.delete(e.pointerId);
+    stick(e);
+    return true;
+  };
+  for (const n of ['pointerup', 'pointercancel'] as const) window.addEventListener(n, (e) => lay.delete(e.pointerId), true);
+  onWatch.push(() => {
+    if (joy.id !== null) lay.set(joy.id, { ...thumbAt });
+    drag = null;
+    releaseHeld();
+  });
 
   // drag to look
   let drag: { id: number; x: number; y: number } | null = null;
   canvas.tabIndex = 0;
   canvas.addEventListener('pointerdown', (e) => {
     canvas.focus();
+    if (watch.on) return void lay.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (S.phase === 'op') OP.press = true;
-    if (pressState.on) pressHold.pointer = true;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -243,7 +264,7 @@ export function initInput(): void {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag || drag.id !== e.pointerId || OP.lock || seqState.movie) return;
+    if (takesUp(e) || !drag || drag.id !== e.pointerId || OP.lock) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX;
     drag.y = e.clientY;
@@ -257,7 +278,6 @@ export function initInput(): void {
     else cam.pitch = Math.max(CAMERA.pitchMin, Math.min(CAMERA.pitchMax, cam.pitch + dy * CAMERA.dragPitch * sp));
   });
   const endDrag = (e: PointerEvent): void => {
-    pressHold.pointer = false;
     if (drag && drag.id === e.pointerId) drag = null;
   };
   canvas.addEventListener('pointerup', endDrag);
@@ -266,6 +286,7 @@ export function initInput(): void {
     'wheel',
     (e) => {
       e.preventDefault();
+      if (watch.on) return;
       cam.dist = Math.max(CAMERA.distMin, Math.min(CAMERA.distMax, cam.dist + e.deltaY * CAMERA.wheel));
     },
     { passive: false },
@@ -285,12 +306,13 @@ export function initInput(): void {
       dx /= l;
       dy /= l;
     }
+    Object.assign(thumbAt, { x: e.clientX, y: e.clientY });
     joy.x = dx;
     joy.y = -dy;
     noteInput();
     joyK.style.transform = `translate(${dx * 36}px,${dy * 36}px)`;
   };
-  joyEl.addEventListener('pointerdown', (e) => {
+  const stick = (e: PointerEvent): void => {
     joy.id = e.pointerId;
     try {
       joyEl.setPointerCapture(e.pointerId);
@@ -298,9 +320,11 @@ export function initInput(): void {
       /* ignore */
     }
     joyMove(e);
-  });
+  };
+  joyEl.addEventListener('pointerdown', stick);
   joyEl.addEventListener('pointermove', (e) => {
     if (joy.id === e.pointerId) joyMove(e);
+    else takesUp(e);
   });
   const joyEnd = (e: PointerEvent): void => {
     if (joy.id === e.pointerId) {

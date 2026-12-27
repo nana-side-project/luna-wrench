@@ -80,7 +80,7 @@ export const goalSource = { get: (): Goal => ({ t: '', p: '' }) };
 export function renderGoal(): void {
   const g = goalSource.get();
   let p = g.p;
-  if (touch.mode) p = p.replace('E を長押し', '「掘る」を長押し').replace('E を長押しすると', '「取付」を長押しすると');
+  if (touch.mode) p = p.replace('E を押すと', '「取り付ける」を押すと').replace('E を長押し', '「掘る」を長押し');
   D.goalT.textContent = g.t;
   D.goalP.textContent = p;
   D.goalLead.hidden = !g.lead;
@@ -121,7 +121,7 @@ export const glowAsk = (): void => glowOnce(D.ask);
 
 /**
  * Verbs of the action button from chapter 2 on. Holds read 「長押しで　拾う」, taps the bare verb (「向ける」), and
- * nothing to do reads 「…」 (chapter 1's own labels 「長押しで取付」「長押しで掘る」「ミラの声」 are unchanged).
+ * nothing to do reads 「…」 (chapter 1's own labels 「取り付ける」「長押しで掘る」「ミラの声」 are unchanged).
  */
 export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk';
 const VERBS: Record<ActVerb, string> = {
@@ -228,7 +228,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
     else if (inter.type === 'bench') txt = `${K}${promptText.bench(!!inter.raise)}`;
     else if (inter.type === 'give') txt = `${K}長押し　${promptText.give()}`;
-    else if (inter.type === 'install') txt = `${K}長押し　${partName}を取り付ける`;
+    else if (inter.type === 'install') txt = `${K}${partName}を取り付ける`;
     else txt = `${K}長押し　${inter.near ? 'ここを掘る' : inter.iron ? promptText.dig() : '掘る'}`;
     if (D.promptT.dataset.t !== txt) {
       D.promptT.innerHTML = txt;

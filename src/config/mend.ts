@@ -47,12 +47,12 @@ export interface Move {
 }
 /**
  * ton, ten, kan: blows. turn: a pull at the wrench, heave: he lifts something with it that hangs from its jaws, tap: a small blow.
- * set: the part comes to its place. go: he goes somewhere. All but the last two wait for the player's finger, those come by themselves.
+ * set: the part comes to its place. go: he goes somewhere. All in his own rhythm; the player watches.
  */
 export type Deed = 'set' | 'go' | 'ton' | 'ten' | 'kan' | 'turn' | 'heave' | 'tap';
 export interface Beat {
   do: Deed;
-  /** from the moment before to this one, when he works in his own rhythm */
+  /** from the moment before to this one */
   gap: number;
   /** he is on his way for `secs` and there `early` before the moment (a step after a blow begins BLOW.step after it); high: how high he leaps; dip: so long of it he crouches first */
   way?: { secs: number; early?: number; high?: number; dip?: number };
@@ -110,7 +110,7 @@ export interface Score {
   view?: { after: number; secs: number; rest: number };
   /** after the last blow he sinks to the ground there: from `after` on, in `secs` */
   down?: { spot: Spot; after: number; secs: number };
-  /** the iron plates he drives home in it. It is no scene of its own then: it goes in his own rhythm, held or not, and whenever the player leaves, he sinks to the ground at `down` */
+  /** the iron plates he drives home in it. It is no scene of the story then, and whenever the player leaves, he sinks to the ground at `down` */
   plates?: readonly number[];
   /** what he looks up at then: so high above the soil (m) */
   gaze?: number;
@@ -120,24 +120,18 @@ export interface Score {
   end: readonly [az: number, r: number];
 }
 
-/** The hand and the clock. fall: from raised to the metal (a tap is heard after so long); rest: the wrench lies on the metal. */
+/** The hand and the clock. fall: from raised to the metal (the sound of a blow is ordered so long before it); rest: the wrench lies on the metal. */
 export const BLOW = {
   fall: 0.12, rest: { ton: 0.035, ten: 0.03, kan: 0.06, turn: 0.1, heave: 0.5, tap: 0.03, set: 0, go: 0 }, up: 0.42,
-  /** shortest time between two blows, and from arriving or setting the part to the first one */
-  least: 0.36, first: { set: 0.36, go: 0.16 },
-  /** a pull takes longer, and the wrench has to go back before the next; and it leaves the nut before a tap */
-  turned: { secs: 0.44, back: 0.17, least: 0.64, tap: 0.95 },
-  /** nobody touches anything: so long he waits, and then works on alone in this rhythm */
-  wait: 1.2, alone: 0.95,
-  /** a tap on the way makes the way so much faster */
-  hurry: 1.6,
+  /** a pull takes longer, and the wrench has to go back before the next */
+  turned: { secs: 0.44, back: 0.17 },
   /** a step after a blow begins so long after it */
   step: 0.12,
 } as const;
-/** The stick: pushed over `on` for `secs` it ends the scene; one that is pushed already must come back under `off` first. ease: what is left eases home, then: until the reward. */
-export const LEAVE = { on: 0.5, off: 0.2, secs: 0.25, ease: 0.5, then: 0.45 } as const;
-/** After the last blow: the picture rests, draws back, rests. A tap ends it only after `tap`. still: with reduced motion. again: the new pieces glow once more, `apart` s from one to the next. */
-export const WIDE = { after: 0.45, secs: 1.8, rest: 0.6, tap: 1.2, still: 1.5, apart: 0.15, again: 0.7, cool: 2.4 } as const;
+/** The player leaves (ui/watch.ts). ease: what is left eases home, then: until the reward. */
+export const LEAVE = { ease: 0.5, then: 0.45 } as const;
+/** After the last blow: the picture rests, draws back, rests. still: with reduced motion. again: the new pieces glow once more, `apart` s from one to the next. */
+export const WIDE = { after: 0.45, secs: 1.8, rest: 0.6, still: 1.5, apart: 0.15, again: 0.7, cool: 2.4 } as const;
 /** New steel: how hot it comes, and how long it cools. */
 export const STEEL = { hot: 0.75, cool: 2, snap: 0.09 } as const;
 /** How far a new part stands out before he drives it in. */

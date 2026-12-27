@@ -446,10 +446,6 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .ch2-menu .ch2-mrow{column-gap:6px}
   .ch2-menu :is(.ch2-seg button,.ch2-mbtn){padding-inline:7px}
 }
-/* hold 1 s to skip a cinematic (top right, under the goal panel) */
-.ch2-skip{position:absolute;z-index:18;right:max(16px,env(safe-area-inset-right,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 132px);display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;
-  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);color:var(--ink);font-size:12px;cursor:pointer;touch-action:none}
-.ch2-skip-ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(#7EF3FF var(--p,0%),rgba(255,255,255,.15) 0)}
 /* new ability (cyan frame, 3 s), chapter title (the opening title's font, smaller, 4 s), banner (3 s) */
 .ch2-ability,.ch2-chtitle{position:absolute;inset:0;z-index:16;display:grid;place-content:center;justify-items:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .45s ease}
 .ch2-ability.show,.ch2-chtitle.show,.ch2-banner.show{opacity:1}
@@ -478,43 +474,29 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #stage #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px)}
 /* on a phone in play, where 「オープニングを飛ばす」 is not there, lower still: two rows clear his feet */
 #stage.touchui:not(:has(#skip:not([hidden]))) #sub.low{bottom:max(12px,env(safe-area-inset-bottom,0px))}
-/* the short movies (story/movies, ui/movie-ui.ts): the picture alone. HUD, buttons and hints are away; the voice, the
-   sound button and the two offers (hold on, skip) stay */
-#stage.movie .hud,#stage.movie .touch,#stage.movie .hint,#stage.movie #ghost{opacity:0;pointer-events:none;visibility:hidden}
-#stage.movie .lw-vol{opacity:.4}
-#stage.movie .lw-vol:is(:hover,:focus-within){opacity:1}
+/* the short movies (story/movies, ui/movie-ui.ts): the picture alone (what steps back in every scene: watch.css) */
 #stage.movie .vig{opacity:0}
 .mv-veil{position:absolute;inset:0;background:#000;pointer-events:none}
 .mv-bars{position:absolute;inset:0;pointer-events:none}
 .mv-bars::before,.mv-bars::after{content:"";position:absolute;left:0;right:0;height:var(--h,0%);background:#000}
 .mv-bars::before{top:0}
 .mv-bars::after{bottom:0;height:calc(var(--h,0%)*1.9)}
-/* the words of a memory, and the offer, stand in the lower bar */
+/* the words of a memory stand in the lower bar */
 #stage.barred #sub{bottom:8.6%!important;transform:translate(-50%,50%);line-height:1.3}
 #stage.barred.touchui #sub{transform:translateY(50%)}
 #stage.barred #sub:not(:empty){background:none;box-shadow:none;padding-block:0}
-#stage.barred .mv-press{bottom:8.6%;transform:translate(-50%,50%)}
 .mv-word{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100vw - 48px);font-family:var(--f-voice);font-size:clamp(17px,2.4vw,24px);line-height:1.7;letter-spacing:.12em;color:#d9a765;text-align:center;white-space:pre-line;pointer-events:none;opacity:0;transition:opacity 1.1s ease}
 .mv-word.on{opacity:1}
 /* a small sound in the dark: its word in a thin ring of light */
 .mv-ring{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .mv-ring i{position:absolute;left:-44px;top:-44px;width:88px;height:88px;border:1px solid #ffc27a;border-radius:50%;opacity:0}
 .mv-ring b{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:400 15px/1 var(--f-voice);letter-spacing:.2em;text-indent:.2em;color:#ffc27a;opacity:0;white-space:nowrap}
-/* an offer to hold on: low in the middle, where the voice stands when somebody speaks */
-.mv-press{position:absolute;z-index:16;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:15px;white-space:nowrap;pointer-events:none;transition:border-color .3s ease,opacity .8s ease}
-.mv-press .ring{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--lamp) var(--p,0%),rgba(255,255,255,.12) 0)}
-.mv-press kbd{font-family:var(--f-mono);font-size:12px;border:1px solid rgba(255,255,255,.4);padding:0 6px;background:rgba(0,0,0,.35)}
-.mv-press.held{border-color:rgba(255,194,122,.7)}
-.mv-press:is(.held,.done){opacity:.35}
-/* a phone has no Esc: a faint pause, where the status stands in play */
-.mv-pause{position:absolute;z-index:17;left:max(12px,env(safe-area-inset-left,0px));top:max(8px,env(safe-area-inset-top,0px));width:44px;height:44px;border:0;background:none;color:var(--ink);opacity:.3;display:none;place-items:center;cursor:pointer}
+/* a phone has no Esc: with a touch a faint pause comes for a moment, where the status stands in play */
+.mv-pause{position:absolute;z-index:17;left:max(12px,env(safe-area-inset-left,0px));top:max(8px,env(safe-area-inset-top,0px));width:44px;height:44px;border:0;background:none;color:var(--ink);opacity:.45;display:none;place-items:center;cursor:pointer}
 .mv-pause:is(:active,:focus-visible){opacity:.9}
-#stage.touchui.movie .mv-pause{display:grid}
+#stage.touchui.movie.asked .mv-pause{display:grid}
 #stage.barred .mv-pause{top:0;height:9%}
 .mv-pause svg{width:18px;height:18px;fill:currentColor}
-#stage.sub-on .mv-press{visibility:hidden}
-#stage.movie .ch2-skip{top:auto!important;bottom:max(12px,env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.16);color:var(--muted);opacity:.75}
-#stage.movie .ch2-skip:is(:active,:focus-visible){opacity:1}
 /* one line for whoever skipped a movie, over the next goal */
 .goal .recap{margin:0 0 4px;font-size:12.5px;line-height:1.5;color:var(--mira)}
 .goal .recap:not([hidden]){display:block} /* also on short screens, where the goal's other small text is away */

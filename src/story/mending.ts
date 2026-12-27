@@ -1,9 +1,9 @@
 // Bolt mends the ship with his own hands: from the press on the button to the wide picture, blow by blow, and each blow moves one
 // piece of her one step. This is the runner; what happens is the list in config/mend.ts, every sum is in mend-score.ts, how he
-// looks at it is actors/bolt-mend.ts. One clock, the frame's real time: it stands still with the page and with the pause.
+// looks at it is actors/bolt-mend.ts. One clock, the frame's real time: it stands still with the page and with the pause. The player
+// watches: the blows come in Bolt's own rhythm, and nothing he presses moves them (ui/watch.ts; it can only be left).
 //   flow.finishInstall() calls mend(n, seat); main.ts calls stepMending() every frame before Bolt is drawn.
 // The save is made when the part sits (`seat`); all that follows only changes what is seen, and ends in shipPose(n) however it ends.
-import '../styles/mend.css';
 import * as THREE from 'three';
 import { BLOW, LEAVE, MENDS, SEAT, STEEL, WIDE, type Beat } from '../config/mend';
 import { DUST } from '../config/ship';
@@ -17,8 +17,7 @@ import { cam } from '../camera/state';
 import { angLerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
 import { emit, sparks } from '../fx/particles';
-import { OP, S, isPaused, reduced } from '../game/state';
-import { IN, joy } from '../input/controls';
+import { OP, S, reduced } from '../game/state';
 import { FLASH, flash } from '../render/renderer';
 import { displayLight } from '../world/halo';
 import { hangDish } from '../world/dish';
@@ -32,7 +31,8 @@ import { pol, type Joint } from '../world/ship-stance';
 import { heightAt } from '../world/terrain';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
-import { CLING, HEART, PLATE_CLAP, boltAt, decide, heldClock, hurtOf, isBlow, isPull, newClock, onShip, passed, place, platesOf, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Course, type Finger, type Play, type Values } from './mend-score';
+import { scenes } from '../ui/watch';
+import { CLING, HEART, PLATE_CLAP, boltAt, clockOf, hurtOf, isBlow, isPull, leaveAt, onShip, place, platesOf, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Play, type Values } from './mend-score';
 import { VOICES, billow, home, lowFoot, puffAt, shed } from './ship-feel';
 import { fastText } from './timing';
 
@@ -40,8 +40,8 @@ export type Part = 1 | 2 | 3 | 4;
 interface Run {
   p: Play;
   c: Clock;
-  o: Course;
-  f: Finger;
+  /** the next beat */
+  n: number;
   t: number;
   /** the part is on her, and the save made */
   seated: boolean;
@@ -50,9 +50,6 @@ interface Run {
   sung: boolean;
   /** what still comes after a blow: dust, a heartbeat */
   later: { at: number; run: () => void }[];
-  /** the stick: it has been let go once; for how long it is pushed */
-  free: boolean;
-  pushed: number;
   /** last frame: where he was, and in the air */
   was: THREE.Vector3 | null;
   air: boolean;
@@ -93,72 +90,29 @@ const standAt = (p: Play): THREE.Vector3 => {
   return g.setY(heightAt(g.x, g.z));
 };
 
-/* ---------- the finger ---------- */
-const down = new Set<string | number>(), ways = new Set<string>(), WAYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
-const ours = (e: Event): boolean => !(e.target instanceof Element && e.target.closest('#joy,#vol,#status'));
-function press(e: PointerEvent): void {
-  if (!run || !ours(e) || isPaused()) return;
-  down.add(e.pointerId);
-  tapped(run);
-}
-function key(e: KeyboardEvent): void {
-  const k = e.key.toLowerCase();
-  if (!run || e.repeat || !ours(e) || isPaused()) return;
-  if (k === ' ') leave(run);
-  else if (WAYS.includes(k)) ways.add(k);
-  else if (k === 'e' || k === 'enter') {
-    down.add(k);
-    tapped(run);
-  } else return;
-  e.preventDefault();
-}
-const release = (e: PointerEvent): void => void down.delete(e.pointerId);
-const keyUp = (e: KeyboardEvent): void => {
-  down.delete(e.key.toLowerCase());
-  ways.delete(e.key.toLowerCase());
-};
-const letAll = (): void => (down.clear(), ways.clear());
-const EARS = [['pointerdown', press], ['pointerup', release], ['pointercancel', release], ['keydown', key], ['keyup', keyUp], ['blur', letAll]] as [string, EventListener][];
-function listen(on: boolean): void {
-  letAll();
-  for (const [name, f] of EARS) on ? window.addEventListener(name, f, true) : window.removeEventListener(name, f, true);
-}
-/** One tap: one blow; in the wide picture, once it has been seen, the end of it. */
-function tapped(r: Run): void {
-  const last = r.c.at.at(-1)!;
-  if (r.o.n < r.p.score.beats.length) r.f.taps++;
-  else if (!r.p.score.plates && r.t > last + WIDE.tap) finish(r); // up at a plate he has to come down first
-}
-/** The stick: he goes. What is left comes home together, with one soft blow; in the wide picture it is simply over. */
+/* ---------- when the player leaves ---------- */
+/** The player leaves. What is left comes home together, with one soft blow; in the wide picture it is simply over. */
 function leave(r: Run): void {
   if (r.c.left < Infinity) return;
-  if (r.o.n >= r.p.score.beats.length) {
+  if (r.n >= r.p.score.beats.length) {
     if (r.p.score.plates) r.c.left = r.t; // he only comes down a little faster
     else finish(r);
     return;
   }
-  r.c.left = r.t;
+  leaveAt(r.c, r.t, r.n);
   if (!r.seated) seat(r);
   cue('tapIron', { hz: note('D5'), level: 0.8, at: 0.3 });
   cue('shipSeat', { level: 0.6, at: 0.32 });
   for (const n of r.p.score.plates ?? []) r.later.push({ at: r.t + LEAVE.ease, run: () => seatPlate(n) });
   r.later.push({ at: r.t + LEAVE.ease, run: () => (sing(r), shed(5)) });
 }
-function feel(r: Run, dt: number): void {
-  const held = IN.eHeld || down.size > 0, far = Math.hypot(joy.x, joy.y);
-  if (r.f.held && !held) r.f.let = r.t;
-  r.f.held = held;
-  r.free ||= far < LEAVE.off;
-  r.pushed = (r.free && far > LEAVE.on) || ways.size ? r.pushed + dt : 0;
-  if (r.pushed >= LEAVE.secs) leave(r);
-}
+scenes.push({ on: () => !!run, can: () => run!.c.left === Infinity, leave: () => run && leave(run) });
 
 /* ---------- what a beat does ---------- */
 function seat(r: Run): void {
   r.seated = true;
   r.shown = '';
   r.ends.seat();
-  OP.actLabel = '叩く';
 }
 /** The sounds of a beat, `at` seconds from now: they are ordered while the wrench still falls, so that they meet the blow. */
 function sounds(b: Beat, at: number): void {
@@ -269,7 +223,7 @@ function dressed(r: Run): void {
 }
 const yaw = new THREE.Quaternion(), hang = new THREE.Quaternion(), LIFT = 0.55;
 function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
-  const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), n = Math.min(r.o.n, beats.length), v = beats[n]?.ride ? now : p.after[n]!, last = c.at.at(-1)!;
+  const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), n = Math.min(r.n, beats.length), v = beats[n]?.ride ? now : p.after[n]!, last = c.at.at(-1)!;
   const jump = !r.was || dt <= 0 || !!(beats[n - 1]?.cut && r.was.distanceTo(b.at) > 0.8);
   // his feet and his way
   if (b.way >= 0 && !jump && !still) B.vel.set((b.at.x - r.was!.x) / dt, 0, (b.at.z - r.was!.z) / dt);
@@ -361,7 +315,7 @@ function pullDir([low, up]: readonly [number, number], k: number): [number, numb
 
 /* ---------- from the press to the end ---------- */
 /**
- * Mends part n. seat: called once, when the part sits: the save. Ends true when it is over (also by the stick), false
+ * Mends part n. seat: called once, when the part sits: the save. Ends true when it is over (also when he leaves), false
  * when another game or save has begun meanwhile. S.phase is 'cine' until then; whoever called sets what comes next. It never rejects.
  */
 export function mend(n: Part, sat: () => void): Promise<boolean> {
@@ -394,12 +348,9 @@ const hand0 = (): Run['hand'] => ({ i: -1, t: -9, aim: V(0, 0, 0), dir: V(0, 0, 
 export function play(p: Play, ends: Ends): Promise<boolean> {
   return new Promise((done) => {
     S.phase = ends.phase ?? 'cine';
-    run = { p, c: newClock(p), o: { n: 0, alone: false, hurried: -1 }, f: { held: IN.eHeld, taps: 0, let: 0 }, t: 0, seated: false, ordered: -1, sung: false, later: [], free: Math.hypot(joy.x, joy.y) < LEAVE.off, pushed: 0, was: null, air: false, said: '', shown: '', hand: hand0(), ends, done };
-    listen(true);
-    if (!p.score.plates) hideHint(); // else it steps back with the rest of the screen (styles/mend.css) and is there again afterwards
+    run = { p, c: clockOf(p), n: 0, t: 0, seated: false, ordered: -1, sung: false, later: [], was: null, air: false, said: '', shown: '', hand: hand0(), ends, done };
+    if (!p.score.plates) hideHint(); // else it steps back with the rest of the screen (styles/watch.css) and is there again afterwards
     D.prompt.hidden = true;
-    D.stage.classList.add('mending');
-    OP.actLabel = p.score.plates ? '叩く' : '';
     B.vy = B.stumble = B.tilt = 0;
     B.strikeT = null;
     gaze.at = null;
@@ -416,16 +367,14 @@ export function stepMending(rdt: number): void {
   try {
     const dt = rdt * (fastText.on && reduced() ? 25 : 1);
     r.t += dt;
-    feel(r, dt);
-    for (const { beats } = r.p.score; run === r && r.o.n < beats.length && r.c.left === Infinity; ) {
-      const i = r.o.n;
-      if (decide(r.p, r.c, r.o, r.f, r.t) && r.ordered < i) {
+    for (const { beats } = r.p.score; run === r && r.n < beats.length && r.c.left === Infinity; r.n++) {
+      const i = r.n;
+      if (r.ordered < i && r.c.at[i]! - BLOW.fall <= r.t) {
         r.ordered = i;
         sounds(beats[i]!, r.c.at[i]! - r.t);
       }
       if (r.c.at[i]! > r.t) break;
       moment(r, i);
-      passed(r.p, r.c, r.o, r.f);
     }
     if (run !== r) return;
     for (const x of r.later.filter((l) => l.at <= r.t)) x.run();
@@ -459,9 +408,6 @@ function finish(r: Run): void {
 /** Nothing of the scene is left on him, on her or on the page. */
 function close(r: Run, whole: boolean): void {
   run = null;
-  listen(false);
-  D.stage.classList.remove('mending');
-  OP.actLabel = '';
   B.mend = null;
   B.hang = null;
   B.proud = false;
@@ -475,17 +421,17 @@ function close(r: Run, whole: boolean): void {
 }
 
 /* ---------- for the tests and the still pictures ---------- */
-/** Second t of part n in a player's hand that never lets go, in one jump: nothing sounds, nothing is saved. Call close() of it when done. */
+/** Second t of part n, in one jump: nothing sounds, nothing is saved. Call unseek() when done. */
 export const seek = (n: Part, t: number, c?: Clock): Play => seekIn(prepare(n, MENDS[n]), t, c);
 /** The same of any list of beats. */
 export function seekIn(p: Play, t: number, c?: Clock): Play {
-  const clock = c ?? heldClock(p), i = clock.at.findIndex((x) => x > t);
-  const r: Run = { p, c: clock, o: { n: i < 0 ? clock.at.length : i, alone: false, hurried: -1 }, f: { held: true, taps: 0, let: 0 }, t, seated: true, ordered: 99, sung: true, later: [], free: false, pushed: 0, was: null, air: false, said: '', shown: '', hand: hand0(), ends: { seat: () => {}, sing: () => {}, settle: () => {} }, done: () => {} };
+  const clock = c ?? clockOf(p), i = clock.at.findIndex((x) => x > t);
+  const r: Run = { p, c: clock, n: i < 0 ? clock.at.length : i, t, seated: true, ordered: 99, sung: true, later: [], was: null, air: false, said: '', shown: '', hand: hand0(), ends: { seat: () => {}, sing: () => {}, settle: () => {} }, done: () => {} };
   show(r, 0);
   return p;
 }
 /** What the runner knows now. */
-export const mendState = (): object | null => run && { n: run.p.n, t: run.t, beat: run.o.n, at: run.c.at, left: run.c.left, held: run.f.held, seated: run.seated, wide: run.t - run.c.at.at(-1)! };
+export const mendState = (): object | null => run && { n: run.p.n, t: run.t, beat: run.n, at: run.c.at, left: run.c.left, seated: run.seated, wide: run.t - run.c.at.at(-1)! };
 /** Clears what seek() has left on him. */
 export function unseek(): void {
   B.mend = B.hang = null;

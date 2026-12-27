@@ -725,6 +725,7 @@ export function hush(): void {
     s.gain.gain.setTargetAtTime(0, t, 0.05);
     s.src.stop(t + 0.35);
   }
+  for (const g of fifth.splice(0)) (g.cancelScheduledValues(t), g.setTargetAtTime(0, t, 0.08));
   rumbling?.end(0.25);
   rumbling = null;
   endLampChord(0.6);
@@ -736,6 +737,8 @@ export function impact(): void {
   cue('crash');
 }
 
+/** The low fifth under the fire that burns last. */
+const fifth: AudioParam[] = [];
 /** The test fire: a deep breath of fire that swells, holds and dies, over a low fifth (D and A) that is felt more than heard. */
 export function roar(dur: number): void {
   const ctx = live(true);
@@ -749,8 +752,10 @@ export function roar(dur: number): void {
   f.exponentialRampToValueAtTime(620, t + 0.5);
   f.setTargetAtTime(330, t + 0.8, 1.3);
   h.src.stop(t + dur + 2.6);
+  fifth.length = 0;
   for (const [n, a] of [['D3', 0.036], ['A3', 0.02]] as const) {
     const o = ctx.createOscillator(), v = ctx.createGain();
+    fifth.push(v.gain);
     o.frequency.value = note(n);
     v.gain.setValueAtTime(0, t);
     v.gain.linearRampToValueAtTime(a, t + 0.8);

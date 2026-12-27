@@ -19,7 +19,7 @@ import { craneOut, releaseCine, zoomCam } from '../camera/rig';
 import { SPACE_SHOTS } from '../config/space';
 import { leaveSpace, spaceReady, spaceShot } from '../world/space';
 import { G, OP, S, reduced, setPaused } from '../game/state';
-import { joy, keys, touch } from '../input/controls';
+import { keys, touch } from '../input/controls';
 import { D } from '../ui/dom';
 import { showPhoto } from '../ui/cards';
 import { hideCue, hideHint, renderGoal, showCue, showHint } from '../ui/hud';
@@ -30,6 +30,7 @@ import { endShot, firstWord, shipView } from './first-word';
 import { speechReset } from './speech';
 import { earthSight, sitUpSight, tiltSight, wakeSight } from './bolt-sight';
 import { robotView } from '../ui/robot-view';
+import { scenes } from '../ui/watch';
 import { OPSKIP, opCtl, opHold, opWait, step, until } from './timing';
 
 /** Bolt makes a wrench strike, facing the rocket. */
@@ -102,10 +103,14 @@ export function primeOpening(): void {
   D.touch.hidden = true;
 }
 
+/** He asks for something: the eyes, the walk, the two whacks. In all the rest the player watches. */
+const turn = { yours: false };
+scenes.push({ on: () => S.phase === 'op' && !turn.yours, leave: () => finishOpening(true) });
+
 let run = 0;
 export async function runOpening(): Promise<void> {
   const mine = ++run, away = (): void => setPaused('away', document.hidden);
-  opCtl.skip = false;
+  opCtl.skip = turn.yours = false;
   S.phase = 'op';
   D.skip.hidden = false;
   document.addEventListener('visibilitychange', away); // as a movie, it waits for whoever looks away
@@ -139,7 +144,9 @@ export async function runOpening(): Promise<void> {
     OP.touchOK = false;
     showCue(touch.mode ? '画面をタップして　目を開ける' : '<kbd>E</kbd>　目を開ける');
     OP.press = false;
+    turn.yours = true;
     await step(until(() => OP.press));
+    turn.yours = false;
     hideCue();
     wakeSight(); // drawn over the lids below, which open unseen behind it
     D.canvas.classList.add('blur');
@@ -182,7 +189,7 @@ export async function runOpening(): Promise<void> {
     releaseCine(v.fall, true);
     await step(opWait(v.fall + 100));
     OP.lock = false;
-    OP.canMove = true;
+    OP.canMove = turn.yours = true;
     OP.touchOK = true;
     if (touch.mode) D.touch.hidden = false;
     OP.actLabel = '…';
@@ -211,12 +218,7 @@ export async function runOpening(): Promise<void> {
     OP.press = false;
     await step(until(() => OP.press));
     hideHint();
-    // from here to the end of the opening there is nothing to press: the picture is free of the buttons
-    OP.touchOK = false;
-    D.touch.hidden = true;
-    joy.id = null;
-    joy.x = joy.y = 0;
-    D.joyK.style.transform = '';
+    turn.yours = false; // from here to the end of the opening there is nothing to press
     strike();
     await step(opWait(O.strikeHit));
     cue('powerOn');
@@ -267,6 +269,7 @@ export async function runOpening(): Promise<void> {
     cue('photo');
     await step(opWait(O.photoDelay));
     D.stage.classList.remove('op');
+    D.photo.classList.add('told'); // she sends it, so it is seen while the rest of the screen still waits (styles/watch.css)
     showPhoto(true);
     await step(opWait(O.afterPhoto));
     await step(say('……ポンプ……ココ……ドコ？', 150, 700));
@@ -296,6 +299,11 @@ export function finishOpening(skipped: boolean): void {
   }
   S.opened = true;
   D.stage.classList.remove('op');
+  if (D.photo.classList.contains('told')) {
+    D.photo.classList.remove('told');
+    D.stage.classList.add('told-over');
+    setTimeout(() => D.stage.classList.remove('told-over'), 1300);
+  }
   D.skip.hidden = true;
   D.cold.hidden = true;
   shutEyes();
