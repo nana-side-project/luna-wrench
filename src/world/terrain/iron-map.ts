@@ -60,6 +60,7 @@ export function ironUniforms(): Record<string, THREE.IUniform> {
 export const sinceLanding: THREE.Object3D[] = [];
 /** How far she has come down, for the movies that show it: 0 the plain without her streaks and scars and with nothing dug, 1 as in the game. */
 export const showLanded = (k: number): void => void (uLanded.value = k);
+export const landedNow = (): number => uLanded.value;
 /** Take a picture of the plain as it was before the ship came down: no streaks, no tracks, no scars and nothing dug, only the old patches. */
 export function beforeLanding<T>(take: () => T): T {
   const seen = sinceLanding.filter((o) => o.visible), was = [uLanded.value, uTracks.value] as const;

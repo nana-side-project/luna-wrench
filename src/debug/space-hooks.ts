@@ -1,6 +1,12 @@
 // Debug hooks for the space set of the movies (window.__lw).
 import { holdSpace, leaveSpace, playSpace, spaceNow, spaceReady } from '../world/space';
 import { holdLanding, landingNow, landingReady, leaveLanding } from '../world/landing';
+import { scene } from '../render/renderer';
+import { flameLight, rocket } from '../world/rocket';
+import { sunState } from '../world/sky';
+import { groundFocus } from '../world/terrain/mesh';
+import { landedNow } from '../world/terrain/iron-map';
+import { uTracks } from '../world/terrain/track-map';
 import { addHooks } from './hooks';
 
 addHooks({
@@ -23,4 +29,10 @@ addHooks({
     return true;
   },
   landingNow,
+  /** What a landing changes on the plain and must give back: two of these must be the same before and after. */
+  plainState: (): Record<string, unknown> => {
+    let unseen = 0;
+    scene.traverse((o) => void (o.layers.mask === 0 && unseen++));
+    return { unseen, tau: sunState.tau, landed: landedNow(), tracks: uTracks.value, focus: groundFocus.at, flame: [flameLight.parent === scene, flameLight.intensity, flameLight.distance, ...flameLight.position.toArray()], ship: rocket.outer.visible };
+  },
 });

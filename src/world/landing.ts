@@ -228,7 +228,7 @@ function draw(name: LandingShotName, t: number): void {
   showTracks(Math.max(0, T));
   // her lights: one window, and the red one at her nose
   const glow = blowAt(T);
-  lightShip(keptOn(name === 'L0' ? 0 : glow > 0 && glow < 0.5 ? (Math.sin(t * 60) > 0 ? 0.9 : 0.25) : 0.95), 0, 2.4);
+  lightShip(keptOn(name === 'L0' ? 0 : glow > 0 && glow < 0.4 ? 0.95 - 0.7 * Math.sin((Math.PI * glow) / 0.4) : 0.95), 0, 2.4);
   beacon.material.opacity = t % 1.1 < 0.45 ? 0.9 : 0.05;
   for (const g of s.gas ?? []) jet(g[2]!, g[3]!, t - g[0]!, g[1]!, g[4]!);
   // her engine, and its light on the soil

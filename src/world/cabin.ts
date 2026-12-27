@@ -168,6 +168,8 @@ export function memoryUnit(how: 'whole' | 'struck' | 'broken'): void {
   Object.assign(memory, { t: how === 'broken' ? Infinity : how === 'whole' ? -1 : 0, on: how === 'struck' });
   memoryAt(memory.t);
 }
+/** Seconds since the blow, while the unit fails; null when it stands still. */
+export const memoryFails = (): number | null => (memory.on ? memory.t : null);
 export const lampsLit = (): number => lamps.want.reduce((a, b) => a + b, 0);
 /** The shadow light goes to `pos` and shines at `at` over `secs`; null: back under the lit lamps. */
 export function aimKey(to: { pos: THREE.Vector3; at: THREE.Vector3 } | null, secs: number): void {

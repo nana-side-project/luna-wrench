@@ -130,7 +130,7 @@ export async function runOpening(): Promise<void> {
       const l0 = LANDING_SHOTS.L0;
       clearSub();
       landingShot('L0');
-      burning(l0.burn, 0.8);
+      burning(l0.burn, 0.6);
       for (const [at, , , , level] of l0.gas) cue('gas', { at, level });
       await step(opHold(O.plainFirst));
     } else rumble(3.4);

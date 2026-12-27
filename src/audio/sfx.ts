@@ -794,7 +794,6 @@ export function hush(): void {
 }
 /** The crash. */
 export function impact(): void {
-  told('impact');
   rumbling?.end(0.05);
   rumbling = null;
   cue('crash');
@@ -835,10 +834,10 @@ const LAMP_VOICES = ['D3', 'A3', 'D4', 'E4', 'F#4', 'A4', 'B4', 'D5', 'E5', 'F#5
 let chord: { o: OscillatorNode; g: GainNode }[] = [];
 /** The chord of twelve lamps, or only its `voices` lowest, swells out of the silence over `secs`. */
 export function lampChord(secs: number, voices = LAMP_VOICES.length): void {
-  told('lampChord', secs, voices);
   const ctx = live(true);
   if (!ctx) return;
   endLampChord(0.3);
+  told('lampChord', secs, voices);
   const t = ctx.currentTime, to = lane(ctx, 'world', 'mid');
   chord = LAMP_VOICES.slice(0, voices).map((n, i) => {
     const o = ctx.createOscillator(), g = ctx.createGain(), hz = note(n);

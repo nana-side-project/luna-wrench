@@ -115,7 +115,7 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
   } else veil(1, 0.2);
   cue('gas', { at: 0.4, level: 1.2 });
   cue('gas', { at: 0.95, level: 0.8 });
-  burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.6, 0.7], [4.7, 0]], 0.8);
+  burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.6, 0.7], [4.7, 0]], 0.55);
   await q.hold(700);
   if (seen) {
     exposeCabin(3.1, 0.12); // the power goes through her: his lamp flares, and settles
