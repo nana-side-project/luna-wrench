@@ -363,6 +363,12 @@ if (!renderer) {
     });
   }
   D.start.addEventListener('click', start);
+  // Enter is the large button, also when no button has the focus yet: the hidden ones of the game come first by Tab
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.repeat || D.cold.hidden || !D.confirmNew.hidden || document.activeElement instanceof HTMLButtonElement) return;
+    e.preventDefault();
+    [...D.cold.querySelectorAll<HTMLButtonElement>('.btn')].find((b) => b.offsetWidth)?.click();
+  });
 
   /* ---------- boot ---------- */
   renderMute();

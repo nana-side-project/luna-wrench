@@ -131,7 +131,8 @@ try {
   await installRecorder();
   await shot('0-cold');
   tStart = await page.evaluate(() => performance.now());
-  await page.click('#start');
+  // on a keyboard Enter is the large button (mobile.mjs taps it)
+  await (REF ? page.click('#start') : page.keyboard.press('Enter'));
   log('started' + (RM ? ' (reduced motion)' : ''));
   await until(() => !document.querySelector('#cue').hidden, null, 'cue: open the eyes');
   log('cue:', await page.textContent('#cue'));
