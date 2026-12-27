@@ -8,7 +8,26 @@ import { heightAt } from '../world/terrain';
 import { F } from '../world/dark/plan';
 import { DARK_TAU, dark, darkSet, enterDark, leaveDark } from '../world/dark/set';
 import { U } from '../world/dark/shade';
+import { registerDark, visit } from '../chapters/ch2/dark/visit';
+import { continueGame } from '../game/flow';
+import { entry } from '../game/entry';
+import { CH, puzzleState } from '../game/chapters';
+import { emptySave, useStorage } from '../game/save';
+import { START } from '../world/dark/plan';
 import { addHooks } from './hooks';
+
+/** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. */
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('try') === 'dark') {
+  const own = (k: string): string => 'try-dark:' + k;
+  try {
+    const l = localStorage;
+    useStorage({ getItem: (k) => l.getItem(own(k)), setItem: (k, v) => l.setItem(own(k), v), removeItem: (k) => l.removeItem(own(k)) });
+  } catch {
+    useStorage(null);
+  }
+  registerDark();
+  entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: START.x, z: START.z, face: START.face } });
+}
 
 addHooks({
   /** Go there (or back with null) and change anything of `dark`. */
@@ -38,4 +57,7 @@ addHooks({
     }
   },
   darkSet: () => darkSet(),
+  /** How far the visit has come. */
+  visit: () => ({ ...visit.run, chapter: CH.current, plates: visit.run.plates, state: [puzzleState('c2-reflectors'), puzzleState('c2-mirrors')], deed: visit.deed(), goal: visit.goal(), turn: { ...dark.turn }, on: [...dark.on], front: [...dark.front], won: dark.won, ice: dark.ice, up: dark.up, lamp: dark.lamp }),
+  visitDo: (what: 'finale' | 'face' | 'lift') => void visit[what](),
 });

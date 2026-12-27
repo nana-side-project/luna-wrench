@@ -9,6 +9,7 @@ import { cam } from '../camera/state';
 import { camera } from '../render/renderer';
 import { V } from '../core/three-helpers';
 import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../game/state';
+import { place } from '../game/place';
 import { rocketName } from '../game/names';
 import { touch } from '../input/controls';
 import { D } from './dom';
@@ -123,7 +124,7 @@ export const glowAsk = (): void => glowOnce(D.ask);
  * Verbs of the action button from chapter 2 on. Holds read 「長押しで　拾う」, taps the bare verb (「向ける」), and
  * nothing to do reads 「…」 (chapter 1's own labels 「取り付ける」「長押しで掘る」「ミラの声」 are unchanged).
  */
-export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk';
+export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk' | 'throw' | 'leave' | 'raise';
 const VERBS: Record<ActVerb, string> = {
   pickup: '拾う',
   stand: '立てる',
@@ -136,6 +137,9 @@ const VERBS: Record<ActVerb, string> = {
   nod: 'うなずく',
   wave: '手をふる',
   talk: 'ミラの声',
+  throw: '砂を投げる',
+  leave: 'はなれる',
+  raise: '起こす',
 };
 const HOLD_VERBS: Partial<Record<ActVerb, number>> = {
   pickup: HOLD_CH2.pickup,
@@ -151,6 +155,8 @@ export interface ActionLabel {
   verb: ActVerb | null; // null: nothing applies here (「…」)
   /** the object, for the prompt (「長押しで　中継器を立てる」) */
   what?: string;
+  /** only on the button: it can be done anywhere, so no line stands in the picture for it */
+  quiet?: boolean;
   /** 0..1 progress of a hold in progress (shows the ring) */
   holdP?: number;
 }
@@ -206,7 +212,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
   }
   if (ov) {
     // chapter 2 on: the interactions say what Bolt can do here (centre bottom: 「長押しで　受け取る」, M1-10)
-    if (!ov.verb || S.phase !== 'play') {
+    if (!ov.verb || ov.quiet || S.phase !== 'play') {
       pr.hidden = true;
       return;
     }
@@ -374,9 +380,9 @@ export function updateCompass(): void {
 /* ---------- status box and clock pill ---------- */
 export function updateHud(): void {
   const sh = inShadow(B.pos.x, B.pos.z), e = sunEl(), tc = e < -2 ? -170 : Math.round(-40 + Math.max(0, e - 7) * 4.2);
-  const te = D.temp;
-  te.textContent = sh ? '−231°C（永久影）' : (tc < 0 ? '−' : '+') + Math.abs(tc) + '°C';
-  te.classList.toggle('freeze', sh);
+  const te = D.temp, here = place.now?.cold(B.pos.x, B.pos.z);
+  te.textContent = here != null ? '−' + -here + '°C' + (here < -200 ? '（永久影）' : '') : sh ? '−231°C（永久影）' : (tc < 0 ? '−' : '+') + Math.abs(tc) + '°C';
+  te.classList.toggle('freeze', here != null ? here < -200 : sh);
   if (S.p === 3) {
     const ct = lunarClock(sunState.tau);
     if (D.clockT.textContent !== ct) D.clockT.textContent = ct;
