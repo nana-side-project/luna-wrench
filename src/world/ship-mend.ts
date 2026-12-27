@@ -7,6 +7,7 @@ import { HOLES, PLATES, POSE, TEAR } from '../config/ship';
 import { mulberry32 } from '../core/math';
 import { camera } from '../render/renderer';
 import { rocket } from './rocket';
+import { plateBox, quarter } from './plate-grid';
 import { hullR, pol } from './ship-stance';
 
 type RGB = readonly [number, number, number];
@@ -19,6 +20,8 @@ interface Piece {
   v1: number;
   index: number[];
   on: boolean;
+  /** so much of it is drawn, from its beginning on: 0..1 */
+  part: number;
   /** small things that are only drawn near by */
   fine: boolean;
 }
@@ -26,7 +29,7 @@ const pos: number[] = [], nor: number[] = [], tint: number[] = [];
 const pieces: Record<string, Piece> = {};
 let now: Piece | null = null;
 function piece(name: string, on: boolean, make: () => void, fine = false): void {
-  now = pieces[name] = { v0: pos.length / 3, v1: 0, index: [], on, fine };
+  now = pieces[name] = { v0: pos.length / 3, v1: 0, index: [], on, part: 1, fine };
   make();
   now.v1 = pos.length / 3;
 }
@@ -144,25 +147,19 @@ piece('arc', false, () => {
 });
 
 /* ---------- the plates ---------- */
-/** Corner to corner: which quarter of its hole plate n covers. */
-const quarter = (n: number): { hole: number; right: number; up: number } => ({ hole: Math.floor(n / PLATES.each), right: n % 2, up: (n >> 1) % 2 });
-/** The middle of each plate on the hull: azimuth and height. */
-export const plateAt: { az: number; y: number }[] = [];
 for (let n = 0; n < PLATES.all; n++) {
-  const { hole, right, up } = quarter(n), [a0, a1, y0, y1] = HOLES[hole]!, rh = mulberry32(400 + hole), am = mix(a0, a1, 0.5 + (rh() - 0.5) * 0.14), ym = mix(y0, y1, 0.5 + (rh() - 0.5) * 0.12);
-  const rng = mulberry32(900 + n * 7), scale = 57.3 / hullR((y0 + y1) / 2); // degrees a metre
+  const { hole, right, up } = quarter(n), { a0: b0, a1: b1, y0: c0, y1: c1, scale } = plateBox(n), rng = mulberry32(900 + n * 7);
   // cut by hand: it laps over the edge of the hole and over its neighbour, and no corner is quite square
-  const lap = 0.045, b0 = right ? am - 0.02 * scale : a0 - lap * scale, b1 = right ? a1 + lap * scale : am + 0.02 * scale, c0 = up ? ym - 0.02 : y0 - lap, c1 = up ? y1 + lap : ym + 0.02;
   const j = Array.from({ length: 4 }, () => [(rng() - 0.5) * 0.07 * scale, (rng() - 0.5) * 0.06] as const), lift = 0.032 + 0.022 * ((right + up + hole) % 2);
   const color = shade(PLATES.color as RGB, [1, 1.45, 0.72, 1.2][(hole * 3 + right * 2 + up) % 4]!);
   const at = (u: number, v: number, d: number): THREE.Vector3 => {
     const w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], a = mix(b0, b1, u) + w.reduce((s, x, k) => s + x * j[k]![0], 0), y = mix(c0, c1, v) + w.reduce((s, x, k) => s + x * j[k]![1], 0);
     return pol(a, hullR(y) + lift - d, y);
   };
-  plateAt.push({ az: (b0 + b1) / 2, y: (c0 + c1) / 2 });
   piece(`plate${n}`, false, () => sheet(at, 4, 2, 0.04, color, shade(color, 2.6), true));
   piece(`bolts${n}`, false, () => {
-    for (const [u, v] of [[0.09, 0.1], [0.91, 0.11], [0.9, 0.9], [0.1, 0.89], [0.5, 0.07], [0.5, 0.93]] as const) {
+    // in pairs, as his blows bring them: beside him, in the middle, at the far edge
+    for (const [u, v] of [[0.91, 0.11], [0.9, 0.9], [0.5, 0.07], [0.5, 0.93], [0.09, 0.1], [0.1, 0.89]] as const) {
       const c = at(u, v, 0), o = pol(Math.atan2(c.x, c.z) * 57.29578, 1, 0), s = new THREE.Vector3(o.z, 0, -o.x), t = new THREE.Vector3(0, 1, 0), q = (x: number, y: number, z: number): THREE.Vector3 => c.clone().addScaledVector(s, x).addScaledVector(t, y).addScaledVector(o, z), r = 0.024, h = 0.02;
       const low = [q(-r, -r, 0), q(r, -r, 0), q(r, r, 0), q(-r, r, 0)], top = [q(-r * 0.6, -r * 0.6, h), q(r * 0.6, -r * 0.6, h), q(r * 0.6, r * 0.6, h), q(-r * 0.6, r * 0.6, h)];
       for (let k = 0; k < 4; k++) quad(low[k]!, low[(k + 1) % 4]!, top[(k + 1) % 4]!, top[k]!, BRIGHT);
@@ -309,7 +306,11 @@ function fill(): void {
   let w = 0;
   const a = index.array;
   for (const fine of [false, true]) {
-    for (const p of Object.values(pieces)) if (p.on && p.fine === fine) a.set(p.index, w), (w += p.index.length);
+    for (const p of Object.values(pieces)) if (p.on && p.fine === fine) {
+      const i = p.part < 1 ? p.index.slice(0, Math.round(p.index.length * p.part)) : p.index;
+      a.set(i, w);
+      w += i.length;
+    }
     if (!fine) rough = w;
   }
   all = w;
@@ -332,6 +333,13 @@ export function showPieces(what: Readonly<Record<string, boolean>>): void {
     p.on = on;
   }
   if (changed) fill();
+}
+/** Only the first part of a piece (0..1): the bolts of a plate come in pairs. */
+export function partPiece(name: string, k: number): void {
+  const p = pieces[name]!;
+  if (p.part === k) return;
+  p.part = k;
+  if (p.on) fill();
 }
 export const shownPiece = (name: string): boolean => pieces[name]!.on;
 const v = new THREE.Vector3(), nm = new THREE.Matrix3();

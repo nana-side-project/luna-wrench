@@ -133,6 +133,26 @@ function onWay(b: Beat, at: number, from: number): number {
 const softly = (u: number): number => (u < 0.08 ? (u * u) / 0.16 : u - 0.04) / 0.96;
 /** Something loose that swings on after a stop, and comes to rest. */
 const swing = (s: number): number => (s <= 0 ? 0 : Math.sin(s * 8.5) * Math.exp(-s * 2.6) * (1 - smooth(1.6, 2.4, s)));
+/**
+ * How far each plate he drives still stands off at t (1: it hangs loose .. 0), how many of its six bolts are in, and how long ago he struck
+ * it (infinite: not yet).
+ */
+export function platesOf(p: Play, c: Clock, t: number, still = false): Map<number, { k: number; bolts: number; since: number }> {
+  const out = new Map((p.score.plates ?? []).map((n) => [n, { k: 1, bolts: 0, since: Infinity }]));
+  p.score.beats.forEach(({ plate, secs }, i) => {
+    const s = t - c.at[i]!, x = plate && out.get(plate.n);
+    if (!plate || !x || !(s > 0)) return;
+    // to her hull it goes in one clap; before that it springs a little
+    x.k += (plate.to - x.k) * (still ? smooth(0, 0.2, s) : plate.to ? struck(s, secs ?? 0.15, 0.12) : smooth(0, PLATE_CLAP, s));
+    x.bolts = plate.to ? (plate.to > 0.3 ? 2 : 4) : 6;
+    x.since = s;
+  });
+  const home = 1 - smooth(0, still ? 0.2 : LEAVE.ease, t - c.left);
+  for (const x of out.values()) x.k *= home;
+  return out;
+}
+/** So long after the last blow on it a plate is home (s). */
+export const PLATE_CLAP = 0.06;
 const beat = (s: number, at: number): number => Math.exp(-(((s - at) / 0.1) ** 2));
 /** Seconds after the moment of her two heartbeats. */
 export const HEART = [0.22, 0.66] as const;
@@ -174,6 +194,8 @@ export interface Bolt {
   turn: THREE.Quaternion | null;
   /** 0..1: how deep he crouches before a leap, or while he takes up a load */
   dip: number;
+  /** he lets go of her and sinks to the ground */
+  sinks: boolean;
   /** 0..1 through a way, -1: he stands */
   way: number;
   /** 0..1: his right palm lies on what he flies along with */
@@ -215,13 +237,20 @@ function round(a: THREE.Vector3, b: THREE.Vector3, k: number, to: THREE.Vector3)
   return to.set(Math.sin(w) * r, 0, Math.cos(w) * r);
 }
 export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
+  if (p.score.plates && p.low && t > c.left) {
+    // the player has left him: from wherever he is he sinks to the ground
+    const b = boltAt(p, { ...c, left: Infinity }, c.left, still), u = still ? 1 : Math.min(1, (t - c.left) / LEAVE.ease / 1.7);
+    return { ...b, ...sinking(b, p.low, u), work: b.work * (1 - smooth(0, 0.3, t - c.left)), raise: 1, dip: 0, way: -1 };
+  }
   const { beats } = p.score, last = beats.length - 1;
   let n = 0; // the first beat that is still to come
   while (n <= last && c.at[n]! <= t) n++;
   const gone = t >= c.left, i = Math.min(n, last), b = beats[i]!, was = n ? c.at[n - 1]! : 0, at = n > last ? Infinity : c.at[n]!, from = n > last ? Infinity : c.from[n]!, since = t - was, prior = n ? beats[n - 1]! : null;
   // where he is
-  const to = n > last ? p.spots[last + 1]! : p.spots[n + 1]!, a = p.spots[n]!, pos = (t < from ? a : to).clone(), q0 = p.turns[n]!, q1 = n > last ? q0 : p.turns[n + 1]!;
-  let way = -1, air = p.floats[n]! > 0, cling = q0 ? 1 : 0, turn = q0, dip = 0, grip = 0;
+  const to = n > last ? p.spots[last + 1]! : p.spots[n + 1]!, a = p.spots[n]!;
+  let pos = (t < from ? a : to).clone();
+  const q0 = p.turns[n] ?? null, q1 = n > last ? q0 : (p.turns[n + 1] ?? null);
+  let way = -1, sinks = false, air = p.floats[n]! > 0, cling = q0 ? 1 : 0, turn = q0, dip = 0, grip = 0;
   if (t < from && prior?.drive && !still) pos.lerpVectors(p.spots[n - 1]!, a, smooth(0, 0.38, since)); // he goes in with what he has struck
   if (n <= last && b.way && t >= from) {
     const secs = onWay(b, at, from), all = still ? 1 : Math.min(1, (t - from) / secs), d0 = (b.way.dip ?? 0) / b.way.secs, u = Math.max(0, (all - d0) / (1 - d0));
@@ -273,7 +302,11 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
   }
   if (n > last && p.low && !still) {
     const { after, secs } = p.score.down!, u = Math.min(1, Math.max(0, (since - after) / secs));
-    if (u > 0) {
+    if (u > 0 && q0) {
+      const s = sinking({ at: pos, air, cling, turn, sinks }, p.low, u);
+      (pos = s.at), (air = s.air), (cling = s.cling), (turn = s.turn), (sinks = s.sinks);
+    }
+    if (u > 0 && !q0) {
       const y = pos.y;
       round(pos.clone(), p.low, smooth(0, 1, u), pos);
       pos.y = lerp(y, p.low.y, u * lerp(1, u, 0.75));
@@ -300,7 +333,15 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
   if (gone) work *= 1 - smooth(0, 0.3, t - c.left);
   const bring = b.do === 'set' && n <= last ? smooth(at - 0.36, at - 0.02, t) : 0;
   const prev = Math.max(0, n - 1), struck0 = prior && isBlow(before) ? since : 9;
-  return { at: pos, air, cling, turn, dip, way, grip, i: struck0 < 0.16 ? prev : i, body: n && b.way && t < from ? prev : i, hand: struck0 < (isPull(before) ? 0.56 : 0.3) ? prev : i, raise, pull, work, bring };
+  return { at: pos, air, cling, turn, sinks, dip, way, grip, i: struck0 < 0.16 ? prev : i, body: n && b.way && t < from ? prev : i, hand: struck0 < (isPull(before) ? 0.56 : 0.3) ? prev : i, raise, pull, work, bring };
+}
+/** u 0..1 of his way down from her hull to `low`: he pushes himself off, turns upright and comes down on his feet. */
+type Hangs = Pick<Bolt, 'at' | 'air' | 'cling' | 'turn' | 'sinks'>;
+function sinking(b: Hangs, low: THREE.Vector3, u: number): Hangs {
+  if (u <= 0) return { at: b.at, air: b.air, cling: b.cling, turn: b.turn, sinks: b.sinks };
+  const at = round(b.at, low, lerp(u, smooth(0, 1, u), 0.5), new THREE.Vector3());
+  at.y = lerp(b.at.y, low.y, u * lerp(1, u, 0.75));
+  return { at, air: u < 1, cling: b.cling * (1 - smooth(0, 0.3, u)), turn: u < 0.3 ? b.turn : null, sinks: true };
 }
 /** Since when he has floated without a stop, before beat n. */
 function floatsFrom(p: Play, c: Clock, n: number): number {
@@ -339,7 +380,7 @@ export function viewAt(p: Play, c: Clock, t: number, still = false): { pos: THRE
       } else go(m.to, own ? c.from[i]! - (m.early ?? 0) * fast : c.at[i]!, m.secs * fast);
     }
   });
-  if (c.left === Infinity && p.score.wide) go(p.score.wide, last + (still ? 0.35 : viewOf(p).after), viewOf(p).secs);
+  if ((c.left === Infinity || (p.score.plates && c.left > last)) && p.score.wide) go(p.score.wide, last + (still ? 0.35 : viewOf(p).after), viewOf(p).secs);
   const pos = place(v.az, v.r, v.h);
   pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.5);
   return { pos, look: v.look };
@@ -391,7 +432,7 @@ export function decide(p: Play, c: Clock, o: Course, f: Finger, t: number): bool
     at = t + fall;
     quick = true;
     o.alone = false;
-  } else if (f.held) (at = was + b.gap), (o.alone = false);
+  } else if (f.held || p.score.plates) (at = was + b.gap), (o.alone = false);
   else at = o.alone ? was + (isBlow(before) ? Math.max(BLOW.alone, b.gap) : b.gap) : Math.max(was, f.let) + BLOW.wait;
   c.at[o.n] = Math.max(at, t + (quick || at > t + fall ? 0 : fall), least);
   c.quick[o.n] = quick;

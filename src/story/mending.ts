@@ -17,7 +17,7 @@ import { cam } from '../camera/state';
 import { angLerp, rad, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
 import { emit, sparks } from '../fx/particles';
-import { OP, S, reduced } from '../game/state';
+import { OP, S, isPaused, reduced } from '../game/state';
 import { IN, joy } from '../input/controls';
 import { FLASH, flash } from '../render/renderer';
 import { displayLight } from '../world/halo';
@@ -25,13 +25,14 @@ import { hangDish } from '../world/dish';
 import { azOf } from '../world/layout';
 import { stutterWindows } from '../world/mira-lights';
 import { rocket, setRepaired, ship } from '../world/rocket';
+import { drivePlate, hastenPlate, seatPlate } from '../world/ship-plates';
 import { heatPiece, showPieces, snapPiece, steelOn } from '../world/ship-mend';
 import { dustWaits, joints, pose, setDust, shipPose } from '../world/ship-pose';
 import { pol, type Joint } from '../world/ship-stance';
 import { heightAt } from '../world/terrain';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
-import { CLING, HEART, boltAt, decide, heldClock, hurtOf, isBlow, isPull, newClock, onShip, passed, place, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Course, type Finger, type Play, type Values } from './mend-score';
+import { CLING, HEART, PLATE_CLAP, boltAt, decide, heldClock, hurtOf, isBlow, isPull, newClock, onShip, passed, place, platesOf, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Course, type Finger, type Play, type Values } from './mend-score';
 import { VOICES, billow, home, lowFoot, puffAt, shed } from './ship-feel';
 import { fastText } from './timing';
 
@@ -69,8 +70,10 @@ export interface Ends {
   seat: () => void;
   /** the last blow has been: sounds, music. Called once */
   sing: () => void;
-  /** she shall stand like this now, whatever has been seen */
-  settle: () => void;
+  /** she shall stand like this now, whatever has been seen; left: the player has ended it */
+  settle: (left: boolean) => void;
+  /** false: what he works on is no longer there (another save, a leap in the story), and it ends without a word */
+  still?: () => boolean;
   /** S.phase meanwhile; 'cine' (else) is saved as fitted, so what is no repair (a plate) must stay in 'play' */
   phase?: 'cine' | 'play';
 }
@@ -94,13 +97,13 @@ const standAt = (p: Play): THREE.Vector3 => {
 const down = new Set<string | number>(), ways = new Set<string>(), WAYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const ours = (e: Event): boolean => !(e.target instanceof Element && e.target.closest('#joy,#vol,#status'));
 function press(e: PointerEvent): void {
-  if (!run || !ours(e)) return;
+  if (!run || !ours(e) || isPaused()) return;
   down.add(e.pointerId);
   tapped(run);
 }
 function key(e: KeyboardEvent): void {
   const k = e.key.toLowerCase();
-  if (!run || e.repeat || !ours(e)) return;
+  if (!run || e.repeat || !ours(e) || isPaused()) return;
   if (k === ' ') leave(run);
   else if (WAYS.includes(k)) ways.add(k);
   else if (k === 'e' || k === 'enter') {
@@ -124,16 +127,21 @@ function listen(on: boolean): void {
 function tapped(r: Run): void {
   const last = r.c.at.at(-1)!;
   if (r.o.n < r.p.score.beats.length) r.f.taps++;
-  else if (r.t > last + WIDE.tap) finish(r);
+  else if (!r.p.score.plates && r.t > last + WIDE.tap) finish(r); // up at a plate he has to come down first
 }
 /** The stick: he goes. What is left comes home together, with one soft blow; in the wide picture it is simply over. */
 function leave(r: Run): void {
   if (r.c.left < Infinity) return;
-  if (r.o.n >= r.p.score.beats.length) return finish(r);
+  if (r.o.n >= r.p.score.beats.length) {
+    if (r.p.score.plates) r.c.left = r.t; // he only comes down a little faster
+    else finish(r);
+    return;
+  }
   r.c.left = r.t;
   if (!r.seated) seat(r);
   cue('tapIron', { hz: note('D5'), level: 0.8, at: 0.3 });
   cue('shipSeat', { level: 0.6, at: 0.32 });
+  for (const n of r.p.score.plates ?? []) r.later.push({ at: r.t + LEAVE.ease, run: () => seatPlate(n) });
   r.later.push({ at: r.t + LEAVE.ease, run: () => (sing(r), shed(5)) });
 }
 function feel(r: Run, dt: number): void {
@@ -181,6 +189,7 @@ function moment(r: Run, i: number): void {
   if (b.do === 'heave' && b.aim) r.later.push({ at: at + (b.shut ?? 0), run: () => strike(onShip(b.aim!.at, b.aim!.joint, r.p.after[i + 1]!), 11) });
   const soilAt = (): THREE.Vector3 => (b.at ? place(...b.at) : lowFoot());
   for (const [s, n, v, clouds] of b.soil ?? []) r.later.push({ at: at + s, run: () => { const p = soilAt(); p.y = heightAt(p.x, p.z); puffAt(p, n, v); billow(p, clouds, v * 0.7); } });
+  if (b.plate?.to === 0) r.later.push({ at: at + PLATE_CLAP, run: () => seatPlate(b.plate!.n) });
   if (b.shed) r.later.push({ at: at + 0.05, run: () => shed(b.shed!) });
   if (b.beats) {
     for (const s of HEART) r.later.push({ at: at + s - 0.04, run: () => (cue('shipBeat', { level: 0.85 }), shed(2)) });
@@ -216,7 +225,7 @@ function show(r: Run, dt: number): void {
     pose(hurtOf(v));
     setDust(v.dust);
     if (p.score.seat) partOut(p.n, p.score.seat.az, v.part);
-    if (p.score.wide) wake(p.n, v.sleep);
+    if (p.score.seat) wake(p.n, v.sleep);
   }
   dressed(r);
   // new steel snaps round her, glows, and once more in the wide picture
@@ -233,6 +242,11 @@ function show(r: Run, dt: number): void {
       heatPiece(name, Math.max(STEEL.hot * (1 - smooth(0, STEEL.cool, s)), again > 0 && c.left === Infinity ? WIDE.again * smooth(0, 0.25, again) * (1 - smooth(0.25, WIDE.cool, again)) : 0));
     }
   });
+  // an iron plate goes in under his hammer; until its first blow it climbs up by itself, in time for it
+  for (const [n, x] of platesOf(p, c, t, still)) {
+    if (x.since < Infinity || t > c.left) drivePlate(n, x.k, x.bolts, x.since < Infinity ? 0.4 * Math.exp(-7 * x.since) : 0);
+    else hastenPlate(n, c.at[p.score.beats.findIndex((b) => b.plate?.n === n)]! - 0.12 - t);
+  }
   showBolt(r, dt, still, v);
   const { pos, look } = viewAt(p, c, t, still);
   OP.tween = OP.release = null;
@@ -293,7 +307,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
     B.face = jump ? f : angLerp(B.face, f, 1 - Math.exp(-13 * dt));
   }
   yaw.setFromAxisAngle(UP, B.face);
-  B.hang = b.turn ? hang.copy(yaw).slerp(b.turn, p.turns[n] ? 1 : b.cling) : null;
+  B.hang = b.turn ? hang.copy(yaw).slerp(b.turn, p.turns[n] && !b.sinks ? 1 : b.cling) : null;
   // his hands
   inv.copy(frame.compose(B.pos, B.hang ?? yaw, ONE)).invert();
   const inHis = (at: readonly [number, number, number], joint: Joint | undefined, o: THREE.Vector3): THREE.Vector3 => o.copy(rocket.inner.localToWorld(joint ? pol(...at).applyMatrix4(joints[joint]) : pol(...at))).applyMatrix4(inv);
@@ -334,7 +348,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   M.look = [Math.max(-0.55, Math.min(0.5, -Math.atan2(pt.y - 1.55, Math.hypot(pt.x, pt.z)))), Math.max(-1, Math.min(1, Math.atan2(pt.x, pt.z)))];
   B.mend = M;
   B.proud = t > last + 0.95 && B.ground;
-  if (b.turn && t > last + 0.5) B.gladT = 0.2; // he stays with her up there, and is content
+  if (b.turn && !b.sinks && t > last + 0.5) B.gladT = 0.2; // he stays with her up there, and is content
 }
 const pullTo: [number, number, number] = [0.1, 0, 0];
 /** Which way the wrench points: its handle hangs below the nut, and comes up with the pull. */
@@ -376,16 +390,16 @@ function stands(n: Part): void {
   B.face = Math.atan2(-at.x, -at.z);
 }
 const hand0 = (): Run['hand'] => ({ i: -1, t: -9, aim: V(0, 0, 0), dir: V(0, 0, 1), up: V(0, 1, 0) });
-/** Any list of beats, from how she stands now. The plates of the line can come through here too: a Play of their own, without `seat` and `wide`. */
+/** Any list of beats, from how she stands now: a repair (mend), or the plates he drives home (game/plating.ts). */
 export function play(p: Play, ends: Ends): Promise<boolean> {
   return new Promise((done) => {
     S.phase = ends.phase ?? 'cine';
     run = { p, c: newClock(p), o: { n: 0, alone: false, hurried: -1 }, f: { held: IN.eHeld, taps: 0, let: 0 }, t: 0, seated: false, ordered: -1, sung: false, later: [], free: Math.hypot(joy.x, joy.y) < LEAVE.off, pushed: 0, was: null, air: false, said: '', shown: '', hand: hand0(), ends, done };
     listen(true);
-    hideHint();
+    if (!p.score.plates) hideHint(); // else it steps back with the rest of the screen (styles/mend.css) and is there again afterwards
     D.prompt.hidden = true;
     D.stage.classList.add('mending');
-    OP.actLabel = '';
+    OP.actLabel = p.score.plates ? '叩く' : '';
     B.vy = B.stumble = B.tilt = 0;
     B.strikeT = null;
     gaze.at = null;
@@ -398,7 +412,7 @@ export function play(p: Play, ends: Ends): Promise<boolean> {
 export function stepMending(rdt: number): void {
   const r = run;
   if (!r) return;
-  if (S.phase !== (r.ends.phase ?? 'cine') || S.p !== r.p.n) return close(r, false);
+  if (S.phase !== (r.ends.phase ?? 'cine') || S.p !== r.p.n || r.ends.still?.() === false) return close(r, false);
   try {
     const dt = rdt * (fastText.on && reduced() ? 25 : 1);
     r.t += dt;
@@ -428,8 +442,9 @@ function finish(r: Run): void {
   if (run !== r) return;
   if (!r.seated) seat(r);
   sing(r);
+  for (const n of r.p.score.plates ?? []) seatPlate(n);
   close(r, true);
-  r.ends.settle();
+  r.ends.settle(r.c.left < Infinity);
   B.vel.set(0, 0, 0);
   B.vy = B.moveAmt = 0;
   B.ground = true;
@@ -451,7 +466,7 @@ function close(r: Run, whole: boolean): void {
   B.hang = null;
   B.proud = false;
   if (r.p.score.seat) partOut(r.p.n, r.p.score.seat.az, 0);
-  if (r.p.score.wide) wake(r.p.n, 0);
+  if (r.p.score.seat) wake(r.p.n, 0);
   M.cling = M.grip = M.dip = M.pull = 0;
   if (whole) return;
   // something else has begun: its camera stays, this one goes
@@ -461,8 +476,10 @@ function close(r: Run, whole: boolean): void {
 
 /* ---------- for the tests and the still pictures ---------- */
 /** Second t of part n in a player's hand that never lets go, in one jump: nothing sounds, nothing is saved. Call close() of it when done. */
-export function seek(n: Part, t: number, c?: Clock): Play {
-  const p = prepare(n, MENDS[n]), clock = c ?? heldClock(p), i = clock.at.findIndex((x) => x > t);
+export const seek = (n: Part, t: number, c?: Clock): Play => seekIn(prepare(n, MENDS[n]), t, c);
+/** The same of any list of beats. */
+export function seekIn(p: Play, t: number, c?: Clock): Play {
+  const clock = c ?? heldClock(p), i = clock.at.findIndex((x) => x > t);
   const r: Run = { p, c: clock, o: { n: i < 0 ? clock.at.length : i, alone: false, hurried: -1 }, f: { held: true, taps: 0, let: 0 }, t, seated: true, ordered: 99, sung: true, later: [], free: false, pushed: 0, was: null, air: false, said: '', shown: '', hand: hand0(), ends: { seat: () => {}, sing: () => {}, settle: () => {} }, done: () => {} };
   show(r, 0);
   return p;

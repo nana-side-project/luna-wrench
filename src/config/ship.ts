@@ -39,7 +39,12 @@ export const HOLES = [[82, 130, 6.11, 7.52], [72, 144, 8.83, 9.92], [-76, -31, 6
 /** Plates (world/ship-plates.ts): plate n lies on hole floor(n / each); a plate is one bit of a number of 24 bits. */
 export const PLATES = { each: 4, all: 24, fly: 1.6, cool: 2, gap: 0.5, color: [0.105, 0.062, 0.042], roughness: 0.55, metalness: 0.5 } as const;
 
+/** In which order the plates of the tear come: left below, left above, then the right side, so that he changes his place only once. */
+export const TEAR_ORDER = [0, 2, 1, 3] as const;
+/** A plate that waits for his hammer: so far off the hull (m), so much askew and with its near edge so much farther out (degrees); it is there `fly` s after it left the hatch, and has settled into its place `home` s after he let it be. */
+export const LOOSE = { out: 0.16, askew: 17, tip: 7, fly: 1.25, home: 0.35 } as const;
+
 /** The torn line in hole 0: where its two ends nearly meet [az, y]. */
 export const TEAR = { at: [111, 6.72] } as const;
 /** In which order the plates of an old save, or of a debug pose, have come: the tear first, then a few on every side. */
-export const PLATE_ORDER = [0, 1, 2, 3, 4, 5, 8, 12, 16, 6, 20, 9, 13, 7, 17, 21, 10, 14, 18, 22, 11, 15, 19, 23] as const;
+export const PLATE_ORDER = [0, 2, 1, 3, 4, 5, 8, 12, 16, 6, 20, 9, 13, 7, 17, 21, 10, 14, 18, 22, 11, 15, 19, 23] as const;

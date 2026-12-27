@@ -19,6 +19,7 @@ import { D } from '../ui/dom';
 import { renderGoal } from '../ui/hud';
 import { OUT, benchAt, stepBenchFade } from '../world/bench';
 import { heightAt } from '../world/terrain';
+import { plating } from './plating';
 import { canGather, leadStep, occupied } from './gather';
 import { G, OP, S } from './state';
 import { benchClosed, benchOpened, benchStage, leadToBench, onTools, raiseBench, tools } from './tools';
@@ -42,8 +43,8 @@ export function benchHere(): 'raise' | 'open' | null {
   const s = benchStage();
   return s === 'up' ? 'open' : s === 'ready' ? 'raise' : null;
 }
-/** He is busy at the bench or right before it: the signal of puzzle 2 rests (p2-signal.ts). */
-export const atBench = (): boolean => bench.open || benchHere() !== null;
+/** He is busy at the bench or right before it, or up at one of his plates: the signal of puzzle 2 rests (p2-signal.ts). */
+export const atBench = (): boolean => bench.open || !!plating.on || benchHere() !== null;
 
 /** The action button was tapped there. */
 export function pressBench(): void {

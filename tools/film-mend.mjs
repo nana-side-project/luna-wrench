@@ -1,7 +1,7 @@
 // A film of Bolt mending the ship, made on a machine that is far too slow to play it: the page's clock is held still and moved on
 // by exactly one picture at a time, so every pose, ease and camera is the game's own. The sounds the game asked for are written down
 // with their second, rendered through the real audio code and laid under the pictures.
-//   node tools/film-mend.mjs <out folder> [--part 1] [--w 960] [--fps 30] [--from s --to s --every n] [--taps 0.5,0.9] [--fire s: so much of the test fire after part 4] [--reduced] [--name film] [--gain dB]
+//   node tools/film-mend.mjs <out folder> [--part 1 | --plates tear: the hand-in that closes the tear, with his blows on its last three plates, or first: the first plate] [--w 960] [--fps 30] [--from s --to s --every n] [--taps 0.5,0.9] [--fire s: so much of the test fire after part 4] [--reduced] [--name film] [--gain dB]
 // LW_URL: a built game; the sound needs LW_PORT (default 4611) free. Without sound: --silent. Pictures only: --stills.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,6 +12,7 @@ import { heldClock } from '../tests/e2e/clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const args = process.argv.slice(2), has = (n) => args.includes('--' + n), opt = (n, d) => (has(n) ? args[args.indexOf('--' + n) + 1] : d);
 const out = path.resolve(args[0]), part = +opt('part', 1), W = +opt('w', 960), H = 2 * Math.round((W * 390) / 844 / 2), fps = +opt('fps', 30), every = +opt('every', 1), fire = +opt('fire', 2), from = +opt('from', 0), to = +opt('to', 99), name = opt('name', 'film');
+const plates = opt('plates', null);
 const taps = has('taps') ? opt('taps').split(',').map(Number) : null, URL = process.env.LW_URL || 'http://localhost:4173/', dir = path.join(out, name + '-frames');
 fs.mkdirSync(dir, { recursive: true });
 for (const f of fs.readdirSync(dir)) if (/^\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f));
@@ -20,7 +21,8 @@ const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/o
 const page = await (await b.newContext({ viewport: { width: W, height: H }, reducedMotion: has('reduced') ? 'reduce' : 'no-preference' })).newPage();
 page.on('pageerror', (e) => console.log('ERROR', e.stack || e.message));
 await page.addInitScript(heldClock);
-if (part > 1) await page.addInitScript((p) => localStorage.setItem('lw-save-v2', JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 0, y: 0, z: 5 }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } })), part);
+if (plates) await page.addInitScript((tear) => localStorage.setItem('lw-save-v2', JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: tear ? { tools: { v: 1, up: true, visits: 1, lv: { width: 1 } }, iron: { v: 1, given: 12, toolAt: 12, back: 36, dug: 48 }, plates: { v: 1, bits: 1, good: 0 } } : { iron: { v: 1, back: 14, dug: 14 } }, ch1: { p: 2, gather: true, lined: 0, phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 0, 0, 0], metRocket: true, t0: 0, B: { x: 3, y: 0, z: -4 }, el: 10, tau: 0, rw: false } })), plates === 'tear');
+else if (part > 1) await page.addInitScript((p) => localStorage.setItem('lw-save-v2', JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 0, y: 0, z: 5 }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } })), part);
 await page.addInitScript(() => Object.defineProperty(AudioContext.prototype, 'outputLatency', { get: () => 0 })); // the film has no loudspeaker to wait for
 const step = (ms, n = 1) => page.evaluate(([ms, n]) => { for (let i = 0; i < n; i++) window.__film.step(ms); return { ...window.__lw.S(), m: window.__lw.mending() }; }, [ms, n]);
 const key = (type) => page.evaluate((type) => window.dispatchEvent(new KeyboardEvent(type, { key: 'e', code: 'KeyE', bubbles: true })), type);
@@ -44,13 +46,14 @@ async function dugUp() {
 const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 180000, polling: 50 });
 await page.goto(URL + '?tier=phone');
 await until(() => window.__lw?.frames > 1);
-if (part === 1) await dugUp();
+if (part === 1 && !plates) await dugUp();
 else {
   // a game with the part in his arms
   await page.evaluate(() => document.querySelector('#continue').click());
   await until(() => window.__lw.S().opened);
   await page.evaluate(() => window.__film.hold());
-  for (let i = 0; i < 12 && !(await step(100)).carry; i++);
+  if (plates) await page.evaluate(() => { const L = window.__lw, a = 2.52, r = 4.9; L.teleport(Math.sin(a) * r, Math.cos(a) * r); L.cam({ yaw: a - 0.35, face: a + Math.PI }); }); // he has come from the dark sand
+  else for (let i = 0; i < 12 && !(await step(100)).carry; i++);
   await step(100, 30); // the light with which the page has warmed up its shaders is gone by then
 }
 await page.evaluate(() => (window.__lw.sounds(true), (window.__film.timers = true))); // the test fire goes by timers
@@ -66,7 +69,7 @@ for (; ; n++) {
   const r = await page.evaluate(([ms, take]) => {
     window.__film.blind = !take; // pictures nobody takes are not drawn
     window.__film.step(ms);
-    const m = window.__lw.mending() ?? (window.__lw.S().phase === 'cine' ? { fire: window.__lw.ignite() } : null);
+    const l = window.__lw.line(), m = window.__lw.mending() ?? (!document.querySelector('#prompt').hidden || window.__lw.gather().pouring || l.driving || l.mode === 'end' ? { line: l.mode, t: l.t, sub: document.querySelector('#sub').textContent } : null) ?? (window.__lw.S().phase === 'cine' ? { fire: window.__lw.ignite() } : null);
     return { m, jpg: m && take ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
   }, [frame, take]);
   if (!r.m || t > to || r.m.fire?.t > fire) break;

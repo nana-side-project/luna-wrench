@@ -27,6 +27,7 @@ import { curPart, curPuzzle, finishInstall } from './flow';
 import { canGather, gather, gatherText, gathering, leadStep, scoopAt } from './gather';
 import { beginPour, endPour, iron, isFull, kit, pour, stepPour } from './iron';
 import { amounts } from './patching';
+import { plating } from './plating';
 import { G, OP, S, type Interaction } from './state';
 import { throwing } from './throwing';
 
@@ -45,7 +46,7 @@ const press = { down: false, let: false };
 const hand = (): { x: number; z: number } => ({ x: B.pos.x + Math.sin(B.face) * 0.8, z: B.pos.z + Math.cos(B.face) * 0.8 });
 
 export function findInteract(): Interaction | null {
-  if (S.done || line.seen || gather.calm) return null; // the view is on the ship
+  if (S.done || line.seen || gather.calm || plating.on) return null; // the view is on the ship, or he is up at his plates
   const step = leadStep();
   // on the bench's own page there is only handing in (its button calls actDown and actUp), and in the first iron only the
   // one tool; while he aims his hands are full

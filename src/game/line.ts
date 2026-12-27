@@ -3,7 +3,7 @@
 // what is seen round the steps: the view on the tear at the beginning and at the end, the ship that tries to speak, and what
 // helps whoever does not go on. flow.ts begins it and is told when it is over.
 import { LINE } from '../config/line';
-import { CAMERA, GATHER } from '../config/tuning';
+import { GATHER } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { rad } from '../core/math';
 import { B, turnBolt } from '../actors/bolt';
@@ -16,10 +16,11 @@ import { veil } from '../ui/movie-ui';
 import { lookAgain } from '../ui/sight';
 import { firstLook } from '../world/iron-ahead';
 import { callOut } from '../world/mira-lights';
-import { holeAt, tearSpeak } from '../world/ship-plates';
+import { tearSpeak } from '../world/ship-plates';
 import { heightAt } from '../world/terrain';
 import { gather, gathering, isOccupied, leadStep } from './gather';
 import { iron, onIron, pour } from './iron';
+import { plating, tearView } from './plating';
 import { requestSave } from './save';
 import type { LeadStep } from './line-rules';
 import { OP, S } from './state';
@@ -47,12 +48,7 @@ function go(mode: typeof line.mode): void {
 
 /** From behind him up to the tear, a little aside of him. */
 function onTear(ms: number): void {
-  const W = LINE.view, hole = holeAt(0, shot.look), tear = Math.atan2(hole.x, hole.z), at = Math.atan2(B.pos.x, B.pos.z);
-  const off = Math.atan2(Math.sin(at - tear), Math.cos(at - tear)), side = off + (off < 0 ? -W.side : W.side);
-  const a = tear + Math.max(-W.aside, Math.min(W.aside, side)), r = Math.max(Math.hypot(B.pos.x, B.pos.z) + W.back, W.least);
-  shot.pos.set(Math.sin(a) * r, 0, Math.cos(a) * r);
-  shot.pos.y = Math.max(heightAt(shot.pos.x, shot.pos.z) + CAMERA.groundClear, heightAt(0, 0) + W.over);
-  shot.look.y += (heightAt(0, 0) - shot.look.y) * W.down;
+  tearView(B.pos.x, B.pos.z, shot.pos, shot.look);
   cineShot(shot.pos, shot.look, ms);
   line.seen = true;
 }
@@ -116,13 +112,16 @@ function setOff(): void {
 const WANTS: Record<LeadStep, string> = { dig: 'iron', bring: 'port', raise: 'bench', open: 'bench', comb: 'iron', seal: 'port' };
 /** While there is something to do. */
 function work(rdt: number): void {
+  if (plating.on) return; // he drives his plates home, and nothing else is wanted of him
   const step = leadStep();
   if (!step) {
     if (pour.on) return;
     go('end');
     S.lined = 1;
     requestSave();
-    onTear(LINE.back);
+    // after his last blow the view stands on the tear already, and she answers at once
+    onTear(plating.how === 'seen' ? 0 : LINE.back);
+    if (plating.how) line.t = LINE.end.swell - (plating.how === 'left' ? 1 : 0);
     return;
   }
   if (step !== last) {

@@ -1,6 +1,6 @@
 // Debug hooks for the mending (window.__lw): __lw.mending() what the runner knows (null: nothing runs), __lw.mendSeek(n, t) second t of part n, in one
 // jump, as a player sees it who holds the button (null: gives Bolt and the camera back), __lw.mendTip() how far the wrench's head is from a point of the ship [az, r, y] on a
-// joint, __lw.partTop() where the part he carries is and where its upper side looks (null: he carries none), __lw.dishTop() the same of the antenna on her, __lw.mendBlows(n) the second and the point of every blow of part n, __lw.steel() the new pieces on her, __lw.boltFeet() how high his lower foot is, __lw.mendPlay(n) the scene from where he stands, __lw.sounds(on) the list of all sounds since then: [game second, name, options].
+// joint, __lw.plateSeek(plates, t, bits) second t of his work on these iron plates while `bits` are on her already, from the ground beside her, __lw.partTop() where the part he carries is and where its upper side looks (null: he carries none), __lw.dishTop() the same of the antenna on her, __lw.mendBlows(n) the second and the point of every blow of part n, __lw.steel() the new pieces on her, __lw.boltFeet() how high his lower foot is, __lw.mendPlay(n) the scene from where he stands, __lw.sounds(on) the list of all sounds since then: [game second, name, options].
 import * as THREE from 'three';
 import { B, bolt } from '../actors/bolt';
 import { onCue } from '../audio/sfx';
@@ -8,7 +8,9 @@ import { onCueMusic } from '../audio/music';
 import { MENDS } from '../config/mend';
 import { G, S } from '../game/state';
 import { heldClock, isBlow, prepare } from '../story/mend-score';
-import { mend, mendState, seek, unseek, type Part } from '../story/mending';
+import { mend, mendState, seek, seekIn, unseek, type Part } from '../story/mending';
+import { hangAt, plateScore, viewOn } from '../story/plate-score';
+import { hangPlate, setPlates } from '../world/ship-plates';
 import { rocket, setRepaired, ship } from '../world/rocket';
 import { joints } from '../world/ship-pose';
 import { NEW_STEEL, shownPiece } from '../world/ship-mend';
@@ -27,6 +29,14 @@ addHooks({
     S.phase = 'cine';
     setRepaired(n);
     return seek(n, t).spots.at(-1)!.toArray();
+  },
+  plateSeek: (list: number[], t: number, bits = 0): { blows: number[]; secs: number } => {
+    const { az } = hangAt(list), down = [az, 4.4] as const;
+    const p = prepare(S.p as Part, plateScore({ plates: list, from: down, down, wide: viewOn(list[0]!) })), c = heldClock(p);
+    setPlates(bits);
+    for (const n of list) hangPlate(n);
+    seekIn(p, t, c);
+    return { blows: p.score.beats.flatMap((b, i) => (isBlow(b.do) ? [c.at[i]!] : [])), secs: c.at.at(-1)! };
   },
   mendTip: (at: [number, number, number], joint?: Joint): number => {
     const p = pol(...at);

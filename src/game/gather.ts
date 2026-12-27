@@ -10,6 +10,8 @@ import { setShadowReach } from '../render/renderer';
 import { D } from '../ui/dom';
 import { hideHint, hideHintLater, promptText, showHint, showWaitUI, shipMark, type Goal } from '../ui/hud';
 import { decodeCombed, decodeDug, digOut, dug, encodeCombed, encodeDug, resetDug } from '../world/iron-dug';
+import { IN } from '../input/controls';
+import { initPlating, plating, pourBegins, pourOver } from './plating';
 import { newReminder, resetReminder, stepReminder } from './bench-reminder';
 import { CH, inLaterChapter } from './chapters';
 import { lineStep, type LeadStep } from './line-rules';
@@ -162,7 +164,10 @@ export function initGather(): void {
   onIron('back', () => {
     if (D.hint.dataset.h === gatherText.ballHint) hideHint();
   });
+  onIron('pourStart', pourBegins);
   onIron('pour', patch);
+  occupied.push(() => !!plating.on);
+  initPlating();
   onIron('land', (e) => {
     gaveOf(e.n);
     soon();
@@ -178,8 +183,10 @@ export function initGather(): void {
   });
   // the amounts first, then the ground: whatever is lost in between, it is never his iron
   onIron('pourEnd', (e) => {
+    const line = gathering() && inLine(), held = IN.eHeld && !isOccupied();
+    if (e.n) gaveOf(e.n);
+    pourOver(line, !leadStep(), held); // Bolt goes up to his plates himself
     if (!e.n) return;
-    gaveOf(e.n);
     run.unsaved = 0;
     flushSave();
     saveGround();

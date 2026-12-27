@@ -1,7 +1,7 @@
 // The rules of the first iron, in line, and of the plates on the ship. Pure: which step it is follows from the amounts and
 // never from a number that is kept, so a closed page always comes back to the right one. Numbers: config/line.ts.
 import { LINE, PLATE_AT } from '../config/line';
-import { HOLES, PLATES } from '../config/ship';
+import { HOLES, PLATES, TEAR_ORDER } from '../config/ship';
 import { BENCH } from '../config/tools';
 
 /** dig: dark sand by hand; bring it; raise the bench; open it and make the tool; comb: walk over dark sand; seal: bring that. */
@@ -47,11 +47,12 @@ export function countBits(bits: number): number {
 /** The plates of a save, and as many more as the amounts say, in the order of the table: the tear first. None is ever taken away. */
 export function fillPlates(bits: unknown, want: number): number {
   let b = typeof bits === 'number' && Number.isInteger(bits) && bits > 0 ? bits & ALL : 0;
-  for (let i = 0, n = countBits(b); i < PLATES.all && n < want; i++)
-    if (!(b & (1 << i))) {
-      b |= 1 << i;
-      n++;
-    }
+  for (let i = 0, n = countBits(b); i < PLATES.all && n < want; i++) {
+    const bit = 1 << (TEAR_ORDER[i] ?? i);
+    if (b & bit) continue;
+    b |= bit;
+    n++;
+  }
   return b;
 }
 

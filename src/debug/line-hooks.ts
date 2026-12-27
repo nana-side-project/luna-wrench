@@ -9,19 +9,22 @@ import { needOf } from '../game/holds';
 import { beginPour, iron, stepPour, takeUp } from '../game/iron';
 import { line } from '../game/line';
 import { patching } from '../game/patching';
+import { plating } from '../game/plating';
 import { S } from '../game/state';
 import { make, tools } from '../game/tools';
-import { plates } from '../world/ship-plates';
+import { plates, platesNow } from '../world/ship-plates';
 import { addHooks } from './hooks';
 
 const give = (n: number): void => {
   takeUp(n - iron.back, B.pos.x, B.pos.z);
+  plating.off = true; // no plate waits for his hammer: they fly to their places by themselves
   if (beginPour(1, n)) stepPour(9);
+  plating.off = false;
 };
 addHooks({
   /** s the button has to be held to dig. */
   needOf,
-  line: () => ({ mode: line.mode, t: line.t, step: leadStep(), lined: S.lined, stuck: line.stuck, calls: { ...line.calls }, asked: patching.asked, good: patching.good, settled: patching.settled, bits: plates.bits, toolAt: iron.toolAt }),
+  line: () => ({ mode: line.mode, t: line.t, step: leadStep(), lined: S.lined, stuck: line.stuck, calls: { ...line.calls }, asked: patching.asked, good: patching.good, settled: patching.settled, bits: plates.bits, plates: platesNow(), driving: plating.on && { ...plating.on, wait: plating.wait }, toolAt: iron.toolAt }),
   /** As if so many s had passed without progress. */
   stuckFor: (s: number): void => {
     line.stuck = s;

@@ -17,6 +17,7 @@ import { ignite, updateIgnite, updateRocketGlow } from './world/rocket';
 import { updateMiraLights } from './world/mira-lights';
 import { shipPose, stepShip } from './world/ship-pose';
 import { stepLine } from './game/line';
+import { stepPlating } from './game/plating';
 import { stepMending } from './story/mending';
 import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
@@ -212,6 +213,7 @@ if (!renderer) {
     G.T += dt;
     const T = G.T;
     const yaw0 = cam.yaw;
+    stepPlating(rdt);
     stepMending(rdt);
     if (S.phase === 'play' || S.phase === 'op' || S.phase === 'cold' || S.phase === 'cine') moveBolt(S.phase === 'cold' ? 0 : dt);
     applyTurnSpeed(yaw0);

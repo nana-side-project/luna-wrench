@@ -203,7 +203,7 @@ function registerSaves(): void {
   });
   registerSave('bolt', {
     save: () => {
-      const cur = { x: B.pos.x, z: B.pos.z, face: B.face };
+      const at = mending.ground ?? B.pos, cur = { x: at.x, z: at.z, face: B.face };
       if (!inLaterChapter()) return cur;
       // in a cinematic (a flashback may stand Bolt somewhere else): the newest safe spot from before it
       const last = seqState.id ? safe.spots[safe.spots.length - 1] : undefined;

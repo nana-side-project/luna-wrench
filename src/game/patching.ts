@@ -2,6 +2,7 @@
 // count, world/ship-plates.ts shows them). Which are on her is kept in the save, with the good hand-ins since the line.
 import { PLATE_AT } from '../config/line';
 import { closePlate, plates, setPlates } from '../world/ship-plates';
+import { isUp, staysLoose } from './plating';
 import { iron, kit } from './iron';
 import { countBits, fillPlates, plateCount, tearPlates, type Amounts } from './line-rules';
 import { S } from './state';
@@ -17,7 +18,7 @@ const want = (): number => (inLine() ? tearPlates(amounts()) : plateCount(iron.g
 
 /** Something has gone into the ship: as many plates as that makes. */
 export function patch(): void {
-  for (const n = want(); patching.asked < n; patching.asked++) closePlate(patching.asked < 4 ? 0 : undefined);
+  for (const n = want(); patching.asked < n; patching.asked++) isUp(closePlate(patching.asked < 4 ? 0 : undefined, staysLoose));
 }
 /** A hand-in of n grains is over, or a ball of so many has gone in. */
 export function gaveOf(n: number): void {

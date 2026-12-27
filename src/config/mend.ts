@@ -70,6 +70,8 @@ export interface Beat {
   /** how long that takes, and how far it goes beyond (share of the way) */
   secs?: number;
   over?: number;
+  /** an iron plate: with this blow it stands off by only so much of config/ship.ts, LOOSE (0: it is home) */
+  plate?: { n: number; to: number };
   /** ... and the clap at its end (`shut`) lets this sink there */
   jolt?: Partial<Record<Value, number>>;
   /** this trembles from the moment on, until the next one */
@@ -108,6 +110,8 @@ export interface Score {
   view?: { after: number; secs: number; rest: number };
   /** after the last blow he sinks to the ground there: from `after` on, in `secs` */
   down?: { spot: Spot; after: number; secs: number };
+  /** the iron plates he drives home in it. It is no scene of its own then: it goes in his own rhythm, held or not, and whenever the player leaves, he sinks to the ground at `down` */
+  plates?: readonly number[];
   /** what he looks up at then: so high above the soil (m) */
   gaze?: number;
   /** the picture is not given back at the end: another scene follows at once (the test fire) */

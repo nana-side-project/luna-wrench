@@ -1,7 +1,7 @@
 // The holes in the ship and the iron plates Bolt's sand becomes (numbers: config/ship.ts). How many are closed is a matter of
 // the game's rules; which one comes next, how it flies there and how it looks is a matter of this file.
 import * as THREE from 'three';
-import { HOLES, PLATES, PLATE_ORDER, TEAR } from '../config/ship';
+import { HOLES, LOOSE, PLATES, PLATE_ORDER, TEAR, TEAR_ORDER } from '../config/ship';
 import { cue } from '../audio/sfx';
 import { note } from '../audio/synth';
 import { smooth } from '../core/math';
@@ -12,23 +12,31 @@ import { hatchAz } from './intake';
 import { callOut, stutterWindows } from './mira-lights';
 import { rocket } from './rocket';
 import { hullR, pol } from './ship-stance';
-import { heatPiece, movePiece, plateAt, showPieces } from './ship-mend';
+import { plateAt } from './plate-grid';
+import { heatPiece, movePiece, partPiece, showPieces } from './ship-mend';
 
-/** The plates that are on her: bit n for plate n (config/ship.ts, PLATES). Read it for the save; do not write it. */
-export const plates = { bits: 0 };
+/** bits: the plates that are on her, bit n for plate n (config/ship.ts, PLATES); read it for the save, do not write it. sets: how often setPlates() has put all of them there at once. */
+export const plates = { bits: 0, sets: 0 };
 
 const has = (n: number, bits = plates.bits): boolean => ((bits >> n) & 1) === 1;
 const ofHole = (hole: number): number[] => Array.from({ length: PLATES.each }, (_, i) => hole * PLATES.each + i);
-/** Plates on their way (t: seconds since they left, below 0 still waiting; from: the hatch) and those that still cool. */
-const flying = new Map<number, { t: number; from: number }>(), cooling = new Map<number, number>();
-const seated = (n: number): boolean => has(n) && !flying.has(n);
+/** On its way. t: seconds since it left, below 0 still waiting; from: the hatch; stays: it stops loose before its place and waits for his hammer; rate: times as fast. */
+interface Flight {
+  t: number;
+  from: number;
+  stays: boolean;
+  rate: number;
+}
+/** Plates on their way, those that hang loose (t: s since; home: s since he let it be; held: story/mending.ts moves it) and those that still cool. */
+const flying = new Map<number, Flight>(), loose = new Map<number, { t: number; home: number; held: boolean }>(), cooling = new Map<number, number>();
+const seated = (n: number): boolean => has(n) && !flying.has(n) && !loose.has(n);
 /** Nothing of hole 0 is open any more, to the eye. */
 const tearShut = (): boolean => ofHole(0).every(seated);
 function show(): void {
   const on: Record<string, boolean> = {};
   for (let n = 0; n < PLATES.all; n++) {
     on[`plate${n}`] = has(n) && (flying.get(n)?.t ?? 0) >= 0;
-    on[`bolts${n}`] = seated(n);
+    on[`bolts${n}`] = seated(n) || !!loose.get(n)?.held;
   }
   HOLES.forEach((_, i) => (on[`hole${i}`] = !ofHole(i).every(seated)));
   on.line = on.ends = !tearShut();
@@ -42,7 +50,9 @@ export const platesFor = (n: number): number => PLATE_ORDER.slice(0, n).reduce<n
 /** Exactly these plates are on her, at once and without a sound (a loaded game, a restart). */
 export function setPlates(bits: number): void {
   plates.bits = bits & (2 ** PLATES.all - 1);
+  plates.sets++;
   flying.clear();
+  loose.clear();
   cooling.clear();
   Object.assign(tear, { t: 9, soft: 0, rise: 0, light: 0 });
   heatPiece('ends', 0);
@@ -51,22 +61,63 @@ export function setPlates(bits: number): void {
     movePiece(`plate${n}`, null);
     movePiece(`bolts${n}`, null);
     heatPiece(`plate${n}`, 0);
+    partPiece(`bolts${n}`, 1);
   }
   show();
 }
 /**
  * One more plate: it leaves the hatch, climbs up and seats itself. Several on end queue by themselves. It counts from the call on
- * (`plates.bits`), so that a save made meanwhile has it. hole: only on this one; without it the open hole best seen.
+ * (`plates.bits`), so that a save made meanwhile has it. hole: only on this one; without it the open hole best seen. stays: up
+ * there it hangs loose until Bolt has driven it home (drivePlate, seatPlate), or lets it be (letPlate).
  * Returns the plate's number, or -1 when there is nothing left to close.
  */
-export function closePlate(hole = bestHole()): number {
-  const n = hole < 0 ? undefined : ofHole(hole).find((x) => !has(x));
+export function closePlate(hole = bestHole(), stays: (n: number) => boolean = () => false): number {
+  const n = hole < 0 ? undefined : (hole ? ofHole(hole) : TEAR_ORDER).find((x) => !has(x));
   if (n === undefined) return -1;
   plates.bits |= 1 << n;
   const last = Math.min(PLATES.gap, ...[...flying.values()].map((f) => f.t));
-  flying.set(n, { t: last - PLATES.gap, from: hatchAz() });
+  flying.set(n, { t: last - PLATES.gap, from: hatchAz(), stays: stays(n), rate: 1 });
   show();
   return n;
+}
+/** He lets plate n be: it seats itself, now or when it is up there. */
+export function letPlate(n: number): void {
+  const f = flying.get(n), l = loose.get(n);
+  if (f) f.stays = false;
+  if (l) l.home = Math.max(0, l.home);
+}
+/** Plate n shall hang before its place in so many seconds: it climbs faster, if it has to. */
+export function hastenPlate(n: number, secs: number): void {
+  const f = flying.get(n);
+  if (f) f.rate = Math.max(1, (LOOSE.fly - f.t) / Math.max(1e-3, secs));
+}
+/** It hangs there now, whatever was missing of its way. */
+function arrive(n: number): void {
+  if (!flying.delete(n)) return;
+  loose.set(n, { t: 0, home: -1, held: false });
+  heatPiece(`plate${n}`, HOT);
+  movePiece(`plate${n}`, before(n, 1));
+  show();
+}
+/** Bolt's hammer has plate n: it stands off by k (1 loose .. 0 on her hull), `bolts` of its six are in, and it glows by `more`. */
+export function drivePlate(n: number, k: number, bolts: number, more: number): void {
+  arrive(n);
+  const l = loose.get(n);
+  if (!l) return;
+  const first = !l.held, m = before(n, k);
+  l.held = true;
+  if (first) show();
+  partPiece(`bolts${n}`, bolts / 6);
+  movePiece(`plate${n}`, m);
+  movePiece(`bolts${n}`, m);
+  heatPiece(`plate${n}`, HOT + more);
+}
+/** Plate n is home: it cools from now on. */
+export function seatPlate(n: number): void {
+  if (!has(n) || seated(n)) return;
+  flying.delete(n);
+  loose.delete(n);
+  seat(n);
 }
 const eye = new THREE.Vector3(), at = new THREE.Vector3(), turn = (a: number): number => a - 360 * Math.round(a / 360);
 /** The open hole that faces the camera and the hatch he stands at; one that is begun goes first. */
@@ -82,16 +133,30 @@ function bestHole(): number {
   return best;
 }
 
-const M = (): THREE.Matrix4 => new THREE.Matrix4(), HATCH = 4.54;
+const M = (): THREE.Matrix4 => new THREE.Matrix4(), HATCH = 4.54, UP = new THREE.Vector3(0, 1, 0);
+/** Plate n standing off its place by k: out, turned askew in its own plane, the edge he strikes farther out; from half the way on only out. sway: degrees it rocks. */
+function before(n: number, k: number, sway = 0): THREE.Matrix4 {
+  const { az, y } = plateAt[n]!, rad = THREE.MathUtils.degToRad, s = k > 0 ? smooth(0.5, 1, k) : 0, c = pol(az, hullR(y), y), out = pol(az, 1, 0);
+  return M().makeTranslation(c.clone().addScaledVector(out, LOOSE.out * k)).multiply(M().makeRotationAxis(out, rad((n % 2 ? 1 : -1) * LOOSE.askew * s + sway)))
+    .multiply(M().makeRotationAxis(UP, rad(-LOOSE.tip * k))).multiply(M().makeTranslation(-c.x, -c.y, -c.z));
+}
 /** Where plate n is t seconds after it left: out of the hatch, up along the hull rib by rib, onto its place. */
-function onItsWay(n: number, t: number, from: number): THREE.Matrix4 {
-  const { az, y } = plateAt[n]!, k = t / PLATES.fly, up = Math.max(0, Math.min(1, (k - 0.14) / 0.62));
+function onItsWay(n: number, t: number, from: number, fly: number = PLATES.fly): THREE.Matrix4 {
+  const { az, y } = plateAt[n]!, k = t / fly, up = Math.max(0, Math.min(1, (k - 0.14) / 0.62));
   const rung = up * 4, i = Math.floor(rung), climbed = Math.min(1, (i + smooth(0, 0.72, rung - i)) / 4); // four pulls, a short hold after each
   const a = from + turn(az - from) * smooth(0, 1, up), h = HATCH + (y - HATCH) * climbed;
   const out = 0.1 + 0.16 * smooth(0, 0.14, k) + 0.05 * Math.abs(Math.sin(Math.PI * rung)) - 0.26 * smooth(0.8, 1, k) ** 2, size = 0.35 + 0.65 * smooth(0, 0.3, k);
   const R = (d: number): THREE.Matrix4 => M().makeRotationY(THREE.MathUtils.degToRad(d)), home = pol(az, hullR(y), y);
   return M().makeTranslation(pol(a, hullR(h) + out, h)).multiply(R(a)).multiply(M().makeRotationX(0.5 * (1 - smooth(0.7, 1, k)) * Math.sin(3 + 2.2 * rung) * 0.4))
     .multiply(M().makeScale(size, size, size)).multiply(R(-az)).multiply(M().makeTranslation(-home.x, -home.y, -home.z));
+}
+/** Where each plate is now, for the debug hooks. */
+export const platesNow = (): { flying: number[]; loose: number[]; seated: number[] } => ({ flying: [...flying.keys()], loose: [...loose.keys()], seated: Array.from({ length: PLATES.all }, (_, n) => n).filter(seated) });
+/** For the debug hooks: plate n hangs loose, at once. */
+export function hangPlate(n: number): void {
+  plates.bits |= 1 << n;
+  flying.set(n, { t: 0, from: 0, stays: true, rate: 1 });
+  arrive(n);
 }
 /** For the debug hooks: plate n stands where it is t seconds after it left the hatch. */
 export function plateInFlight(n: number, t: number): void {
@@ -108,10 +173,15 @@ function spray(az: number, y: number, n: number): void {
   for (let i = 0; i < n; i++) emit(sparks, at.x, at.y, at.z, out.x * (0.4 + Math.random()) + (Math.random() - 0.5) * 1.4, Math.random() * 1.1, out.z * (0.4 + Math.random()) + (Math.random() - 0.5) * 1.4, 0.45 + Math.random() * 0.5, 1.7, 1, 0.45);
 }
 function seat(n: number): void {
-  flying.delete(n);
   movePiece(`plate${n}`, null);
+  movePiece(`bolts${n}`, null);
+  partPiece(`bolts${n}`, 1);
   cooling.set(n, 0);
   show();
+}
+/** It has seated itself: a few sparks, and its note. */
+function seatsItself(n: number): void {
+  seatPlate(n);
   const { az, y } = plateAt[n]!;
   if (!reduced()) for (const side of [-1, 1]) spray(az + 9 * side, y - 0.3, 5);
   cue('tapIron', { hz: note(['D5', 'E5', 'F#5', 'A5'][ofHole(Math.floor(n / PLATES.each)).filter(seated).length - 1] ?? 'D5'), level: 0.8 });
@@ -159,16 +229,25 @@ function stepTear(rdt: number): void {
 /** Once a frame (stepShip). */
 export function stepPlates(rdt: number): void {
   for (const [n, f] of [...flying]) {
-    const waits = f.t < 0;
-    f.t += rdt;
+    const waits = f.t < 0, fly = f.stays ? LOOSE.fly : PLATES.fly;
+    f.t += rdt * f.rate;
     if (f.t < 0) continue;
     heatPiece(`plate${n}`, HOT);
-    if (f.t >= PLATES.fly || (reduced() && f.t >= 0)) {
-      seat(n);
+    if (f.t >= fly || reduced()) {
+      if (f.stays) (arrive(n), cue('snapOn', { level: 0.3 }));
+      else seatsItself(n);
       continue;
     }
-    movePiece(`plate${n}`, onItsWay(n, f.t, f.from));
+    const m = onItsWay(n, f.t, f.from, fly);
+    movePiece(`plate${n}`, f.stays ? m.premultiply(before(n, smooth(0.66, 1, f.t / fly))) : m);
     if (waits) show();
+  }
+  for (const [n, l] of [...loose]) {
+    l.t += rdt;
+    if (l.home >= 0) {
+      if ((l.home += rdt) >= LOOSE.home || reduced()) seatsItself(n);
+      else movePiece(`plate${n}`, before(n, 1 - smooth(0, LOOSE.home, l.home)));
+    } else if (!l.held && !reduced()) movePiece(`plate${n}`, before(n, 1, 1.3 * Math.sin(l.t * 2.6) * smooth(0, 0.4, l.t))); // it hangs by a corner and rocks
   }
   for (const [n, t0] of [...cooling]) {
     const t = t0 + rdt, k = Math.max(0, 1 - t / PLATES.cool);
