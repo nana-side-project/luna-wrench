@@ -1,4 +1,5 @@
-// The dark floor of the south crater, before chapter 2 is there to lead to it: `?try=dark` puts the visit behind the start button
+// The dark floor of the south crater, before chapter 2 is there to lead to it: `?try=dark`, or `<html data-try="dark">` in a
+// page made for it (a single file is opened without an address of its own), puts the visit behind the start button
 // (chapters/ch2/dark/), and keeps the player's own save out of it. The hooks below set the place by hand for pictures and tests.
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
@@ -17,7 +18,9 @@ import { START } from '../world/dark/plan';
 import { addHooks } from './hooks';
 
 /** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. */
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('try') === 'dark') {
+const asked = (): boolean =>
+  typeof location !== 'undefined' && (new URLSearchParams(location.search).get('try') === 'dark' || document.documentElement.dataset.try === 'dark');
+if (asked()) {
   const own = (k: string): string => 'try-dark:' + k;
   try {
     const l = localStorage;
