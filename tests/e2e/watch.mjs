@@ -121,7 +121,8 @@ const parts = {
       if (extra.length || i > 400) (await g.shot('fail'), fail('after the whacks: ' + say(s)));
     }
     must(told, 'the ship wakes, the Earth, the title: nothing on the screen, but at last the photo she sends');
-    await new Promise((r) => setTimeout(r, 1500));
+    await g.step(0.1, 2);
+    await g.faded();
     must((await g.step()).on.includes('goalT'), 'then the goal is there');
     await g.close();
   },
