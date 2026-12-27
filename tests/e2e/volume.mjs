@@ -42,7 +42,8 @@ async function open(viewport, touch) {
     await until(() => !document.querySelector('#skip').hidden);
     // the player watches (ui/watch.ts): the sound button comes with his first touch or key
     await until(() => document.querySelector('#stage').matches('.scene'));
-    check(!(await page.locator('#mute').isVisible()), 'nothing stands in the picture of the opening');
+    await until(() => !document.querySelector('#mute').checkVisibility({ visibilityProperty: true })); // it fades
+    check(true, 'nothing stands in the picture of the opening');
     await page.keyboard.press('e');
     await until(() => document.querySelector('#mute').checkVisibility({ visibilityProperty: true }));
     check(true, 'a key brings the sound button in the opening');
