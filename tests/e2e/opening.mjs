@@ -144,12 +144,14 @@ try {
     const shots = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => JSON.parse(e.v).shot).filter((s, i, a) => s !== a[i - 1]));
     check(shots.filter(Boolean).join() === 'O1,O2,L0' && !shots.at(-1), `the ship is seen lit, then dark and tumbling, then coming down over the plain, and is gone before the crash (${shots.join()})`);
     // this test taps the moment the page is there, so the set is finished behind a black picture (SPACE_READY.late at most);
-    // from the first picture it is 15.5 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
+    // from the first picture it is 15.5 s by the clock to the first press, and up to a frame more for each of 30 letters and waits;
+    // the sun is set to the landing's hour and back, and each time software needs seconds for the light of the sky: those two frames count apart, 3 s each at most
     const t = await page.evaluate((t) => {
       const lit = window.__tl.find((e) => e.k === 'state' && JSON.parse(e.v).shot).t, cue = window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown')).t;
-      return { black: (lit - t) / 1000, cue: (cue - lit) / 1000, frame: (performance.now() - window.__tl[0].t) / window.__frames.n / 1000 };
-    }, tStart), most = 17 + 30 * t.frame;
-    log(`black for ${t.black.toFixed(1)} s, then ${t.cue.toFixed(1)} s to the first press (at most ${most.toFixed(1)} s at ${(1 / t.frame).toFixed(1)} fps)`);
+      const sky = window.__tl.filter((e) => e.k === 'frame' && e.t > lit && e.t < cue).map((e) => parseFloat(e.v.slice(11))).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + Math.min(3, b), 0);
+      return { sky, black: (lit - t) / 1000, cue: (cue - lit) / 1000, frame: (performance.now() - window.__tl[0].t) / window.__frames.n / 1000 };
+    }, tStart), most = 17 + 30 * t.frame + t.sky;
+    log(`black for ${t.black.toFixed(1)} s, then ${t.cue.toFixed(1)} s to the first press (at most ${most.toFixed(1)} s, ${t.sky.toFixed(1)} of them for the sky's light, at ${(1 / t.frame).toFixed(1)} fps)`);
     if (!RM) check(t.cue < most && t.black < 10, 'not too long before the first press');
   }
   await until(() => document.querySelector('#lids').classList.contains('open'), null, 'eyes open');

@@ -61,6 +61,7 @@ async function flight(over: () => boolean): Promise<boolean> {
     return false;
   }
   D.lids.hidden = true; // he does not dream it: it is seen from outside
+  void landingReady(); // the plain's shaders too, behind the black: not at the cut to it
   spaceShot('O1');
   lampChord(2.4, 5); // very low: only her deepest voices
   veil(0, O.flightIn / 1000);
