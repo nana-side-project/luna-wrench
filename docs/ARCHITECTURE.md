@@ -392,6 +392,16 @@ From step 1 of `docs/design/gathering.md`. Nothing Mira says may be lost, and no
 
 The binding design is `docs/design/chapter2.md`. Systems added for chapter 2 are described here, one block per work package, each written by the package that owns it. Debug hooks for tests are registered with `addHooks()` from `src/debug/hooks.ts` (merged into `window.__lw` at boot) rather than added to `main.ts`.
 
+### The dark crater floor: first trial of chapter 2
+
+`docs/design/dark-floor.md` (what and why). `?try=dark` (`debug/dark-hooks.ts`) registers the chapter, sets `entry.play` (`game/entry.ts`, what the start button does; null in the finished game) and keeps its save under `try-dark:`. Without it nothing here is registered and the set is never built.
+
+- **The set** (`world/dark/`) is a stage of its own (`stage.now`), so the plain costs nothing meanwhile. It stands in world coordinates on the game's own `heightAt`. `dark` in `set.ts` is all that changes: `turn` (both mirrors), `up`, `on`/`front`/`shown` of the three ways of the light, `burst` (thrown sand), `ice`, `won`/`want` (colour won back), `lamp`/`lampWant`. Pure and tested: `plan.ts` (where one may walk, what stands where), `beams.ts` (answers, `trace`, `turned` with its pull near the answer), `fallen.ts`. One shader (`ground.ts`, light sums in `shade.ts`) lights ground and rocks; there are no shadow maps in here.
+- **The place tells the rest of the game what it is** through `place.now` (`game/place.ts`): how far he may walk, the sound of a step, where the music is, how cold it is. `null`: chapter 1's own rules.
+- **The visit** (`chapters/ch2/dark/`): `visit.ts` is the flow as two puzzles of the chapter framework (`c2-reflectors`, `c2-mirrors`), `find.ts` the lamp and the pings (pure), `raise-score.ts` the list of blows, `lines.ts` every word.
+- **Mending somewhere else than at the ship**: `prepare(n, score, site)` and `play(work, { site, shown })`. A `Site` is a place and a function that says where a point of the thing goes; sums stay round (0, 0) and are moved there when shown.
+- Hooks: `visit()`, `visitDo('finale' | 'face' | 'lift')`, `dark(o)`, `darkAt(u, v, face, yaw)`. Checks: `tests/unit/dark-floor.test.ts`, `tests/e2e/dark-floor.mjs` (plays it with keys, loads anew twice), `budget.mjs dark`. Film: `tools/film-dark.mjs`.
+
 ### World, terrain, comms and light data (WP-A)
 
 #### WP-A1: world shape, light and comms data
