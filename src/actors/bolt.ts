@@ -17,7 +17,7 @@ import { heightAt, shadowAmt } from '../world/terrain';
 import { contacts } from '../world/terrain/mesh-material';
 import { cam } from '../camera/state';
 import { speech } from '../story/speech';
-import { carriesInArms } from '../game/carry';
+import { carriesInArms, strapped, work } from '../game/carry';
 import { needOf } from '../game/holds';
 import { G, OP, S, sig } from '../game/state';
 import { BoltAnim, JOINTS, type BoltInput, type Pose } from './bolt-anim';
@@ -215,6 +215,8 @@ export function withoutBolt<T>(take: () => T): T {
 export const carryAnchor = new THREE.Object3D();
 carryAnchor.position.set(0, 2.3, 0.1);
 bolt.group.add(carryAnchor);
+/** Where the part lies strapped on his basket (bolt-load.ts puts it there and turns it for each part). */
+export const backSeat = new THREE.Object3D();
 /** What Bolt holds in first person: lower right of the view. */
 export const fpHold = new THREE.Group();
 fpHold.position.set(0.46, -0.5, -1.3);
@@ -315,12 +317,14 @@ function spray(p: THREE.Vector3, n: number, speed: number, life: number): void {
 
 /* ---------- the carried part ---------- */
 /** offset: where the part still is on its way from the hole to his hands; spin: the turn it still has. */
-const held = { m: null as THREE.Object3D | null, offset: V(0, 0, 0), k: 0, spin: 0 };
+const held = { m: null as THREE.Object3D | null, offset: V(0, 0, 0), k: 0, spin: 0, fresh: false };
 const box = new THREE.Box3(), part = new THREE.Box3(), inv = new THREE.Matrix4(), mm = new THREE.Matrix4();
 
+const backUp = V(0, 1, 0), tmpQ = new THREE.Quaternion();
 /** Size of a part without its glow, once per part, so that his hands fit it. */
 function measure(m: THREE.Object3D): void {
   held.m = m;
+  held.fresh = true;
   m.updateWorldMatrix(true, true);
   inv.copy(m.matrixWorld).invert();
   box.makeEmpty();
@@ -340,6 +344,7 @@ function measure(m: THREE.Object3D): void {
 function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
   c.t += rdt;
   if (!S.carry) {
+    held.fresh = false;
     const k = Math.min(1, c.t / CARRY.reveal);
     c.m.position.y = c.from.y + Math.sin(k * Math.PI * 0.5) * CARRY.rise;
     c.m.rotation.y += dt * 5;
@@ -355,8 +360,28 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
     }
   }
   if (!S.carry) return;
-  const want = cam.fp ? fpHold : carryAnchor;
-  if (c.m.parent !== want) want.add(c.m);
+  const back = strapped(), want = back ? backSeat : cam.fp ? fpHold : carryAnchor;
+  if (c.m.parent !== want) {
+    if (!cam.fp && !held.fresh && (back || c.m.parent === backSeat)) {
+      // onto his back, or from there into his hands: it goes over his head, not through it
+      c.m.getWorldPosition(held.offset);
+      want.updateWorldMatrix(true, false);
+      want.worldToLocal(held.offset);
+      held.k = 1;
+    }
+    want.add(c.m);
+  }
+  held.fresh = false;
+  if (back) {
+    held.k = cam.fp ? 0 : Math.max(0, held.k - dt / CARRY.over);
+    const k = held.k * held.k * (3 - 2 * held.k);
+    c.m.position.copy(held.offset).multiplyScalar(k);
+    c.m.position.addScaledVector(backUp.set(0, 1, 0).applyQuaternion(tmpQ.copy(backSeat.quaternion).invert()), CARRY.overUp * Math.sin(Math.PI * k));
+    c.m.scale.setScalar(1);
+    c.m.rotation.set(0, held.spin * k, 0);
+    c.gl.material.opacity = 0.35 * k;
+    return;
+  }
   held.k *= Math.exp(-13 * dt);
   if (held.k < 0.002) held.k = 0;
   c.m.position.copy(held.offset).multiplyScalar(cam.fp ? 0 : held.k);
@@ -406,6 +431,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   if (B.heaveT != null && (B.heaveT += dt) > IRON_FEEL.heave) B.heaveT = null;
   if (B.strikeT != null) B.strikeT += dt;
   B.walkT += dt * B.moveAmt * 10.5;
+  work.at = !!B.mend;
   const c = B.carryMesh;
   if (c && c.m !== held.m) measure(c.m);
   else if (!c) held.m = null;

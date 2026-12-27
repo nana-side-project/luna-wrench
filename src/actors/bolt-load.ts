@@ -1,21 +1,35 @@
 // The tray that folds out of Bolt's pack once he has scooped up iron, the heap that grows in it, and the ten small lamps
 // on its back that say how full it is. It only shows what fx/gather-feel.ts tells it. Three draw calls, no light, and no
-// shadow of its own on a phone. With the first basket of the workbench it stays out for good, and grows with every level.
+// shadow of its own on a phone. With the first basket of the workbench it stays out for good, and grows with every level;
+// then a part he has dug up lies strapped on its rim (game/carry.ts), and the heap under it stays low.
 import * as THREE from 'three';
 import { IRON_FEEL as F } from '../config/tuning';
 import { mulberry32 } from '../core/math';
 import { HUE, bar, box, hardwareMat, merge, rod } from '../core/hardware';
 import { getNode } from '../core/models';
-import { reduced } from '../game/state';
+import { S, reduced } from '../game/state';
+import { strapped } from '../game/carry';
 import { tier } from '../render/quality';
-import { B, bolt } from './bolt';
+import { B, backSeat, bolt } from './bolt';
 
 /** Where it sits on his body: `y` over its joint, `z` the back of his pack. */
 const AT = { y: 0.02, z: -0.6 };
 /** Width, height and depth by the level of his basket (0: the tray he folds out). */
 const SIZES = [[0.56, 0.2, 0.3], [0.62, 0.34, 0.3], [0.7, 0.46, 0.35], [0.77, 0.58, 0.4], [0.82, 0.7, 0.44]] as const;
 /** The one he has. */
-const TRAY = { level: 0, w: 0.56, h: 0.2, d: 0.3 };
+const TRAY = { level: 0, w: 0.56, h: 0.2, d: 0.3, part: 0 };
+/**
+ * How each part lies on the rim, by puzzle: turned (rad) flat, its middle so high over the rim and so far behind it (z), and
+ * what the two bands go round: width between them, height over the rim, depth. The whole leans back, so that his head stays free.
+ */
+const LIES = [
+  null,
+  { turn: [0, 0, Math.PI / 2], up: 0.2, z: -0.06, w: 0.3, h: 0.44, d: 0.5 }, // the pump, on its side
+  { turn: [0, 0, 0], up: 0.16, z: -0.06, w: 0.34, h: 0.3, d: 0.6 }, // the antenna, its dish up
+  { turn: [-Math.PI / 2, 0, 0], up: 0.2, z: -0.06, w: 0.36, h: 0.42, d: 0.48 }, // the core, its screen up
+  { turn: [0, 0, Math.PI / 2], up: 0.2, z: -0.06, w: 0.3, h: 0.4, d: 0.44 }, // the igniter, lying
+] as const;
+const LEAN = 0.42;
 /** Lamps on its back: two rows of five; radius, and the height of their middle. */
 const lampR = (): number => 0.026 + 0.004 * TRAY.level;
 const lampY = (): number => (TRAY.level ? TRAY.h - 0.03 - 3.6 * lampR() : 0.1);
@@ -33,6 +47,12 @@ function trayGeometry(): THREE.BufferGeometry {
     box(w * 0.92, level ? r * 6.4 : 0.15, 0.02, dark, 0, lampY(), back), // behind the lamps
   ];
   if (!level) return merge(g);
+  const lies = LIES[TRAY.part];
+  if (lies) {
+    const { w: bw, h: bh, d: bd, z } = lies, band: THREE.BufferGeometry[] = [];
+    for (const s of [-1, 1]) for (const [sy, sz, y, zz] of [[0.014, bd * 0.72, bh, 0], [bh, 0.014, bh / 2, bd / 2], [bh, 0.014, bh / 2, -bd / 2]] as const) band.push(box(0.045, sy, sz, orange, (s * bw) / 2, y, zz, sy > 0.1 ? Math.sign(zz) * -0.14 : 0));
+    for (const b of band) g.push(b.rotateX(-LEAN).translate(0, h, -d / 2 + z));
+  }
   // the baskets: orange at the foot like his pack, ribbed under the lamps, narrower downwards; a rail over the rim
   const foot = h * (0.2 + 0.03 * level), ribs = 2 + level, top = lampY() - r * 3.6;
   g.push(box(w + 0.014, foot, t + 0.014, orange, 0, foot / 2, -d), box(t + 0.014, foot, d + 0.02, orange, -w / 2, foot / 2, -d / 2), box(t + 0.014, foot, d + 0.02, orange, w / 2, foot / 2, -d / 2), box(w + 0.03, 0.022, 0.05, dark, 0, foot, -d));
@@ -70,7 +90,7 @@ tray.receiveShadow = true;
 for (const m of [tray, heap, lamps]) m.frustumCulled = false;
 const ON = new THREE.Color(1.75, 0.68, 0.13), OFF = new THREE.Color(0.05, 0.04, 0.035), lc = new THREE.Color();
 for (let i = 0; i < F.lamps; i++) lamps.setColorAt(i, OFF);
-root.add(tray, heap, lamps);
+root.add(tray, heap, lamps, backSeat);
 root.visible = false;
 getNode(bolt.group, 'Bolt_Body').add(root);
 
@@ -84,8 +104,18 @@ export function setBasket(level: number, snap: boolean): void {
   if (level === TRAY.level) return;
   const [w, h, d] = SIZES[Math.min(level, SIZES.length - 1)]!;
   Object.assign(TRAY, { level, w, h, d });
+  lash(TRAY.part);
+}
+/** Part n lies on the rim, or none (0). */
+function lash(n: number): void {
+  const lies = LIES[n];
+  TRAY.part = n;
   tray.geometry.dispose();
   tray.geometry = trayGeometry();
+  if (!lies) return;
+  const { h, d } = TRAY, { turn, up, z } = lies;
+  backSeat.quaternion.setFromEuler(new THREE.Euler(-LEAN, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)));
+  backSeat.position.set(0, h + up * Math.cos(LEAN), -d / 2 + z - up * Math.sin(LEAN));
 }
 /** The middle of its back (world). */
 export const basketSpot = (o: THREE.Vector3): THREE.Vector3 => root.localToWorld(o.set(0, TRAY.h * 0.6, -TRAY.d));
@@ -120,18 +150,20 @@ export function stepLoad(dt: number, shown: boolean): void {
   n.sag += (n.share - n.sag) * (1 - Math.exp(-5 * dt));
   B.load = n.share;
   root.visible = shown && n.open > 0;
+  const part = strapped() ? S.p : 0;
+  if (part !== TRAY.part) lash(part);
   if (!root.visible) return;
   const o = n.open, spring = o >= 1 ? 1 : 1 - (1 - o) ** 2 * Math.cos(o * 5), dip = Math.sin(n.kick * Math.PI) * n.kick;
   root.position.set(0, AT.y - 0.03 * dip - 0.02 * n.sag + 0.34 * n.tip, AT.z);
   // while he hands in it leans over his shoulder, and trembles so that the sand runs
   root.rotation.x = -0.05 * n.sag - 0.05 * dip + n.tip * (0.6 + (load.tip && !reduced() ? 0.035 * Math.sin(n.t * 34) : 0));
   root.scale.set(1, 1, Math.max(0.12, spring)).multiplyScalar(1 + 0.14 * n.pop);
-  const { w, h, d } = TRAY, s = n.share;
+  const { w, h, d } = TRAY, s = n.share, high = part ? Math.min(0.5, s) : s; // under a part the sand stays below the rim; the lamps say how much it is
   heap.visible = s > 0.012;
   if (heap.visible) {
-    const y = 0.04 + (h - 0.06) * Math.min(1, s / 0.55), k = 0.95 * taper(y);
+    const y = 0.04 + (h - 0.06) * Math.min(1, high / 0.55), k = 0.95 * taper(y);
     heap.position.set(0, y, (-d / 2) * k);
-    heap.scale.set(w * k, 0.05 + (0.2 + 0.02 * TRAY.level) * s, d * k);
+    heap.scale.set(w * k, 0.05 + (0.2 + 0.02 * TRAY.level) * high * (part ? 0.5 : 1), d * k);
   }
   const lit = s * F.lamps, r0 = lampR(), y0 = lampY(), breath = s > 0.99 && !reduced() ? 0.86 + 0.14 * Math.sin(n.t * 1.9) : 1;
   for (let i = 0; i < F.lamps; i++) {

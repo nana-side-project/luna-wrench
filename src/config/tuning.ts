@@ -221,7 +221,7 @@ export const GATHER = {
 } as const;
 /** What Bolt's sight frames of it (story/sight-things.ts): m from him; beside: rad on the picture from him; shipR: m the ship takes. */
 export const GATHER_SIGHT = { ironNear: 3, ironFar: 16, portNear: 4, portFar: 60, beside: 0.2, shipR: 2.6 } as const;
-export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it
+export const CARRY = { reveal: 0.6, rise: 1.4, over: 0.5, overUp: 0.7 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it; with a basket it then goes over his shoulder onto its rim, in so long (s) and so high (m)
 
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */
 export const TEXT = {
