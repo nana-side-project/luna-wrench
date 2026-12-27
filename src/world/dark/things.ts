@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../../core/math';
-import { col } from '../../core/three-helpers';
+import { col, glowSprite } from '../../core/three-helpers';
 import { tier } from '../../render/quality';
 import { heightAt } from '../terrain';
 import { F, FLOOR_Y, ICE, MIRROR, PLATES, RAMP_FOOT, RAMP_TOP, ROCKS, floorR } from './plan';
@@ -25,7 +25,7 @@ function stone(seed: number, detail: number, cuts: number): THREE.BufferGeometry
       const d = v.dot(c.n);
       if (d > 0.05) k = Math.min(k, c.d / d);
     }
-    k += 0.035 * Math.sin(v.x * 9 + seed) * Math.sin(v.y * 11 + seed * 2) + 0.02 * Math.sin(v.z * 23 + v.y * 17);
+    k += 0.04 * Math.sin(v.x * 3.1 + v.y * 4.3 + seed) * Math.sin(v.z * 5.2 - v.y * 2.7 + seed * 2) + 0.022 * Math.sin(v.x * 7.7 - v.z * 6.1 + 2 * Math.sin(v.y * 4 + seed)) + 0.012 * Math.sin(v.z * 15.1 + v.y * 11.3 + 3 * Math.sin(v.x * 5));
     p.setXYZ(i, v.x * k, v.y * k, v.z * k);
   }
   g.computeVertexNormals();
@@ -137,12 +137,12 @@ function mirror(iron: THREE.Material, post: number): Mirror {
         vec2 q = r.xz / (abs(r.y) + .3) * 9.; vec2 g = floor(q);
         c += vec3(.7, .8, 1.) * step(.86, hash(g)) * smoothstep(.12, .03, length(fract(q) - .5)) * smoothstep(0., .3, r.y) * .8;
         c += vec3(1., .85, .66) * uLamp * pow(max(dot(normalize(uLampAt - vP), r), 0.), 60.) * 3.;
-        if (uFaceK > .001 && vF.w > 0.) { vec4 f = texture2D(uFace, vF.xy / vF.w * .5 + .5); c = mix(c, f.rgb * 1.05 + c * .25, f.a * uFaceK); }
+        if (uFaceK > .001 && vF.w > 0.) { vec4 f = texture2D(uFace, vF.xy / vF.w * .5 + .5); c = mix(c, f.rgb * 1.5 + c * .15, f.a * uFaceK); }
         // the sun in it: gold all over, white where it looks at you; the rim of the glass stays darker, so that it stays a thing
         float edge = smoothstep(0., .10, min(min(vQ.x, 1. - vQ.x), min(vQ.y, 1. - vQ.y)));
         float to = 0.; for (int i = 0; i < 3; i++) to = max(to, uFrom[i].w * step(length(uFrom[i].xyz - vP), 1.2) * max(dot(e, uWay[i].xyz), 0.));
-        c = mix(c, uGold * (1.5 + 1.1 * dust + 9. * pow(to, 24.)), uLit * edge * (.62 + .38 * dust) * (1. - uFaceK * .72));
-        c += (uStar * 2. + uGold * uLit * .8 + vec3(1., .8, .6) * lampAt(vP, n) * .25) * (dust * .22 + scratch * .16);
+        c = mix(c, uGold * (1.5 + 1.1 * dust + 9. * pow(to, 24.)), uLit * edge * (.62 + .38 * dust) * (1. - uFaceK * .97));
+        c += (uStar * 2. + uGold * uLit * .8 + vec3(1., .8, .6) * lampAt(vP, n) * .25) * (dust * .22 + scratch * .16) * (1. - .75 * uFaceK);
         c = mix(c, uDeep, 1. - exp(-d * .008));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
@@ -197,6 +197,15 @@ function plate(iron: THREE.Material, to: number): Plate {
         #include <colorspace_fragment>
       }`,
   })));
+  // to whoever lights it, it is a small star
+  const flare = glowSprite('#ffd9a6', 1, 0);
+  flare.position.y = 0.12;
+  flare.onBeforeRender = () => {
+    const k = Math.min(2, shine.value) + 0.16 * kept.value;
+    flare.material.opacity = Math.min(0.9, 0.55 * k);
+    flare.scale.setScalar(0.5 + 1.5 * Math.min(1.6, k));
+  };
+  root.add(flare);
   return { root, shine, kept };
 }
 

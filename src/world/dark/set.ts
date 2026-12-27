@@ -48,11 +48,18 @@ export const dark = {
   lampWant: 0,
   /** turned by a scene instead of his way (rad), or null */
   lampTo: null as number | null,
+  /** where it points now (written here, rad) */
+  beamYaw: 0,
   /** 0..1: his face shows in the near mirror */
   face: 0,
   /** what stops the light of the near and the far mirror (written here) */
   hit: { near: { len: 0, on: 'none' }, far: { len: 0, on: 'none' } } as Record<Turning, Hit>,
 };
+/** How the far mirror lay when he found it: its head to the north, on its face (rad). */
+export const LAID = { yaw: 2.4 / 2 + Math.PI / 2, tip: 1.36, roll: 0.1 } as const;
+const laid = new THREE.Euler();
+/** Its post, `up` 0 .. 1 raised, turned about its foot. */
+export const farPose = (up: number, m: THREE.Matrix4): THREE.Matrix4 => m.makeRotationFromEuler(laid.set(LAID.tip * (1 - up), LAID.yaw, LAID.roll * Math.min(1, 1 - up), 'YXZ'));
 /** The far mirror has the sun and passes it on. */
 export const linked = (): boolean => dark.up >= 1 && Math.abs(Math.atan2(Math.sin(dark.turn.near - ANSWER.near), Math.cos(dark.turn.near - ANSWER.near))) < 0.004;
 
@@ -64,7 +71,7 @@ let set: DarkSet | null = null;
 export const darkSet = (): DarkSet => (set ??= build());
 export const inDark = (): boolean => stage.now !== null && stage.now === set;
 
-const sunDir = V(0, 0, 0), lampAt = V(0, 0, 0), lampDir = V(0, 0, 1), tmp = V(0, 0, 0), tmp2 = V(0, 0, 0), Z = V(0, 0, 1), q = new THREE.Quaternion();
+const sunDir = V(0, 0, 0), lampAt = V(0, 0, 0), lampDir = V(0, 0, 1), tmp = V(0, 0, 0), tmp2 = V(0, 0, 0), Z = V(0, 0, 1), q = new THREE.Quaternion(), turnM = new THREE.Matrix4();
 let lampYaw = 0, clock = 0;
 
 function build(): DarkSet {
@@ -79,7 +86,7 @@ function build(): DarkSet {
   scene.add(ground, things.group, darkSky(), a.motes, a.shafts, a.cone, a.steam);
 
   // Bolt's own lights: starlight, a cool edge from behind that keeps his outline, what his lamp and the mirrors throw back, a beam he stands in
-  const hemi = new THREE.HemisphereLight(col('#7f8fe0'), col('#2b2a55'), 0.42), edge = new THREE.DirectionalLight(col('#9db4ff'), 0.9);
+  const hemi = new THREE.HemisphereLight(col('#7f8fe0'), col('#2b2a55'), 0.42), edge = new THREE.DirectionalLight(col('#9db4ff'), 1.5);
   const back = new THREE.PointLight(col('#ffb66b'), 0, 16, 1.4), own = new THREE.PointLight(col('#ffcf96'), 0, 5, 1.6), sun = new THREE.DirectionalLight(col('#ffb05c'), 0), ice = new THREE.PointLight(col('#a8dcff'), 0, 30, 1.2);
   scene.add(hemi, edge, edge.target, back, own, sun, sun.target, ice);
   scene.environmentIntensity = 0.16;
@@ -110,9 +117,12 @@ function build(): DarkSet {
       lens_[i] = hit.len;
     }
     mirrorTurn(things.mirrors.near, ways[0]!, ways[1]!);
-    if (dark.up >= 1) mirrorTurn(things.mirrors.far, linked() || dark.on[2] > 0 ? ways[1]! : { x: 0, y: 0, z: 1 }, ways[2]!);
-    const fall = 1 - dark.up;
-    things.mirrors.far.root.rotation.set(-1.36 * fall, 0.7 * fall, 0.10 * fall, 'YXZ');
+    const far = things.mirrors.far;
+    far.root.quaternion.setFromRotationMatrix(farPose(dark.up, turnM));
+    if (dark.up >= 1) {
+      mirrorTurn(far, linked() || dark.on[2] > 0 ? ways[1]! : { x: 0, y: 0, z: 1 }, ways[2]!);
+      far.plate.quaternion.premultiply(q.copy(far.root.quaternion).invert());
+    } else far.plate.quaternion.identity();
     things.mirrors.near.lit.value = dark.on[0] * smooth(0.95, 1, dark.front[0]);
     things.mirrors.far.lit.value = dark.on[2];
     things.mirrors.rim.lit.value = 1;
@@ -148,6 +158,7 @@ function build(): DarkSet {
     const off = Math.atan2(Math.sin(to - B.face), Math.cos(to - B.face));
     to = B.face + Math.max(-1.35, Math.min(1.35, off));
     lampYaw = angLerp(lampYaw, to, 1 - Math.exp(-rdt * 5));
+    dark.beamYaw = lampYaw;
     const s = Math.sin(lampYaw), c = Math.cos(lampYaw);
     lampAt.set(B.pos.x + s * 0.34, B.pos.y + 1.62, B.pos.z + c * 0.34);
     lampDir.set(s, -0.13, c).normalize();
@@ -164,7 +175,7 @@ function build(): DarkSet {
     lens.visible = dark.lamp > 0.01;
     own.position.copy(lampAt).addScaledVector(lampDir, 1.2);
     own.position.y = B.pos.y + 0.35;
-    own.intensity = dark.lamp * 0.9;
+    own.intensity = Math.min(1, dark.lamp * 1.8) * 1.3;
   }
 
   function onBolt(): void {
@@ -282,6 +293,9 @@ export function enterDark(): DarkSet {
     pitch: 0.13,
     lookAbove: 1.45,
     view: clearView,
+    step: (x, z) => (heightAt(x, z) < FLOOR_Y + 12.4 ? 'stepFrost' : null),
+    music: () => (dark.won > 0.45 ? 'lit' : 'well'),
+    cold: coldAt,
     dust: [0.2, 0.21, 0.34],
   };
   return s;
@@ -291,6 +305,11 @@ export function leaveDark(): void {
   for (const [o, home] of guests.splice(0)) home?.add(o);
   stage.now = null;
   place.now = null;
+}
+/** From the evening sun on the rim down to the floor; it never warms there. */
+function coldAt(x: number, z: number): number {
+  const y = heightAt(x, z) - FLOOR_Y;
+  return Math.round(lerp(-231, -58, smooth(10.5, 14.6, y)));
 }
 /** The camera stays inside the walls: where one stands behind him it comes nearer instead of climbing it. */
 function clearView(want: THREE.Vector3, at: THREE.Vector3): void {

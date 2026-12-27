@@ -72,10 +72,10 @@ function shafts(): THREE.InstancedMesh {
         float mid = (t0 + t1) * .5; vec3 c = o + v * mid; float along = dot(c, w), full = uWay[i].w;
         if (along < 0. || along > full) discard;
         vec2 q = vec2(dot(c, s), dot(c, u)) / h; float thick = min(t1 - t0, 2.6), core = max(1. - q.x * q.x, 0.) * max(1. - q.y * q.y, 0.) * 1.25;
-        float n = texture2D(uTile, vec2(along * .05 - uT * .006, dot(c, u) * .16 + vI * .3)).b, n2 = texture2D(uTile, vec2(along * .17 + uT * .004, dot(c, s) * .3)).b;
+        float n = texture2D(uTile, vec2(along * .021 - uT * .006, dot(c, u) * .09 + vI * .3)).b, n2 = texture2D(uTile, vec2(along * .043 + uT * .004, dot(c, s) * .12 + .5)).b;
         float seen = smoothstep(uFront[i] * (full + 1.), uFront[i] * (full + 1.) - 1.6, along), far_ = (along - uFront[i] * full) * .5, tip = exp(-far_ * far_) * step(uFront[i], .995);
         float soft = smoothstep(0., .5, along) * smoothstep(0., .8, full - along + .4) * smoothstep(.6, 5., mid);
-        vec3 col = uGold * thick * core * (.30 + 1.15 * n * n2 * 2.) * soft * uShown[i] * uFrom[i].w * (seen + tip * 1.5) * .30;
+        vec3 col = uGold * thick * core * (.42 + 1.7 * n * n2) * soft * uShown[i] * uFrom[i].w * (seen + tip * 1.5) * .30;
         gl_FragColor = vec4(col, 1.);${END}
       }`,
   });
@@ -96,7 +96,7 @@ function cone(): THREE.Mesh {
       void main(){
         vec3 e = normalize(cameraPosition - vP); float f = abs(dot(normalize(vN), e)), n = texture2D(uTile, vec2(vP.x + vP.z, vP.y * 1.4) * .11 + uT * .004).b;
         float k = pow(f, 2.4) * exp(-vL * .30) * smoothstep(0., .5, vL) * smoothstep(9., 5., vL) * (.45 + .9 * n) * smoothstep(.8, 3., length(cameraPosition - vP));
-        gl_FragColor = vec4(vec3(1., .80, .56) * k * uLamp * uCone * .075, 1.);${END}
+        gl_FragColor = vec4(vec3(1., .80, .56) * k * uLamp * uCone * .11, 1.);${END}
       }`,
   }));
   o.renderOrder = 6;
@@ -106,20 +106,20 @@ function cone(): THREE.Mesh {
 
 /** White grains that rise out of the ice once light has come to it; they climb, spread and glow in the beam. */
 function steam(): THREE.Points {
-  const N = Math.round(900 * (0.5 + 0.5 * tier.density)), r = mulberry32(6), p = new Float32Array(N * 3), g = new THREE.BufferGeometry();
+  const N = Math.round(1200 * (0.5 + 0.5 * tier.density)), r = mulberry32(6), p = new Float32Array(N * 3), g = new THREE.BufferGeometry();
   for (let i = 0; i < p.length; i++) p[i] = r();
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uSteam: air.steam, uH },
     vertexShader: `uniform float uSteam, uH; varying vec3 vC; ${LIGHT_GLSL}
       void main(){
-        float life = 15. + 9. * position.y, age = uSteam - position.x * 13., t = mod(age, life) / life, a = position.z * 6.283 + t * 1.6, up = t * (7. + 9. * position.y), wide = .3 + 2.0 * fract(position.x * 7.31) + t * t * 5.5;
+        float life = 15. + 9. * position.y, age = uSteam - position.x * life, t = mod(age, life) / life, a = position.z * 6.283 + t * 1.6, up = t * (7. + 9. * position.y), wide = .3 + 2.0 * fract(position.x * 7.31) + t * t * 5.5;
         vec3 w = vec3(${ICE.x.toFixed(2)}, ${(FLOOR_Y - 0.4).toFixed(2)}, ${ICE.z.toFixed(2)}) + vec3(sin(a) * wide, up + .5, cos(a) * wide) + vec3(sin(uT * .5 + position.y * 30.), 0., cos(uT * .43 + position.x * 40.)) * .22;
         float beam = 0.; for (int i = 0; i < ${BEAMS}; i++) if (uFrom[i].w > .001) beam += inBeam(i, w, .2);
         float k = step(0., age) * smoothstep(0., .07, t) * pow(1. - t, 1.3) * (.6 + .4 * sin(uT * 2.2 + position.y * 60.));
-        vC = (mix(vec3(.62, .86, 1.12), vec3(1., .86, .72), clamp(up * .16, 0., 1.)) * .62 + uGold * beam * 3.) * k;
+        vC = (mix(vec3(.62, .86, 1.12), vec3(1., .86, .72), clamp(up * .16, 0., 1.)) * .95 + uGold * beam * 3.) * k;
         vec4 mv = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * mv; if (k <= 0.) gl_Position = vec4(2., 2., 2., 1.);
-        gl_PointSize = clamp((.028 + .05 * fract(position.y * 9.7)) * projectionMatrix[1][1] * uH * .5 / max(-mv.z, .1), 1.2, 14.);
+        gl_PointSize = clamp((.034 + .075 * fract(position.y * 9.7)) * projectionMatrix[1][1] * uH * .5 / max(-mv.z, .1), 1.3, 16.);
       }`,
     fragmentShader: `varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vC * (smoothstep(1., 0., d) * .7 + smoothstep(.35, 0., d)), 1.);${END} }`,
   });

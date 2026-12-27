@@ -136,7 +136,7 @@ export function darkMaterial(rock = false): THREE.ShaderMaterial {
         for (int i = 0; i < ${U.uBall.value.length}; i++) { vec2 f = vP.xz - uBall[i].xz; float d = length(f) - uBall[i].w; contact *= 1. - .6 * exp(-max(d, 0.) * 1.6) * step(vP.y, uBall[i].y + 1.5); }`}
         c *= contact;
         float lamp = lampAt(vP, m), beam = beamsAt(vP, m), back = backAt(vP, m) + spillAt(vP);
-        vec3 warm = vec3(1., .80, .58) * lamp * 1.15 + uGold * (beam * 7.5 + back);
+        vec3 warm = vec3(1., .80, .58) * lamp * 1.5 + uGold * (beam * 7.5 + back);
         vec3 own = mix(base, mix(vec3(.40, .27, .20), vec3(.62, .47, .44), h) * (1. - .5 * pool), .55 * (1. - frost)); // its own warm colour
         c += mix(base, own, .55 + .45 * uWon) * warm * mix(contact, 1., .4);
         c += mix(base, vec3(.5, .56, .72), .35) * iceAt(vP, m);
@@ -155,11 +155,11 @@ export function darkMaterial(rock = false): THREE.ShaderMaterial {
           vec3 r = reflect(-e, normalize(n + vec3(fine.r - .5, 0., fine.g - .5) * .05)); r.y = abs(r.y);
           float fres = .06 + .94 * pow(clamp(1. - dot(n, e), 0., 1.), 4.), open_ = smoothstep(.22, .62, r.y);
           vec2 q = r.xz / (r.y + .30) * 10., g = floor(q), o = fract(q) - .5 - (vec2(hash(g + 1.3), hash(g + 9.1)) - .5) * .7;
-          float s = step(.62, hash(g + 4.4)), big_ = hash(g + 2.2); s *= smoothstep(.05 + .09 * big_ * big_, .01, length(o)) * (.25 + 2.6 * big_ * big_);
+          float s = step(.62, hash(g + 4.4)), big_ = hash(g + 2.2); s *= smoothstep(.05 + .09 * big_ * big_, .01, length(o)) * (.25 + 1.9 * big_ * big_);
           vec3 mir = vec3(.75, .84, 1.1) * s * open_ * 1.9 + uStar * (.8 + 2.2 * open_);
           c += pool * (mir * (fres * .7 + .32) + big.a * .10 * (uStar * 7. * sky + warm * .5 + iceAt(vP, m)));
           // his lamp and the light of the mirrors go down into it
-          vec3 hl = normalize(normalize(uLampAt - vP) + e); c += pool * vec3(1., .82, .6) * uLamp * pow(max(dot(n, hl), 0.), 220.) * 2.2;
+          vec3 hl = normalize(normalize(uLampAt - vP) + e); c += pool * vec3(1., .82, .6) * uLamp * smoothstep(-.2, .6, dot(normalize(vP - uLampAt), uLampDir)) * pow(max(dot(n, hl), 0.), 220.) * 2.2;
         }`}
         // far things sink into the deep blue, never into nothing
         c = mix(c, uDeep * (1. + .8 * vLit.z), (1. - exp(-dist * .011)) * (1. - vLit.x * .9));

@@ -55,7 +55,7 @@ export function trace(from: P3, w: P3, ground: (x: number, z: number) => number,
 export function turned(which: Turning, a: number, stick: number, secs: number, target = true): number {
   const off = apart(ANSWER[which], a), near = target ? Math.max(0, 1 - Math.abs(off) / AIM.near) : 0;
   const push = Math.sign(stick) * Math.min(1, Math.abs(stick)) ** 1.6 * 1.05;
-  let v = push * (1 - 0.62 * near);
+  let v = push * (1 - 0.8 * near);
   if (near > 0 && (Math.abs(stick) < 0.15 || Math.sign(off) === Math.sign(stick))) v += Math.sign(off) * Math.min(Math.abs(off) / Math.max(secs, 1e-3), 0.5 * near);
   return a + v * secs;
 }
