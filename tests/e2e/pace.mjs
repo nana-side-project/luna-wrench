@@ -85,7 +85,7 @@ async function play({ who, secs }) {
     yield* until(() => document.querySelector('.bench-page')?.getBoundingClientRect().width > 0 && T().visits > out.opened);
     out.opened = T().visits;
     yield* wait(out.opened === 1 ? P.read : P.again);
-    for (;;) {
+    while (T().open) { // after the first tool it is closed, and he has a few grains from its first pull
       if (G().back) { // hand in from the page
         const e = document.querySelector('.bench-page [data-give]');
         e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 }));
