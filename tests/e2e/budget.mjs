@@ -230,6 +230,23 @@ const PARTS = {
   },
 };
 
+/** The dark crater floor of chapter 2, a set of its own (src/world/dark/). It must also stay under what chapter 1 costs at its busiest view (the parts above). */
+const DARK = { tris: 200000, calls: 60 };
+PARTS.dark = async () => {
+  await page.evaluate(() => { window.__lw.maxStep = 0.1; });
+  const at = async (set, what) => {
+    await page.evaluate((s) => window.__lw.dark(s), set);
+    for (const [u, v] of [[0, 23.6], [-10, 13.4], [-18, 5], [-12, -4], [-4.6, -6.9], [3, 2], [8, -8], [15, 0]]) for (let i = 0; i < 6; i++) {
+      await page.evaluate(([u, v, a]) => window.__lw.darkAt(u, v, a, a + Math.PI), [u, v, (i / 6) * Math.PI * 2]);
+      await frames(1);
+      await measure(`${what}, at ${u}, ${v}, looking ${i * 60}`, DARK.calls);
+    }
+  };
+  await at({ on: [1, 1, 0], lampWant: 1, up: 0, won: 0, want: 0 }, 'in the dark');
+  await at({ on: [1, 1, 1], shown: [1, 1, 1], front: [1, 1, 1], burst: 100, up: 1, turn: { near: 0, far: -Math.PI / 2 }, ice: 40, won: 1, want: 1 }, 'light in the ice, sand in the beams');
+  if (worst.tris > DARK.tris) { console.log('FAIL heavier than it was made to be:', worst.tris); process.exitCode = 1; }
+};
+
 const want = process.argv.slice(2), names = want.length ? want : Object.keys(PARTS);
 for (const n of names) if (!PARTS[n]) throw new Error(`no part ${n}: ${Object.keys(PARTS).join(', ')}`);
 for (const name of names) {

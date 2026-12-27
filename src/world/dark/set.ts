@@ -22,6 +22,7 @@ import { U, groundTile } from './shade';
 import { darkSky } from './sky';
 import { darkThings, type Mirror } from './things';
 import { air, darkAir } from './air';
+import { farPose } from './fallen';
 
 /** The hour of the visit: a low evening sun that only touches the rim (docs/design/chapter2.md 3.2). */
 export const DARK_TAU = 0.73;
@@ -29,7 +30,7 @@ export const DARK_TAU = 0.73;
 /** Everything about the place that changes. Whoever writes here sees it in the next picture. */
 export const dark = {
   /** where the two mirrors on the floor send their light (rad, like B.face) */
-  turn: { near: -1.76, far: 2.4 } as Record<Turning, number>,
+  turn: { near: -1.3, far: 2.4 } as Record<Turning, number>,
   /** the far mirror: 0 fallen .. 1 upright */
   up: 0,
   /** 0..1: sun on the way rim -> near mirror, out of the near one, out of the far one */
@@ -55,11 +56,6 @@ export const dark = {
   /** what stops the light of the near and the far mirror (written here) */
   hit: { near: { len: 0, on: 'none' }, far: { len: 0, on: 'none' } } as Record<Turning, Hit>,
 };
-/** How the far mirror lay when he found it: its head to the north, on its face (rad). */
-export const LAID = { yaw: 2.4 / 2 + Math.PI / 2, tip: 1.36, roll: 0.1 } as const;
-const laid = new THREE.Euler();
-/** Its post, `up` 0 .. 1 raised, turned about its foot. */
-export const farPose = (up: number, m: THREE.Matrix4): THREE.Matrix4 => m.makeRotationFromEuler(laid.set(LAID.tip * (1 - up), LAID.yaw, LAID.roll * Math.min(1, 1 - up), 'YXZ'));
 /** The far mirror has the sun and passes it on. */
 export const linked = (): boolean => dark.up >= 1 && Math.abs(Math.atan2(Math.sin(dark.turn.near - ANSWER.near), Math.cos(dark.turn.near - ANSWER.near))) < 0.004;
 

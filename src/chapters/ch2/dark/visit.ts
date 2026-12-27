@@ -628,7 +628,7 @@ function enter(first: boolean): Promise<void> {
   enterDark();
   noSand();
   if (mine) Object.assign(run, { up: true, seen: true, plates: PLATES.length });
-  if (first) Object.assign(dark.turn, { near: -1.76, far: 2.4 });
+  if (first) Object.assign(dark.turn, { near: -1.3, far: 2.4 });
   if (solved || loaded) dark.turn.near = ANSWER.near;
   if (solved) dark.turn.far = ANSWER.far;
   const won = solved ? 1 : loaded ? 0.32 : run.up ? 0.24 : 0.06 * run.plates;

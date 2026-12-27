@@ -167,7 +167,7 @@ describe('the scheduler', () => {
     }
   });
   it('never brings a phrase back within five minutes, however Bolt wanders', () => {
-    const places: Place[] = ['plain', 'rocket', 'cold', 'ruin', 'rabbit'];
+    const places: Place[] = ['plain', 'rocket', 'cold', 'ruin', 'rabbit', 'well', 'lit'];
     for (const time of ['dawn', 'day', 'dusk', 'night'] as Time[])
       for (const at of [...places.map((place) => (): MusicScene => scene({ place, time })), (t: number) => scene({ place: places[Math.floor(t / 70) % 5], time, carrying: t % 300 > 200, moving: t % 60 < 40 })]) {
         const last = new Map<string, number>();
