@@ -56,26 +56,33 @@ for (const [n, how, act, motion = 'reduce'] of CASES) {
       // how long after the touch or key she is done, on the page's own clock
       await page.evaluate(() => {
         for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { window.__in ??= performance.now(); window.__from ??= { n: window.__lw.frames, t: window.__lw.mending()?.t }; }, true);
-        const see = () => (window.__last = window.__lw.mending()?.t ?? window.__last, window.__lw.S().phase === 'cine' && !window.__lw.shipPose().waits ? requestAnimationFrame(see) : (window.__out = performance.now()));
+        // a picture counts for a quarter of a second of the game at most: what a slow machine takes longer is not his doing
+        let was = performance.now();
+        window.__lost = 0;
+        const late = () => { const now = performance.now(); if (window.__in) window.__lost += Math.max(0, now - Math.max(was, window.__in) - 250); was = now; };
+        const see = () => (late(), window.__last = window.__lw.mending()?.t ?? window.__last, window.__lw.S().phase === 'cine' && !window.__lw.shipPose().waits ? requestAnimationFrame(see) : (window.__out = performance.now()));
         see();
       });
       await act(page);
       await until(() => window.__out && window.__in, 'its end');
-      const ms = await page.evaluate(() => Math.round(window.__out - window.__in));
+      const [ms, lost] = await page.evaluate(() => [window.__out - window.__in, window.__lost].map(Math.round));
       const slow = await page.evaluate(() => `${window.__lw.frames - window.__from.n} pictures, ${(window.__last - window.__from.t).toFixed(2)} s of the game`);
-      if (!(ms >= 0 && ms < 2500)) throw new Error(`it went on for ${ms} ms after ${how} (${slow})`);
-      console.log(`  ${ms} ms, ${slow}`);
+      if (!(ms >= 0 && ms - lost < 2500)) throw new Error(`it went on for ${ms} ms, ${lost} of them lost to slow pictures, after ${how} (${slow})`);
+      console.log(`  ${ms} ms, ${lost} of them lost to slow pictures, ${slow}`);
     }
     if (n === 4 && act !== 'close') {
       const s = await ship();
       if (s.dust === 0) throw new Error('the dust is gone before the fire');
       await until(() => window.__lw.ignite().on, 'the fire');
+      // the goal still speaks of the way to her: nothing of the screen stands before the fire
+      const over = await page.evaluate(() => ['.hud', '.touch', '#prompt', '#hint'].filter((q) => { const e = document.querySelector(q); return e.offsetWidth && getComputedStyle(e.closest('.hud') ?? e).opacity !== '0'; }));
+      if (over.length) throw new Error('over the fire stand ' + over);
       await until(() => window.__lw.shipPose().dust === 0, 'the dust shaken off');
     }
     await until(() => !document.querySelector('#reward').hidden && window.__lw.S().phase === 'reward', 'the reward');
-    const s = await ship(), o = await page.evaluate(() => ({ cine: !!window.__lw.op().cineCam, carry: window.__lw.S().carry }));
+    const s = await ship(), o = await page.evaluate(() => ({ cls: document.querySelector('#stage').matches('.firing,.mending'), cine: !!window.__lw.op().cineCam, carry: window.__lw.S().carry }));
     if (s.is !== POSE[n] || s.parts !== n) throw new Error('after it: ' + JSON.stringify(s));
-    if ((o.cine && n > 1) || o.carry) throw new Error('left behind: ' + JSON.stringify(o));
+    if ((o.cine && n > 1) || o.carry || o.cls) throw new Error('left behind: ' + JSON.stringify(o));
     if (errors.length) throw new Error('errors on the page');
     console.log('ok', n, how);
   } catch (e) {

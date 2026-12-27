@@ -1,5 +1,6 @@
 // The test fire after the igniter is installed: Bolt steps back, Mira counts down, the engine burns, the ground
 // shakes, and Bolt hops for joy. It stands still while the page is hidden. Ends with S.phase = 'reward' (the caller shows the reward).
+import '../styles/mend.css';
 import { TEST_FIRE as T } from '../config/tuning';
 import { RM } from '../core/env';
 import { rad } from '../core/math';
@@ -19,6 +20,7 @@ import { seenDelay } from './timing';
 
 export async function igniteCine(): Promise<void> {
   S.phase = 'cine';
+  D.stage.classList.add('firing'); // the goal still speaks of the way to her: none of it stands in this picture
   hideHint();
   D.prompt.hidden = true;
   dropLines(); // a quick player may still have the puzzle's lines waiting: they would play over the countdown
@@ -33,7 +35,7 @@ export async function igniteCine(): Promise<void> {
   cam.dist = 7.5;
   OP.snap = true;
   const ca = a + rad(T.camAngle), r0 = heightAt(0, 0);
-  OP.cineCam = { pos: V(Math.sin(ca) * T.camDist, r0 + 3.2, Math.cos(ca) * T.camDist), look: V(0, r0 + 3.9, 0) }; // her tip is in the picture: there the dust begins to fall
+  OP.cineCam = { pos: V(Math.sin(ca) * T.camDist, r0 + 3.2, Math.cos(ca) * T.camDist), look: V(0, r0 + 3.9, 0) }; // her tip is in the picture: there the dust begins to fall; the workbench stands beside her fire, not before it
   await seenDelay(T.before);
   await miraSay(['イグナイター、接続。', '……点火テスト、いくよ。'], 60, { beat: true });
   await seenDelay(0); // her lines may have run out behind another app: the countdown waits until it is seen
@@ -69,5 +71,6 @@ export async function igniteCine(): Promise<void> {
   await miraSay(['……動いた。', '動いたよ、ボルト！'], 60, { beat: true });
   await seenDelay(T.after);
   OP.cineCam = null;
+  D.stage.classList.remove('firing');
   S.phase = 'reward';
 }

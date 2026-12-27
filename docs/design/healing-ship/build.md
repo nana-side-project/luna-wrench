@@ -121,7 +121,7 @@ One mesh `Hull_Mend`: ribs, plates, stump and underside of the nose, cables, hin
 | 3 core | 4.0 | 12 / 16 / 2.0, 4.9; 30 | blue screen; head stirs towards the sound of his step; swings up, a little over, back; lock turns |
 | 4 igniter | 4.0 | 150 / 16 / 2.2, 5.0; 168 | cover and cables; fin 222 lifts, trembles, folds in. Then the fire, dust falls |
 
-- Fire camera after healing 4: Bolt's bearing is fixed at az 168. Try `camAngle` -42 (az 126, sunlit) first; keep +42 if bench or Bolt covers the flame.
+- Fire camera after healing 4: Bolt's bearing is fixed at az 168. Try `camAngle` -42 (az 126, sunlit) first; keep +42 if bench or Bolt covers the flame. Built: -28 (az 140), where the bench stands beside the flame and Bolt nearer; at -42 the bench stood right before it.
 - The winch line is one draw call while it shows. Fins waving is out.
 
 ## 3. The first iron, in line

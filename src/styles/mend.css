@@ -1,2 +1,4 @@
 /* While Bolt mends the ship (story/mending.ts) only the stick, the button and the sound switch stay: the picture is hers. */
 #stage.mending :is(#tEye,#tThrow,#tJump,#tWait,#photo,#sig,#clock,#words,#goal,#compass,#status,#ask,#keys,#hint,.iron-line){opacity:0!important;pointer-events:none!important;transition:opacity .25s ease-out}
+/* The test fire (story/test-fire.ts) follows with a cut and wants nothing of the player: nothing but the sound switch. */
+#stage.firing :is(.hud,.touch,.hint){opacity:0!important;pointer-events:none!important;transition:none}

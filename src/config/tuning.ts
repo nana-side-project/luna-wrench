@@ -436,7 +436,7 @@ export const OPENING = {
 } as const;
 
 /* ---------- the test fire (story/test-fire.ts) ---------- */
-export const TEST_FIRE = { standOff: 10, camAngle: -42, camDist: 17, before: 700, count: 900, burn: 4700, sputter: 1300, after: 600, roar: 4.6 } as const;
+export const TEST_FIRE = { standOff: 10, camAngle: -28, camDist: 17, before: 700, count: 900, burn: 4700, sputter: 1300, after: 600, roar: 4.6 } as const;
 
 /* ================= chapter 2 (docs/design/chapter2.md, Appendix A) =================
    Each work package adds its numbers inside its own block below, never elsewhere in this file. */
