@@ -52,15 +52,15 @@ export const throwHooks = {
   /** It has gone in, and she made n + extra grains of it. */
   arrive: (_b: Ball, _extra: number): void => {},
 };
-/** down: the button is held, for `held` s; out: his arm does the throw, and `sent`: the ball has left it; slid: px the thumb has slid in all; turned: px of it he has turned by; yaw, by: the view as this file last left it, and when a hand last turned it. */
-const run = { down: false, held: 0, out: false, sent: false, slid: 0, turned: 0, yaw: 0, by: 0 };
+/** down: the button is held, for `held` s; out: his arm does the throw, and `sent`: the ball has left it; slid: px the thumb has slid in all; turned: px of it he has turned by; yaw, by: the view as this file last left it, and when a hand last turned it; thrown: a ball has left his hand since this game was opened. */
+const run = { down: false, held: 0, out: false, sent: false, slid: 0, turned: 0, yaw: 0, by: 0, thrown: false };
 
 /** There is a button for it: once the tear is closed, wherever he may gather. */
 export const canThrow = (): boolean => canGather() && known() && S.lined > 0 && !S.gather;
 /** He could throw this moment (else the button steps back); not while the view is on the ship. */
 export const readyToThrow = (): boolean => canThrow() && S.phase === 'play' && !bench.open && !S.carry && !B.carryMesh && !G.holdKind && !S.waiting && !OP.cineCam && iron.back >= 1;
-/** He has never thrown yet: the button's rim is lit, until he does. */
-export const neverThrown = (): boolean => !iron.hits && !iron.shorts && !balls.length;
+/** He has never thrown yet: the button's rim is lit, until he does. (A first ball that he picks up again leaves nothing in the save.) */
+export const neverThrown = (): boolean => !run.thrown && !iron.hits && !iron.shorts;
 /** The ship lies beyond his reach: the button says so. */
 export const outOfReach = (): boolean => Math.hypot(B.pos.x, B.pos.z) > kit.reach + T.mouth;
 
@@ -121,6 +121,7 @@ function send(): void {
   if (!n) return;
   const b: Ball = { n, way: 'fly', at: { ...from }, t: 0, arc: wayOf(j, from), centre: j.centre, hits: j.kind === 'in' };
   balls.push(b);
+  run.thrown = true;
   throwHooks.off(b);
 }
 /** It lifts off by itself into the hatch. */
@@ -255,7 +256,7 @@ export function stepThrow(dt: number): void {
 }
 /** Another game or save: nothing is in the air (iron.ts has given what was to the ship). */
 export function resetThrow(): void {
-  run.sent = false;
+  run.sent = run.thrown = false;
   cancelThrow();
   throwing.lined = null;
   balls.length = 0;
