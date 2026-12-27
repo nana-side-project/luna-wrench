@@ -222,6 +222,8 @@ const CUES = {
   aimTick: { level: 0.018, make: (r) => into(0.2, (d) => wood(d, 0, note('D5'), 1, r, 0.03)) },
   /** A ball comes down on soft soil. */
   ballDown: { level: 0.06, n: 3, vary: 30, make: (r) => into(0.5, (d) => (dustPuff(d, 0, r, 1, 480, 0.07), gourd(d, 0.004, note('A3'), 0.4, r, 0.05), dustPuff(d, 0.24, r, 0.3, 420, 0.04))) },
+  /** ... and where frost lies it glitters: one thin, quiet note. */
+  frostUp: { level: 0.024, n: 2, vary: 6, wet: 'mid', make: () => into(1.4, (d) => (bell(d, 0, note('A5'), 0.8, 0.34), bell(d, 0.06, note('D6'), 0.4, 0.28))) },
   ballUp: { level: 0.045, n: 2, vary: 20, make: (r) => into(0.4, (d) => (puff(d, 0, r, 350, 1200, 0.03, 0.02, 0.05, 0.7), wood(d, 0.03, note('F#4'), 0.7, r, 0.05))) },
   /** It goes into the ship: a round knock in the throat, sand that runs on inside. */
   ballIn: { level: 0.06, n: 2, vary: 10, wet: 'near', make: (r) => into(1.2, (d) => {

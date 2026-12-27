@@ -221,7 +221,7 @@ export const GATHER = {
 } as const;
 /** What Bolt's sight frames of it (story/sight-things.ts): m from him; beside: rad on the picture from him; shipR: m the ship takes. */
 export const GATHER_SIGHT = { ironNear: 3, ironFar: 16, portNear: 4, portFar: 60, beside: 0.2, shipR: 2.6 } as const;
-export const CARRY = { reveal: 0.6, rise: 1.4 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it
+export const CARRY = { reveal: 0.6, rise: 1.4, over: 0.5, overUp: 1.5 } as const; // a dug-up part floats up for 0.6 s before Bolt holds it; with a basket it then goes over his shoulder onto its rim, in so long (s) and so high (m)
 
 /* ---------- Mira's text tempo (ui/text.ts) ---------- */
 export const TEXT = {
@@ -374,7 +374,16 @@ export const SIGNAL_INSIST = 20000;
 export const P2 = {
   clearNear: 12, // within 12 m ...
   flyAir: 0.9, // ... or higher than 0.9 m the signal is clear
+  ballBeat: 0.45, // s between two beats while a ball of sand is up there and passes it on: a flight has room for six or more
   call: { aside: 0.3, pitch: -0.12, hold: 1500, ms: 1800, clear: 0.1 }, // the start: the view on the calling windows (rad), for this long (ms) once the dark is thinner than `clear`, then round to the signal
+} as const;
+/** The small rabbit rock of iron sand that stands up beside him while he waits in puzzle 3 (fx/sand-ears.ts). */
+export const SAND_EARS = {
+  sizes: [[260, 1.8], [40, 1.4], [12, 0.9]], // from so many grains on his back, so high (m)
+  after: 0.15, rise: 0.9, fall: 0.5, linger: 0.25, // s until it begins, comes up and flows back; how much of the wait's view is left when it does
+  specks: 34, // a second, on their way there and back
+  far: 9, // m its shadow is drawn at most
+  dark: 0.86,
 } as const;
 export const P3 = {
   waitAccel: 0.045, // lunar day fraction per s^2 while holding "wait"

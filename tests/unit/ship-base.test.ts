@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { HOLES, PLATES } from '../../src/config/ship';
 import { SPACE_SHOTS } from '../../src/config/space';
-import { carriesInArms } from '../../src/game/carry';
+import { carriesInArms, strapped, work } from '../../src/game/carry';
 import { S } from '../../src/game/state';
+import { tools } from '../../src/game/tools';
 
 describe('what the healing ship is built on', () => {
   it('has a hole for every plate, within the 24 bits of the save', () => {
@@ -21,5 +22,15 @@ describe('what the healing ship is built on', () => {
     expect(carriesInArms()).toBe(true);
     S.carry = false;
     expect(carriesInArms()).toBe(false);
+  });
+  it('straps the part on the basket, but while he mends her', () => {
+    tools.lv.basket = 1;
+    expect(strapped()).toBe(false);
+    S.carry = true;
+    expect([strapped(), carriesInArms()]).toEqual([true, false]);
+    work.at = true;
+    expect([strapped(), carriesInArms()]).toEqual([false, true]);
+    work.at = S.carry = false;
+    tools.lv.basket = 0;
   });
 });

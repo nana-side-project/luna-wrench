@@ -1,12 +1,14 @@
 // Bolt mends the ship (story/mending.ts) in the real game: a save with the part in his arms, the part fitted with a finger or a key,
 // and then every way a player can go through it, for each of the four parts. However it goes, a part must end in the same state. The page's
 // clock is moved by hand (clock.mjs), so a slow machine plays it like a phone. LW_URL as in run-all; numbers as arguments: only these
-// cases, LW_PART=3 or 2,4: only these parts.
+// cases, LW_PART=3 or 2,4: only these parts, LW_BASKET=2: he carries the part on that basket.
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/';
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const save = (p, at) => ({ 'lw-save-v2': JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: at[0], y: 0, z: at[1] }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } }) });
+/** LW_BASKET=2: he owns that basket, so the part lies strapped on it until he begins (game/carry.ts). */
+const BASKET = process.env.LW_BASKET ? { iron: { v: 1, back: 30, ship: 0, given: 200, dug: 230, scoops: 3, pours: 1, hits: 0, shorts: 0, old: 0, id: 'abc' }, tools: { v: 1, up: true, visits: 2, lv: { width: 1, basket: Number(process.env.LW_BASKET), throw: 0, pull: 0 } } } : {};
+const save = (p, at) => ({ 'lw-save-v2': JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: BASKET, ch1: { p, phase: 'play', opened: true, matched: true, found: true, carry: true, done: false, hints: 0, times: [80, 0, 0, 0], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: at[0], y: 0, z: at[1] }, el: 10, tau: [0, 0, 0.2, 0.54][p - 1], rw: false } }) });
 /** What is known of each: how many beats, which of them wait for the finger, how long he takes when nobody helps (s), and how long the wide picture stands at least. */
 const PARTS = {
   1: { beats: 7, blows: [1, 2, 4, 5, 6], alone: [6, 10], wide: 2.4 },
@@ -70,6 +72,7 @@ async function game({ side = 0, reduced = false, n = part } = {}) {
   await g.until((s) => s.carry && s.phase === 'play', 'the part in his arms', 0.1, 10);
   await g.step(0.1, 2);
   if (await page.evaluate(() => document.querySelector('#prompt').hidden)) fail('no prompt at the ship');
+  if ((await page.evaluate(() => window.__lw.bonds().strapped)) !== !!process.env.LW_BASKET) fail('the part is not where it belongs');
   return Object.assign(g, { close: () => ctx.close() });
 }
 const same = {};

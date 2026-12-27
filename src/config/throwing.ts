@@ -23,6 +23,7 @@ export const THROW = {
 export const THROW_FEEL = {
   ball: [0.13, 0.17], // m: radius of the smallest, and how much a great load adds
   grow: 0.022, // of its size for each metre from the camera, in the air: it has to be followed
+  call: 0.7, // how much its glow swells while it passes on the signal of puzzle 2
   dots: 18, // of the line he aims by
   bell: 0.65, // s: the ring at the hatch after a hit in the very middle
 } as const;

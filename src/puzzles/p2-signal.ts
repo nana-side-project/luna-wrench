@@ -1,5 +1,6 @@
 // Puzzle 2: the antenna's signal. On the ground it echoes off the rabbit rock and comes from the wrong way;
-// in the air (a jump) it arrives straight from the antenna at the bottom of the northern rille.
+// in the air (a jump, or a ball of iron sand that he throws) it arrives straight from the antenna at the bottom of the
+// northern rille.
 import { HINTS, P2, SIGNAL_INSIST, TEXT } from '../config/tuning';
 import { hintEl } from '../game/hints';
 import { lerp, rad, smooth } from '../core/math';
@@ -15,6 +16,7 @@ import { B } from '../actors/bolt';
 import { tweenCam } from '../camera/rig';
 import { cam } from '../camera/state';
 import { atBench } from '../game/bench';
+import { ballUp } from '../game/throwing';
 import { G, S, reduced, sig } from '../game/state';
 import type { Puzzle, StartHow } from '../game/puzzle';
 import { IN, touch } from '../input/controls';
@@ -34,13 +36,15 @@ homeAnt();
 
 const tmpDir = V(0, 0, 0);
 function update(rdt: number, now: number): void {
-  if (S.found) return;
+  if (S.found) return void (sig.ball = false);
   const rest = atBench(); // he chooses a tool: her signal waits
   D.sig.classList.toggle('rests', rest);
   const H = HINTS.p2;
   const dT = Math.hypot(B.pos.x - T2.x, B.pos.z - T2.z), air = B.pos.y - heightAt(B.pos.x, B.pos.z);
   // in the air the signal arrives straight; on the ground it echoes off the rabbit rock
-  const fly = !B.ground && air > P2.flyAir, clear = fly || dT < P2.clearNear;
+  const fly = !B.ground && air > P2.flyAir, far = dT >= P2.clearNear, had = sig.ball;
+  sig.ball = far && ballUp(); // iron, up where nothing echoes: it passes the signal on to him
+  const clear = fly || sig.ball || !far;
   const src = clear ? T2 : RABBIT;
   camera.getWorldDirection(tmpDir);
   const face = azOf(tmpDir.x, tmpDir.z);
@@ -50,19 +54,21 @@ function update(rdt: number, now: number): void {
   sig.clear = clear;
   sig.rel = rel;
   if (S.phase !== 'play') return;
-  if (fly && dT >= P2.clearNear && !S.heard) {
+  if ((fly || sig.ball) && far && !S.heard) {
     S.heard = true;
     renderGoal();
     cue('heard');
-    showHint('跳んだ瞬間、信号がまっすぐ届いた！');
-    hideHintLater(H.jumpHintMs);
+    // a ball says it by its light and its sound alone
+    if (fly) showHint('跳んだ瞬間、信号がまっすぐ届いた！');
+    if (fly) hideHintLater(H.jumpHintMs);
   }
+  if (sig.ball && !had) sig.beepT = Math.min(sig.beepT, 0.15);
   sig.beepT -= rdt;
   if (sig.beepT <= 0 && !rest) {
     const prox = 1 - smooth(8, 100, dT);
-    sig.beepT = clear ? lerp(1.3, 0.3, prox) : 1.15;
+    sig.beepT = sig.ball ? Math.min(P2.ballBeat, lerp(1.3, 0.3, prox)) : clear ? lerp(1.3, 0.3, prox) : 1.15;
     // it never steps back while it is new, or while a hint about it is on screen
-    const level = signalDue(performance.now() - S.t0 < SIGNAL_INSIST || (!D.hint.hidden && (D.hint.textContent || '').includes('信号')));
+    const level = signalDue(sig.ball || performance.now() - S.t0 < SIGNAL_INSIST || (!D.hint.hidden && (D.hint.textContent || '').includes('信号')));
     if (level) sigBeep(Math.sin(rad(rel)), clear, prox, Math.sin(rad(dir)), level);
     sig.flash = 1;
   }
@@ -178,6 +184,7 @@ export const p2: Puzzle = {
   },
   foundLine: ['……ソレ……アンテナ……！', 150],
   reset() {
+    sig.ball = false;
     homeAnt();
     antGl.material.opacity = 0;
     D.sig.hidden = true;

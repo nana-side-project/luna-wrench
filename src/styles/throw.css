@@ -9,3 +9,6 @@
 .tb.throw.far:not(.idle)::after{content:"";position:absolute;left:50%;bottom:11px;margin-left:-5px;border:5px solid transparent;border-top-color:var(--lamp);border-bottom:0}
 #kThrow.idle{opacity:.45}
 #kThrow.full:not(.idle) kbd{background:#ffa552;color:#1c0d02}
+/* he has sand and has never thrown: the rim is lit, all round */
+.tb.throw.new{box-shadow:0 0 0 2px var(--lamp),0 0 16px 2px var(--lamp)}
+#kThrow.new kbd{box-shadow:0 0 0 1px var(--lamp),0 0 9px var(--lamp)}

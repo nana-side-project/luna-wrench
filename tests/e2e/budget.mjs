@@ -147,6 +147,20 @@ const PARTS = {
       await page.keyboard.up('r');
     }
   },
+  /** He waits in puzzle 3, near her and beside the great rocks, and the small rabbit rock stands beside him. */
+  async ears() {
+    await page.evaluate((t) => { const L = window.__lw; L.startP3(); L.setTools(t); L.maxStep = 0.25; }, ALL);
+    await dugUp();
+    await until(() => window.__lw.S().p === 3 && window.__lw.S().phase === 'play' && !window.__lw.op().cineCam, 'puzzle 3');
+    for (const r of [9, 14]) for (let i = 0; i < 8; i++) {
+      await page.evaluate(([a, r, sun]) => { const L = window.__lw; L.teleport(Math.sin(a) * r, Math.cos(a) * r); L.cam({ yaw: a, face: a + Math.PI }); L.iron(700); L.setSun(sun); }, [(i / 8) * Math.PI * 2, r, i % 2 ? 0.1 : 0.7]);
+      await page.keyboard.down('q');
+      await until(() => window.__lw.bonds().ears.up === 1, 'the small rock');
+      await measure(`the small rabbit rock, ${r} m, bearing ${i * 45}`);
+      await page.keyboard.up('q');
+      await until(() => window.__lw.bonds().ears.up === 0, 'it is gone');
+    }
+  },
   /** What the movies draw, on the Moon and in their sets, about every second; first each shot in space at three moments, and the view over the plain. */
   async movies() {
     for (const [name, ...at] of [['O1', 0.2, 2.6, 5], ['O2', 0, 3.5, 7], ['B0', 0, 2, 4], ['B2', 1, 2.2, 4.2], ['B5', 0.1, 1.2, 2.2], ['B7', 0, 1, 2]]) for (const t of at) {

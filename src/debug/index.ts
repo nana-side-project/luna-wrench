@@ -14,4 +14,5 @@ import './ship-hooks'; // the ship that heals: shipStage, shipParts, plates, tes
 import './line-hooks'; // the first iron and the holds: needOf
 import './space-hooks'; // the space set of the movies: space
 import './feel-hooks'; // what is seen of the load and the hand-in: feel, intake
+import './bond-hooks'; // iron in the puzzles: bonds, dropBall
 import './mend-hooks'; // Bolt mends the ship: mending, mendSeek, sounds
