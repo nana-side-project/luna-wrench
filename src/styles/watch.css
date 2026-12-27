@@ -16,5 +16,5 @@
 .leave:is(:hover,:active,:focus-visible){opacity:1}
 .leave kbd{font-family:var(--f-mono);font-size:11px;border:1px solid rgba(255,255,255,.4);padding:0 6px;background:rgba(0,0,0,.35)}
 @media (max-width:560px){.leave{right:calc(max(16px,env(safe-area-inset-right,0px)) + 52px)}}
-#stage.touchui .leave{right:calc(max(16px,env(safe-area-inset-right,0px)) + 48px);top:max(12px,env(safe-area-inset-top,0px));height:44px;min-width:72px;justify-content:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stage.touchui .leave{right:calc(max(16px,env(safe-area-inset-right,0px)) + 48px);top:max(12px,env(safe-area-inset-top,0px));height:44px;min-width:72px;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent}
 #stage.touchui .leave kbd{display:none}

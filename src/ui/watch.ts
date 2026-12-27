@@ -66,5 +66,15 @@ export function initWatch(): void {
   window.addEventListener('pointerdown', (e) => {
     if (!isPaused() && !(e.target instanceof Element && e.target.closest('#leave'))) askLeave();
   }, { capture: true, passive: true });
-  D.leave.addEventListener('click', leaveScene);
+  // while the other thumb rests on the screen a phone makes no click of a tap: the finger itself counts, and a click only without one (keys, a screen reader)
+  let finger = -1;
+  D.leave.addEventListener('pointerdown', (e) => void (finger = e.pointerId));
+  D.leave.addEventListener('pointerup', (e) => {
+    const on = document.elementFromPoint(e.clientX, e.clientY);
+    if (finger === e.pointerId && on && D.leave.contains(on)) leaveScene();
+    finger = -1;
+  });
+  D.leave.addEventListener('click', (e) => {
+    if (!e.detail) leaveScene();
+  });
 }

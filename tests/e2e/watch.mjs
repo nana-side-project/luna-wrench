@@ -58,7 +58,8 @@ async function open(doc, touch = !PC) {
       await g.step(0.05); // a scene that has begun in the last picture is known in this one
       await g.faded();
       for (let i = 0; i < most; i++) {
-        const s = await g.step(dt);
+        let s = await g.step(dt);
+        if (n < 3 && s.on.length && !f(s)) (await g.faded(), (s = await g.step(0.02))); // the scene has begun in this very picture: what goes is still fading
         if (f(s)) return must(n > 5, `${what}: ${n} pictures, and nothing stands in them`);
         n++;
         if (s.on.length) (await g.shot('fail'), fail(`${what}, picture ${n}: ${say(s)}`));
@@ -89,8 +90,13 @@ async function leaving(g, still, name) {
   await g.tap(...at);
   must(still(await g.step(0.05)), 'a tap the moment it comes is not one for it');
   await g.step(0.1, 5);
-  await g.tap(...at);
+  // his other thumb may well rest where the stick is
+  const thumb = [90, H - 90, 5];
+  await g.touch('touchStart', thumb);
+  await g.touch('touchStart', thumb, [...at, 6]);
+  await g.touch('touchEnd', [...at, 6]); // this one goes, the thumb stays
   await g.step(0.05, 2);
+  await g.touch('touchEnd');
 }
 const reward = async (g) => { await g.until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden && window.__lw.movie().pack === 'ready', null, 'the reward'); await g.hold(); await g.lw(() => (document.querySelector('#rwNext').click(), 0)); };
 
