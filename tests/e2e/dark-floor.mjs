@@ -173,7 +173,7 @@ try {
   await page.keyboard.press('Enter');
   await step(24);
   await page.keyboard.press('Enter');
-  s = await step(40);
+  s = await until((s) => s.phase === 'play', 'the scene left', 4);
   ok(s.phase === 'play' && s.ice >= 0 && s.on.every((x) => x === 1), 'the last scene can be left, and leaves the same light behind');
   const all = secs;
   const keys = await page.evaluate(() => Object.keys(localStorage));
