@@ -175,7 +175,7 @@ const CASES = {
       if (gone.t - t > 2.2) fail(`he is free only after ${gone.t - t} s`);
       const x = await g.done(false);
       clean(x, 4);
-      if (x.lined !== 1 || !x.saw.swell || x.l.settled !== was) fail(`after beat ${beat}: ` + say([x.lined, x.saw.swell, x.l.settled, was]));
+      if (x.lined !== 1 || !x.l.swelled || x.l.settled !== was) fail(`after beat ${beat}: ` + say([x.lined, x.l.swelled, x.l.settled, was])); // her windows have risen all the same
       if (g.errors.length) fail(g.errors.join());
       out.push((gone.t - t).toFixed(2));
       if (beat === 9) return [g, 'free after ' + out.join(' ') + ' s'];
