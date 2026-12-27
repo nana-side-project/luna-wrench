@@ -12,6 +12,7 @@ A 3D lunar repair adventure. The robot BOLT-7 crash-landed on the Moon and repai
 
 - `npm run pace` lets a quick and a slow player walk through the first iron, in line, and on from there by a script, on a clock of its own, and prints when puzzle 2 begins and when each tool is made (it judges nothing).
 - `npm run gallery` with `LW_URL` and `LW_SHOTS=<folder>` photographs every important view of chapter 1 on a PC and a phone. Look at them after changing anything visual. `npm run art` rebuilds models and ground textures (Blender 4.2; see `docs/art/README.md`).
+- `npm run film:movie -- <folder> --after 3` photographs a short movie moment by moment (the one after that puzzle; `--hold`, `--reduced`, `--from`, `--to`, `--fps`).
 - `npm run audio:check <folder>` renders scripted scenes through the real audio code to WAV and MP3 and prints loudness, peaks and silence. Run it after changing any sound; the rules are in `docs/ARCHITECTURE.md`, "Sound".
 
 ## Where things are

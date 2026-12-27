@@ -1,6 +1,6 @@
 // The short movies of chapter 1: they play after the reward, may be skipped by holding, survive a reload in the middle,
 // can be watched again from the pause menu, never start by themselves in a save that is past them, and do without the
-// cabin when it does not come. LW_URL as in run-all.mjs; LW_ONLY: comma list of parts (play, press, reload, skip, cut, again, away, end, past, late).
+// cabin when it does not come. LW_URL as in run-all.mjs; LW_ONLY: comma list of parts (play, press, reload, skip, cut, wipe, wiped, again, away, end, past, late).
 import { askNext, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const URL_ = process.env.LW_URL || 'http://localhost:4173/', ONLY = process.env.LW_ONLY?.split(',');
@@ -126,6 +126,55 @@ const parts = {
     await until(() => window.__said.length > 0, null, 'the first line of puzzle 2');
     must(!(await lw(() => window.__said.join())).includes('ダイジ'), 'skipped in the middle of a line, the next puzzle still begins with its own: ' + (await lw(() => window.__said[0])));
   },
+  async wipe() {
+    // the name on her tail: held, he wipes; she says it, and it stays clean
+    await from(3, true);
+    must(!(await movie()).name.on, 'before movie C the small name is under its soot');
+    await next();
+    await until(() => window.__lw.movie().press.on, null, 'the offer to wipe');
+    const m = await movie();
+    must(m.id === 'ch1-C' && !m.cabin && !m.space && m.name.on && m.name.clean < 0.05, 'it is told on the Moon, and the name is still sooty');
+    must((await page.textContent('.mv-press')).includes('ぬぐう'), 'the offer says 「ぬぐう」');
+    await lw(() => { const L = (window.__lines = []); clearInterval(window.__lineT); window.__lineT = setInterval(() => { const s = document.querySelector('#sub'); if (s.textContent && !s.dataset.rest && s.textContent !== L.at(-1)) L.push(s.textContent); }, 20); });
+    await page.keyboard.down('e');
+    await until(() => window.__lw.movie().name.clean > 0.1, null, 'the soot goes');
+    must((await movie()).press.on, 'holding E wipes it, stroke by stroke');
+    await page.keyboard.press('Escape'); // a pause: his hand stands still, whatever is held
+    await until(() => !document.querySelector('.ch2-menu').hidden, null, 'the pause in the movie');
+    const at = (await movie()).name.clean;
+    await page.waitForTimeout(3000);
+    must((await movie()).name.clean === at, 'a pause holds his hand');
+    await page.keyboard.press('Escape');
+    await until(() => !window.__lw.movie().press.on, null, 'wiped');
+    await page.keyboard.up('e');
+    await until(() => window.__lines.some((t) => t.includes('外へ')), null, 'the letters below');
+    await inGather(page, 4);
+    const said = await lw(() => (clearInterval(window.__lineT), window.__lines.join('|')));
+    must(['……いま、さわった？', 'なぞって。……H、O、M、E。ホームワード。『うちへ』。', '下にも、ある。……O、U、T。『外へ』。', 'だれが、書きかえたのかしら。'].every((t, i, a) => said.includes(t) && (!i || said.indexOf(t) > said.indexOf(a[i - 1]))), 'her four lines, in order');
+    const e = await movie();
+    must(e.seen.includes('ch1-C') && e.name.on && e.name.clean > 0.3 && !(await lw(() => window.__lw.op().cineCam)), 'then puzzle 4 begins, and the name is clean from now on');
+  },
+  async wiped() {
+    // nobody presses, and it is held away in the middle: the name is clean all the same, now and after a reload, and Bolt stands where he stood
+    await from(3, true);
+    const was = await lw(() => { const b = window.__lw.bolt(); return [b.x, b.z]; });
+    await next();
+    await until(() => window.__lw.movie().press.on && window.__lw.movie().name.clean > 0.02, null, 'he wipes by himself');
+    must(!(await movie()).press.held, 'without a press he begins by himself');
+    await holdKey('Enter', () => !window.__lw.movie().id, null, 'skipped');
+    await inGather(page, 4);
+    must((await page.textContent('.goal .recap')) === 'だれかが、船の名前を書きかえていた', 'one line over the goal tells what was skipped');
+    const m = await movie(), now = await lw(() => { const b = window.__lw.bolt(); return [b.x, b.z]; });
+    must(m.name.on && m.name.clean > 0.3 && !m.press.on, 'the name is clean all the same');
+    must(Math.hypot(now[0] - was[0], now[1] - was[1]) < 1, `and he is off her hull, where he stood (${was.map((v) => v.toFixed(1))} -> ${now.map((v) => v.toFixed(1))})`);
+    await resume();
+    await inGather(page, 4);
+    await until(() => window.__lw.movie().name.on && window.__lw.movie().name.clean > 0.3, null, 'the clean name after a reload');
+    must(true, 'and after a reload too');
+    await from(2, false, { seen: ['ch1-A'] });
+    await until(() => !window.__lw.movie().name.on, null, 'the soot in an older save');
+    must(true, 'a save before the movie has it under soot');
+  },
   async again() {
     await from(3, false, { seen: ['ch1-A', 'ch1-B'] });
     await inPlay(3);
@@ -170,7 +219,7 @@ const parts = {
     await next();
     await until(() => window.__lw.S().phase === 'end' && !document.querySelector('#end').hidden, null, 'the end card');
     const names = await lw(() => [...document.querySelectorAll('#endMem button')].map((b) => b.textContent).join());
-    must(names === '灯りの部屋,あと3日', 'the end card offers the movies');
+    must(names === '灯りの部屋,あと3日,下の字', 'the end card offers the movies');
     await lw(() => document.querySelector('#endMem button').click());
     await until(() => window.__lw.movie().id === 'ch1-A' && window.__lw.movie().cabin, null, 'movie A from the end card');
     must(await page.isHidden('#end'), 'the card is away meanwhile');

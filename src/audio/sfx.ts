@@ -171,6 +171,8 @@ const CUES = {
   }) },
   /** A heavy load shifts with his step. */
   loadSway: { level: 0.018, n: 5, vary: 50, make: (r) => into(0.3, (d) => puff(d, 0.02, r, 450, 1300, 0.04, 0.02, 0.05, 1)) },
+  /** His palm over her paint: one soft stroke, felt more than heard. */
+  palmRub: { level: 0.032, wet: 'near', n: 5, vary: 60, make: (r) => into(0.5, (d) => puff(d, 0, r, 260, 900 * jit(r, 0.2), 0.12, 0.05, 0.13, 1)) },
   /** The lid of the ship's intake: up, and down on its felt. */
   intakeOpen: { level: 0.045, wet: 'near', make: (r) => into(0.5, (d) => (gourd(d, 0, note('A3'), 0.8, r, 0.05), wood(d, 0.07, note('D4'), 0.6, r, 0.05), puff(d, 0, r, 200, 800, 0.07, 0.02, 0.06, 0.35))) },
   intakeShut: { level: 0.05, wet: 'near', make: (r) => into(0.6, (d) => (dustPuff(d, 0, r, 0.4, 600), gourd(d, 0.004, note('D4'), 1, r, 0.07), mode(d, 0.004, note('A4') * 1.002, 0.1, 0.16, 0.008))) },
