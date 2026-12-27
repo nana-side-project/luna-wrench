@@ -316,8 +316,8 @@ function spray(p: THREE.Vector3, n: number, speed: number, life: number): void {
 }
 
 /* ---------- the carried part ---------- */
-/** offset: where the part still is on its way from the hole to his hands; spin: the turn it still has. */
-const held = { m: null as THREE.Object3D | null, offset: V(0, 0, 0), k: 0, spin: 0, fresh: false };
+/** offset: where the part still is on its way from the hole to his hands; spin: the turn it still has; turn: how it was turned when it set out for his basket, seen from there; fresh: a part he has only now, from a save: it is where it belongs at once. */
+const held = { m: null as THREE.Object3D | null, offset: V(0, 0, 0), k: 0, spin: 0, turn: new THREE.Quaternion(), fresh: false };
 const box = new THREE.Box3(), part = new THREE.Box3(), inv = new THREE.Matrix4(), mm = new THREE.Matrix4();
 
 const backUp = V(0, 1, 0), tmpQ = new THREE.Quaternion();
@@ -355,6 +355,8 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
       held.k = 1;
       held.spin = Math.atan2(Math.sin(c.m.rotation.y), Math.cos(c.m.rotation.y));
       carryAnchor.add(c.m);
+      c.m.position.copy(held.offset); // where it is, seen from his hands: from there it may go on to his basket
+      c.m.rotation.y = held.spin - B.face;
       c.gl.material.opacity = 0.35;
       boltHooks.onCarryStart();
     }
@@ -367,6 +369,7 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
       c.m.getWorldPosition(held.offset);
       want.updateWorldMatrix(true, false);
       want.worldToLocal(held.offset);
+      held.turn.copy(want.getWorldQuaternion(tmpQ).invert()).multiply(c.m.getWorldQuaternion(tmpQ));
       held.k = 1;
     }
     want.add(c.m);
@@ -378,7 +381,7 @@ function carryPart(c: CarryMesh, dt: number, t: number, rdt: number): void {
     c.m.position.copy(held.offset).multiplyScalar(k);
     c.m.position.addScaledVector(backUp.set(0, 1, 0).applyQuaternion(tmpQ.copy(backSeat.quaternion).invert()), CARRY.overUp * Math.sin(Math.PI * k));
     c.m.scale.setScalar(1);
-    c.m.rotation.set(0, held.spin * k, 0);
+    c.m.quaternion.identity().slerp(held.turn, k);
     c.gl.material.opacity = 0.35 * k;
     return;
   }

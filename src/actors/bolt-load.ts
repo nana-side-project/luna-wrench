@@ -106,14 +106,17 @@ export function setBasket(level: number, snap: boolean): void {
   Object.assign(TRAY, { level, w, h, d });
   lash(TRAY.part);
 }
-/** Part n lies on the rim, or none (0). */
+/** Part n lies on the rim, or none (0): the bands go round it. */
 function lash(n: number): void {
-  const lies = LIES[n];
   TRAY.part = n;
   tray.geometry.dispose();
   tray.geometry = trayGeometry();
+}
+/** The seat of part n on the rim. It is there before the part is: he aims for it. */
+function setSeat(n: number): void {
+  const lies = LIES[n], { h, d } = TRAY;
   if (!lies) return;
-  const { h, d } = TRAY, { turn, up, z } = lies;
+  const { turn, up, z } = lies;
   backSeat.quaternion.setFromEuler(new THREE.Euler(-LEAN, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)));
   backSeat.position.set(0, h + up * Math.cos(LEAN), -d / 2 + z - up * Math.sin(LEAN));
 }
@@ -138,6 +141,8 @@ export function snapLoad(): void {
   pop.fill(0);
 }
 const m4 = new THREE.Matrix4();
+/** The puzzle and the basket the seat was last set for. */
+let seatFor = -1;
 /** Once a frame, after animateBolt(). `shown`: false in scenes that know no gear. */
 export function stepLoad(dt: number, shown: boolean): void {
   const n = now;
@@ -152,6 +157,7 @@ export function stepLoad(dt: number, shown: boolean): void {
   root.visible = shown && n.open > 0;
   const part = strapped() ? S.p : 0;
   if (part !== TRAY.part) lash(part);
+  if (seatFor !== S.p + 10 * TRAY.level) setSeat(S.p), (seatFor = S.p + 10 * TRAY.level);
   if (!root.visible) return;
   const o = n.open, spring = o >= 1 ? 1 : 1 - (1 - o) ** 2 * Math.cos(o * 5), dip = Math.sin(n.kick * Math.PI) * n.kick;
   root.position.set(0, AT.y - 0.03 * dip - 0.02 * n.sag + 0.34 * n.tip, AT.z);
