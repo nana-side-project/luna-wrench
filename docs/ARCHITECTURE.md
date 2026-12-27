@@ -98,7 +98,7 @@ Step 2 of `docs/design/gathering.md`, changed by `docs/design/healing-ship/build
 
 Puzzles 3 and 4 begin by themselves after the reward and the movie (`flow.startPuzzle(n)`, while the picture is dark), and so does puzzle 2 after the line: the first line of a puzzle is hers.
 
-**The plates** (`game/patching.ts`, rules in `line-rules.ts`). How many of the 24 plates (four on each of six holes, `config/ship.ts`) are on her follows from the amounts: the tear's first with the bench's iron, its other three with `LINE.plates` since the tool, later one for each step of `PLATE_AT`, by what was handed in altogether or by good hand-ins, whichever are more. `patch()` asks for each new one (`closePlate(0)` in the line, `closePlate()` for the nearest hole later), `settlePlates()` shows them all at once after a load or a leap in the story (`setPlates(bits)`); it stops plates that fly, so nothing may call it as the line passes into puzzle 2.
+**The plates** (`game/patching.ts`, rules in `line-rules.ts`). How many of the 24 plates (four on each of six holes, `config/ship.ts`) are on her follows from the amounts: the tear's first with the bench's iron, its other three with `LINE.plates` since the tool, later one for each step of `PLATE_AT`, by what was handed in altogether or by good hand-ins, whichever are more. He drives them home himself (`game/plating.ts`, below); that changes nothing in the count. `patch()` asks for each new one (`closePlate(0)` in the line, `closePlate()` for the nearest hole later), `settlePlates()` shows them all at once after a load or a leap in the story (`setPlates(bits)`); it stops plates that fly, so nothing may call it as the line passes into puzzle 2.
 
 **Holds** (`game/holds.ts`, numbers `HOLDS`). `needOf(iron)` is how long a dig takes, `giveSecs()` a hand-in. `strokeOf(k)` in `actors/bolt-anim.ts` is his two strokes in pale soil. Fitting a part is no hold: one press, and his hands do the rest ("He mends her by hand", below).
 
@@ -156,6 +156,11 @@ Puzzles 3 and 4 begin by themselves after the reward and the movie (`flow.startP
   - The torn wings fly round the hull (`between()` in `ship-stance.ts`, a unit test holds it) and stop `ajar`, a hand's breadth off below; his blows close that gap. Part 4 ends with `goesOn`: the test fire makes the next cut, and the last dust waits for it (`dustWaits`).
   - With reduced motion he is simply there: no leap, no climb, no flight, one still view for each place, and the blows stay.
   - New steel is a piece in `ship-mend.ts`, named in `NEW_STEEL`. `__lw.mendSeek(n, t)` shows one moment, `npm run film:mend -- <folder> --part n` films it with its sound (part 4 with the first seconds of the fire). `tests/e2e/mending.mjs` plays all four in every way a player can, `tests/e2e/heal.mjs` again on the real clock.
+- **He drives his plates home** (`game/plating.ts`, docs/design/healing-ship/mend.md, section 5). All plates of the tear always; after the line at most two, and only if his finger is still down after the last grain. `canHang(plate, stage)` in `story/plate-score.ts` is the table of plates beside which he has room; the others seat themselves, as does everything thrown in from afar.
+  - `pourBegins()` and `pourOver()` (`game/gather.ts`) say when he hands in; a plate that leaves the hatch meanwhile stops loose before its hole (`closePlate(hole, stays)`). `plateScore()` makes the list of blows for one, two or three of them, `play()` runs it. It is no scene: `S.phase` stays `play`, `standStill` and `findInteract()` hold the rest of the game back, a save made meanwhile has the plates and his last place on the ground (`mending.ground`).
+  - `Score.plates` turns on what is different from a repair: he strikes in his own rhythm, held or not; `Beat.plate` moves a plate (`platesOf()` -> `drivePlate()`); who pushes the stick lets the plates clap to and Bolt sink to the ground.
+  - The closing view goes straight back from the last blow (`plating.eye`): from behind him it would go through the workbench. `line.ts` takes it over without a cut (`plating.how`) and starts its end at `LINE.end.swell`.
+  - `dropPlating()` ends it when another scene begins. `__lw.plateSeek(plates, t, bits)` shows one moment, `npm run film:mend -- <folder> --plates tear` films it, `tests/e2e/plates.mjs` plays it.
 - `closePlate()` counts at once (`plates.bits`) and flies afterwards, out of the hatch `hatchAz()`. `PLATE_ORDER` and `platesFor(n)` are for saves that know only how many.
 
 **Who fills what.** All of it is called already, so nobody has to touch another side's files for it. Empty, they leave the game as it was.
@@ -164,7 +169,7 @@ Puzzles 3 and 4 begin by themselves after the reward and the movie (`flow.startP
 |---|---|---|---|
 | `shipPose(stage, k = 1)` | `world/ship-pose.ts` | works | `primeOpening`, `resetGame`, `restoreGame`, `continueGame`, `__lw.toGather`, `__lw.shipStage` |
 | `stepShip(rdt)` | `world/ship-pose.ts` | works | `main.ts`, each frame |
-| `mend(n, seat)`, `play(list, ends)` | `story/mending.ts` | works for the parts | `flow.finishInstall()`; the plates of the line (nobody yet) |
+| `mend(n, seat)`, `play(list, ends)` | `story/mending.ts` | works for the parts | `flow.finishInstall()`; `game/plating.ts` |
 | `setPlates(bits)`, `closePlate(hole?)`, `plates.bits` | `world/ship-plates.ts` | works | `game/patching.ts` |
 | `tearSpeak(how)` | `world/ship-plates.ts` | works | `game/line.ts` |
 | `holeAt(hole)` | `world/ship-plates.ts` | works | `game/line.ts` (the view on the tear) |
@@ -177,7 +182,7 @@ Puzzles 3 and 4 begin by themselves after the reward and the movie (`flow.startP
 
 Numbers: `config/ship.ts` (ship), `config/line.ts` (line), `config/space.ts` (movies), not `tuning.ts`. Debug hooks: `debug/ship-hooks.ts`, `line-hooks.ts`, `space-hooks.ts`, each side its own. `playSpace()` never rejects.
 
-**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `mend` (the four repairs, played), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
+**Budget test.** `tests/e2e/budget.mjs` has the parts `ship` (stages 0 to 4 from all round), `mend` (the four repairs, played), `plates` (every blow on his iron plates), `work`, `throw`, `movies` and `fire` (the real scene, from seven sides, with everything he can own); name parts to run only these, each may run beside the others. It fails over 300,000 triangles and over 110 calls (112 in the fire) plus `ADDED`: whoever adds something that is drawn on its own raises `ADDED` by it, never over 120.
 
 ## The workbench, throwing and raking
 

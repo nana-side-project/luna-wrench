@@ -68,6 +68,23 @@ const PARTS = {
       for (let m; (m = await page.evaluate(() => window.__lw.mending())); ) { await measure(`mending ${n}, ${m.t.toFixed(1)} s`, n === 4 ? MAX.fire : undefined); await until((f) => window.__lw.frames > f, 'a frame', await page.evaluate(() => window.__lw.frames)); }
     }
   },
+  /** Bolt at his iron plates: every blow, and the view that opens after the last one, on the tear and at every other plate where he can hang. */
+  async plates() {
+    await evening(ALL);
+    await page.evaluate(() => { window.__lw.maxStep = 0.02; window.__lw.giveIron(700); });
+    const WORKS = { 1: [[0], [2, 1, 3], [4], [5], [8, 10], [9, 11], [16], [20, 22], [21, 23]], 2: [[5], [16], [20, 22], [21, 23]], 3: [[5, 7], [16, 18], [17, 19], [20, 22], [21, 23]] };
+    for (const stage of [1, 2, 3]) {
+      await page.evaluate((k) => { const L = window.__lw; L.S().p = k + 1; L.shipStage(k); }, stage);
+      for (const list of WORKS[stage]) {
+        const bits = list[0] === 0 ? 0 : list[0] === 2 ? 1 : 15, { blows, secs } = await page.evaluate(([l, b]) => window.__lw.plateSeek(l, 0, b), [list, bits]);
+        for (const t of [...blows.map((x) => x + 0.03), secs + 1]) {
+          await page.evaluate(([l, t, b]) => window.__lw.plateSeek(l, t, b), [list, t, bits]);
+          await frames(1);
+          await measure(`plates ${list} in stage ${stage}, ${t.toFixed(1)} s`);
+        }
+      }
+    }
+  },
   async work() {
     await evening();
     // digging near by; each dig moves him on to the next untouched sand, and the third is the dearest view known

@@ -157,8 +157,12 @@ He hangs 20 to 24 deg to the plate's right (higher az), about 0.35 m below its m
 | 2 (-76 to -31) | only while that wing lies on the ground (stage 0, 1). From stage 2 on the wing stands where he would hang |
 | 3 (-174 to -124) | never: the wing at 222 goes right through him |
 
+  Built (`story/plate-score.ts`), after pictures of all of them in stages 1 to 3, with less room than this table in three places. Hole 1, left column: only in stage 1, from stage 2 on the wing at 110 stands under his feet, across his way up and down. Hole 4: until stage 3 only its lower left plate, beside the others he hangs in her hanging head. Hole 0: only while the tear is open (stage 0, 1); it is never mended later.
   Where the rule does not hold, the plates seat themselves as today. Write it as a table, `canHang(plate, stage)`, with a unit test.
 - ton: 0.16 to 0.08 m and straight, 2 bolts. ten: to 0.03, 2 more. KAN: flat, all 6; cools in 2 s as now. With two blows ton = first two steps.
+  Built: ton to 0.11, ten to 0.06, and it turns straight bit by bit; with the numbers above the last 3 cm of the KAN could not be seen.
+- Built, times after he sets off (0.2 s after the pour): the last three have their blows at 1.8, 2.4, 3.5, 4.2, 4.8 and 5.5 s, the view has opened at 7.3, her windows rise then, and she speaks 0.3 s later. A second less was a hurry: the way up needs two bounds and the swing its time.
+- Built: the view after the last blow goes straight back from where it stood. The line's end view from behind him went through the workbench.
 
 | When | What | s after the pour |
 |---|---|---|
