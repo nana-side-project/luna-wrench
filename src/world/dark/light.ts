@@ -194,9 +194,15 @@ export function solveLight(s: LightState): Lit {
 }
 
 /* ---------- a hand on a mirror ---------- */
-/** deg/s at most; within `slow` degrees of anything that can answer a quarter of it; let rest within `ease` it comes to its middle. */
-export const HAND = { most: 60, rim: [26, 20], power: 1.6, slow: 3, ease: 1.5, still: 0.12 } as const;
-const push = (x: number): number => (Math.abs(x) < HAND.still ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)) ** HAND.power);
+/**
+ * deg/s at most; within `slow` degrees of anything that can answer a quarter of it; let rest within `ease` it comes to its middle.
+ * On the rim the light is 60 m long and a degree is a metre: there it is slower, begins gently (`start` of its speed, all of it after
+ * `full` s), and its light finds the middle of a thing from as far away as the spot of sun already touches it.
+ */
+export const HAND = { most: 60, power: 1.6, slow: 3, ease: 1.5, still: 0.12, rim: { most: [24, 18], power: 1.25, slow: 5, ease: 3.2, start: 0.3, full: 0.8, up: 12, down: -72 } } as const;
+const push = (x: number, power: number = HAND.power): number => (Math.abs(x) < HAND.still ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)) ** power);
+/** How fast a hand that has pushed for so long goes, 0..1. */
+export const gentle = (pushed: number): number => HAND.rim.start + (1 - HAND.rim.start) * Math.min(1, pushed / HAND.rim.full);
 /** One frame of turning. stick: + to the right, as he looks along the light. */
 export function turned(az: number, stick: number, secs: number, near: readonly { az: number }[]): number {
   let off = 180;
@@ -206,14 +212,14 @@ export function turned(az: number, stick: number, secs: number, near: readonly {
   return (az + v * HAND.most * (1 - 0.75 * Math.min(1, k)) * secs + 360) % 360;
 }
 /** The mirror on the rim goes both ways: the stick moves the spot in the picture. Up and down as far as its frame lets it. */
-export function turnedRim(a: LightState['A'], x: number, y: number, secs: number, near: readonly { az: number; slope: number }[]): LightState['A'] {
-  const el = Math.atan(a.slope) / RAD;
+export function turnedRim(a: LightState['A'], x: number, y: number, secs: number, near: readonly { az: number; slope: number }[], pushed: number = HAND.rim.full): LightState['A'] {
+  const R = HAND.rim, el = Math.atan(a.slope) / RAD;
   let off = 180, da = 0, de = 0;
   for (const t of near) {
     const p = apart(t.az, a.az) * Math.cos(el * RAD), q = Math.atan(t.slope) / RAD - el, d = Math.hypot(p, q);
     if (d < off) (off = d), (da = apart(t.az, a.az)), (de = q);
   }
-  const vx = push(x), vy = push(y), slow = off < HAND.slow * 0.6 ? 0.3 : off < HAND.slow ? 0.6 : 1, ease = !vx && !vy && off < HAND.ease ? 1 - Math.exp(-secs * 3) : 0;
-  const az = a.az + (vx * HAND.rim[0] * slow * secs) / Math.max(0.35, Math.cos(el * RAD)) + da * ease, to = Math.max(-80, Math.min(20, el + vy * HAND.rim[1] * slow * secs + de * ease));
+  const vx = push(x, R.power), vy = push(y, R.power), slow = gentle(pushed) * (0.4 + 0.6 * Math.min(1, off / R.slow)), ease = !vx && !vy && off < R.ease ? 1 - Math.exp(-secs * 3) : 0;
+  const az = a.az + (vx * R.most[0] * slow * secs) / Math.max(0.35, Math.cos(el * RAD)) + da * ease, to = Math.max(R.down, Math.min(R.up, el + vy * R.most[1] * slow * secs + de * ease));
   return { az: (az + 360) % 360, slope: Math.tan(to * RAD) };
 }

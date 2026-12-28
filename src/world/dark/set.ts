@@ -18,7 +18,7 @@ import { contacts } from '../terrain/mesh-material';
 import { sunAt } from '../sky';
 import { normalOf } from './beams';
 import { START, at, march, solveLight, type Lit, type LightState } from './light';
-import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, isDown, keepIn, toWorld, worldGround, type Down, type P3, type Point } from './plan';
+import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, isDown, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
 import { darkMaterial, groundGeometry } from './ground';
 import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
 import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
@@ -62,6 +62,8 @@ export const dark = {
   pull: -1,
   /** he goes down the dust or the smooth ice */
   down: null as Down | null,
+  /** he has tried to go up the smooth ice and slips back */
+  slip: false,
   /** how bright the dark is: 0, 1 (as designed), 2 */
   bright: 1 as 0 | 1 | 2,
 };
@@ -135,6 +137,9 @@ function build(): DarkSet {
   scene.environmentIntensity = 0.16;
   const lens = glowSprite('#ffdcae', 0.55, 0.9);
   scene.add(lens);
+  // glass in the dark still holds a star: from afar what stood in the light can be found again without it
+  const star = [glowSprite('#bcd0ff', 1, 0), glowSprite('#bcd0ff', 1, 0)];
+  scene.add(...star);
 
   const look: Look = { exposure: 1.12, amber: 0, bloom: 0.42, bloomThreshold: 0.85 };
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -153,7 +158,7 @@ function build(): DarkSet {
     const soft = 1 - Math.exp(-rdt * 14);
     turnTo(things.B, into.B ? normalOf(into.B, from.B ?? wayOf(s.B.az, 0)) : wayOf(s.B.az, 0), into.B ? 1 : soft);
     things.B.lit.value = lit.on.has('B') ? 1 : 0;
-    const c = things.C, onBack = dark.carried === 'c', sC = Math.sin(B.face), cC = Math.cos(B.face), rock = dark.pull >= 0 ? Math.sin(dark.pull * 11) * 0.07 * Math.exp(-dark.pull * 2.2) : 0;
+    const c = things.C, onBack = dark.carried === 'c', sC = Math.sin(B.face), cC = Math.cos(B.face), rock = dark.pull >= 0 ? Math.sin(dark.pull * 11) * 0.13 * Math.exp(-dark.pull * 2) : 0;
     if (onBack) c.root.position.set(B.pos.x - sC * 0.46, B.pos.y + P.C.carried - P.C.h, B.pos.z - cC * 0.46);
     else {
       const w = toWorld(at(s.C, groundAt(s.C.u, s.C.v)));
@@ -272,6 +277,20 @@ function build(): DarkSet {
     U.uPool.value[used]!.set(tmp2.x + tmp.x * (long - 0.7), tmp2.y + tmp.y * (long - 0.7), tmp2.z + tmp.z * (long - 0.7), hit.on === 'sky' ? 0 : best * 0.25);
   }
 
+  /** Only from far off, and only where no light is: near by one sees the thing itself. */
+  function stars(): void {
+    ([[things.B.plate, lit0('B')], [things.G.root, lit0('G')]] as const).forEach(([o, on], i) => {
+      const s = star[i]!;
+      o.getWorldPosition(s.position);
+      const d = camera.position.distanceTo(s.position);
+      s.position.addScaledVector(tmp.copy(camera.position).sub(s.position).normalize(), 1.6); // before the glass, not in it
+      s.material.opacity = (on ? 0 : 0.8) * smooth(16, 30, d) * (0.8 + 0.2 * Math.sin(clock * 1.7 + i * 2));
+      s.scale.setScalar(0.5 + 0.03 * d);
+      s.visible = s.material.opacity > 0.004 && !(i === 1 && dark.carried === 'g');
+    });
+  }
+  const lit0 = (t: 'B' | 'G'): boolean => !!dark.lit?.on.has(t);
+
   function lamp(rdt: number): void {
     dark.lamp += Math.max(-rdt / 0.6, Math.min(rdt / 0.35, dark.lampWant - dark.lamp));
     let to = B.moveAmt > 0.12 || dark.hand ? B.face : cam.yaw + Math.PI;
@@ -347,6 +366,7 @@ function build(): DarkSet {
       if (dark.pull >= 0 && (dark.pull += rdt) > 1.4) dark.pull = -1;
       lamp(rdt);
       light(rdt);
+      stars();
       onBolt();
       air.at.value.copy(B.pos).addScaledVector(tmp.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), 5);
       camera.updateMatrixWorld();
@@ -443,11 +463,16 @@ function putSolids(): void {
   }
 }
 /** Down the dust or the smooth ice, on both feet: how fast. In the air over the dust he is held to a speed that lets him land where he sees something. */
-const SPEED = { dust: [3.4, 5.6], leap: 6, ice: [6, 8.6] } as const;
+const SPEED = { dust: [3.4, 5.6], leap: 6, ice: [6, 8.6], slip: 11 } as const;
 function carryDown(x: number, z: number, ground: boolean, mx: number, mz: number): { vx: number; vz: number } | null {
   const { u, v } = fromWorld(x, z);
   if (dark.down && isDown(u, v, dark.down) && (ground || dark.down === 'slide')) dark.down = null;
   dark.down ??= goesDown(u, v);
+  dark.slip = !dark.down && ground && slips(u, v, dark.slip);
+  if (dark.slip) {
+    const a = P.slide.pts[0]!, b = P.slide.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return { vx: ((b[0] - a[0]) / l) * SPEED.slip, vz: (-(b[1] - a[1]) / l) * SPEED.slip };
+  }
   if (!dark.down) return null;
   const w = dark.down === 'chute' ? P.chute : P.slide, a = w.pts[0]!, b = w.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), wx = (b[0] - a[0]) / l, wz = -(b[1] - a[1]) / l, t = alongWay(w, u, v).t / l;
   const k = dark.down === 'slide' ? lerp(SPEED.ice[0], SPEED.ice[1], Math.min(1, t * 2)) : ground ? lerp(SPEED.dust[0], SPEED.dust[1], Math.min(1, t * 1.6)) : SPEED.leap, side = (mx * -wz + mz * wx) * (dark.down === 'slide' ? 1.6 : 2.6);
@@ -473,7 +498,7 @@ export function enterDark(): DarkSet {
     },
     ground: worldGround,
     keep: (x, z) => {
-      const { u, v } = fromWorld(x, z), [a, b] = keepIn(u, v, dark.down);
+      const { u, v } = fromWorld(x, z), [a, b] = keepFeet(u, v, dark.down);
       return { x: ORIGIN.x + a, z: ORIGIN.z - b };
     },
     carry: carryDown,

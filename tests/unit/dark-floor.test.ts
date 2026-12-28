@@ -6,8 +6,8 @@ import { RAISE, raiseSite } from '../../src/chapters/ch2/dark/raise-score';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/lines';
 import { clockOf, isBlow, prepare, secsOf, viewAt } from '../../src/story/mend-score';
 import { normalOf } from '../../src/world/dark/beams';
-import { START, at, solveLight, targets, turned, turnedRim, type LightState } from '../../src/world/dark/light';
-import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepIn, stand, toWorld, type Spot } from '../../src/world/dark/plan';
+import { HAND, START, at, solveLight, targets, turned, turnedRim, type LightState } from '../../src/world/dark/light';
+import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepFeet, keepIn, slips, stand, toWorld, type Spot } from '../../src/world/dark/plan';
 import { heightAt } from '../../src/world/terrain';
 
 const put = (o: Partial<{ A: LightState['A']; B: number; C: Spot & { az?: number }; G: Spot; him: Spot }>): LightState => {
@@ -56,6 +56,16 @@ describe('the ground', () => {
   it('knows where he has come down', () => {
     expect(isDown(F.u, F.v, 'slide')).toBe(true);
     expect(goesDown(0, 10)).toBeNull();
+  });
+});
+
+describe('the smooth ice from below', () => {
+  it('lets him a few steps up and takes him down again; nothing can be put there', () => {
+    const [a, b] = [P.slide.pts[0]!, P.slide.pts[1]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]), on = (t: number): [number, number] => [a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l];
+    expect(keepFeet(...on(21.2))).toEqual(on(21.2));
+    expect(goesDown(...on(21.2))).toBeNull();
+    expect([slips(...on(23), false), slips(...on(21.2), false), slips(...on(23), true), slips(...on(24), true)]).toEqual([false, true, true, false]);
+    expect(stand(...on(21.2))).toBe(false);
   });
 });
 
@@ -133,12 +143,21 @@ describe('a hand on a mirror', () => {
     expect(hold(98.9, 0, 2, [{ az: 100 }])).toBeCloseTo(100, 1);
     expect(hold(97, 0, 2, [{ az: 100 }])).toBe(97);
   });
+  it('up on the rim a small push and one back is no harm: the light comes to rest on the lower mirror again', () => {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0.6, -0.6]] as const) for (const secs of [0.3, 0.5, 0.8]) {
+      const s = START(), near = targets(P.A, s, 'A');
+      let a = s.A;
+      for (const dir of [1, -1]) for (let t = 0; t < secs; t += 1 / 60) a = turnedRim(a, x * dir, y * dir, 1 / 60, near, t);
+      for (let t = 0; t < 1.5; t += 1 / 60) a = turnedRim(a, 0, 0, 1 / 60, near);
+      expect(solveLight({ ...s, A: a }).on.has('B'), `${x},${y} for ${secs} s`).toBe(true);
+    }
+  });
   it('up on the rim goes up and down too, within its frame', () => {
     let a = START().A;
     for (let t = 0; t < 20; t += 1 / 30) a = turnedRim(a, 0, 1, 1 / 30, []);
-    expect(Math.atan(a.slope) / RAD).toBeCloseTo(20, 3);
+    expect(Math.atan(a.slope) / RAD).toBeCloseTo(HAND.rim.up, 3);
     for (let t = 0; t < 20; t += 1 / 30) a = turnedRim(a, 0, -1, 1 / 30, []);
-    expect(Math.atan(a.slope) / RAD).toBeCloseTo(-80, 3);
+    expect(Math.atan(a.slope) / RAD).toBeCloseTo(HAND.rim.down, 3);
   });
 });
 

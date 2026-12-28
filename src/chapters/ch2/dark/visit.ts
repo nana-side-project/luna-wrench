@@ -35,7 +35,7 @@ export const KEY = 'c2-light';
 type Hand = 'A' | 'B' | 'C' | 'G';
 type Row = keyof typeof HINTS;
 /** m from which a thing can be reached. */
-const REACH = 2.5, ALL = { hold: 0.35 } as const;
+const REACH = 2.9, ALL = { hold: 0.35 } as const;
 /** s without a new sight: the world gives a sign, she can be asked, she says one thing about light. */
 const LOST = [75, 120, 165] as const;
 
@@ -45,6 +45,9 @@ const run = {
   hand: null as Hand | null,
   /** s his view has been going to the glass; how far it has turned since the last tick */
   view: 0, tick: 0,
+  /** s the stick has been held over */
+  pushed: 0,
+  slip: false,
   lost: 0, signs: 0,
   /** how often she was asked about each */
   asked: {} as Partial<Record<Row, number>>,
@@ -185,7 +188,7 @@ function turn(rdt: number): void {
   let moved: number;
   if (w === 'A') {
     const e = Math.atan(l.A.slope) / RAD;
-    l.A = turnedRim(l.A, s.x, s.y, rdt, near);
+    l.A = turnedRim(l.A, s.x, s.y, rdt, near, (run.pushed = pushed ? run.pushed + rdt : 0));
     moved = Math.abs(apart(l.A.az, was)) * Math.cos(e * RAD) + Math.abs(Math.atan(l.A.slope) / RAD - e);
   } else {
     const now = turned(was, s.x, rdt, w === 'G' ? [] : near);
@@ -215,7 +218,7 @@ function turn(rdt: number): void {
   while (!rim && room > 0.45 && walled(V(m.x - (dx * 4.3 + dz * 1.5) * room, m.y + 2.4, m.z - (dz * 4.3 - dx * 1.5) * room))) room -= 0.05;
   view.back += (room - view.back) * (run.view < 0.05 ? 1 : 1 - Math.exp(-rdt * 5));
   const q = view.back;
-  const pos = rim ? V(m.x - dx * 3.7 - dz * 1.3, m.y + 2.6, m.z - dz * 3.7 + dx * 1.3) : V(m.x - (dx * 4.3 + dz * 1.5) * q, m.y + 2.6 + (1 - q) * 0.9, m.z - (dz * 4.3 - dx * 1.5) * q);
+  const pos = rim ? V(m.x - dx * 2.7 - dz * 1.5, m.y + 4.6, m.z - dz * 2.7 + dx * 1.5) : V(m.x - (dx * 4.3 + dz * 1.5) * q, m.y + 2.6 + (1 - q) * 0.9, m.z - (dz * 4.3 - dx * 1.5) * q);
   // over what lies between the eye and the first metres of the way
   let up = 0;
   for (let k = 0.6; k < (rim ? 16 : 6); k += 0.8) {
@@ -281,6 +284,7 @@ type Deed = { do: 'turn' | 'leave' | 'lay' | 'throw'; w?: Hand } | null;
 function atHand(): Hand | null {
   let best: Hand | null = null, d = REACH;
   for (const w of ['A', 'B', 'C', 'G'] as const) {
+    if (dark.carried === w.toLowerCase()) continue; // it is on his back
     const p = world(spot(w)), h = middle(w).h - heightHere(), off = Math.hypot(B.pos.x - p.x, B.pos.z - p.z);
     if (h > 4 || h < -2) continue;
     const k = off + 0.35 * Math.abs(turnBy(toward(B.pos, p), B.face)) / Math.PI;
@@ -292,8 +296,8 @@ function deed(): Deed {
   if (S.phase !== 'play' || seqState.id || run.busy || dark.down || !inDark() || dark.pull >= 0 || shot.path) return null;
   if (run.hand) return { do: 'leave' };
   if (!B.ground) return null;
-  if (dark.carried) return { do: 'lay' };
   const w = atHand();
+  if (dark.carried) return { do: 'lay', w: w ?? undefined };
   return w ? { do: 'turn', w } : { do: 'throw' };
 }
 function press(): boolean {
@@ -310,15 +314,17 @@ function second(): boolean {
   if (!inDark()) return false;
   const d = deed();
   if (d?.do === 'turn' && (d.w === 'C' || d.w === 'G')) take(d.w);
+  else if (d?.do === 'lay' && d.w) begin(d.w); // with a load on his back his hands are free for a glass
   return d?.do !== 'throw';
 }
 function label(): ActionLabel {
   const d = deed();
   if (!d) return { verb: null, also: null };
   if (d.do === 'leave') return { verb: 'leave', quiet: true, also: null };
-  if (d.do === 'lay') return { verb: 'lay', quiet: true, also: null };
+  if (d.do === 'lay') return { verb: 'lay', quiet: true, also: d.w ? 'turn' : null };
   if (d.do === 'turn') return { verb: 'turn', also: d.w === 'C' || d.w === 'G' ? 'take' : null };
-  return { verb: 'throw', quiet: true };
+  // a step too far off to take it, the same button must not open another view
+  return (['C', 'G'] as const).some((w) => flat(him(), spot(w)) < REACH + 1.5) ? { verb: 'throw', quiet: true, also: null } : { verb: 'throw', quiet: true };
 }
 function throwing(rdt: number): void {
   if (run.arm < 0) return;
@@ -364,7 +370,6 @@ function notice(rdt: number, l: Lit): void {
   for (const i of l.blades.keys()) {
     const inside = through || l.on.has('C') || l.on.has('G');
     if (sight('blade')) renderGoal();
-    if (i === 3 && !inside) say('blade', SAY.blade, () => !run.seen.inner, 1);
     if (through && l.on.has('C')) sight('bend');
     if (inside && heightHere() < -8 && !l.all) sight('inner'), say('inner', SAY.inner, () => heightHere() < -8 && !run.over, 0.6);
   }
@@ -602,6 +607,8 @@ function update(rdt: number): void {
     turn(rdt);
     throwing(rdt);
     stir(rdt);
+    if (dark.slip && !run.slip) cue('iceTug', { level: 0.6 });
+    run.slip = dark.slip;
   }
   scene.step?.(rdt);
   if (scene.to) {

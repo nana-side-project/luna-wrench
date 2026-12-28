@@ -247,6 +247,20 @@ export function goesDown(u: number, v: number): Down | null {
   const q = alongWay(P.slide, u, v);
   return q.d < P.slide.half - 0.4 && q.t > 1.6 && q.t < 6 ? 'slide' : null;
 }
+/** Who comes from below gets a few steps up the smooth ice, and slides down again: that it is too smooth is felt, not told. */
+const FOOT = { most: 20.6, back: 21.8, off: 23.6 } as const;
+/** ... so does he slip here? `now`: he is already slipping. */
+export function slips(u: number, v: number, now: boolean): boolean {
+  const q = alongWay(P.slide, u, v);
+  return q.t > FOOT.most - 1 && q.t < (now ? FOOT.off : FOOT.back) && q.d < P.slide.half;
+}
+export function keepFeet(u: number, v: number, down: Down | null = null): Pair {
+  const q = alongWay(P.slide, u, v);
+  if (down || q.t < FOOT.most - 2.5 || q.t > 24.2 || q.d > P.slide.half - 0.1) return keepIn(u, v, down);
+  if (q.t > FOOT.most) return [u, v];
+  const [a, b] = [P.slide.pts[0]!, P.slide.pts[1]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (FOOT.most - q.t) / l; // no farther up, straight back
+  return [u + (b[0] - a[0]) * k, v + (b[1] - a[1]) * k];
+}
 /** He is at the foot of it. */
 export const isDown = (u: number, v: number, by: Down): boolean => (by === 'chute' ? alongWay(P.chute, u, v).t > 21 || v < 25 : alongWay(P.slide, u, v).t > 23.4);
 /** May he stand here (no rock, no blade, no mirror in the way)? */

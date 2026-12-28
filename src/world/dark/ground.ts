@@ -44,7 +44,9 @@ export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], lit: number[] = [], index: number[] = [], C = P.floor;
   const put = (u: number, v: number, h: number, sink = 0): number => {
     pos.push(ORIGIN.x + u, ORIGIN.y + h - sink, ORIGIN.z - v);
-    lit.push(h > 30 ? sunOn(u, v, h, sun) * smooth(30, 35, h) : 0, openTo(u, v, h), clamp(h / rimAt((Math.atan2(u - C.u, v - C.v) / RAD + 360) % 360), 0, 1));
+    // the sun is a hem along the rim: a lone ledge lit far below it would hang in the dark like something flying
+    const rim = rimAt((Math.atan2(u - C.u, v - C.v) / RAD + 360) % 360);
+    lit.push(h > 30 ? sunOn(u, v, h, sun) * smooth(30, 35, h) * smooth(rim - 5, rim - 2, h) : 0, openTo(u, v, h), clamp(h / rim, 0, 1));
     return pos.length / 3 - 1;
   };
   // ---- the small squares
@@ -110,7 +112,8 @@ export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
  * Colours: under starlight everything is violet and blue; the ground's own ochre and rose only show where warm light reaches it.
  */
 export function darkMaterial(kind: 'ground' | 'rock' | 'snow' = 'ground'): THREE.ShaderMaterial {
-  const rock = kind !== 'ground';
+  const rock = kind !== 'ground', [a, b] = [P.slide.pts[0]!, P.slide.pts[1]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = (x: number): string => x.toFixed(4);
+  const sl = { ax: f(ORIGIN.x + a[0]), az: f(ORIGIN.z - a[1]), wx: f((b[0] - a[0]) / l), wz: f(-(b[1] - a[1]) / l), l: f(l), half: f(P.slide.half) };
   return new THREE.ShaderMaterial({
     uniforms: U,
     defines: rock ? { ROCK: 1 } : {},
@@ -158,6 +161,9 @@ vec4 big, fine;
         // black ice between it: old, clear, with a net of white cracks deep in it
         float pool = ${rock ? '0.' : 'smoothstep(.50, .40, big.b + .10 * fine.b - .10 * cold) * flat_ * uMood.y * (1. - vLit.x) * step(vLit.z, .03) * south; pool = max(pool, rubbed * flat_ * step(vLit.z, .03) * .92)'};
         frost *= 1. - pool * .85;
+        ${rock ? '' : `// the smooth way down into the bowl: one tongue of clear ice, bare from top to bottom, so that it never looks like steps
+        { vec2 a = vec2(${sl.ax}, ${sl.az}), w = vec2(${sl.wx}, ${sl.wz}), d = vP.xz - a; float t = dot(d, w), s = abs(d.x * w.y - d.y * w.x) + (fine.b - .5) * .8, way = smoothstep(${sl.half}, ${sl.half} - .5, s) * smoothstep(-.6, .8, t) * smoothstep(${sl.l} + .8, ${sl.l} - .4, t) * step(vLit.z, .2);
+          pool = max(pool, way); frost *= 1. - way; m = normalize(mix(m, n, way * .85)); }`}
 
         vec3 ground = mix(vec3(.105, .098, .118), vec3(.24, .185, .175), h); // what it is
         ground = mix(ground, vec3(.44, .40, .43), smoothstep(.55, .95, big.b) * .35);
