@@ -369,7 +369,7 @@ function notice(rdt: number, l: Lit): void {
     if (inside && heightHere() < -8 && !l.all) sight('inner'), say('inner', SAY.inner, () => heightHere() < -8 && !run.over, 0.6);
   }
   if (run.vein > 0) sight('vein');
-  if (run.vein > 1) say('vein', SAY.vein, () => run.vein > 0 && quiet());
+  if (run.vein > 1 && !run.over && !l.all) say('vein', SAY.vein, () => run.vein > 0 && quiet());
   if (dark.carried === 'g' && l.on.has('G')) sight('lamp'), say('globe', SAY.globe, () => dark.carried === 'g', 0.8);
   if (l.on.has('C') && !dark.carried) sight('C lit');
   if (l.thaw) sight('thaw');
@@ -558,6 +558,12 @@ async function finale(again = false): Promise<void> {
     await q.hold(5200);
     await q.say(SAY.end[2]);
     await q.hold(6500);
+    scene.face = toward(B.pos, v3(l.G));
+    if (still) return;
+    // back over his head to where the view stands behind him, not through the ice at his side
+    const n = -bu, m = -bv; // from the globe to him
+    travel(4, here(), { pos: v3({ u: s.u, v: s.v, h: DOWN + 5.6 }), look: g(0, 0, 4.5) }, { pos: v3({ u: s.u + n * 7, v: s.v + m * 7, h: DOWN + 3.2 }), look: v3({ ...s, h: DOWN + 2.4 }) });
+    await q.hold(4000);
   });
   settle();
   Object.assign(scene, { to: null, face: null, step: null });
@@ -566,7 +572,7 @@ async function finale(again = false): Promise<void> {
   dark.noFace = dark.aside = false;
   B.face = toward(B.pos, v3(l.G));
   cam.yaw = B.face + Math.PI;
-  back(2600);
+  back(1200);
   run.busy = false;
   run.over = true;
   if (dark.great < 0) dark.great = 0;
