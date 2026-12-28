@@ -131,7 +131,7 @@ const CUES = {
     if (r() < 0.5) murmur(d, 0.13, hz * 1.122, 0.1, jit(r, 0.1), 0.7);
   }) },
   /** The sun has gone: one low note that sinks, far off. */
-  nightfall: { level: 0.1, wet: 'far', must: true, make: () => into(2.4, (d) => (glide(d, 0, note('A3'), note('D3'), 0.28, 0.5, 1, 0.05, 0.12), mode(d, 0.05, note('D3'), 0.45, 0.3, 0.08))) },
+  nightfall: { level: 0.045, wet: 'far', must: true, make: () => into(2.4, (d) => (glide(d, 0, note('A3'), note('D3'), 0.28, 0.5, 1, 0.05, 0.12), mode(d, 0.05, note('D3'), 0.45, 0.3, 0.08))) },
   /** One line in his sight: a small low peep, nothing to be afraid of. */
   peep: { level: 0.035, wet: 'near', must: true, make: () => into(0.5, (d) => bell(d, 0, note('D4'), 1, 0.1)) },
   eyesOpen: { level: 0.05, wet: 'mid', must: true, make: (r) => into(1.2, (d) => (bell(d, 0, note('E4'), 1, 0.25), puff(d, 0, r, 200, 700, 0.15, 0.1, 0.1, 0.18))) },
