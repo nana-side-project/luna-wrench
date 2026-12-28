@@ -369,6 +369,7 @@ function build(): DarkSet {
       stars();
       onBolt();
       air.at.value.copy(B.pos).addScaledVector(tmp.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), 5);
+      outOfRock(camera);
       camera.updateMatrixWorld();
       const b = face(rdt), c = faceC(rdt);
       dark.sees = b || c;
@@ -498,7 +499,12 @@ export function enterDark(): DarkSet {
     },
     ground: worldGround,
     keep: (x, z) => {
-      const { u, v } = fromWorld(x, z), [a, b] = keepFeet(u, v, dark.down);
+      const { u, v } = fromWorld(x, z), [a, b] = keepFeet(u, v, dark.down), dx = a - u, dz = v - b, d = Math.hypot(dx, dz);
+      // along a wall he goes on along it, and the view with him: held against it he would look at nothing but dark rock
+      if (d > 1e-3 && !dark.hand) {
+        const into = (B.vel.x * dx + B.vel.z * dz) / d;
+        if (into < 0) (B.vel.x -= (dx / d) * into), (B.vel.z -= (dz / d) * into);
+      }
       return { x: ORIGIN.x + a, z: ORIGIN.z - b };
     },
     carry: carryDown,
@@ -536,6 +542,12 @@ function ahead(at2: THREE.Vector3): void {
   at2.x += ((b[0] - a[0]) / l) * 6 * lean.k;
   at2.z -= ((b[1] - a[1]) / l) * 6 * lean.k;
   at2.y -= (w === P.slide ? 2.2 : 3.4) * lean.k;
+}
+/** On its way round to where it wants to be the eye would cut through a corner of rock, and see the stars from inside it: it goes round nearer to him. */
+function outOfRock(c: THREE.PerspectiveCamera): void {
+  if (cam.fp || dark.hand || dark.great >= 0) return;
+  const at2 = tmp.set(B.pos.x, B.pos.y + 1.9, B.pos.z);
+  for (let i = 0; i < 14 && [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([x, z]) => heightAt(c.position.x + x!, c.position.z + z!) > c.position.y - 0.15); i++) c.position.lerp(at2, 0.1);
 }
 /** The camera stays inside the walls: where one stands behind him it comes nearer instead of climbing it. */
 function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
