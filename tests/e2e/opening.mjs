@@ -103,7 +103,7 @@ const installRecorder = () =>
       const lw = window.__lw, O = lw.op(), S = lw.S(), b = lw.bolt();
       if (O.canMove) window.__shotAt = 0; // the view over the plain, before he can move, is a shot too: Mira's is the first after the walk
       if (O.cineCam && !window.__shotAt) window.__shotAt = now;
-      const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel, cine: !!O.cineCam, shot: lw.spaceNow?.().shot ?? lw.landingNow?.().shot, near: b.fov < 45 });
+      const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel, cine: !!O.cineCam, shot: lw.spaceNow?.().shot ?? lw.landingNow?.().shot, near: b.fov < 45, night: lw.nightNow?.() != null });
       if (s !== prev) add('state', (prev = s));
       requestAnimationFrame(poll);
     };
@@ -144,12 +144,14 @@ try {
     const shots = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => JSON.parse(e.v).shot).filter((s, i, a) => s !== a[i - 1]));
     check(shots.filter(Boolean).join() === 'O1,O2,L0' && !shots.at(-1), `the ship is seen lit, then dark and tumbling, then coming down over the plain, and is gone before the crash (${shots.join()})`);
     // this test taps the moment the page is there, so the set is finished behind a black picture (SPACE_READY.late at most);
-    // from the first picture it is 15.5 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
+    // from the first picture it is 18.7 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
     // (the count over the plain keeps the picture's clock, however slow the frames)
+    const nights = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => ({ t: e.t, on: JSON.parse(e.v).night }))), n0 = nights.findIndex((e) => e.on), n1 = nights.findIndex((e, i) => i > n0 && !e.on);
+    check(n0 >= 0 && n1 > n0 && nights.slice(n1).every((e) => !e.on), `after the crash a night passes, once, and is gone before the first press (${n0 >= 0 && n1 > 0 ? ((nights[n1].t - nights[n0].t) / 1000).toFixed(1) : '?'} s)`);
     const t = await page.evaluate((t) => {
       const lit = window.__tl.find((e) => e.k === 'state' && JSON.parse(e.v).shot).t, cue = window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown')).t;
       return { black: (lit - t) / 1000, cue: (cue - lit) / 1000, frame: (performance.now() - window.__tl[0].t) / window.__frames.n / 1000 };
-    }, tStart), most = 17 + 30 * t.frame;
+    }, tStart), most = 20.2 + 30 * t.frame;
     log(`black for ${t.black.toFixed(1)} s, then ${t.cue.toFixed(1)} s to the first press (at most ${most.toFixed(1)} s at ${(1 / t.frame).toFixed(1)} fps)`);
     if (!RM) check(t.cue < most && t.black < 10, 'not too long before the first press');
   }

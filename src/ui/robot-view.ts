@@ -28,6 +28,8 @@ export interface SightTarget {
 }
 export interface SelfCheck {
   title: string;
+  /** One line under the title, before the rows. */
+  word: string;
   rows: string[];
   /** The row that hesitates (index), or -1. */
   shy: number;
@@ -125,7 +127,7 @@ export const robotView = {
       D.canvas.classList.add('rv-lens');
       D.canvas.style.filter = 'none';
     }
-    if (check) void document.fonts?.load(`500 14px ${BODY}`, check.rows.join('')).catch(() => undefined);
+    if (check) void document.fonts?.load(`500 14px ${BODY}`, check.word + check.rows.join('')).catch(() => undefined);
     drawRobotView();
   },
   /** His eyes close, the left one first, and it stays black until wake() or off(). */
@@ -333,8 +335,9 @@ function drawCheck(c: SelfCheck, t: number, a: number): void {
   X.lineTo(x + (big ? 108 : 84) * head, y + row * 0.55);
   glowStroke(BLUE, 0.4 * a, 1);
   X.font = `500 ${big ? 18 : 14}px ${BODY}`;
+  text(c.word, x, y + row * 1.2, BLUE, 0.95 * a * (reduced() ? 1 : seg(t, WAKE.word, WAKE.word + 240)));
   c.rows.forEach((label, i) => {
-    const q = reduced() ? { show: 1, ok: 1, shy: i === c.shy } : checkRow(t, i, c.shy), ry = y + row * (i + 1.2);
+    const q = reduced() ? { show: 1, ok: 1, shy: i === c.shy } : checkRow(t, i, c.shy), ry = y + row * (i + 2.2);
     text(label, x + 20 - 6 * (1 - q.show), ry, BLUE, a * q.show * lerp(0.62, 0.95, q.ok));
     mark(x + 5, ry, q.ok, q.shy, a * q.show, t);
   });

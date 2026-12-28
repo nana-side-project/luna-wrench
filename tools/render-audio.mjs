@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { FAILS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'world/memory-unit'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, NIGHT: N, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { FAILS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'world/memory-unit'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -124,8 +124,11 @@ async function render(name) {
     t += O.plainFirst / 1000;
     t = opSay(t, 'ショウトツ マデ……ザザッ……3、2……', 80, 250, 'ship');
     on(t, () => sfx.impact(), 'crash');
-    t += O.afterImpact / 1000 + 2;
+    on(t + N.dark[0] / 1000 + N.dusk[0], () => sfx.cue('nightfall'), 'the night');
+    on(t + N.dark[0] / 1000 + N.dawn[0], () => music.cueMusic('dawn'), 'the sun');
+    t += (N.dark[0] + N.dark[1]) / 1000 + N.secs + 2;
     on(t, () => sfx.cue('eyesOpen'), 'eyes');
+    on(t + 2.82, () => sfx.cue('peep'), 'one line');
     t += (O.peek + O.peekGap + O.lidsOpen + O.afterEyes) / 1000;
     on(t, () => sfx.cue('getUp'), 'gets up');
     t += O.afterSitUp / 1000;

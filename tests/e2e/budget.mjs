@@ -8,7 +8,7 @@
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const url = process.env.LW_URL || 'http://localhost:4173/';
 /** Whoever adds something that is drawn on its own near the ship or in the fire says so here, with its name. Never over 120. */
-const ADDED = 2; // Hull_Mend: the holes in the ship and the plates on them (world/ship-mend.ts); Name_Tail: the wiped name, from movie C on (world/ship-name.ts)
+const ADDED = 3; // Hull_Mend: the holes in the ship and the plates on them (world/ship-mend.ts); Name_Tail: the wiped name, from movie C on (world/ship-name.ts); OldTracks: the old prints and the groove (world/old-tracks.ts)
 const MAX = { tris: 300000, calls: Math.min(120, 110 + ADDED), fire: Math.min(120, 112 + ADDED) };
 let page, errors = [], worst;
 const until = (fn, what, arg) => page.waitForFunction(fn, arg, { timeout: 120000, polling: 30 }).catch(() => { throw new Error('timed out: ' + what); });

@@ -112,7 +112,7 @@ mat.onBeforeCompile = (sh) => {
     // how dark the tread is: as in fx/ground-marks.ts, where the sun does most of it. From further off its bars melt into one pale
     // grey, so there the sole itself goes darker, as it lies in its own shadow when the light comes low
     .replace('#include <aomap_fragment>', `float sole = clamp((.93 - tread.r) * 9., 0., 1.) * (vMapUv.x < .334 ? 1. : .35);
-      float deep = sole * smoothstep(1.5, 24., length(vViewPosition)) * (${DARK.high} + ${DARK.low} * uHaze.y + ${DARK.night} * (1. - uHaze.w));
+      float deep = sole * smoothstep(1.5, 15., length(vViewPosition)) * (${DARK.high} + ${DARK.low} * uHaze.y + ${DARK.night} * (1. - uHaze.w));
       reflectedLight.directDiffuse *= tread.r * (1. - deep);
       float open = mix(1., tread.r, .4) * (1. - .7 * deep); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open;`);
 };

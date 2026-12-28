@@ -421,13 +421,13 @@ export const OPENING = {
   plainLate: 700, // so long the last line waits for the plain to be ready
   dark: 1500, // the dark ship falls in silence, then the alarm
   start: 700, // the same without the pictures
-  afterImpact: 2600,
+  afterImpact: 2600, // black, on a device that cannot show the night; else NIGHT
   peek: 800,
   peekGap: 380,
   lidsOpen: 250,
   afterEyes: 3500, // time for Bolt's self-check (ui/robot-view-timing.ts)
   sitUp: 3200,
-  afterSitUp: 3500,
+  afterSitUp: 3000,
   tilt: 2200, // he recognises the rocket
   zoom: { wait: 250, in: 450, hold: 1050, out: 400, fov: 30, pitch: 0.065 }, // within `tilt`: he looks closer at the wreck
   /** the view over the plain (ms, m): behind and to the right of Bolt; it looks ahead of him, a little to the left and below his ground (further right the rabbit rock would stand in the picture) */
@@ -445,16 +445,34 @@ export const OPENING = {
   earthPitch: 0.28, // the gaze at its end: the Earth stands between the rim and the title
   afterTurn: 3000,
   title: 5600,
-  afterTitle: 1500,
+  afterTitle: 1000,
   dip: 900,
   dipHold: 250,
   afterDip: 1300,
   photoDelay: 500,
   afterPhoto: 1000,
   lookTween: 2400,
-  afterLook: 3000,
-  end: 800,
+  afterLook: 1700,
+  end: 400,
   reducedMotionWait: 400, // with reduced motion every wait is at most this
+} as const;
+
+/**
+ * After the crash: the light of days goes over the plain in one picture (story/night-passes.ts). s of the picture, but dark
+ * (ms of black before it and after it).
+ */
+export const NIGHT = {
+  dark: [700, 500],
+  secs: 4.6,
+  dusk: [0.95, 1.5], // the shadow comes over the prints and up the ship
+  night: [1.5, 3.1], // 1.6 s, never shorter: one night must be seen to pass
+  dawn: [3.1, 4.05], // the sun on her tip, down her, and along the prints to the hand
+  stills: [0.5, 2.35, 4.3], // reduced motion: evening, night, morning
+  stars: -0.75, // rad they turn
+  exposure: 1.3, // of the blue night: her shape must be seen on a phone in a bright room
+  light: { slope: 1.6, soft: 1.6, from: 27, to: -52, near: 16, far: 2400 }, // the edge of the sun's light, m along the ground from her (south +): from above her tip to behind the hand; near, far: how far south there is sun
+  camera: { at: [12.35, 45.35], up: 0.98, look: [8.3, 27.5], lookUp: 0.55, fov: 44 },
+  bolt: { at: [9.02, 43.07], face: 190, sunk: 0.14, side: -1 as number }, // where he lies in it, and the compass way his feet point: only a hand is in the picture
 } as const;
 
 /* ---------- what he left before the beginning (world/old-tracks.ts, story/old-way-glance.ts) ---------- */

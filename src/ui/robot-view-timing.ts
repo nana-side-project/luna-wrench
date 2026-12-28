@@ -12,9 +12,10 @@ export const WAKE = {
   focus: [1330, 2000, 2650, 3300], // the lens hunts: blurred, nearly, too far, sharp
   sight: 2850, // corners, scan texture
   list: 2700, // the self-check begins
+  word: 2820, // the one line under his name
   row: 420, // one line after the other
   think: 480, // what a line needs to pass
-  shy: 1500, // what the hesitant one needs
+  shy: 1400, // what the hesitant one needs
 } as const;
 /** Largest blur (px), and where the lens turns back. */
 export const BLUR = { asleep: 8, near: 1.2, over: 3 } as const;

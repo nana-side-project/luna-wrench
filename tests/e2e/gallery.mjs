@@ -150,6 +150,18 @@ try {
     await stand(9.3, -33.5, 195, { off: -12, dist: 7 });
     await shot('ridge');
   }
+  if (want('night-passes')) {
+    for (const [name, t] of [['evening', 0.5], ['night', 2.35], ['sunrise', 3.7], ['morning', 4.3]]) {
+      await lw((t) => window.__lw.night(t), t);
+      await frames(2);
+      await shot('night-passes-' + name);
+    }
+    await lw(() => window.__lw.night(null));
+  }
+  if (want('old-groove')) {
+    await stand(4.4, -24, 180, { dist: 7, pitch: 0.3 });
+    await shot('old-groove');
+  }
   if (want('rocket-arrive')) {
     await stand(4.2, -15.5, 195, { dist: 8 });
     await shot('rocket-arrive');

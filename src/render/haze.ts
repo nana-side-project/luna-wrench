@@ -21,6 +21,12 @@ export function setHaze(glow: number, day: number): void {
   haze.w = day;
 }
 
+/**
+ * The edge of the sun's light as it goes over the plain (story/night-passes.ts): the sun reaches a point only where y * x + z of it
+ * (world, m; z grows to the south) lies beyond y of this, softly over z metres, and not further south than w. w: 0 there is no such edge, as in play.
+ */
+export const front = { x: 1, y: 0, z: 1, w: 0 };
+
 /** GLSL: colour of the sky at the horizon in compass direction d (needs uHaze). */
 export const HORIZON_GLSL = `
 uniform vec4 uHaze;
@@ -31,6 +37,7 @@ vec3 horizonColor( vec2 d ) {
 
 for (const s of Object.values(THREE.ShaderLib)) {
   if ('fogColor' in s.uniforms) (s.uniforms as Record<string, THREE.IUniform>).uHaze = { value: haze };
+  if ('fogColor' in s.uniforms) (s.uniforms as Record<string, THREE.IUniform>).uFront = { value: front };
 }
 const C = THREE.ShaderChunk as Record<string, string>;
 C.fog_pars_vertex = `
@@ -48,7 +55,17 @@ C.fog_pars_fragment = `
   uniform float fogFar;
   varying vec3 vFogDir;
   ${HORIZON_GLSL}
+  uniform vec4 uFront;
+  float sunReaches() {
+    vec3 p = cameraPosition + vFogDir;
+    return uFront.w > 0. ? smoothstep( -uFront.z, uFront.z, p.y * uFront.x + p.z - uFront.y ) * ( 1. - smoothstep( uFront.w * .7, uFront.w, p.z ) ) : 1.;
+  }
 #endif`;
+// the sun is the one directional light with a shadow: three.js puts it first
+C.lights_fragment_begin = C.lights_fragment_begin!.replace('directionalLightShadow = directionalLightShadows[ i ];', `directionalLightShadow = directionalLightShadows[ i ];
+		#ifdef USE_FOG
+		directLight.color *= sunReaches();
+		#endif`);
 C.fog_fragment = `
 #ifdef USE_FOG
   float fogDist = length( vFogDir );

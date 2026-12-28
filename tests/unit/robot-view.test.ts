@@ -30,12 +30,12 @@ describe("Bolt's sight", () => {
   it('every line passes; the shy one last of all, and still before he has sat up', () => {
     const when = (i: number): number => {
       let t = 0;
-      while (checkRow(t, i, 2).ok < 1) t += 10;
+      while (checkRow(t, i, 3).ok < 1) t += 10;
       return t;
     };
     const all = [0, 1, 2, 3].map(when);
-    expect(Math.max(...all)).toBe(all[2]);
-    expect(all[2]).toBeLessThan(SIT + 1000);
+    expect(Math.max(...all)).toBe(all[3]);
+    expect(all[3]).toBeLessThan(SIT + 1000);
     expect(checkRow(9e3, 2, 2)).toEqual({ show: 1, ok: 1, shy: true });
   });
   it('sleep ends black, the left eye going out before the right', () => {

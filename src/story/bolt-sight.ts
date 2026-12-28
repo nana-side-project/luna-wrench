@@ -8,6 +8,8 @@ import { camera } from '../render/renderer';
 import { reduced } from '../game/state';
 import { earth, sky } from '../world/sky';
 import { rocket } from '../world/rocket';
+import { cue } from '../audio/sfx';
+import { WAKE } from '../ui/robot-view-timing';
 import { robotView, type SightTarget } from '../ui/robot-view';
 
 const v = V(0, 0, 0);
@@ -40,7 +42,8 @@ const EARTH: SightTarget = { at: () => earth.getWorldPosition(v), hw: 47, hh: 47
 
 /** 「目を開ける」: his eyes open on the stars, he checks himself, and his gaze stops at a star or two. */
 export function wakeSight(): void {
-  robotView.wake({ title: 'BOLT-7', rows: ['視界', '腕', '足', '電池'], shy: 2 });
+  robotView.wake({ title: 'BOLT-7', word: '再起動　停止から14日', rows: ['視界', '腕', '足', '電池'], shy: 3 });
+  robotView.after(reduced() ? 300 : WAKE.word, () => cue('peep'));
   if (reduced()) return;
   robotView.after(3400, () => robotView.frame(starNear(0.4, 0.42)));
   robotView.after(4300, () => robotView.frame(starNear(0.52, -0.42)));

@@ -117,7 +117,7 @@ export const PHRASES: readonly Phrase[] = mark([
   ]),
 ]);
 
-export type CueName = 'title' | 'earth' | 'match' | 'found' | 'installed' | 'reward' | 'fire' | 'end';
+export type CueName = 'dawn' | 'title' | 'earth' | 'match' | 'found' | 'installed' | 'reward' | 'fire' | 'end';
 
 /** After her lines, what came back: the motif, one note longer with every part and left open. Only the fourth is whole, and home. */
 export const REWARDS: readonly Score[] = [
@@ -128,6 +128,8 @@ export const REWARDS: readonly Score[] = [
 ].map(parse);
 
 export const CUES: Readonly<Record<Exclude<CueName, 'reward'>, Score>> = {
+  // Fourteen days in five seconds: as the sun comes back, one low note, and nothing after it.
+  dawn: parse('0 D3.40'),
   // The motif for the first time, over a very wide chord; it does not come home. Comes out of `earth` as the title appears.
   title: parse('0 D2.38~A2.33~E3.32 1.5 A4.47 2.2 F#5.60 4.0 E5.48 4.9 B4.51 | 6.6 G2.34~D3.30~B3.30 7.1 F#4.36 8.2 A4.42'),
   // The Earth comes into view: one Lydian chord that looks up, for the three seconds before the title.

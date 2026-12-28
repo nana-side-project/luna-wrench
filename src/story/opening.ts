@@ -1,7 +1,7 @@
 // The first three minutes: an alarm in the dark, the impact, Bolt opening his eyes, sitting up, the view leaving his
 // eyes, the walk to the rocket (and the first jump), two whacks that bring the power back, Mira's first word,
 // turning round to see Earth, the title, and the broken photo that starts puzzle 1.
-import { OPENING as O } from '../config/tuning';
+import { NIGHT, OPENING as O } from '../config/tuning';
 import { RM } from '../core/env';
 import { azOf, ED2, OPENING_START, RABBIT, SKIP_START } from '../world/layout';
 import { heightAt } from '../world/terrain';
@@ -29,6 +29,7 @@ import { clearSub, say } from '../ui/text';
 import { veil } from '../ui/movie-ui';
 import { lightWindows, resetWindows } from '../world/mira-lights';
 import { endShot, firstWord, shipView } from './first-word';
+import { leaveNight, showNight } from './night-passes';
 import { speechReset } from './speech';
 import { earthSight, sitUpSight, tiltSight, wakeSight } from './bolt-sight';
 import { robotView } from '../ui/robot-view';
@@ -46,6 +47,7 @@ function strike(): void {
 function shutEyes(): void {
   leaveSpace();
   leaveLanding();
+  leaveNight();
   endLampChord(0.4);
   veil(0, 0);
   D.lids.hidden = false;
@@ -72,6 +74,24 @@ async function flight(over: () => boolean): Promise<boolean> {
   spaceShot('O2');
   veil(0, 0.35);
   return true;
+}
+/** He lies there. A light goes, a night passes, the light comes back; then his eyes are still shut. */
+async function nightPasses(): Promise<void> {
+  const { dark, dusk, dawn, secs } = NIGHT;
+  await step(opHold(dark[0]));
+  D.lids.hidden = true; // seen from outside again
+  veil(1, 0);
+  showNight();
+  veil(0, 0.3);
+  await step(opHold(dusk[0] * 1000));
+  cue('nightfall');
+  await step(opHold((dawn[0] - dusk[0]) * 1000));
+  cueMusic('dawn');
+  await step(opHold((secs - dawn[0]) * 1000));
+  veil(1, 0.15);
+  await step(opHold(180));
+  shutEyes();
+  await step(opHold(dark[1] - 180));
 }
 /** Over the plain, behind Bolt and above him: the ship he saw lies there, and the black streaks run from her. */
 function overview(): { pos: ReturnType<typeof V>; look: ReturnType<typeof V> } {
@@ -144,7 +164,8 @@ export async function runOpening(): Promise<void> {
     }
     impact();
     clearSub();
-    await step(opWait(O.afterImpact));
+    if (outside) await nightPasses();
+    else await step(opWait(O.afterImpact));
     OP.actLabel = '目を開ける';
     OP.touchOK = false;
     showCue(touch.mode ? '画面をタップして　目を開ける' : '<kbd>E</kbd>　目を開ける');
@@ -323,7 +344,8 @@ export function finishOpening(skipped: boolean): void {
   hideHint();
   OP.tween = null;
   OP.pull = null;
-  OP.cineCam = OP.release = null;
+  OP.cineCam = null;
+  if (skipped) OP.release = null; // else the last way of the view, from the ship to behind him, comes to its end
   endShot();
   resetWindows();
   speechReset();
