@@ -83,7 +83,7 @@ if (SCENE === 'end') {
   await on(80, true, (r) => r.phase === 'play');
   await on(2);
 } else {
-  await on(0.5, false);
+  await on(2, false); // he only stands there, and there is nothing to hear
   await sounds();
   roll();
   await on(8, true, (r) => r.phase === 'play' && r.deed);
@@ -94,11 +94,13 @@ if (SCENE === 'end') {
   await to(190, -47, 6);
   await on(0.3);
   await to(214, -30, 7);
-  await on(0.5);
+  await on(0.8);
+  await to(228, -44, 6);
+  await on(1);
   await to(185.97, -20.6, 9, null, 0.4);
   await on(4);
   await to(172, -24, 5);
-  await on(0.8);
+  await on(1.2);
   await press('e');
   // ---- the leap
   await page.evaluate(() => { const l = window.__lw.dark().light; l.A = { az: 204.228, slope: Math.tan((-39.686 * Math.PI) / 180) }; window.__lw.darkAt(8.6, 47.6, 205); window.__lw.cam({ yaw: (-205 * Math.PI) / 180, pitch: 0.2 }); });
@@ -126,7 +128,7 @@ if (SCENE === 'end') {
   await hold(['d'], 4, (r) => Math.abs(((r.az - 330 + 540) % 360) - 180) < 4);
   await on(1.4);
   await hold(['a'], 4, (r) => r.on.includes('G'));
-  await on(3.5);
+  await on(4.5);
 }
 const all = await page.evaluate(() => window.__lw.sounds(false));
 await b.close();
