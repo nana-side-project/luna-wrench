@@ -47,7 +47,7 @@ function hillsAt(t: number): number {
   const k = t < dawn[0]! ? 1 - smooth(dusk[0]! - 0.1, dusk[0]! + 0.32, t) : smooth(dawn[0]! + 0.25, dawn[0]! + 0.75, t);
   return near * (far / near) ** k;
 }
-/** He lies beside the picture; his empty right hand reaches into it. */
+/** He lies beside the picture, his feet to the ship. The hand on this side holds his wrench, so he is mirrored: the empty one reaches into it. */
 function layBolt(): void {
   const [x, n] = N.bolt.at, p = W(x, n);
   boltRoot.position.set(p.x, heightAt(p.x, p.z), p.z);
