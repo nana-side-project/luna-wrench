@@ -508,7 +508,11 @@ async function finale(again = false): Promise<void> {
     // back and up, inside the ring, until he stands before the lamp and his shadow behind him on the wall
     const s = side.p, out = azOf(l.G, s) * RAD, bu = -Math.sin(out), bv = -Math.cos(out), cu = l.G.u - F.u, cv = l.G.v - F.v, along = cu * bu + cv * bv, room = Math.min(4.6, -along + Math.sqrt(Math.max(0.1, along * along - cu * cu - cv * cv + 3.8 * 3.8)));
     const far = v3({ u: s.u - bu * 14, v: s.v - bv * 14, h: DOWN + 3.6 });
-    const eye1 = v3({ u: l.G.u + bu * room * 0.8 + bv * 1.4, v: l.G.v + bv * room * 0.8 - bu * 1.4, h: DOWN + 2.2 }), eye2 = v3({ u: l.G.u + bu * room + bv * 0.9, v: l.G.v + bv * room - bu * 0.9, h: DOWN + 2.9 });
+    // round him and round the globe, never over them: at(m behind the globe, m aside of the line, m up)
+    const at = (back: number, aside: number, h: number): THREE.Vector3 => v3({ u: l.G.u + bu * back + bv * aside, v: l.G.v + bv * back - bu * aside, h: DOWN + h });
+    const ball = v3({ ...l.G, h: DOWN + 1.6 }), he = v3({ ...s, h: DOWN + 1.8 }), away = flat(l.G, s);
+    const round: Eye[] = [{ pos: at(-away + 0.4, 1.75, 2.3), look: ball }, { pos: at(-0.4, 2.9, 2.3), look: ball }, { pos: at(room * 0.75, 2.2, 2.4), look: he }];
+    const eye2 = v3({ u: l.G.u + bu * room + bv * 0.9, v: l.G.v + bv * room - bu * 0.9, h: DOWN + 2.9 });
     if (!inside) {
       const over = v3({ u: -2, v: -6, h: 9 }), mid = v3({ u: -1, v: -20, h: 1 });
       if (still) travel(0, { pos: eye2, look: far });
@@ -518,10 +522,10 @@ async function finale(again = false): Promise<void> {
       B.face = toward(B.pos, v3(l.G));
       if (!still) {
         await q.hold(2000);
-        travel(6, here(), { pos: v3({ u: s.u + 2.2, v: s.v + 1, h: DOWN + 3.6 }), look: g(-1, 2, 2.2) }, { pos: eye2, look: far });
+        travel(7.5, here(), ...round, { pos: eye2, look: far });
         await q.hold(1500);
       }
-    } else if (!still) travel(9.5, here(), { pos: eye1, look: v3({ ...s, h: DOWN + 2 }) }, { pos: eye2, look: far });
+    } else if (!still) travel(9.5, here(), ...round, { pos: eye2, look: far });
     await q.hold(1700);
     // he notices the shadow
     scene.to = null;

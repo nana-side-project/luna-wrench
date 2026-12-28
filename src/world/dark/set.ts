@@ -515,7 +515,7 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
   }
   for (let k = free; k > 0.27; k -= 0.06) {
     const x = lerp(at2.x, want.x, k), z = lerp(at2.z, want.z, k);
-    if (heightAt(x, z) < Math.max(want.y, at2.y) - 0.4 && heightAt(x, z) < at2.y + 2.2) {
+    if (heightAt(x, z) < Math.max(want.y, at2.y) - 0.4 && heightAt(x, z) < at2.y + 0.5) {
       if (k < 1) {
         want.x = x;
         want.z = z;
