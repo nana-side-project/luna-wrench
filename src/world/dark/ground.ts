@@ -158,12 +158,15 @@ vec4 big, fine;
         ${rock ? 'float rubbed = 0.;' : 'float rubbed = traceAt(vP) * south;'}
         float frost = clamp(uMood.x * 1.25 + cold * .55 - h * 1.05 + .32 * (up - .6), 0., 1.) * smoothstep(.30, .85, n.y) * (1. - vLit.x);
         frost = smoothstep(.12, .62, frost) * south * (1. - .93 * rubbed);${kind === 'snow' ? ' frost = .72 + .28 * h;' : ''}
-        float hoar = 0.;
+        float hoar = 0., tread = 0.;
         ${rock ? '' : `// cold air has always run down through the cleft: hoar lies thick along its floor, a pale way in the dark, in and out
         { float w = 9.; ${P.cleft.pts.slice(1).map((q, i) => { const p = P.cleft.pts[i]!; return `{ vec2 a = vec2(${f(ORIGIN.x + p[0])}, ${f(ORIGIN.z - p[1])}), d = vec2(${f(q[0] - p[0])}, ${f(p[1] - q[1])}); w = min(w, length(vP.xz - a - d * clamp(dot(vP.xz - a, d) / dot(d, d), ${i ? '0.' : '-.35'}, ${i ? '1.25' : '1.'}))); }`; }).join(' ')}
           hoar = smoothstep(2.1, .9, w + (big.b - .5) * 1.6) * smoothstep(.55, .85, n.y) * step(vLit.z, .3); frost = max(frost, hoar * (.75 + .25 * h)); }`}
         // black ice between it: old, clear, with a net of white cracks deep in it
         float pool = ${rock ? '0.' : 'smoothstep(.50, .40, big.b + .10 * fine.b - .10 * cold) * flat_ * uMood.y * (1. - vLit.x) * step(vLit.z, .03) * south; pool = max(pool, rubbed * flat_ * step(vLit.z, .03) * .92)'};
+        ${rock ? '' : `// the slope one can walk is soft dust that has come down between the crags, paler than they are
+        { float w = 9.; ${P.up.pts.slice(1).map((q, i) => { const p = P.up.pts[i]!; return `{ vec2 a = vec2(${f(ORIGIN.x + p[0])}, ${f(ORIGIN.z - p[1])}), d = vec2(${f(q[0] - p[0])}, ${f(p[1] - q[1])}); w = min(w, length(vP.xz - a - d * clamp(dot(vP.xz - a, d) / dot(d, d), 0., 1.))); }`; }).join(' ')}
+          tread = smoothstep(2.9, 1.5, w + (big.b - .5) * 1.4); }`}
         pool *= 1. - hoar; frost *= 1. - pool * .85;
         ${rock ? '' : `// the smooth way down into the bowl: one tongue of clear ice, bare from top to bottom, so that it never looks like steps
         { vec2 a = vec2(${sl.ax}, ${sl.az}), w = vec2(${sl.wx}, ${sl.wz}), d = vP.xz - a; float t = dot(d, w), s = abs(d.x * w.y - d.y * w.x) + (fine.b - .5) * .8, way = smoothstep(${sl.half}, ${sl.half} - .5, s) * smoothstep(-.6, .8, t) * smoothstep(${sl.l} + .8, ${sl.l} - .4, t) * step(vLit.z, .2);
@@ -187,7 +190,7 @@ vec4 big, fine;
         c += base * uSun * vLit.x * (max(0., dot(m, uSunDir)) * 9. + .25);
         c += base * uSun * exp(-pow(clamp(1. - vLit.z, 0., 1.) * 5.5, 2.)) * .03 * (.4 + .6 * vLit.y); // a breath of it over the upper wall
 
-        c += ice * uStar * hoar * .9;
+        c += (ice * hoar * .4 + vec3(.5, .52, .6) * tread * .5) * uStar;
         // ---- what he and the mirrors bring
         float contact = 1.;
         ${rock ? '' : `for (int i = 0; i < 3; i++) { vec3 f = vP - uFoot[i].xyz; float r = uFoot[i].w; contact *= 1. - .62 * exp(-dot(f.xz, f.xz) / (r * r) * 1.1) * (1. - smoothstep(0., .8, abs(f.y))); }
