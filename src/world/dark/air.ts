@@ -1,13 +1,13 @@
-// What hangs over the dark floor. The Moon has no air, so a beam cannot be seen; but fine frost dust hangs about here, and whatever
+// What hangs in the dark crater. The Moon has no air, so a beam cannot be seen; but fine frost dust hangs about here, and whatever
 // flies through a light shows it: his lamp's cone, the way of the sun from mirror to mirror, the white grains that rise from the ice.
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
 import { tier } from '../../render/quality';
 import { BEAMS, LIGHT_GLSL, U } from './shade';
-import { FLOOR_Y, ICE } from './plan';
+import { DOWN, PLAN, toWorld } from './plan';
 
-/** Written by set.ts: how clearly each beam shows (0..1), how far along it the light has come (0..1). */
-export const air = { shown: { value: new THREE.Vector3() }, front: { value: new THREE.Vector3(1, 1, 1) }, cone: { value: 1 }, steam: { value: 0 }, him: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() } };
+/** Written by set.ts: how clearly each beam shows (0..1), all of it at once. steam: s since the great light, for the grains that leave the ice. */
+export const air = { shown: { value: new Array<number>(BEAMS).fill(0) }, cone: { value: 1 }, steam: { value: 0 }, him: { value: new THREE.Vector3() }, at: { value: new THREE.Vector3() } };
 const uH = { value: 400 }, size = new THREE.Vector2();
 const height = (r: THREE.WebGLRenderer): void => {
   const t = r.getRenderTarget();
@@ -25,7 +25,7 @@ function motes(): THREE.Points {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { ...U, uAt: air.at, uH, uShown: air.shown },
-    vertexShader: `uniform vec3 uAt, uShown; uniform float uH; varying vec3 vC; ${LIGHT_GLSL}
+    vertexShader: `uniform vec3 uAt; uniform float uH, uShown[${BEAMS}]; varying vec3 vC; ${LIGHT_GLSL}
       void main(){
         vec3 box = vec3(26., 8., 26.), drift = vec3(sin(uT * .11 + position.y * 40.) * .5, -uT * .035 * (.4 + position.x), cos(uT * .09 + position.x * 31.) * .5);
         vec3 lo = uAt - vec3(13., 1.2, 13.), w = lo + mod(position * box + drift - lo, box);
@@ -34,7 +34,7 @@ function motes(): THREE.Points {
         float c = dot(d, uLampDir), lamp = uLamp * smoothstep(.83, .98, c) / (1. + l * l * .035) * smoothstep(.5, 1.6, l) * (1. - smoothstep(9., 15., l));
         float beam = 0.; for (int i = 0; i < ${BEAMS}; i++) if (uFrom[i].w > .001) beam += inBeam(i, w, .12) * (.35 + uShown[i]);
         float tw = .55 + .45 * sin(uT * (1.1 + 2. * position.z) + position.x * 50.);
-        vC = (vec3(1., .82, .60) * lamp * .8 + uGold * beam * 2.6 + iceAt(w, vec3(0., 1., 0.)) * .28 + uStar * .5) * tw;
+        vC = (vec3(1., .82, .60) * lamp * .8 + uGold * beam * 2.6 + iceAt(w, vec3(0., 1., 0.)) * .28 + globeOn(w, normalize(uGlobe.xyz - w)) * .5 + uStar * .5) * tw;
         vec4 mv = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * mv;
         gl_PointSize = clamp((.012 + .016 * position.z) * projectionMatrix[1][1] * uH * .5 / max(-mv.z, .1), 1., 9.);
         vC *= smoothstep(.4, 1.6, -mv.z);
@@ -48,14 +48,14 @@ function motes(): THREE.Points {
   return o;
 }
 
-/** The three ways of the sun, drawn as soft square shafts; almost nothing until dust flies in them. */
+/** The ways of the sun, drawn as soft square shafts, each whole in every picture; almost nothing until dust flies in them. */
 function shafts(): THREE.InstancedMesh {
   const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1).translate(0, 0, 0.5);
   g.deleteAttribute('uv');
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
-    uniforms: { ...U, uShown: air.shown, uFront: air.front, uHim: air.him },
-    vertexShader: `uniform vec3 uShown; varying vec3 vP; varying float vI;
+    uniforms: { ...U, uShown: air.shown, uAside: air.him },
+    vertexShader: `uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI;
       ${LIGHT_GLSL}
       void main(){
         int i = gl_InstanceID; vec3 w = uWay[i].xyz, s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w);
@@ -63,7 +63,7 @@ function shafts(): THREE.InstancedMesh {
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); if (uFrom[i].w * uShown[i] < .002) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     // how much of the shaft the eye looks through: the way through a box, worked out, not marched
-    fragmentShader: `uniform vec3 uShown, uFront, uHim; varying vec3 vP; varying float vI; ${LIGHT_GLSL}
+    fragmentShader: `uniform vec3 uAside; uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI; ${LIGHT_GLSL}
       void main(){
         int i = int(vI + .5); vec3 w = uWay[i].xyz, s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w), v = normalize(vP - cameraPosition), o = cameraPosition - uFrom[i].xyz;
         vec2 p = vec2(dot(o, s), dot(o, u)), k = vec2(dot(v, s), dot(v, u)); float h = .78;
@@ -73,11 +73,10 @@ function shafts(): THREE.InstancedMesh {
         if (along < 0. || along > full) discard;
         vec2 q = vec2(dot(c, s), dot(c, u)) / h; float thick = min(t1 - t0, 2.6), core = max(1. - q.x * q.x, 0.) * max(1. - q.y * q.y, 0.) * 1.25;
         float n = texture2D(uTile, vec2(along * .021 - uT * .006, dot(c, u) * .09 + vI * .3)).b, n2 = texture2D(uTile, vec2(along * .043 + uT * .004, dot(c, s) * .12 + .5)).b;
-        float seen = smoothstep(uFront[i] * (full + 1.), uFront[i] * (full + 1.) - 1.6, along), far_ = (along - uFront[i] * full) * .5, tip = exp(-far_ * far_) * step(uFront[i], .995);
         float soft = smoothstep(0., .5, along) * smoothstep(0., .8, full - along + .4) * smoothstep(.8, 6.5, mid);
         // what hangs between the eye and him draws aside: he is never lost in it
-        vec3 him = uHim - cameraPosition; float deep = dot(him, v); soft *= 1. - .8 * smoothstep(1.9, .5, length(him - v * deep)) * smoothstep(deep + .5, deep - .7, mid);
-        vec3 col = uGold * thick * core * (.42 + 1.7 * n * n2) * soft * uShown[i] * uFrom[i].w * (seen + tip * 1.5) * .30;
+        vec3 him = uAside - cameraPosition; float deep = dot(him, v); soft *= 1. - .8 * smoothstep(1.9, .5, length(him - v * deep)) * smoothstep(deep + .5, deep - .7, mid);
+        vec3 col = uGold * thick * core * (.42 + 1.7 * n * n2) * soft * uShown[i] * uFrom[i].w * .30;
         gl_FragColor = vec4(col, 1.);${END}
       }`,
   });
@@ -106,20 +105,20 @@ function cone(): THREE.Mesh {
   return o;
 }
 
-/** White grains that rise out of the ice once light has come to it; they climb, spread and glow in the beam. */
+/** Frost lets go of the blades and rises straight up, gold in the light and blue between; high up it only drifts. */
 function steam(): THREE.Points {
-  const N = Math.round(1200 * (0.5 + 0.5 * tier.density)), r = mulberry32(6), p = new Float32Array(N * 3), g = new THREE.BufferGeometry();
+  const N = Math.round(1700 * (0.5 + 0.5 * tier.density)), r = mulberry32(6), p = new Float32Array(N * 3), g = new THREE.BufferGeometry(), F = toWorld({ ...PLAN.flower, h: DOWN });
   for (let i = 0; i < p.length; i++) p[i] = r();
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uSteam: air.steam, uH },
     vertexShader: `uniform float uSteam, uH; varying vec3 vC; ${LIGHT_GLSL}
       void main(){
-        float life = 15. + 9. * position.y, age = uSteam - position.x * life, t = mod(age, life) / life, a = position.z * 6.283 + t * 1.6, up = t * (7. + 9. * position.y), wide = .3 + 2.0 * fract(position.x * 7.31) + t * t * 5.5;
-        vec3 w = vec3(${ICE.x.toFixed(2)}, ${(FLOOR_Y - 0.4).toFixed(2)}, ${ICE.z.toFixed(2)}) + vec3(sin(a) * wide, up + .5, cos(a) * wide) + vec3(sin(uT * .5 + position.y * 30.), 0., cos(uT * .43 + position.x * 40.)) * .22;
+        float life = 15. + 9. * position.y, age = uSteam - position.x * life, t = mod(age, life) / life, a = mix((floor(position.z * 7.) + .2 + .6 * fract(position.z * 7.)) * .8976 + .56, 3.1416 + (fract(position.z * 91.) - .5) * .5, step(.72, fract(position.z * 5.7))) + t * .5, high = step(.72, fract(position.z * 5.7)), up = t * mix(9. + 8. * position.y, 34., high) + fract(position.y * 3.3) * mix(4.2, 20., high), wide = 5. + 1.1 * (fract(position.x * 7.31) - .5) + t * t * 2.2;
+        vec3 w = vec3(${F.x.toFixed(2)}, ${F.y.toFixed(2)}, ${F.z.toFixed(2)}) + vec3(sin(a) * wide, up + .4, -cos(a) * wide) + vec3(sin(uT * .5 + position.y * 30.), 0., cos(uT * .43 + position.x * 40.)) * .22;
         float beam = 0.; for (int i = 0; i < ${BEAMS}; i++) if (uFrom[i].w > .001) beam += inBeam(i, w, .2);
         float k = step(0., age) * smoothstep(0., .07, t) * pow(1. - t, 1.3) * (.6 + .4 * sin(uT * 2.2 + position.y * 60.));
-        vC = (mix(vec3(.62, .86, 1.12), vec3(1., .86, .72), clamp(up * .16, 0., 1.)) * .95 + uGold * beam * 3.) * k;
+        vC = (vec3(.20, .34, .58) + globeOn(w, normalize(uGlobe.xyz - w)) * 2.6 + uGold * beam * 3.) * k;
         vec4 mv = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * mv; if (k <= 0.) gl_Position = vec4(2., 2., 2., 1.);
         gl_PointSize = clamp((.034 + .075 * fract(position.y * 9.7)) * projectionMatrix[1][1] * uH * .5 / max(-mv.z, .1), 1.3, 16.);
       }`,

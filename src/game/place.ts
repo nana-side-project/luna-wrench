@@ -4,9 +4,18 @@ import type * as THREE from 'three';
 import type { Collider } from '../world/props';
 
 export interface Place {
+  /** its own ground, instead of the plain's (world/terrain.ts: heightAt) */
+  ground?(x: number, z: number): number;
   colliders: readonly Collider[];
   /** the nearest place where he may stand */
   keep(x: number, z: number): { x: number; z: number };
+  /**
+   * where the ground is too steep to run it takes him down, on both feet: how fast and which way (m/s), or null;
+   * (mx, mz) is where he would like to go. While he only flies over it, it holds how fast he flies. Asked in every step, with whether he stands.
+   */
+  carry?(x: number, z: number, ground: boolean, mx: number, mz: number): { vx: number; vz: number } | null;
+  /** 0..1: how fast he can go with what he has on his back */
+  load?(): number;
   /** the height the camera returns to as he walks (rad), and how far over his chest it looks (m) */
   pitch: number;
   lookAbove: number;

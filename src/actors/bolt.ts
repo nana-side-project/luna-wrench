@@ -255,6 +255,9 @@ export interface BoltState {
   haul: number; // 0..1 how hard the rake behind him pulls
   work: number | null; // at the workbench: 0 the wrench raised .. 1 on the piece
   proud: boolean; // ... and pleased with what he has made there
+  /** he goes down a slope on both feet; and 0..1: he lifts his right hand */
+  slide: boolean;
+  hail: number;
   mend: Mending | null; // he mends the ship: story/mending.ts moves him, not the player
   hang: THREE.Quaternion | null; // ... and hangs on her hull: his whole turn
 }
@@ -285,6 +288,8 @@ export const B: BoltState = {
   haul: 0,
   work: null,
   proud: false,
+  slide: false,
+  hail: 0,
   mend: null,
   hang: null,
 };
@@ -480,6 +485,8 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.haul = B.haul;
   I.work = B.work;
   I.proud = B.proud;
+  I.slide = B.slide;
+  I.hail = B.hail;
   I.mend = B.mend;
   I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;

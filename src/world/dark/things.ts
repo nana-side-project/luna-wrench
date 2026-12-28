@@ -1,14 +1,13 @@
-// What stands on the dark floor: rocks, the mirrors on their posts, the plates that answer a lamp, the old ice in its pit.
+// What stands in the dark crater: rocks, the three mirrors, the white globe in its cage, the flower of ice, the two ends of the clear
+// vein, and the place where somebody once rested.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../../core/math';
 import { col, glowSprite } from '../../core/three-helpers';
 import { tier } from '../../render/quality';
-import { heightAt } from '../terrain';
-import { F, FLOOR_Y, ICE, MIRROR, PLATES, RAMP_FOOT, RAMP_TOP, ROCKS, floorR } from './plan';
-import { RAMP } from '../../areas/south';
+import { BLADES, DOWN, MOUTH, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, groundAt, outside, toWorld, type Point, type Spot, type Way } from './plan';
 import { darkMaterial } from './ground';
-import { LIGHT_GLSL, U } from './shade';
+import { BEAMS, LIGHT_GLSL, U } from './shade';
 
 /* ---------- rocks ---------- */
 /** A stone with flat broken faces: a ball cut by planes, then roughened. */
@@ -37,44 +36,71 @@ function broken(g: THREE.BufferGeometry): THREE.BufferGeometry {
   f.computeVertexNormals();
   return f;
 }
+const P = PLAN, W3 = (p: Point): THREE.Vector3 => { const w = toWorld(p); return new THREE.Vector3(w.x, w.y, w.z); };
+const onGround = (u: number, v: number, up = 0): THREE.Vector3 => W3({ u, v, h: groundAt(u, v) + up });
+/** Nothing lies where he has to stand or where something stands already. */
+const taken = (u: number, v: number, pad: number): boolean =>
+  [P.B, P.C, P.G, P.M].some((o) => Math.hypot(o.u - u, o.v - v) < 1.7 + pad) || ROCKS.some((o) => Math.hypot(o.u - u, o.v - v) < o.r * 0.95) || Math.hypot(P.flower.u - u, P.flower.v - v) < P.flower.r + 1.6 + pad;
 function rocks(): THREE.Object3D[] {
-  const mat = darkMaterial(true), big = ROCKS.map((k, i) => {
-    const g = stone(11 + i * 7, i ? 9 : 16, 14);
-    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(k.x, k.y + k.h * 0.36, k.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.9 + 0.4), new THREE.Vector3(k.r * 1.02, k.h * 0.66, k.r * 0.98)));
+  const mat = darkMaterial('rock'), big = ROCKS.map((k, i) => {
+    const g = stone(11 + i * 7, 13, 14), h = k.top - k.foot, w = toWorld({ u: k.u, v: k.v, h: k.foot });
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y + h * 0.38, w.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.9 + 0.4), new THREE.Vector3(k.r * 1.06, h * 0.68, k.r * 1.03)));
     return g;
   });
-  if (big[1]) split(big[1]);
   const all = new THREE.Mesh(mergeGeometries(big), mat);
-  // small ones: thick at the foot of the wall, some over the floor, none where he walks from thing to thing
-  const N = Math.round(420 * (0.35 + 0.65 * tier.density)), EDGE = 110, small = new THREE.InstancedMesh(broken(stone(5, 2, 9)), mat, N + EDGE), r = mulberry32(31), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  // small ones: thick at the foot of every wall, a few over the floors, knee-high ones along the way up
+  const N = Math.round(620 * (0.35 + 0.65 * tier.density)), EDGE = 120, small = new THREE.InstancedMesh(broken(stone(5, 2, 9)), mat, N + EDGE), r = mulberry32(31), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let n = 0;
+  const lay = (u: number, v: number, size: number, deep: number): void => {
+    m.compose(onGround(u, v, size * deep), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(size * (0.8 + 0.5 * r()), size * (0.6 + 0.4 * r()), size));
+    small.setMatrixAt(n++, m);
+  };
   for (let t = 0; n < N && t < 9000; t++) {
-    const a = r() * 6.283, edge = r() < 0.72, rf = floorR(a), k = edge ? rf * (0.9 + 0.13 * r()) : rf * 0.88 * Math.sqrt(r()), size = edge ? 0.12 + 0.75 * r() ** 4 : 0.05 + 0.22 * r() ** 3;
-    const p = F.L(Math.sin(a) * k, Math.cos(a) * k), y = heightAt(p.x, p.z);
-    if (y > FLOOR_Y + 2.2 || y < FLOOR_Y - 0.4) continue;
-    if (Math.hypot(p.x - F.L(-19, 5).x, p.z - F.L(-19, 5).z) < 4.5) continue;
-    if ([MIRROR.near, MIRROR.far, ...PLATES].some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 1.6 + size)) continue;
-    m.compose(new THREE.Vector3(p.x, y + size * 0.2, p.z), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(size * (0.8 + 0.5 * r()), size * (0.6 + 0.4 * r()), size));
-    small.setMatrixAt(n++, m);
+    const a = r() * 6.283, s = Math.sin(a), c = Math.cos(a), kind = r(), low = kind < 0.3, o = low ? P.bowl : P.floor, edge = kind < 0.75, k = edge ? 0.93 + 0.1 * r() : 0.9 * Math.sqrt(r());
+    const u = o.u + s * o.a * k, v = o.v + c * o.b * k, size = edge ? 0.12 + (low ? 0.6 : 0.95) * r() ** 4 : 0.05 + 0.24 * r() ** 3, h = groundAt(u, v);
+    if (h > (low ? DOWN + 2.4 : 2.4) || (!low && h < -0.5) || (!low && v < -9) || taken(u, v, size) || [P.slide, P.cleft, P.up, P.chute].some((w) => alongWay(w, u, v).d < w.half + size)) continue;
+    lay(u, v, size, 0.2);
   }
-  // a row of knee-high stones along the open side of the way down, and rubble below its edge
-  const dx = RAMP_FOOT.x - RAMP_TOP.x, dz = RAMP_FOOT.z - RAMP_TOP.z, l = Math.hypot(dx, dz), sx = -dz / l, sz = dx / l, inward = Math.sign((F.L(0, 0).x - RAMP_TOP.x) * sx + (F.L(0, 0).z - RAMP_TOP.z) * sz);
-  for (let t = 0.10; t < 0.96 && n < N + EDGE; t += 0.0085) {
-    const low = r() < 0.4, off = inward * (RAMP.halfW + (low ? 0.7 + 0.9 * r() : 0.02 + 0.25 * r())), x = RAMP_TOP.x + dx * t + sx * off, z = RAMP_TOP.z + dz * t + sz * off, size = low ? 0.35 + 0.45 * r() : 0.17 + 0.2 * r();
-    m.compose(new THREE.Vector3(x, heightAt(x, z) + size * 0.22, z), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(size * 1.25, size * (0.8 + 0.4 * r()), size * 1.1));
-    small.setMatrixAt(n++, m);
-  }
+  const side = (w: Way, gap: number, off: number): void => {
+    for (let i = 0; i + 1 < w.pts.length; i++) {
+      const a = w.pts[i]!, b = w.pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nu = -(b[1] - a[1]) / l, nv = (b[0] - a[0]) / l;
+      for (let t = 0.03; t < 0.97 && n < N + EDGE; t += gap / l) for (const x of [-1, 1]) {
+        const u = a[0] + (b[0] - a[0]) * t + nu * x * (off + 0.3 * r()), v = a[1] + (b[1] - a[1]) * t + nv * x * (off + 0.3 * r());
+        if (r() < 0.8) lay(u, v, 0.14 + 0.2 * r(), 0.25);
+      }
+    }
+  };
+  side(P.up, 1.1, P.up.half - 0.1);
+  side(P.cleft, 1.6, P.cleft.half - 0.1);
   small.count = n;
-  return [all, small];
+  return [all, small, scratches(all)];
 }
-/** The split boulder in the east: a cleft down its middle. */
-function split(g: THREE.BufferGeometry): void {
-  const p = g.getAttribute('position') as THREE.BufferAttribute, c = ROCKS[1];
-  for (let i = 0; i < p.count; i++) {
-    const d = (p.getX(i) - c.x) / 0.34, up = Math.max(0, (p.getY(i) - c.y) / c.h);
-    p.setY(i, p.getY(i) - 0.95 * up * Math.exp(-d * d));
+/** Five long scratches and a short one on the boulder beside the camp: five and a half days. */
+function scratches(rock: THREE.Mesh): THREE.Mesh {
+  const [u, v] = P.rocks.camp, az = azOf({ u, v }, P.G) + 14, s = Math.sin(az * RAD), c = Math.cos(az * RAD), ray = new THREE.Raycaster(), pos: number[] = [], w = 0.016;
+  rock.updateMatrixWorld();
+  for (let i = 0; i < 6; i++) {
+    const x = (i - 2.5) * 0.13 + (i === 5 ? 0.02 : 0), long = i === 5 ? 0.22 : 0.5, row: THREE.Vector3[] = [];
+    for (let j = 0; j <= 4; j++) {
+      const lean = (j / 4 - 0.5) * 0.09, from = W3({ u: u + s * 6 + c * (x + lean), v: v + c * 6 - s * (x + lean), h: groundAt(u, v) + 1.62 - long * (j / 4) });
+      ray.set(from, new THREE.Vector3(-s, 0, c));
+      const hit = ray.intersectObject(rock)[0];
+      if (hit) row.push(hit.point.addScaledVector(ray.ray.direction, -0.012));
+    }
+    for (let j = 0; j + 1 < row.length; j++) {
+      const a = row[j]!, b = row[j + 1]!, wa = w * (j ? 1 : 0.3), wb = w * (j + 2 < row.length ? 1 : 0.2);
+      const at = (p: THREE.Vector3, k: number): number[] => [p.x + c * k, p.y, p.z + s * k];
+      pos.push(...at(a, -wa), ...at(b, -wb), ...at(a, wa), ...at(a, wa), ...at(b, -wb), ...at(b, wb));
+    }
   }
-  g.computeVertexNormals();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos.length ? pos : [0, -99, 0, 0, -99, 0, 0, -99, 0], 3));
+  const n = new Float32Array((pos.length || 9));
+  for (let i = 0; i < n.length; i += 3) n.set([s, 0, -c], i);
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+  const o = new THREE.Mesh(g, darkMaterial('snow'));
+  (o.material as THREE.Material).side = THREE.DoubleSide;
+  return o;
 }
 
 /* ---------- the mirrors ---------- */
@@ -83,6 +109,8 @@ export interface Mirror {
   root: THREE.Group;
   /** the plate, turning about its middle */
   plate: THREE.Group;
+  /** half its height (m) */
+  half: number;
   /** 0..1 how much sun lies on it */
   lit: { value: number };
   /** his face in it: a small picture (set.ts draws it), and how clearly it shows */
@@ -96,20 +124,20 @@ function ironMaterial(tint: string, shine: number): THREE.ShaderMaterial {
     fragmentShader: `varying vec3 vP, vN; uniform vec3 uTint; uniform float uShine; ${LIGHT_GLSL}
       void main(){
         vec3 n = normalize(vN), e = normalize(cameraPosition - vP); float d = length(cameraPosition - vP), lamp = lampAt(vP, n), beam = beamsAt(vP, n);
-        float h = smoothstep(${(FLOOR_Y + 6).toFixed(1)}, ${(FLOOR_Y + 15).toFixed(1)}, vP.y);
+        float h = smoothstep(${(ORIGIN.y + 30).toFixed(1)}, ${(ORIGIN.y + 36).toFixed(1)}, vP.y);
         vec3 warm = vec3(1., .80, .58) * lamp + uGold * (beam * 6. + backAt(vP, n) + spillAt(vP)) + uSun * h * (max(0., dot(n, uSunDir)) * 5. + .1);
-        vec3 c = uTint * (uStar * (1.2 + 2.6 * max(n.y, 0.)) + warm + iceAt(vP, n));
+        vec3 c = uTint * (uStar * (1.2 + 2.6 * max(n.y, 0.)) + warm + iceAt(vP, n) + globeOn(vP, n) * 1.4);
         vec3 hl = normalize(normalize(uLampAt - vP) + e);
         c += uShine * (vec3(1., .85, .65) * uLamp * pow(max(dot(n, hl), 0.), 40.) * smoothstep(20., 3., length(uLampAt - vP)) + uStar * 5. * pow(clamp(1. - dot(n, e), 0., 1.), 3.));
-        c = mix(c, uDeep, 1. - exp(-d * .011));
+        c = mix(c, uDeep, 1. - exp(-d * .008));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
 }
-const S = MIRROR.half;
-function mirror(iron: THREE.Material, post: number): Mirror {
+/** S: half its height; post: m from its foot to its middle. */
+function mirror(iron: THREE.Material, post: number, S: number): Mirror {
   const root = new THREE.Group(), plate = new THREE.Group(), lit = { value: 0 }, face = { map: { value: null as THREE.Texture | null }, k: { value: 0 }, m: { value: new THREE.Matrix4() } };
   const parts: THREE.BufferGeometry[] = [], add = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0): void => void parts.push(g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)).setPosition(x, y, z)));
   add(new THREE.CylinderGeometry(0.05, 0.07, post - 0.1, 10), 0, (post - 0.1) / 2, -0.1);
@@ -140,9 +168,9 @@ function mirror(iron: THREE.Material, post: number): Mirror {
         if (uFaceK > .001 && vF.w > 0.) { vec4 f = texture2D(uFace, vF.xy / vF.w * .5 + .5); c = mix(c, f.rgb * 1.5 + c * .15, f.a * uFaceK); }
         // the sun in it: gold all over, white where it looks at you; the rim of the glass stays darker, so that it stays a thing
         float edge = smoothstep(0., .10, min(min(vQ.x, 1. - vQ.x), min(vQ.y, 1. - vQ.y)));
-        float to = 0.; for (int i = 0; i < 3; i++) to = max(to, uFrom[i].w * step(length(uFrom[i].xyz - vP), 1.2) * max(dot(e, uWay[i].xyz), 0.));
+        float to = 0.; for (int i = 0; i < ${BEAMS}; i++) to = max(to, uFrom[i].w * step(length(uFrom[i].xyz - vP), 1.2) * max(dot(e, uWay[i].xyz), 0.));
         c = mix(c, uGold * (1.5 + 1.1 * dust + 9. * pow(to, 24.)), uLit * edge * (.62 + .38 * dust) * (1. - uFaceK * .97));
-        c += (uStar * 2. + uGold * uLit * .8 + vec3(1., .8, .6) * lampAt(vP, n) * .25) * (dust * .22 + scratch * .16) * (1. - .75 * uFaceK);
+        c += (uStar * 2. + uGold * uLit * .8 + vec3(1., .8, .6) * lampAt(vP, n) * .25 + globeOn(vP, n) * .25) * (dust * .22 + scratch * .16) * (1. - .75 * uFaceK);
         c = mix(c, uDeep, 1. - exp(-d * .008));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
@@ -152,80 +180,113 @@ function mirror(iron: THREE.Material, post: number): Mirror {
   plate.add(glass);
   plate.position.y = post;
   root.add(plate);
-  return { root, plate, lit, face };
+  return { root, plate, half: S, lit, face };
 }
 
-/* ---------- the plates ---------- */
-export interface Plate {
+/* ---------- the white globe ---------- */
+export interface Lantern {
+  /** the middle of the ball; its legs hang under it */
   root: THREE.Group;
-  /** how much light it sends back just now, and what stays with it once it is found */
-  shine: { value: number };
-  kept: { value: number };
+  /** the cage, which turns; the legs, folded while it is carried */
+  cage: THREE.Group;
+  legs: THREE.Group;
+  halo: THREE.Sprite;
 }
-/** A broad arrow head, its tip along +x of the plate. */
-function arrow(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(0.46, 0);
-  s.lineTo(0.06, 0.3);
-  s.lineTo(0.06, 0.15);
-  s.lineTo(-0.4, 0.15);
-  s.lineTo(-0.4, -0.15);
-  s.lineTo(0.06, -0.15);
-  s.lineTo(0.06, -0.3);
-  s.closePath();
-  return s;
-}
-function plate(iron: THREE.Material, to: number): Plate {
-  const root = new THREE.Group(), shine = { value: 0 }, kept = { value: 0 };
-  root.rotation.y = to - Math.PI / 2; // +x along the way
-  root.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.62, 8).translate(0, -0.3, 0), iron));
-  const body = new THREE.ExtrudeGeometry(arrow(), { depth: 0.05, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.015, bevelSegments: 1 }).translate(0, 0, -0.025);
-  // it lies back a little, so that its face can be read from where he stands, whichever side he comes from
-  body.rotateX(-0.95).translate(0, 0.08, 0);
-  root.add(new THREE.Mesh(body, new THREE.ShaderMaterial({
-    uniforms: { ...U, uShine: shine, uKept: kept },
-    vertexShader: 'varying vec3 vP, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vQ = position.xy; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vP, vN; varying vec2 vQ; uniform float uShine, uKept; ${LIGHT_GLSL}
+/** The milk-glass cover of a ship's work light, in a light cage of six bars on three legs. */
+function globe(iron: THREE.Material): Lantern {
+  const root = new THREE.Group(), cage = new THREE.Group(), legs = new THREE.Group(), R = P.G.r;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(R * 0.9, 24, 16), new THREE.ShaderMaterial({
+    uniforms: U,
+    vertexShader: 'varying vec3 vP, vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP, vN; ${LIGHT_GLSL}
       void main(){
-        vec3 n = normalize(vN); vec2 q = vQ * 30.; q.x += .5 * mod(floor(q.y), 2.);
-        float cell = smoothstep(.55, .2, length(fract(q) - .5)), tip = smoothstep(-.4, .46, vQ.x);
-        float run = .5 + .5 * sin(vQ.x * 8. - uT * 2.6); // the glow walks towards the tip
-        vec3 c = vec3(.10, .12, .16) * (uStar * 4. + vec3(1., .8, .6) * lampAt(vP, n) + iceAt(vP, n) + uGold * backAt(vP, n));
-        c += vec3(1., .72, .42) * uShine * (.5 + cell) * (1.1 + 1.6 * tip) + mix(vec3(.36, .52, 1.), vec3(1., .74, .46), .55) * uKept * (.16 + .30 * cell) * (.45 + .55 * run) * (.5 + tip);
-        gl_FragColor = vec4(c, 1.);
+        vec3 n = normalize(vN), e = normalize(cameraPosition - vP); float f = max(dot(n, e), 0.), d = length(cameraPosition - vP);
+        vec3 milk = vec3(.62, .66, .74), c = milk * (uStar * (2.2 + 3. * max(n.y, 0.)) + vec3(1., .8, .58) * lampAt(vP, n) * 1.1 + uGold * (backAt(vP, n) + spillAt(vP)) + iceAt(vP, n));
+        c += uGlobe.w * mix(vec3(1.1, .74, .42), vec3(2.6, 2.15, 1.6), pow(f, .8)); // lit, all of it shines, its middle most
+        gl_FragColor = vec4(mix(c, uDeep, 1. - exp(-d * .004)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  })));
-  // to whoever lights it, it is a small star
-  const flare = glowSprite('#ffd9a6', 1, 0);
-  flare.position.y = 0.12;
-  flare.onBeforeRender = () => {
-    const k = Math.min(2, shine.value) + 0.16 * kept.value;
-    flare.material.opacity = Math.min(0.9, 0.55 * k);
-    flare.scale.setScalar(0.5 + 1.5 * Math.min(1.6, k));
-  };
-  root.add(flare);
-  return { root, shine, kept };
+  }));
+  const parts: THREE.BufferGeometry[] = [new THREE.TorusGeometry(R * 0.55, 0.018, 6, 20).rotateX(Math.PI / 2).translate(0, R * 0.95, 0), new THREE.TorusGeometry(R * 0.55, 0.022, 6, 20).rotateX(Math.PI / 2).translate(0, -R * 0.95, 0), new THREE.TorusGeometry(R * 1.12, 0.014, 6, 28).rotateX(Math.PI / 2)];
+  for (let i = 0; i < 6; i++) parts.push(new THREE.TorusGeometry(R * 1.12, 0.014, 5, 12, 2.1).rotateZ(-1.05).rotateY((i / 6) * 2 * Math.PI));
+  parts.push(new THREE.TorusGeometry(0.09, 0.016, 6, 14).translate(0, R * 0.95 + 0.1, 0)); // the handle
+  cage.add(new THREE.Mesh(mergeGeometries(parts), iron));
+  const leg: THREE.BufferGeometry[] = [], down = P.G.h - R;
+  for (let i = 0; i < 3; i++) {
+    const a = (i * 2 * Math.PI) / 3 + 0.4;
+    leg.push(new THREE.CylinderGeometry(0.022, 0.03, Math.hypot(down, 0.4), 7).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36)).setPosition(Math.sin(a) * 0.36, -R - down / 2 + 0.02, Math.cos(a) * 0.36)));
+  }
+  legs.add(new THREE.Mesh(mergeGeometries(leg), iron));
+  const halo = glowSprite('#ffe0b0', 1, 0);
+  root.add(ball, cage, legs, halo);
+  return { root, cage, legs, halo };
 }
 
-/* ---------- the old ice ---------- */
-/** Long clear crystals that stand out of the pit, all leaning from its middle; and frost flowers round it and in the cold pocket. */
-function ice(): THREE.Object3D[] {
-  const r = mulberry32(8), long: THREE.BufferGeometry[] = [], prism = (h: number, w: number): THREE.BufferGeometry => {
-    const g = new THREE.CylinderGeometry(w * 0.72, w, h, 6, 1).translate(0, h / 2, 0), tip = new THREE.ConeGeometry(w * 0.72, w * 1.5, 6, 1).translate(0, h + w * 0.75, 0);
-    return mergeGeometries([g.toNonIndexed(), tip.toNonIndexed()]);
-  };
-  const Y = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion();
-  for (let i = 0; i < 46; i++) {
-    const a = r() * 6.283, k = i < 9 ? 0.9 * r() : 0.7 + 2.5 * r() ** 0.8, out = k * 0.28 + 0.15 * r(), h = (i < 9 ? 3.6 + 1.5 * r() : (3.6 - 0.85 * k) * (0.5 + 0.5 * r())), w = 0.10 + 0.17 * r() * (i < 9 ? 1.5 : 1);
-    const x = ICE.x + Math.sin(a) * k, z = ICE.z + Math.cos(a) * k, y = heightAt(x, z) - 0.25;
-    q.setFromUnitVectors(Y, dir.set(Math.sin(a) * out, 1, Math.cos(a) * out).normalize());
-    long.push(prism(Math.max(0.4, h), w).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1))));
+/* ---------- the ice ---------- */
+/** One crystal: six sides and a slanting tip. aIce: which of the things that shine (0..6 blades, 7 the vein), 0..1 how clear, 0..1 how high in it. */
+const prism = (h: number, w: number, id: number, clear: number, m: THREE.Matrix4, high = 1): THREE.BufferGeometry => {
+  const g = mergeGeometries([new THREE.CylinderGeometry(w * 0.74, w, h, 6, h > 6 ? 5 : 2, true).toNonIndexed(), new THREE.ConeGeometry(w * 0.74, w * 1.8, 6, 1, true).translate(0, h / 2 + w * 0.9, 0).toNonIndexed()]).translate(0, h / 2, 0);
+  g.deleteAttribute('uv');
+  const p = g.getAttribute('position'), a = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) a.set([id, clear, (p.getY(i) / (h + w * 1.8)) * high], i * 3);
+  g.setAttribute('aIce', new THREE.BufferAttribute(a, 3));
+  return g.applyMatrix4(m);
+};
+const Y = new THREE.Vector3(0, 1, 0);
+const stood = (at: THREE.Vector3, lean: THREE.Vector3): THREE.Matrix4 => new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(Y, lean.clone().normalize()), new THREE.Vector3(1, 1, 1));
+function flower(): THREE.Object3D[] {
+  const r = mulberry32(8), out: THREE.BufferGeometry[] = [];
+  for (const b of BLADES) {
+    const s = Math.sin(b.az * RAD), c = Math.cos(b.az * RAD), all = P.flower.top[b.i]!, tall = all > 10, n = tall ? 46 : 26;
+    for (let i = 0; i < n; i++) {
+      // three rows: the inner ones clear, the outer ones old and dull; in the middle of the blade they stand highest
+      const row = i % 3, k = ((i + 0.5 * r()) / n) * 2 - 1, x = k * (P.flower.wide / 2 - 0.12), mid = 1 - k * k, w = (tall ? 0.24 + 0.2 * r() : 0.15 + 0.13 * r()) * (row === 1 ? 1.25 : 1), deep = (row - 1) * (tall ? 0.34 : 0.22);
+      const u = b.m.u + s * (deep + (tall ? 0.25 : 0.12)) + c * x, v = b.m.v + c * (deep + (tall ? 0.25 : 0.12)) - s * x;
+      const h = tall ? (row === 1 ? all * (0.42 + 0.58 * mid ** 1.5) * (0.80 + 0.2 * r()) : (5 + 9 * mid * r()) * (0.7 + 0.5 * r())) : all * (0.62 + 0.38 * mid) * (row === 1 ? 0.86 + 0.14 * r() : 0.45 + 0.4 * r());
+      const lean = tall ? 0.012 * (r() - 0.5) + 0.01 * (row - 1) : 0.05 * (r() - 0.5) + 0.07 * (row - 1) + 0.03;
+      out.push(prism(h, w, b.i, row === 0 ? 1 : row === 1 ? 0.72 : 0.12, stood(onGround(u, v, -0.25), new THREE.Vector3(s * lean + c * (0.07 * k), 1, -c * lean + s * (0.07 * k))), Math.min(1, h / all)));
+    }
   }
-  const crystals = new THREE.Mesh(mergeGeometries(long), iceMaterial());
-  // frost flowers: small fans of thin blades
-  const blades: THREE.BufferGeometry[] = [];
+  // the two ends of the clear vein: a smooth knob in the floor, and a broken face in the side of the bowl
+  const knob = new THREE.SphereGeometry(P.M.r, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(1, 0.92, 1).toNonIndexed(), kp = knob.getAttribute('position'), ka = new Float32Array(kp.count * 3);
+  for (let i = 0; i < kp.count; i++) ka.set([7, 1, 0.35 + 0.65 * Math.max(0, kp.getY(i) / P.M.r)], i * 3);
+  knob.deleteAttribute('uv');
+  knob.setAttribute('aIce', new THREE.BufferAttribute(ka, 3));
+  out.push(knob.applyMatrix4(new THREE.Matrix4().setPosition(W3({ ...P.M, h: P.M.h - 0.42 }))));
+  const to = azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] }) * RAD, way = new THREE.Vector3(Math.sin(to), 0, -Math.cos(to)), T = W3(P.T);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6) * 2 * Math.PI, d = i === 6 ? 0 : 0.52, q = new THREE.Quaternion().setFromUnitVectors(Y, way), at = T.clone().addScaledVector(way, i === 6 ? -3.4 : -3.6 - 0.5 * r()).add(new THREE.Vector3(-way.z * Math.cos(a) * d, Math.sin(a) * d, way.x * Math.cos(a) * d));
+    const g = new THREE.CylinderGeometry(i === 6 ? 0.62 : 0.34, 0.7, 3.4, 6, 1).toNonIndexed().translate(0, 1.7, 0), p = g.getAttribute('position'), x = new Float32Array(p.count * 3);
+    for (let j = 0; j < p.count; j++) x.set([7, i === 6 ? 1 : 0.5, i === 6 && p.getY(j) > 3.3 ? 1 : 0.4 * (p.getY(j) / 3.4)], j * 3);
+    g.deleteAttribute('uv');
+    g.setAttribute('aIce', new THREE.BufferAttribute(x, 3));
+    out.push(g.applyMatrix4(new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1))));
+  }
+  return [new THREE.Mesh(mergeGeometries(out), iceMaterial()), snow()];
+}
+/** Old snow grown up between the blades and against them: closed all round but for the mouth. */
+function snow(): THREE.Mesh {
+  const A = 110, R = 9, pos: number[] = [], idx: number[] = [], from = MOUTH[1], to = 360 + MOUTH[0], F = P.flower;
+  for (let i = 0; i <= A; i++)
+    for (let j = 0; j <= R; j++) {
+      const k = i / A, az = from + (to - from) * k, x = j / R, end = Math.min(1, Math.min(k, 1 - k) * 16), wob = Math.sin(az * 0.21) + 0.6 * Math.sin(az * 0.53 + 1) + 0.4 * Math.sin(az * 1.3 + x * 5);
+      const r = F.r + 0.12 + 1.75 * x + 0.07 * wob, h = (F.snow + 0.24 * wob) * Math.sqrt(end) * (j === 0 ? 0 : Math.sin(Math.PI * Math.min(1, 0.30 + x * 0.72)) ** 0.7) * (j === R ? 0 : 1);
+      const u = F.u + Math.sin(az * RAD) * r, v = F.v + Math.cos(az * RAD) * r, w = onGround(u, v, h - (j === 0 || j === R ? 0.3 : 0));
+      pos.push(w.x, w.y, w.z);
+      if (i < A && j < R) { const n = i * (R + 1) + j; idx.push(n, n + 1, n + R + 1, n + 1, n + R + 2, n + R + 1); }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const o = new THREE.Mesh(g, darkMaterial('snow'));
+  (o.material as THREE.Material).side = THREE.DoubleSide;
+  return o;
+}
+/** Frost flowers: small fans of thin blades, round the great one, in the pocket, about the camp, and here and there. */
+function frost(): THREE.InstancedMesh {
+  const blades: THREE.BufferGeometry[] = [], r = mulberry32(9);
   for (let i = 0; i < 5; i++) {
     const g = new THREE.BufferGeometry(), a = (i / 5) * 6.283, s = Math.sin(a), c = Math.cos(a), w = 0.045, h = 0.13 + 0.07 * (i % 2);
     g.setAttribute('position', new THREE.Float32BufferAttribute([s * 0.02, 0, c * 0.02, s * 0.30 + c * w, h * 0.62, c * 0.30 - s * w, s * 0.42, h, c * 0.42, s * 0.02, 0, c * 0.02, s * 0.42, h, c * 0.42, s * 0.30 - c * w, h * 0.62, c * 0.30 + s * w], 3));
@@ -233,40 +294,56 @@ function ice(): THREE.Object3D[] {
   }
   const fan = mergeGeometries(blades);
   fan.computeVertexNormals();
-  const N = Math.round(900 * (0.4 + 0.6 * tier.density)), flowers = new THREE.InstancedMesh(fan, iceMaterial(true), N), m = new THREE.Matrix4(), e = new THREE.Euler(), pocket = F.L(-2, 8);
+  const N = Math.round(1100 * (0.4 + 0.6 * tier.density)), o = new THREE.InstancedMesh(fan, iceMaterial(true), N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let n = 0;
-  for (let t = 0; n < N && t < 9000; t++) {
-    const a = r() * 6.283, spot = r(), k = spot < 0.55 ? 3.7 + 4.5 * r() ** 1.6 : spot < 0.8 ? 3.4 * Math.sqrt(r()) : -1;
-    const p = k < 0 ? F.L(Math.sin(a) * 20 * Math.sqrt(r()), Math.cos(a) * 13.6 * Math.sqrt(r())) : { x: (spot < 0.55 ? ICE.x : pocket.x) + Math.sin(a) * k, z: (spot < 0.55 ? ICE.z : pocket.z) + Math.cos(a) * k };
-    const l = F.toLocal(p), y = heightAt(p.x, p.z);
-    if (Math.hypot(l.u / 21, l.v / 14.2) > 1 || y < FLOOR_Y - 0.5 || y > FLOOR_Y + 0.8 || ROCKS.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r)) continue;
-    const s = (k < 0 ? 0.16 : 0.24) + 0.5 * r() ** 3;
-    flowers.setMatrixAt(n++, m.compose(new THREE.Vector3(p.x, y - 0.02, p.z), q.setFromEuler(e.set(0.2 * r(), r() * 6.283, 0.2 * r())), new THREE.Vector3(s, s, s)));
+  for (let t = 0; n < N && t < 12000; t++) {
+    const a = r() * 6.283, spot = r(), at: Spot | null = spot < 0.34 ? P.flower : spot < 0.5 ? P.C : spot < 0.6 ? P.G : null, k = at === P.flower ? 6.8 + 5 * r() ** 1.6 : at === P.C ? 0.7 + 3.4 * r() : 1.3 + 4 * r();
+    const u = at ? at.u + Math.sin(a) * k : -42 + 84 * r(), v = at ? at.v + Math.cos(a) * k : 3 - 52 * r(), h = groundAt(u, v);
+    const level = Math.abs(h) < 0.5 && v > -9.4 && outside(P.floor, u, v) < -0.5 ? true : Math.abs(h - DOWN) < 0.5 && outside(P.bowl, u, v) < -0.5;
+    if (!level || Math.hypot(u - P.flower.u, v - P.flower.v) < P.flower.r + 1.7 || ROCKS.some((x) => Math.hypot(x.u - u, x.v - v) < x.r) || Math.hypot(u - P.M.u, v - P.M.v) < 1.2) continue;
+    const s = (at ? 0.26 : 0.17) + 0.55 * r() ** 3;
+    o.setMatrixAt(n++, m.compose(onGround(u, v, -0.02), q.setFromEuler(e.set(0.2 * r(), r() * 6.283, 0.2 * r())), new THREE.Vector3(s, s, s)));
   }
-  flowers.count = n;
-  return [crystals, flowers];
+  o.count = n;
+  return o;
 }
+/** The frost that holds the foot of the small mirror; it sinks away in the light (set.ts scales it). */
+function grip(): THREE.Mesh {
+  const r = mulberry32(12), g: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 26; i++) {
+    const a = r() * 6.283, k = 0.12 + 0.36 * r(), lean = 0.5 * r();
+    g.push(prism(0.16 + 0.34 * r() * (1.2 - k), 0.03 + 0.035 * r(), 8, 0.6, stood(new THREE.Vector3(Math.sin(a) * k, -0.05, Math.cos(a) * k), new THREE.Vector3(Math.sin(a) * lean, 1, Math.cos(a) * lean))));
+  }
+  return new THREE.Mesh(mergeGeometries(g), iceMaterial());
+}
+/** 0..6 the blades, 7 the ends of the vein, 8 other ice. x: how much light runs through it, y: from which height up (world). */
+export const GLOW = { value: Array.from({ length: 9 }, () => new THREE.Vector2(0, -1e3)) };
 /** Ice: dark and clear with bright edges; the light that reaches it runs through all of it. */
-function iceMaterial(flower = false): THREE.ShaderMaterial {
+function iceMaterial(small = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    side: flower ? THREE.DoubleSide : THREE.FrontSide,
-    uniforms: U,
-    vertexShader: `varying vec3 vP, vN; varying float vH; void main(){
-      ${flower ? 'mat4 m = modelMatrix * instanceMatrix; vH = position.y * 2.;' : `mat4 m = modelMatrix; vH = clamp((position.y - ${(FLOOR_Y - 3).toFixed(1)}) / 5., 0., 1.);`}
+    side: small ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: { ...U, uGlow: GLOW },
+    vertexShader: `${small ? '' : 'attribute vec3 aIce; uniform vec2 uGlow[9];'} varying vec3 vP, vN, vI; varying vec2 vG; void main(){
+      ${small ? 'mat4 m = modelMatrix * instanceMatrix; vI = vec3(8., .5, position.y * 2.); vG = vec2(0.);' : 'mat4 m = modelMatrix; vI = aIce; vG = uGlow[int(aIce.x + .5)];'}
       vec4 w = m * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vP, vN; varying float vH; ${LIGHT_GLSL}
+    fragmentShader: `varying vec3 vP, vN, vI; varying vec2 vG; ${LIGHT_GLSL}
       void main(){
         vec3 n = normalize(vN), e = normalize(cameraPosition - vP); if (dot(n, e) < 0.) n = -n;
-        float rim = pow(clamp(1. - dot(n, e), 0., 1.), 2.2), d = length(cameraPosition - vP), crack = texture2D(uTile, vec2(dot(vP.xz, vec2(.31, .22)), vP.y * .24)).a;
+        float rim = pow(clamp(1. - dot(n, e), 0., 1.), 2.2), d = length(cameraPosition - vP), clear = vI.y, high = clamp(vI.z, 0., 1.);
+        vec4 t = texture2D(uTile, vec2(dot(vP.xz, vec2(.31, .22)), vP.y * .10)); float crack = t.a;
         vec3 star = uStar * vec3(.9, 1.02, 1.15), lamp = vec3(1., .84, .64) * lampAt(vP, n);
         float beam = beamsAt(vP, n), back = backAt(vP, n) + spillAt(vP);
-        vec3 c = (vec3(.10, .16, .30) * star * (3. + 5. * max(n.y, 0.)) + star * rim * 4. * (.3 + .7 * vH)) * (${flower ? '.45' : '.6'} + .7 * uWon);
-        c += vec3(.60, .72, .85) * (lamp * (.35 + .8 * rim) + uGold * (beam * 5. + back)) + crack * .10 * (star * 6. + lamp);
-        // lit from within
-        float in_ = uIceK * smoothstep(0., 1., uIce.w * .5) * ${flower ? '.10' : '1.'};
-        c += in_ * (mix(vec3(.10, .34, .75), vec3(.55, 1.05, 1.25), vH) * (.42 + 1.0 * rim + .5 * crack) + vec3(1., .74, .42) * pow(vH, 3.) * .5 * max(0., .4 + n.x));
-        c += vec3(.62, .74, .95) * iceAt(vP, ${flower ? 'vec3(0., 1., 0.)' : 'n'}) * ${flower ? '.55' : '.12'};
-        c = mix(c, uDeep, 1. - exp(-d * .010));
+        // unlit it is black glass before the stars: a dark body with a thin bright edge
+        vec3 body = mix(vec3(.16, .19, .27), vec3(.05, .09, .19), clear);
+        vec3 c = body * star * (2.2 + 5. * max(n.y, 0.)) + star * rim * (${small ? '1.6' : '3.4'} + 2. * high);
+        c += vec3(.60, .72, .85) * (lamp * (.30 + .8 * rim) + uGold * (beam * 3. + back) * (.5 + .5 * rim)) + crack * .10 * (star * 5. + lamp);
+        c += vec3(.62, .74, .95) * iceAt(vP, ${small ? 'vec3(0., 1., 0.)' : 'n'}) * ${small ? '.55' : '.07'} + globeOn(vP, n) * ${small ? '.6' : '.10'};
+        ${small ? '' : `// lit from within: gold at its heart, blue at its edges, white where the ice has old cracks; a straight edge where the light does not come down
+        float on = vG.x * smoothstep(vG.y - .12, vG.y + .12, vP.y);
+        float heart = pow(clamp(dot(n, e), 0., 1.), 1.4), through = .30 + .70 * clear;
+        vec3 in_ = mix(vec3(.10, .32, .80), vec3(.52, .86, 1.10), high * .7 + .3 * t.b) * (.36 + 1.15 * rim) + vec3(1.25, .80, .42) * heart * (.42 + .55 * t.b) + vec3(1., .95, .85) * crack * .55;
+        c += in_ * on * through * 1.25;`}
+        c = mix(c, uDeep, 1. - exp(-d * .006));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -275,22 +352,24 @@ function iceMaterial(flower = false): THREE.ShaderMaterial {
 }
 
 /* ---------- all of it ---------- */
-export function darkThings(): { group: THREE.Group; mirrors: { rim: Mirror; near: Mirror; far: Mirror }; plates: Plate[]; still: THREE.Object3D[] } {
-  const group = new THREE.Group(), iron = ironMaterial('#7d808a', 0.35), post = (m: { x: number; y: number; z: number }): number => m.y - heightAt(m.x, m.z);
-  const make = (m: { x: number; y: number; z: number }): Mirror => {
-    const o = mirror(iron, post(m));
-    o.root.position.set(m.x, heightAt(m.x, m.z), m.z);
+export interface Things {
+  group: THREE.Group;
+  A: Mirror;
+  B: Mirror;
+  C: Mirror;
+  G: Lantern;
+  grip: THREE.Mesh;
+}
+export function darkThings(): Things {
+  const group = new THREE.Group(), iron = ironMaterial('#7d808a', 0.35);
+  const make = (m: Point, S: number): Mirror => {
+    const o = mirror(iron, m.h - groundAt(m.u, m.v), S);
+    o.root.position.copy(onGround(m.u, m.v));
     group.add(o.root);
     return o;
   };
-  const mirrors = { rim: make(MIRROR.rim), near: make(MIRROR.near), far: make(MIRROR.far) };
-  const plates = PLATES.map((p) => {
-    const o = plate(iron, p.to);
-    o.root.position.set(p.x, p.y, p.z);
-    group.add(o.root);
-    return o;
-  });
-  const still = [...rocks(), ...ice()];
-  group.add(...still);
-  return { group, mirrors, plates, still };
+  const A = make(P.A, 0.7), B = make(P.B, 0.7), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = grip();
+  hold.position.copy(onGround(P.C.u, P.C.v));
+  group.add(C.root, G.root, hold, ...rocks(), ...flower(), frost());
+  return { group, A, B, C, G, grip: hold };
 }

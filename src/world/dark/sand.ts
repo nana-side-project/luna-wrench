@@ -6,9 +6,9 @@ import { glowSprite } from '../../core/three-helpers';
 import { dust, emit } from '../../fx/particles';
 import { heightAt } from '../terrain';
 import { darkMaterial } from './ground';
-import { FLOOR_Y, type P3 } from './plan';
+import type { P3 } from './plan';
 import { dark, darkSet } from './set';
-import { U } from './shade';
+import { BEAMS, U } from './shade';
 
 /** s in the air: a + b * m; m it reaches; half of what it looks for a beam in (rad); s the gold stands. */
 export const BALL = { flight: [0.45, 0.075], reach: 11, wide: 0.9, gold: 7.5, high: 1.5 } as const;
@@ -16,12 +16,12 @@ export const BALL = { flight: [0.45, 0.075], reach: 11, wide: 0.9, gold: 7.5, hi
 /** The nearest place of a beam before him that it can reach, from (x, z) along `face`; null: there is none. */
 export function beamBefore(x: number, z: number, face: number): (P3 & { beam: number }) | null {
   let best: (P3 & { beam: number }) | null = null, least = Infinity;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < BEAMS; i++) {
     const f = U.uFrom.value[i]!, w = U.uWay.value[i]!;
     if (f.w < 0.05) continue;
     for (let t = 1.5; t < w.w - 0.5; t += 0.5) {
       const px = f.x + w.x * t, py = f.y + w.y * t, pz = f.z + w.z * t, d = Math.hypot(px - x, pz - z);
-      if (d < 2 || d > BALL.reach || py > FLOOR_Y + 5) continue;
+      if (d < 2 || d > BALL.reach || py > heightAt(px, pz) + 5) continue;
       const a = Math.atan2(px - x, pz - z) - face, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), k = off * 6 + d * 0.35;
       if (off < BALL.wide && k < least) (least = k), (best = { x: px, y: py, z: pz, beam: i });
     }
@@ -37,7 +37,7 @@ export function toss(from: THREE.Vector3, face: number, done: (beam: number) => 
   if (at) ball.to.set(at.x, at.y, at.z);
   else ball.to.set(from.x + Math.sin(face) * l, heightAt(from.x + Math.sin(face) * l, from.z + Math.cos(face) * l) + 0.1, from.z + Math.cos(face) * l);
   if (!ball.mesh) {
-    ball.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 1), darkMaterial(true));
+    ball.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 1), darkMaterial('rock'));
     glint = glowSprite('#ffd9a0', 0.5, 0.35);
     ball.mesh.add(glint);
     darkSet().scene.add(ball.mesh);

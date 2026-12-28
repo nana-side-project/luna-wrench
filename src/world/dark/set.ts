@@ -1,6 +1,7 @@
-// The dark floor of the south crater as a stage of its own (render/stage.ts): while it is on, the plain is not drawn at all. Bolt, the
-// camera, his footprints and the dust he throws up come over into it and go back afterwards. The rest of the game talks to `dark`
-// and to the few functions below; what light does with what stands here is in shade.ts and beams.ts.
+// The dark crater as a stage of its own (render/stage.ts): while it is on, the plain is not drawn at all. Bolt, the camera, his
+// footprints and the dust he throws up come over into it and go back afterwards. The rest of the game talks to `dark` and to the few
+// functions below. In every frame, after the hands and before the picture, light.ts follows the light anew, and all of what it finds
+// is written into the shaders at once (shade.ts): no beam here ever has "come so far".
 import * as THREE from 'three';
 import { angLerp, lerp, smooth } from '../../core/math';
 import { V, col, glowSprite } from '../../core/three-helpers';
@@ -15,49 +16,65 @@ import { stage, type Stage } from '../../render/stage';
 import { heightAt } from '../terrain';
 import { contacts } from '../terrain/mesh-material';
 import { sunAt } from '../sky';
-import { ANSWER, apart, beamWay, normalOf, trace, way, type Hit, type Turning } from './beams';
-import { F, FLOOR_Y, ICE, MIRROR, ROCKS, SHADOW_ENTRY, floorR, keepIn, type P3 } from './plan';
+import { normalOf } from './beams';
+import { START, at, march, solveLight, type Lit, type LightState } from './light';
+import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, isDown, keepIn, toWorld, worldGround, type Down, type P3, type Point } from './plan';
 import { darkMaterial, groundGeometry } from './ground';
-import { U, groundTile } from './shade';
+import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
+import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
 import { darkSky } from './sky';
-import { darkThings, type Mirror } from './things';
+import { GLOW, darkThings, type Mirror } from './things';
 import { air, darkAir } from './air';
-import { farPose } from './fallen';
 
+const P = PLAN;
 /** The hour of the visit: a low evening sun that only touches the rim (docs/design/chapter2.md 3.2). */
 export const DARK_TAU = 0.73;
 
 /** Everything about the place that changes. Whoever writes here sees it in the next picture. */
 export const dark = {
-  /** where the two mirrors on the floor send their light (rad, like B.face) */
-  turn: { near: -1.3, far: 2.4 } as Record<Turning, number>,
-  /** the far mirror: 0 fallen .. 1 upright */
-  up: 0,
-  /** 0..1: sun on the way rim -> near mirror, out of the near one, out of the far one */
-  on: [1, 1, 0] as [number, number, number],
-  /** how clearly each way shows: dust in it. burst: s that thrown sand still flies there */
-  shown: [0.26, 0.10, 0.1] as [number, number, number],
-  front: [1, 1, 1] as [number, number, number],
+  /** how the mirrors and the globe stand */
+  light: START() as LightState,
+  /** what the light does with it (written here) */
+  lit: null as Lit | null,
+  /** the way the globe's cage is turned (degrees) */
+  cage: 20,
+  /** 0..1: how much of the frost is gone that holds the foot of C */
+  free: 0,
+  /** on his back */
+  carried: null as 'c' | 'g' | null,
+  /** the mirror a hand is on: its light shows more clearly */
+  hand: null as 'A' | 'B' | 'C' | 'G' | null,
+  /** s that thrown sand or the dust of his boots still flies in the beams */
   burst: 0,
-  /** the ice: s since light reached it (-1: not yet) */
-  ice: -1,
-  /** 0..1: colour and form won back so far; `won` follows `want` */
-  won: 0,
-  want: 0,
+  /** the great light: s since all seven stood lit in the last scene (-1: not yet) */
+  great: -1,
   /** his lamp: 0..1 */
   lamp: 0,
   lampWant: 0,
-  /** turned by a scene instead of his way (rad), or null */
-  lampTo: null as number | null,
   /** where it points now (written here, rad) */
   beamYaw: 0,
-  /** 0..1: his face shows in the near mirror */
-  face: 0,
-  /** what stops the light of the near and the far mirror (written here) */
-  hit: { near: { len: 0, on: 'none' }, far: { len: 0, on: 'none' } } as Record<Turning, Hit>,
+  /** he can see his face in a glass right now (written here); off: no such thing now */
+  sees: false,
+  noFace: false,
+  /** C rocks in its frost, s since he pulled (-1: no) */
+  pull: -1,
+  /** he goes down the dust or the smooth ice */
+  down: null as Down | null,
+  /** how bright the dark is: 0, 1 (as designed), 2 */
+  bright: 1 as 0 | 1 | 2,
 };
-/** The far mirror has the sun and passes it on. */
-export const linked = (): boolean => dark.up >= 1 && Math.abs(apart(dark.turn.near, ANSWER.near)) < 0.004;
+/** The dark in three steps: stars, the deep colour, the light on him, the eye. */
+const BRIGHT = [{ star: 0.62, deep: 0.7, on: 0.8, eye: 1.0 }, { star: 1, deep: 1, on: 1, eye: 1.12 }, { star: 1.9, deep: 1.7, on: 1.35, eye: 1.3 }] as const;
+/** At once, also while the game stands still: the pause menu shows it behind itself. */
+export function setBright(k: 0 | 1 | 2): void {
+  const b = BRIGHT[k];
+  dark.bright = k;
+  U.uStar.value.setRGB(...STAR).multiplyScalar(b.star);
+  U.uDeep.value.setRGB(...DEEP).multiplyScalar(b.deep);
+  if (set) set.look.exposure = b.eye * eye.k;
+}
+/** The eye gets used to much light: k over the exposure of the step. */
+const eye = { k: 1 };
 
 export interface DarkSet extends Stage {
   things: ReturnType<typeof darkThings>;
@@ -66,100 +83,201 @@ export interface DarkSet extends Stage {
 let set: DarkSet | null = null;
 export const darkSet = (): DarkSet => (set ??= build());
 export const inDark = (): boolean => stage.now !== null && stage.now === set;
+/** Bolt in the plan. */
+export const him = (): Point => ({ ...fromWorld(B.pos.x, B.pos.z), h: B.pos.y - ORIGIN.y });
 
-const sunDir = V(0, 0, 0), lampAt = V(0, 0, 0), lampDir = V(0, 0, 1), tmp = V(0, 0, 0), tmp2 = V(0, 0, 0), Z = V(0, 0, 1), q = new THREE.Quaternion(), turnM = new THREE.Matrix4();
-let lampYaw = 0, clock = 0;
+const sunDir = V(0, 0, 0), lampAt = V(0, 0, 0), lampDir = V(0, 0, 1), tmp = V(0, 0, 0), tmp2 = V(0, 0, 0), Z = V(0, 0, 1), q = new THREE.Quaternion();
+let lampYaw = 0, clock = 0, last = '';
+/** a way of the light as a direction in the world */
+const wayOf = (az: number, slope: number): P3 => {
+  const l = Math.hypot(1, slope);
+  return { x: Math.sin(az * RAD) / l, y: slope / l, z: -Math.cos(az * RAD) / l };
+};
+/** What he carries goes with him, and the light sees where he stands. */
+function follow(): void {
+  const s = dark.light, p = him(), az = azOfFace(B.face);
+  s.him = p;
+  s.C.on = dark.carried === 'c';
+  s.G.on = dark.carried === 'g';
+  if (s.C.on) (s.C.u = p.u), (s.C.v = p.v), (s.C.az = az);
+  if (s.G.on) (s.G.u = p.u - Math.sin(az * RAD) * 0.25), (s.G.v = p.v - Math.cos(az * RAD) * 0.25), (s.G.h = p.h + P.G.carried);
+}
+/** The light as it stands now; worked out only when something has moved. */
+export function solve(): Lit {
+  follow();
+  const s = dark.light, n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, s.him!.u, s.him!.v, s.him!.h].map(n).join() + dark.carried;
+  if (key !== last || !dark.lit) (last = key), (dark.lit = solveLight(s));
+  return dark.lit;
+}
+/** Something was changed from outside (a save, a test). */
+export const anew = (): void => void (last = '');
 
 function build(): DarkSet {
   const scene = new THREE.Scene();
   sunDir.copy(sunAt(DARK_TAU));
   U.uTile.value = groundTile();
   U.uSunDir.value.copy(sunDir);
-  U.uIce.value.set(ICE.x, ICE.y + 0.6, ICE.z, 0);
+  U.uHorizon.value = horizon;
+  U.uTrace.value = trace;
+  const middle = toWorld({ ...P.flower, h: DOWN + 2.4 });
+  U.uIce.value.set(middle.x, middle.y, middle.z, 0.42);
   const ground = new THREE.Mesh(groundGeometry(sunDir), darkMaterial());
   ground.frustumCulled = false;
   const things = darkThings(), a = darkAir();
   scene.add(ground, things.group, darkSky(), a.motes, a.shafts, a.cone, a.steam);
 
-  // Bolt's own lights: starlight, a cool edge from behind that keeps his outline, what his lamp and the mirrors throw back, a beam he stands in
+  // Bolt's own lights: starlight, a cool edge from behind that keeps his outline, what his lamp and the mirrors throw back, a beam he stands in, the globe
   const hemi = new THREE.HemisphereLight(col('#7f8fe0'), col('#2b2a55'), 0.42), edge = new THREE.DirectionalLight(col('#9db4ff'), 1.5);
-  const back = new THREE.PointLight(col('#ffb66b'), 0, 16, 1.4), own = new THREE.PointLight(col('#ffcf96'), 0, 5, 1.6), sun = new THREE.DirectionalLight(col('#ffb05c'), 0), ice = new THREE.PointLight(col('#a8dcff'), 0, 30, 1.2);
-  scene.add(hemi, edge, edge.target, back, own, sun, sun.target, ice);
+  const back = new THREE.PointLight(col('#ffb66b'), 0, 16, 1.4), own = new THREE.PointLight(col('#ffcf96'), 0, 5, 1.6), sun = new THREE.DirectionalLight(col('#ffb05c'), 0), ice = new THREE.PointLight(col('#a8dcff'), 0, 30, 1.2), ball = new THREE.PointLight(col('#ffdcae'), 0, 40, 1.3);
+  scene.add(hemi, edge, edge.target, back, own, sun, sun.target, ice, ball);
   scene.environmentIntensity = 0.16;
   const lens = glowSprite('#ffdcae', 0.55, 0.9);
   scene.add(lens);
 
   const look: Look = { exposure: 1.12, amber: 0, bloom: 0.42, bloomThreshold: 0.85 };
-  const mirrorTurn = (m: Mirror, into: P3, out: P3): void => {
-    const n = normalOf(into, out);
-    m.plate.quaternion.setFromUnitVectors(Z, tmp.set(n.x, n.y, n.z));
-    // no roll: its lower edge stays level
-    const e = new THREE.Euler(-Math.asin(n.y), Math.atan2(n.x, n.z), 0, 'YXZ');
-    m.plate.quaternion.setFromEuler(e);
-  };
-  const ways: P3[] = [way(MIRROR.rim, MIRROR.near), { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 1 }];
-  const froms = [MIRROR.rim, MIRROR.near, MIRROR.far], lens_ = [Math.hypot(MIRROR.rim.x - MIRROR.near.x, MIRROR.rim.y - MIRROR.near.y, MIRROR.rim.z - MIRROR.near.z), 1, 1];
-  mirrorTurn(things.mirrors.rim, { x: -sunDir.x, y: -sunDir.y, z: -sunDir.z }, ways[0]!);
-  const mirrorFace = faceIn(things.mirrors.near, scene, [hemi, edge, back, own, sun, ice]);
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** no roll: its lower edge stays level. soft: a glass that gets its light all at once does not jerk */
+  const turnTo = (m: Mirror, n: P3, soft = 1): void => void m.plate.quaternion.slerp(q.setFromEuler(euler.set(-Math.asin(n.y), Math.atan2(n.x, n.z), 0)), soft);
+  const toSun = { x: -sunDir.x, y: -sunDir.y, z: -sunDir.z }, face = faceIn(things.B, scene, [hemi, edge, back, own, sun, ice, ball]), faceC = faceIn(things.C, scene, []);
+  const glow = GLOW.value, blade = BLADES.map(() => 0);
+  let vein = 0;
 
   function light(rdt: number): void {
-    // the way of the sun
-    for (const w of ['near', 'far'] as const) {
-      const i = w === 'near' ? 1 : 2, from = MIRROR[w], out = beamWay(w, dark.turn[w]);
-      ways[i] = out;
-      let hit = trace(from, out, heightAt);
-      if (w === 'near' && linked()) hit = { len: Math.hypot(MIRROR.far.x - from.x, MIRROR.far.z - from.z), on: 'none' };
-      dark.hit[w] = hit;
-      lens_[i] = hit.len;
+    const s = dark.light, lit = solve(), legs = lit.legs, from: Partial<Record<string, P3>> = {}, into: Partial<Record<string, P3>> = {};
+    for (const l of legs) (from[l.self] = wayOf(l.az, l.slope)), (into[l.on] = wayOf(l.az, l.slope));
+    // ---- the glasses
+    turnTo(things.A, normalOf(toSun, wayOf(s.A.az, s.A.slope)));
+    things.A.lit.value = 1;
+    const soft = 1 - Math.exp(-rdt * 14);
+    turnTo(things.B, into.B ? normalOf(into.B, from.B ?? wayOf(s.B.az, 0)) : wayOf(s.B.az, 0), into.B ? 1 : soft);
+    things.B.lit.value = lit.on.has('B') ? 1 : 0;
+    const c = things.C, onBack = dark.carried === 'c', sC = Math.sin(B.face), cC = Math.cos(B.face), rock = dark.pull >= 0 ? Math.sin(dark.pull * 11) * 0.07 * Math.exp(-dark.pull * 2.2) : 0;
+    if (onBack) c.root.position.set(B.pos.x - sC * 0.46, B.pos.y + P.C.carried - P.C.h, B.pos.z - cC * 0.46);
+    else {
+      const w = toWorld(at(s.C, groundAt(s.C.u, s.C.v)));
+      c.root.position.set(w.x, w.y, w.z);
     }
-    mirrorTurn(things.mirrors.near, ways[0]!, ways[1]!);
-    const far = things.mirrors.far;
-    far.root.quaternion.setFromRotationMatrix(farPose(dark.up, turnM));
-    if (dark.up >= 1) {
-      mirrorTurn(far, linked() || dark.on[2] > 0 ? ways[1]! : { x: 0, y: 0, z: 1 }, ways[2]!);
-      far.plate.quaternion.premultiply(q.copy(far.root.quaternion).invert());
-    } else far.plate.quaternion.identity();
-    things.mirrors.near.lit.value = dark.on[0] * smooth(0.95, 1, dark.front[0]);
-    // before the light stays it flashes there when it passes: here, a little back
-    const past = dark.on[2] || dark.up < 1 ? 0 : dark.on[1] * smooth(0.11, 0.03, Math.abs(apart(dark.turn.near, ANSWER.near)));
-    things.mirrors.far.lit.value = Math.max(dark.on[2], past);
-    things.mirrors.rim.lit.value = 1;
-    dark.won += (dark.want - dark.won) * (1 - Math.exp(-rdt * 0.9));
+    c.root.rotation.set(rock, 0, rock * 0.7);
+    turnTo(c, onBack ? { x: -sC, y: 0.1, z: -cC } : into.C ? normalOf(into.C, from.C ?? wayOf(s.C.az, 0)) : wayOf(s.C.az, 0), onBack || (into.C && dark.hand === 'C') ? 1 : soft);
+    c.lit.value = lit.on.has('C') ? 1 : 0;
+    things.grip.visible = dark.free < 1;
+    things.grip.scale.setScalar(1 - 0.55 * dark.free).setY(Math.max(0.02, 1 - dark.free));
+    // ---- the globe: a lamp to all sides. His own lamp on it is light too, a little
+    const g = things.G, w = toWorld(s.G), sunlit = lit.on.has('G');
+    g.root.position.set(w.x, w.y, w.z);
+    g.cage.rotation.y = faceOf(onBack || dark.carried !== 'g' ? dark.cage : azOfFace(B.face));
+    g.legs.visible = dark.carried !== 'g';
+    tmp.set(w.x, w.y, w.z).sub(lampAt);
+    const far = tmp.length(), lamplit = dark.lamp * (dark.carried === 'g' ? 0.05 : 0.09 * smooth(0.86, 0.97, tmp.normalize().dot(lampDir)) * (1 - smooth(9, 15, far)));
+    const k = sunlit ? 1 : lamplit;
+    lookRound(s.G);
+    U.uGlobe.value.set(w.x, w.y, w.z, k);
+    U.uCage.value.set(((-g.cage.rotation.y / (2 * Math.PI)) % 1) + 1, lit.all ? 1 : 0);
+    g.halo.material.opacity = 0.75 * k;
+    g.halo.scale.setScalar(1.1 + 2.6 * k);
+    ball.position.copy(g.root.position);
+    ball.intensity = k * (dark.carried === 'g' ? 1.4 : 26);
+    // his own shadow stands on the walls, but not while the light is over his head
+    U.uHim.value.set(B.pos.x, B.pos.y, B.pos.z, dark.carried === 'g' ? 0 : 1);
+    U.uHail.value = B.hail;
+    // ---- the blades: at once when light comes, and a breath of afterglow in the ice when it goes
+    let sum = 0, cu = 0, cv = 0, ch = 0;
+    BLADES.forEach((b, i) => {
+      const silver = !sunlit && k > 0.01 ? (flat(s.G, P.flower) < 6 ? k * 1.1 : 0) : 0, share = lit.blades.get(i) ?? 0, on = Math.max(share > 0 ? 0.35 + 0.65 * Math.sqrt(share) : 0, silver);
+      blade[i] = Math.max(on, blade[i]! * Math.exp(-rdt / 0.09));
+      const direct = share > 0 && !sunlit;
+      if (on > 0) glow[i]!.set(blade[i]!, direct && share < 0.93 ? b.top + 0.4 - (P.flower.top[i]! - 0.1) * share : -1e3);
+      else glow[i]!.x = blade[i]!;
+      const h = Math.min(b.top, DOWN + 5), kk = blade[i]! * (share > 0 && direct && share < 0.4 ? share : 1);
+      (sum += kk), (cu += b.m.u * kk), (cv += b.m.v * kk), (ch += (share < 0.4 && direct && i === 3 ? b.top - 2 : (h + DOWN) / 2) * kk);
+    });
+    if (sum > 0.001) {
+      const m = toWorld({ u: cu / sum, v: cv / sum, h: ch / sum });
+      U.uIce.value.set(m.x, m.y, m.z, 0.42);
+      ice.position.set(m.x, m.y, m.z);
+    }
+    U.uIceK.value = Math.min(1.5, sum * 0.62);
+    ice.intensity = Math.min(3, sum) * 7;
+    // ---- the vein
+    const inIt = lit.on.has('M') || lit.on.has('T') ? 1 : 0;
+    vein = Math.max(inIt, vein * Math.exp(-rdt / 0.09));
+    const M = toWorld(P.M);
+    tmp.set(M.x, M.y, M.z).sub(lampAt);
+    const gone = tmp.length();
+    U.uVein.value.set(vein, dark.lamp * smooth(0.84, 0.97, tmp.normalize().dot(lampDir)) * (1 - smooth(6, 14, gone)));
+    glow[7]!.set(Math.max(vein, U.uVein.value.y * 0.3), -1e3);
+    // ---- the ways between them. One place is left for what his lamp throws off a glass
     dark.burst = Math.max(0, dark.burst - rdt);
-    const flying = smooth(0, 1.6, dark.burst);
-    for (let i = 0; i < 3; i++) {
-      const w = ways[i]!, f = froms[i]!, before = i ? smooth(0.97, 1, dark.front[i - 1]!) : 1, on = dark.on[i]! * before;
-      U.uFrom.value[i]!.set(f.x + w.x * 0.12, f.y + w.y * 0.12, f.z + w.z * 0.12, on);
-      U.uWay.value[i]!.set(w.x, w.y, w.z, lens_[i]! - 0.12);
-      const s = Math.min(1.6, dark.shown[i]! + (i ? flying * 1.25 : flying * 0.3));
-      air.shown.value.setComponent(i, s);
-      air.front.value.setComponent(i, dark.front[i]!);
-      U.uSpill.value.setComponent(i, i ? 0.05 + 0.34 * s * dark.front[i]! + 0.25 * dark.won : 0);
-      // what the end of it throws back
-      const at = lens_[i]! - 0.9, reach = smooth(0.94, 1, dark.front[i]!), k = i === 0 ? 1.5 : i === 1 ? (linked() ? 1.6 : 3.6) : dark.ice >= 0 ? 2.4 : 3.6;
-      U.uPool.value[i]!.set(f.x + w.x * at, f.y + w.y * at + (i ? 0.2 : 0), f.z + w.z * at, on * reach * k);
+    const flying = smooth(0, 1.6, dark.burst), pools = U.uPool.value;
+    for (let i = 0; i < BEAMS; i++) {
+      const f = U.uFrom.value[i]!, w2 = U.uWay.value[i]!, l = legs[i], pool = pools[i]!;
+      if (!l) {
+        f.w = pool.w = 0;
+        air.shown.value[i] = 0;
+        U.uSpill.value[i] = 0;
+        continue;
+      }
+      const p = toWorld(l.from), d = wayOf(l.az, l.slope), long = l.t * Math.hypot(1, l.slope);
+      f.set(p.x + d.x * 0.12, p.y + d.y * 0.12, p.z + d.z * 0.12, 1);
+      w2.set(d.x, d.y, d.z, long - 0.12 + (l.on === 'blade' ? 0.4 : 0));
+      // a breath of frost hangs in it; more while a hand is on its glass, all along it at once
+      const s2 = (l.self === 'A' ? 0.20 : 0.15) + (dark.hand === l.self ? 0.32 : 0) + (l.self === 'A' ? 0.25 : 1.1) * flying;
+      air.shown.value[i]! += (s2 - air.shown.value[i]!) * (1 - Math.exp(-rdt * (s2 > air.shown.value[i]! ? 9 : 1.6)));
+      U.uSpill.value[i] = l.self === 'A' ? 0 : 0.03 + 0.3 * air.shown.value[i]!;
+      // what the end of it throws back into the dark
+      const rests = l.on === 'sky' ? 0 : l.on === 'ground' || l.on === 'wall' ? 3.4 : l.on === 'G' || l.on === 'blade' ? 0.9 : l.on === 'M' ? 1 : l.on === 'B' || l.on === 'C' ? 1.5 : 3;
+      pool.set(p.x + d.x * (long - 0.8), p.y + d.y * (long - 0.8) + 0.2, p.z + d.z * (long - 0.8), rests);
+      if (l.on === 'ground' && l.at) {
+        const e = toWorld(l.at);
+        lift(e.x, e.z, 1.05, rdt * 3);
+      }
     }
-    // the ice
-    const t = dark.ice, lit = t < 0 ? 0 : smooth(0, 5, t);
-    U.uIceK.value = lit * 1.15;
-    U.uIce.value.w = t < 0 ? 0 : 2 + 30 * (1 - Math.exp(-t / 6.5));
-    air.steam.value = Math.max(0, t - 1.6);
-    a.steam.visible = t > 1.6;
-    U.uWon.value = dark.won;
-    ice.position.set(ICE.x, ICE.y + 1.6, ICE.z);
-    ice.intensity = lit * 16;
+    pools[POOLS - 1]!.w = 0;
+    if (sunlit && dark.carried !== 'g') lift(w.x, w.z, 2.4, rdt * 0.35);
+    sendTrace(rdt);
+    offGlass(legs.length);
+    // ---- the great light
+    air.steam.value = Math.max(0, dark.great - 1.2);
+    a.steam.visible = dark.great > 1.2;
+    U.uWon.value = lit.all ? 1 : Math.min(0.5, sum * 0.12);
+    eye.k = lit.all ? eye.k + (0.74 - eye.k) * (1 - Math.exp(-rdt * 0.9)) : eye.k + (1 - 0.05 * Math.min(4, sum) - eye.k) * (1 - Math.exp(-rdt * 2.5));
+    look.exposure = BRIGHT[dark.bright].eye * eye.k;
+    scene.environmentIntensity = 0.16 + 0.1 * U.uWon.value;
+  }
+
+  /** The lamp is light too: off any glass it lies on, it throws a pale spot. */
+  function offGlass(used: number): void {
+    if (used >= BEAMS || dark.lamp < 0.3) return;
+    let best = 0.04, m: Mirror | null = null;
+    for (const [n, x] of [['B', things.B], ['C', things.C]] as const) {
+      if (x.lit.value > 0 || (n === 'C' && dark.carried === 'c')) continue;
+      x.plate.getWorldPosition(tmp).sub(lampAt);
+      const d = tmp.length(), k = smooth(0.90, 0.99, tmp.normalize().dot(lampDir)) * (1 - smooth(8, 14, d)) * smooth(0.8, 1.6, d);
+      if (k > best) (best = k), (m = x);
+    }
+    if (!m) return;
+    m.plate.getWorldPosition(tmp2);
+    tmp.copy(tmp2).sub(lampAt).normalize();
+    const n = V(0, 0, 1).applyQuaternion(m.plate.getWorldQuaternion(q)), dot = tmp.dot(n);
+    if (dot > -0.05) return; // its back
+    tmp.addScaledVector(n, -2 * dot).normalize();
+    const p = { ...fromWorld(tmp2.x, tmp2.z), h: tmp2.y - ORIGIN.y }, l = Math.hypot(tmp.x, tmp.z), hit = march(p, azOf({ u: 0, v: 0 }, { u: tmp.x, v: -tmp.z }), tmp.y / l, { max: 14, things: [] }), long = hit.t / l;
+    U.uFrom.value[used]!.set(tmp2.x + tmp.x * 0.12, tmp2.y + tmp.y * 0.12, tmp2.z + tmp.z * 0.12, best * dark.lamp * 0.10 * (1 - long / 20));
+    U.uWay.value[used]!.set(tmp.x, tmp.y, tmp.z, long);
+    air.shown.value[used] = 0.3;
+    U.uPool.value[used]!.set(tmp2.x + tmp.x * (long - 0.7), tmp2.y + tmp.y * (long - 0.7), tmp2.z + tmp.z * (long - 0.7), hit.on === 'sky' ? 0 : best * 0.25);
   }
 
   function lamp(rdt: number): void {
     dark.lamp += Math.max(-rdt / 0.6, Math.min(rdt / 0.35, dark.lampWant - dark.lamp));
-    let to = dark.lampTo ?? (B.moveAmt > 0.12 ? B.face : cam.yaw + Math.PI);
+    let to = B.moveAmt > 0.12 || dark.hand ? B.face : cam.yaw + Math.PI;
     const off = Math.atan2(Math.sin(to - B.face), Math.cos(to - B.face));
     to = B.face + Math.max(-1.35, Math.min(1.35, off));
     lampYaw = angLerp(lampYaw, to, 1 - Math.exp(-rdt * 5));
     dark.beamYaw = lampYaw;
     const s = Math.sin(lampYaw), c = Math.cos(lampYaw);
     lampAt.set(B.pos.x + s * 0.34, B.pos.y + 1.62, B.pos.z + c * 0.34);
-    lampDir.set(s, -0.13, c).normalize();
+    lampDir.set(s, dark.down === 'chute' ? -0.5 : -0.13, c).normalize();
     air.him.value.set(B.pos.x, B.pos.y + 1.05, B.pos.z);
     U.uLampAt.value.copy(lampAt);
     U.uLampDir.value.copy(lampDir);
@@ -179,39 +297,41 @@ function build(): DarkSet {
 
   function onBolt(): void {
     U.uFoot.value.forEach((f, i) => f.copy(contacts[i]!));
+    const on = BRIGHT[dark.bright].on;
     // the edge light stands behind him, seen from the camera, and high
     tmp.copy(B.pos).sub(camera.position).setY(0).normalize();
     edge.position.set(B.pos.x + tmp.x * 6 + tmp.z * 3, B.pos.y + 6, B.pos.z + tmp.z * 6 - tmp.x * 3);
     edge.target.position.copy(B.pos);
+    edge.intensity = 1.35 * on;
     // the strongest lit place near him
-    let best = 0, at: THREE.Vector4 = U.uPool.value[0]!;
+    let best = 0, at2: THREE.Vector4 = U.uPool.value[0]!;
     for (const p of U.uPool.value) {
       const k = p.w / (3 + tmp.set(p.x, p.y, p.z).distanceToSquared(B.pos));
-      if (k > best) (best = k), (at = p);
+      if (k > best) (best = k), (at2 = p);
     }
-    back.position.set(at.x, at.y + 0.3, at.z);
-    back.intensity = at.w * 4.2;
+    back.position.set(at2.x, at2.y + 0.3, at2.z);
+    back.intensity = at2.w * 4.2;
     // in a beam he is gold from that side
     let gold = 0;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < BEAMS; i++) {
       const f = U.uFrom.value[i]!, w = U.uWay.value[i]!;
       if (f.w < 0.01) continue;
       tmp.set(w.x, w.y, w.z);
       tmp2.set(B.pos.x - f.x, B.pos.y + 1.0 - f.y, B.pos.z - f.z);
-      const along = tmp2.dot(tmp), k = f.w * (1 - smooth(0.55, 1.15, tmp2.addScaledVector(tmp, -along).length())) * smooth(-0.2, 0.4, along) * (along < w.w ? 1 : 0);
+      const along = tmp2.dot(tmp), k = f.w * (1 - smooth(0.55, 1.15, tmp2.addScaledVector(tmp, -along).length())) * smooth(-0.2, 0.4, along) * (along < w.w + 0.6 ? 1 : 0);
       if (k <= gold) continue;
       gold = k;
       sun.position.copy(B.pos).addScaledVector(tmp, -8);
       sun.target.position.copy(B.pos);
     }
-    const high = smooth(FLOOR_Y + 12.4, FLOOR_Y + 14.4, B.pos.y); // up on the rim the sun has him
+    const high = smooth(33.6, 35.6, B.pos.y - ORIGIN.y); // up on the rim the sun has him
     if (high > gold) {
       gold = high;
       sun.position.copy(B.pos).addScaledVector(sunDir, 8);
       sun.target.position.copy(B.pos);
     }
     sun.intensity = gold * 4.2;
-    hemi.intensity = lerp(0.42, 0.75, dark.won) + 0.25 * high;
+    hemi.intensity = lerp(0.36 * on, 0.75, U.uWon.value) + 0.3 * high;
   }
 
   return {
@@ -220,60 +340,99 @@ function build(): DarkSet {
       clock += rdt;
       U.uT.value = clock;
       scene.environment = plain.environment;
-      light(rdt);
+      if (dark.pull >= 0 && (dark.pull += rdt) > 1.4) dark.pull = -1;
       lamp(rdt);
+      light(rdt);
       onBolt();
       air.at.value.copy(B.pos).addScaledVector(tmp.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), 5);
       camera.updateMatrixWorld();
-      mirrorFace(dark.face);
+      const b = face(rdt), c = faceC(rdt);
+      dark.sees = b || c;
     },
   };
 }
 
-/** His face in a mirror: the same place seen from behind the glass, with only him in it. Drawn only while it is wanted. */
-function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (k: number) => void {
-  const LAYER = 5, eye = new THREE.PerspectiveCamera(), n = V(0, 0, 1), at = V(0, 0, 0), p = V(0, 0, 0), dir = V(0, 0, 0), clear = new THREE.Color();
-  let map: THREE.WebGLRenderTarget | null = null;
-  eye.layers.set(LAYER);
-  return (k) => {
+/** His face in a mirror: the same place seen from behind the glass, with only him in it. Drawn only while he stands before it; true while he can see himself. */
+function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: number) => boolean {
+  const LAYER = 5, eye2 = new THREE.PerspectiveCamera(), n = V(0, 0, 1), at2 = V(0, 0, 0), p = V(0, 0, 0), dir = V(0, 0, 0), clear = new THREE.Color();
+  let map: THREE.WebGLRenderTarget | null = null, k = 0;
+  eye2.layers.set(LAYER);
+  for (const l of lights) l.layers.enable(LAYER);
+  return (rdt) => {
+    m.plate.updateWorldMatrix(true, false);
+    at2.setFromMatrixPosition(m.plate.matrixWorld);
+    n.set(0, 0, 1).transformDirection(m.plate.matrixWorld);
+    // does the line from the camera to his image behind the glass go through the glass?
+    dir.set(B.pos.x, B.pos.y + 1.5, B.pos.z).sub(at2);
+    const out = dir.dot(n), cam2 = p.copy(camera.position).sub(at2).dot(n), size = m.half;
+    let on = false;
+    if (!dark.noFace && !dark.hand && !dark.carried && out > 0.5 && out < 4 && cam2 > 0.4 && dir.length() < 4.2) {
+      dir.addScaledVector(n, -2 * out); // his image, from the middle of the glass
+      const t = cam2 / (cam2 + out);
+      p.lerp(dir, t); // where the line meets the glass
+      on = Math.abs(p.y) < size && Math.hypot(p.x, p.z) < size;
+    }
+    k += Math.max(-rdt / 0.5, Math.min(rdt / 0.7, (on ? 1 : 0) - k));
     m.face.k.value = k;
-    if (k <= 0.001) return;
+    if (k <= 0.001) return false;
     if (!map) {
       map = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, samples: 2 });
       m.face.map.value = map.texture;
       bolt.group.traverse((o) => o.layers.enable(LAYER));
-      for (const l of lights) l.layers.enable(LAYER);
     }
-    m.plate.updateWorldMatrix(true, false);
-    at.setFromMatrixPosition(m.plate.matrixWorld);
-    n.set(0, 0, 1).transformDirection(m.plate.matrixWorld);
-    p.copy(camera.position).sub(at);
-    p.addScaledVector(n, -2 * p.dot(n)).add(at);
+    p.copy(camera.position).sub(at2);
+    p.addScaledVector(n, -2 * p.dot(n)).add(at2);
     camera.getWorldDirection(dir);
     dir.addScaledVector(n, -2 * dir.dot(n)).add(p);
-    eye.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    eye.up.addScaledVector(n, -2 * eye.up.dot(n));
-    eye.position.copy(p);
-    eye.lookAt(dir);
-    eye.projectionMatrix.copy(camera.projectionMatrix);
-    eye.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-    eye.updateMatrixWorld();
-    m.face.m.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
+    eye2.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    eye2.up.addScaledVector(n, -2 * eye2.up.dot(n));
+    eye2.position.copy(p);
+    eye2.lookAt(dir);
+    eye2.projectionMatrix.copy(camera.projectionMatrix);
+    eye2.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    eye2.updateMatrixWorld();
+    m.face.m.value.multiplyMatrices(eye2.projectionMatrix, eye2.matrixWorldInverse);
     const r = getRenderer(), was = r.getClearAlpha(), shadows = r.shadowMap.needsUpdate;
     r.getClearColor(clear);
     r.setClearColor(0, 0);
     r.shadowMap.needsUpdate = false;
     r.setRenderTarget(map);
     r.clear();
-    r.render(scene, eye);
+    r.render(scene, eye2);
     r.setRenderTarget(null);
     r.setClearColor(clear, was);
     r.shadowMap.needsUpdate = shadows;
+    return on && k > 0.6;
   };
 }
 
 /* ---------- going there and back ---------- */
 const guests: [THREE.Object3D, THREE.Object3D | null][] = [];
+/** What one cannot walk through; C and the globe go where they go. */
+const solidC = { x: 0, z: 0, r: 0.42 }, solidG = { x: 0, z: 0, r: 0.4 };
+const solids = [
+  ...ROCKS.map((r) => { const w = toWorld({ ...r, h: r.foot }); return { x: w.x, z: w.z, r: r.r, h: r.top - r.foot + 1 }; }),
+  ...[P.A, P.B, P.M].map((m) => { const w = toWorld(m); return { x: w.x, z: w.z, r: m === P.M ? 0.72 : 0.5 }; }),
+  solidC, solidG,
+];
+function putSolids(): void {
+  const s = dark.light;
+  for (const [o, p, on] of [[solidC, s.C, dark.carried === 'c'], [solidG, s.G, dark.carried === 'g']] as const) {
+    o.x = on ? 1e5 : ORIGIN.x + p.u;
+    o.z = ORIGIN.z - p.v;
+  }
+}
+/** Down the dust or the smooth ice, on both feet: how fast. In the air over the dust he is held to a speed that lets him land where he sees something. */
+const SPEED = { dust: [3.4, 5.6], leap: 6, ice: [6, 8.6] } as const;
+function carryDown(x: number, z: number, ground: boolean, mx: number, mz: number): { vx: number; vz: number } | null {
+  const { u, v } = fromWorld(x, z);
+  if (dark.down && isDown(u, v, dark.down) && (ground || dark.down === 'slide')) dark.down = null;
+  dark.down ??= goesDown(u, v);
+  if (!dark.down) return null;
+  const w = dark.down === 'chute' ? P.chute : P.slide, a = w.pts[0]!, b = w.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), wx = (b[0] - a[0]) / l, wz = -(b[1] - a[1]) / l, t = alongWay(w, u, v).t / l;
+  const k = dark.down === 'slide' ? lerp(SPEED.ice[0], SPEED.ice[1], Math.min(1, t * 2)) : ground ? lerp(SPEED.dust[0], SPEED.dust[1], Math.min(1, t * 1.6)) : SPEED.leap, side = (mx * -wz + mz * wx) * (dark.down === 'slide' ? 1.6 : 2.6);
+  return { vx: wx * k - wz * side, vz: wz * k + wx * side };
+}
 export function enterDark(): DarkSet {
   const s = darkSet();
   if (inDark()) return s;
@@ -282,19 +441,29 @@ export function enterDark(): DarkSet {
     s.scene.add(o);
   }
   stage.now = s;
+  setBright(dark.bright);
+  freshFrost();
+  // whoever sat beside the globe left a hollow in the frost
+  const c = toWorld({ ...P.G, h: 0 });
+  for (const [x, z, r] of [[1.5, 0.9, 0.62], [1.62, 0.35, 0.42], [1.42, 1.5, 0.34], [1.85, 1.55, 0.3]] as const) lift(c.x + x, c.z + z, r, 1);
   place.now = {
-    colliders: [
-      ...ROCKS.map((r) => ({ x: r.x, z: r.z, r: r.r, h: r.h + 1 })),
-      { x: ICE.x, z: ICE.z, r: ICE.pit + 0.1 },
-      { x: MIRROR.near.x, z: MIRROR.near.z, r: 0.55 }, { x: MIRROR.far.x, z: MIRROR.far.z, r: 0.75 }, { x: MIRROR.rim.x, z: MIRROR.rim.z, r: 0.5 },
-    ],
-    keep: keepIn,
+    get colliders() {
+      putSolids();
+      return solids;
+    },
+    ground: worldGround,
+    keep: (x, z) => {
+      const { u, v } = fromWorld(x, z), [a, b] = keepIn(u, v, dark.down);
+      return { x: ORIGIN.x + a, z: ORIGIN.z - b };
+    },
+    carry: carryDown,
+    load: () => (dark.carried ? P.load : 1),
     pitch: 0.13,
     lookAbove: 1.45,
     view: clearView,
-    gaze: overFloor,
-    step: (x, z) => (heightAt(x, z) < FLOOR_Y + 12.4 ? 'stepFrost' : null),
-    music: () => (dark.won > 0.45 ? 'lit' : 'well'),
+    gaze: ahead,
+    step: (x, z) => (ORIGIN.z - z < P.frost + 3 && heightAt(x, z) < ORIGIN.y + 2 ? 'stepFrost' : null),
+    music: () => (dark.great >= 0 ? 'lit' : 'well'),
     cold: coldAt,
     dust: [0.2, 0.21, 0.34],
   };
@@ -306,39 +475,50 @@ export function leaveDark(): void {
   stage.now = null;
   place.now = null;
 }
-/** From the evening sun on the rim down to the floor; it never warms there. */
+/** From the evening sun on the rim down to the ice; it never warms there. */
 function coldAt(x: number, z: number): number {
-  const y = heightAt(x, z) - FLOOR_Y;
-  return Math.round(lerp(-231, -58, smooth(10.5, 14.6, y)));
+  const y = heightAt(x, z) - ORIGIN.y;
+  return Math.round(y > 0 ? lerp(-214, -58, smooth(6, 35, y)) : lerp(-238, -214, smooth(-11, 0, y)));
 }
-/** 0..1: he is on the way down, neither on the rim nor on the floor. */
-const onWay = (): number => smooth(0.8, 4, B.pos.y - FLOOR_Y) * (1 - smooth(13.2, 14.4, B.pos.y - FLOOR_Y));
-/** On the way down the view leans out over the edge: the lit mirror and the floor stay in the picture, not a black wall. */
-function overFloor(at: THREE.Vector3): void {
-  const k = onWay();
-  if (k <= 0) return;
-  const m = MIRROR.near, dx = m.x - at.x, dz = m.z - at.z, l = Math.hypot(dx, dz) || 1;
-  at.set(at.x + (dx / l) * 2.5 * k, at.y - 0.9 * k, at.z + (dz / l) * 2.5 * k);
+/** How far he is in the fall or on the slide, 0..1, softly: the view leans out over the edge. */
+const lean = { k: 0 };
+/** Going down, the view looks out over the floor to where he will come to stand; with something on his back it stands a little higher. */
+function ahead(at2: THREE.Vector3): void {
+  lean.k += ((dark.down ? 1 : 0) - lean.k) * 0.06;
+  if (lean.k < 0.01) return;
+  const w = dark.down === 'slide' ? P.slide : P.chute, a = w.pts[0]!, b = w.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  at2.x += ((b[0] - a[0]) / l) * 6 * lean.k;
+  at2.z -= ((b[1] - a[1]) / l) * 6 * lean.k;
+  at2.y -= (w === P.slide ? 2.2 : 3.4) * lean.k;
 }
 /** The camera stays inside the walls: where one stands behind him it comes nearer instead of climbing it. */
-function clearView(want: THREE.Vector3, at: THREE.Vector3): void {
-  // on the way down what rises behind him is the way itself: over that it goes, and does not come nearer
-  const behind = heightAt(want.x, want.z) + 1.5;
-  if (onWay() > 0.05 && behind < at.y + 4.6) return void (want.y = Math.max(want.y, behind));
+function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
+  if (dark.carried) {
+    const d = tmp.copy(want).sub(at2).setY(0).normalize();
+    want.addScaledVector(d, 1).setY(want.y + 0.8);
+  }
+  if (dark.down) {
+    // what rises behind him is the way itself: over that it goes, and does not come nearer than he can be seen from
+    want.lerpVectors(at2, want, 0.72);
+    want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.4);
+    return;
+  }
   for (let k = 1; k > 0.3; k -= 0.06) {
-    const x = lerp(at.x, want.x, k), z = lerp(at.z, want.z, k);
-    if (heightAt(x, z) < Math.max(want.y, at.y) - 0.4 && heightAt(x, z) < at.y + 2.2) {
+    const x = lerp(at2.x, want.x, k), z = lerp(at2.z, want.z, k);
+    if (heightAt(x, z) < Math.max(want.y, at2.y) - 0.4 && heightAt(x, z) < at2.y + 2.2) {
       if (k < 1) {
         want.x = x;
         want.z = z;
-        want.y = at.y + (want.y - at.y) * k + (1 - k) * 0.9;
+        want.y = at2.y + (want.y - at2.y) * k + (1 - k) * 0.9;
       }
       return;
     }
   }
   // his back is against the wall: close over his shoulder, not up on top of it
-  want.x = lerp(at.x, want.x, 0.32);
-  want.z = lerp(at.z, want.z, 0.32);
-  want.y = Math.max(at.y + 1.1, heightAt(want.x, want.z) + 0.5);
+  want.x = lerp(at2.x, want.x, 0.32);
+  want.z = lerp(at2.z, want.z, 0.32);
+  want.y = Math.max(at2.y + 1.1, heightAt(want.x, want.z) + 0.5);
 }
-export { F, SHADOW_ENTRY, floorR };
+/** Over the upper floor and off it: where the light of day has no more to say. */
+export const onFloor = (): boolean => B.pos.y < ORIGIN.y + 2;
+export const inBowl = (): boolean => B.pos.y < ORIGIN.y - 8;

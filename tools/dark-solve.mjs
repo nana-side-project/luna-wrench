@@ -1,182 +1,26 @@
-// node tools/dark-solve.mjs [map]: the light of the new dark crater (docs/design/dark-crater.md), worked out on paper.
-// It holds the same places as the design. Every light path is marched through a simple shape of the ground (no three.js, no browser).
-// Prints what it finds and ends with exit code 1 if anything the design promises does not hold. `map` draws the ground as text.
+// node tools/dark-solve.mjs [map]: does the dark crater keep what its design promises (docs/design/dark-crater.md)?
+// It asks the game's own plan and light (src/world/dark/plan.ts, light.ts): the same places, the same ground, the same rays.
+// Prints what it finds and ends with exit code 1 if anything does not hold. `map` draws the ground as text. No browser; about a minute.
 //
-// Frame D: u = m east, v = m north, h = m over the upper floor. D(u, v) = L(u - 6, v - 23.2) of areas/south.ts, so mirror A stays
-// where it is in the world and the crater grows to the south. h 0 = world y -34. Azimuths: degrees from north, clockwise.
+// Frame D: u = m east, v = m north, h = m over the upper floor. Azimuths: degrees from north, clockwise.
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { runnerImport } from 'vite';
 
-/* ================================================================ the plan */
-export const PLAN = {
-  floor: { u: 0, v: -11, a: 44, b: 40 }, wallDeg: 65,
-  bowl: { u: 3, v: -33.5, a: 30, b: 16.5, h: -12, sideDeg: 80 },
-  ridge: { v0: -10, v1: -14, top: 6, dip: { u: -2, half: 3, top: 3.2 } },
-  /** rim over the upper floor: the world height of today's rim (the floor lies 21 m deeper), in the south-east up to 4 m more */
-  rimAz: [0, 30, 50, 75, 100, 125, 150, 180, 210, 235, 255, 280, 310, 340],
-  rimH: [36, 37, 39, 45, 53, 65, 69, 69, 68, 61, 53, 45, 39, 36],
-  rimBand: { u0: 3, u1: 13.5, v0: 45.6, v1: 49.8, h: 36 },
-  A: { u: 12, v: 46, h: 38, r: 0.9 },
-  B: { u: -6, v: 6, h: 1.6, r: 0.7 },
-  /** the frozen mirror: only its foot is in the ice */
-  C: { u: -22, v: -8.5, h: 1.3, r: 0.5 },
-  /** the white globe at the old camp; on his back it rides over his head */
-  G: { u: -34, v: -2, h: 1.3, r: 0.35, carried: 2.3 },
-  M: { u: 15, v: 1, h: 0.7, r: 0.8 },
-  T: { u: 25, v: -22.5, h: -10.7 },
-  flower: { u: 3, v: -35, r: 5, wide: 3, az: [40, 87, 133, 180, 227, 273, 320], top: [4.5, 5, 5, 24, 5, 5, 4.5], snow: 2.5 },
-  /** u, v, radius, height over its foot */
-  rocks: { hood: [14.6, 4.6, 2, 4], shade: [-18.2, -4.8, 2.4, 5.5], camp: [-26, -6.5, 2.2, 5], end: [-17, -24.5, 2.6, 5.5] },
-  /** ways cut into the rock: points with heights, half width */
-  slide: { pts: [[-34, -7, 0], [-21, -27.5, -12]], half: 2.5 },
-  cleft: { pts: [[33, -5, 0], [39, -15, -4.5], [31, -28, -12]], half: 2 },
-  up: { pts: [[37, 8, 0], [33, 26, 14.5], [13, 47.5, 36]], half: 2.2 },
-  chute: { pts: [[7.5, 45.4, 36], [1, 25, 0]], half: 6 },
-  run: 7.8, load: 0.8, glow: 12, glowIce: 25, beam: 0.35,
-};
-const P = PLAN, RAD = Math.PI / 180, DOWN = P.bowl.h;
-const hyp = Math.hypot, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), apart = (a, b) => ((a - b + 540) % 360) - 180;
-const azOf = (p, q) => (Math.atan2(q.u - p.u, q.v - p.v) / RAD + 360) % 360, flat = (p, q) => hyp(q.u - p.u, q.v - p.v);
-
-/* ================================================================ the ground */
-const rim = (az) => {
-  const A = P.rimAz, n = A.length;
-  let i = n - 1;
-  while (i > 0 && A[i] > az) i--;
-  const a0 = A[i], a1 = i === n - 1 ? 360 : A[i + 1], t = (az - a0) / (a1 - a0), s = t * t * (3 - 2 * t);
-  return P.rimH[i] + (P.rimH[(i + 1) % n] - P.rimH[i]) * s;
-};
-/** m outside an ellipse (negative: inside), good near its edge */
-const outside = (e, u, v) => { const x = u - e.u, y = v - e.v, k = hyp(x / e.a, y / e.b); return k < 1e-6 ? -e.b : hyp(x, y) * (1 - 1 / k); };
-function onWay(w, u, v) {
-  let best = null;
-  for (let i = 0; i + 1 < w.pts.length; i++) {
-    const [au, av, ah] = w.pts[i], [bu, bv, bh] = w.pts[i + 1], du = bu - au, dv = bv - av, t = clamp(((u - au) * du + (v - av) * dv) / (du * du + dv * dv), 0, 1), d = hyp(u - au - du * t, v - av - dv * t);
-    if (d <= w.half && (!best || d < best.d)) best = { d, h: ah + (bh - ah) * t };
-  }
-  return best;
-}
-function shape(u, v) {
-  for (const w of [P.slide, P.cleft, P.up, P.chute]) { if (w === P.chute && v >= P.chute.pts[0][1]) continue; const q = onWay(w, u, v); if (q) return q.h; }
-  const b = P.rimBand;
-  if (u >= b.u0 - 1 && u <= b.u1 + 1 && v >= b.v0 && v <= b.v1 + 8) return b.h;
-  const out = outside(P.floor, u, v);
-  if (out > 0) return Math.min(rim(azOf(P.floor, { u, v })), out * Math.tan(P.wallDeg * RAD) + (v < P.ridge.v0 ? P.ridge.top : 0));
-  const k = outside(P.bowl, u, v);
-  if (k <= 0) return DOWN;
-  if (v > P.ridge.v0) return 0;
-  const d = P.ridge.dip, top = v > P.ridge.v1 - 2 && Math.abs(u - d.u) < d.half ? d.top : P.ridge.top;
-  return Math.min(top, DOWN + k * Math.tan(P.bowl.sideDeg * RAD));
-}
-/** the same, from a table of quarter metres: the rays ask some hundred million times */
-const Q = 0.25, GN = 1000, table = new Float32Array(GN * GN).fill(NaN);
-export function ground(u, v) {
-  const i = Math.round((u + 125) / Q), j = Math.round((v + 125) / Q);
-  if (i < 0 || j < 0 || i >= GN || j >= GN) return shape(u, v);
-  const k = j * GN + i, h = table[k];
-  return h === h ? h : (table[k] = shape(i * Q - 125, j * Q - 125));
-}
-const rocks = Object.entries(P.rocks).map(([name, [u, v, r, h]]) => ({ name, u, v, r, foot: ground(u, v), top: ground(u, v) + h }));
-
-/* ================================================================ the flower */
-const F = P.flower, FC = { u: F.u, v: F.v, h: DOWN + P.G.h };
-const blades = F.az.map((az, i) => {
-  const s = Math.sin(az * RAD), c = Math.cos(az * RAD), m = { u: F.u + F.r * s, v: F.v + F.r * c };
-  return { i, az, m, a: { u: m.u - 1.5 * c, v: m.v + 1.5 * s }, b: { u: m.u + 1.5 * c, v: m.v - 1.5 * s }, top: DOWN + F.top[i], inner: (p) => (p.u - m.u) * -s + (p.v - m.v) * -c > 0 };
-});
-const side = (a, b, c) => (b.u - a.u) * (c.v - a.v) - (b.v - a.v) * (c.u - a.u);
-const MOUTH = (() => { const half = (Math.atan2(1.5, F.r) / RAD); return [F.az.at(-1) - 360 + half, F.az[0] - half]; })(); // free of ice, seen from the middle
-/** old snow grown up between the blades: nothing low gets into the ring but through the mouth */
-const inSnow = (u, v) => { const r = hyp(u - F.u, v - F.v); if (r < F.r + 0.25 || r > F.r + 1.5) return false; const a = apart(azOf(F, { u, v }), 0); return a < MOUTH[0] || a > MOUTH[1]; };
-
-/* ================================================================ rays */
-/** What a ray meets first. to: only up to that point. skip: names of things that do not count. Returns {on, t, p, blade?, inner?} */
-function march(from, az, slope, things = [], max = 140, skip = [], step = 0.2) {
-  const s = Math.sin(az * RAD), c = Math.cos(az * RAD);
-  let pu = from.u, pv = from.v, ph = from.h;
-  for (let t = step; t < max; t += step) {
-    const u = from.u + s * t, v = from.v + c * t, h = from.h + slope * t;
-    for (const x of things) if (!skip.includes(x.name) && hyp(u - x.u, v - x.v) < x.r + P.beam * 0.7 && Math.abs(h - x.h) < x.r + P.beam && t > 0.8) return { on: x.name, t };
-    if (hyp(u - F.u, v - F.v) < F.r + 2) for (const b of blades) {
-      const p = { u: pu, v: pv }, q = { u, v };
-      if (h < b.top && side(p, q, b.a) * side(p, q, b.b) < 0 && side(b.a, b.b, p) * side(b.a, b.b, q) <= 0) return { on: 'blade', blade: b.i, inner: b.inner(from), t, h, u, v };
-    }
-    if (h < DOWN + F.snow && inSnow(u, v)) return { on: 'snow', t };
-    for (const r of rocks) if (h < r.top && hyp(u - r.u, v - r.v) < r.r) return { on: r.name, t };
-    if (h < ground(u, v)) return { on: ground(u, v) > 0.5 && v > P.floor.v ? 'wall' : 'ground', t };
-    (pu = u), (pv = v), (ph = h);
-  }
-  return { on: 'sky', t: max };
-}
-/** Free sight from p to q. */
-function sees(p, q, near = 0.3, skip = []) {
-  const d = flat(p, q);
-  if (d < 0.4) return true;
-  const hit = march(p, azOf(p, q), (q.h - p.h) / d, [], d - near, skip, 0.4);
-  return hit.on === 'sky';
-}
-
-/* ================================================================ the rules of light */
-const at = (o, h) => ({ u: o.u, v: o.v, h: h ?? ground(o.u, o.v) + 1.3 });
-/** the state of things: exactly what would be saved */
-export const START = () => ({ A: { az: azOf(P.A, P.B), slope: (P.B.h - P.A.h) / flat(P.A, P.B) }, B: { az: azOf(P.B, P.G) }, C: { ...P.C, az: 20, free: false }, G: { ...P.G } });
-/** everything that answers light, the same rules for each */
-function answering(s) {
-  return [{ name: 'B', ...P.B }, { name: 'C', ...at(s.C), r: P.C.r }, { name: 'G', u: s.G.u, v: s.G.v, h: s.G.h, r: P.G.r }, { name: 'M', ...P.M }, { name: 'T', ...P.T, r: 0.8 }];
-}
-/** On the floor only left and right are his; the height finds itself: to whatever can answer within 5 degrees, else level. */
-function tilt(from, az, things, self) {
-  let best = 5, slope = 0;
-  const all = [...things.filter((x) => x.name !== self), ...blades.map((b) => ({ ...b.m, h: Math.max(DOWN + 1.3, b.i === 3 && from.h > -5 ? b.top - 2.2 : DOWN + 1.3) }))];
-  for (const x of all) { const d = flat(from, x), off = Math.abs(apart(az, azOf(from, x))); if (d > 0.8 && off < best && sees(from, x, x.r ? x.r + 0.3 : 0.6)) (best = off), (slope = (x.h - from.h) / d); }
-  return slope;
-}
-/** One frame: the whole way of the sun, at once. */
-export function solveLight(s) {
-  const things = answering(s), lit = { on: new Set(), blades: new Map(), legs: [] };
-  let from = P.A, az = s.A.az, slope = s.A.slope, self = 'A';
-  for (let n = 0; n < 8; n++) {
-    const hit = march(from, az, slope, things.filter((x) => x.name !== self));
-    lit.legs.push({ self, az, slope, ...hit });
-    if (hit.on === 'blade' && hit.inner) { const b = blades[hit.blade]; lit.blades.set(b.i, Math.max(0.05, reachOf(from, b, hit))); }
-    if (lit.on.has(hit.on) || !['B', 'C', 'G', 'M', 'T'].includes(hit.on)) break;
-    lit.on.add(hit.on);
-    if (hit.on === 'G') { for (const b of blades) { const k = share(at(s.G, s.G.h), b); if (k > 0) lit.blades.set(b.i, k); } break; }
-    if (hit.on === 'M' || hit.on === 'T') { // in at one end of the clear vein, out at the other, square to its face
-      const out = hit.on === 'M' ? P.T : P.M;
-      (from = out), (self = hit.on === 'M' ? 'T' : 'M'), (az = hit.on === 'M' ? azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] }) : 300), (slope = 0);
-      continue;
-    }
-    self = hit.on;
-    from = hit.on === 'B' ? P.B : at(s.C);
-    az = hit.on === 'B' ? s.B.az : s.C.az;
-    slope = tilt(from, az, things, self);
-  }
-  lit.thaw = lit.on.has('G') && glows(s.G);
-  lit.all = [...lit.blades.values()].filter((k) => k >= 0.15).length === 7;
-  return lit;
-}
-/** share of a blade's clear inner face that a point of light reaches */
-function share(p, b) {
-  if (!b.inner(p) || hyp(p.u - b.m.u, p.v - b.m.v) > P.glowIce) return 0;
-  let n = 0;
-  for (let i = 1; i < 6; i++) for (let j = 0; j < 3; j++) {
-    const k = i / 6, q = { u: b.a.u + (b.b.u - b.a.u) * k, v: b.a.v + (b.b.v - b.a.v) * k, h: DOWN + 1 + (F.top[b.i] - 2) * (j / 2) };
-    if (sees(p, q, 0.35)) n++;
-  }
-  return n / 15;
-}
-/** ... and how much of its height a mirror could light at all */
-function reachOf(p, b, q = b.m) { let n = 0; for (let j = 0; j < 20; j++) if (sees(p, { u: q.u, v: q.v, h: DOWN + 0.3 + ((F.top[b.i] - 0.5) * j) / 19 }, 0.35)) n++; return n / 20; }
-/** a lit globe there frees the foot of mirror C */
-const glows = (g) => { const q = { u: P.C.u, v: P.C.v, h: 0.5 }; return hyp(g.u - q.u, g.v - q.v) < P.glow && sees(at(g, g.h), q, 0.4); };
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), load = async (f) => (await runnerImport(f, { root, configFile: false, logLevel: 'error' })).module;
+const { PLAN: P, RAD, DOWN, ROCKS: rocks, BLADES: blades, clamp, apart, azOf, flat, outside, alongWay, onWay: heightOn, groundAt: ground, inSnow, inner, stand } = await load('/src/world/dark/plan.ts');
+const L = await load('/src/world/dark/light.ts');
+const { START, answering, at, sees, share, reachOf, glows, solveLight } = L;
+const hyp = Math.hypot, F = P.flower, FC = { u: F.u, v: F.v, h: DOWN + P.G.h };
+const onWay = (w, u, v) => heightOn(w, u, v) !== null;
+const march = (from, az, slope, things = [], max = 140) => L.march(from, az, slope, { things, max });
 
 /* ================================================================ where he may walk, and how long it takes */
 const CELL = 1, U0 = -48, V0 = -52, NU = 100, NV = 104, key = (i, j) => j * NU + i, cu = (i) => U0 + i * CELL, cv = (j) => V0 + j * CELL;
 const free = new Uint8Array(NU * NV);
 for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
-  const u = cu(i), v = cv(j), b = P.rimBand;
-  const way = onWay(P.slide, u, v) || onWay(P.cleft, u, v) || onWay(P.up, u, v), up = outside(P.floor, u, v) < -0.9 && v > P.ridge.v0 + 0.8, low = outside(P.bowl, u, v) < -0.9, top = u >= b.u0 && u <= b.u1 && v >= b.v0 + 0.4 && v <= b.v1;
-  const solid = rocks.some((r) => hyp(u - r.u, v - r.v) < r.r + 0.55) || (low && inSnow(u, v)) || (low && blades.some((x) => hyp(u - x.m.u, v - x.m.v) < 1.6));
-  if ((way || up || low || top) && !solid) free[key(i, j)] = 1;
+  const u = cu(i), v = cv(j);
+  if (stand(u, v) || (onWay(P.slide, u, v) && ground(u, v) < -0.5)) free[key(i, j)] = 1;
 }
 /** seconds from a place to everywhere: running, the slide and the leap from the rim one way only */
 function secsFrom(p, speed = P.run) {
@@ -253,8 +97,8 @@ function report() {
   say(viaB.length > 60, 'places where the globe has light from B and looks into the pocket', `${viaB.length} m2, ${box(viaB)}`);
   say(viaA.length > 30, '... with light straight from A instead', `${viaA.length} m2`);
   let along = 0;
-  const L = flat(P.B, P.G);
-  for (let t = 1; t < L; t += 0.1) { const p = { u: P.B.u + ((P.G.u - P.B.u) * t) / L, v: P.B.v + ((P.G.v - P.B.v) * t) / L, h: P.G.carried }; if (glows(p)) along += 0.1; }
+  const len0 = flat(P.B, P.G);
+  for (let t = 1; t < len0; t += 0.1) { const p = { u: P.B.u + ((P.G.u - P.B.u) * t) / len0, v: P.B.v + ((P.G.v - P.B.v) * t) / len0, h: P.G.carried }; if (glows(p)) along += 0.1; }
   say(along > 5, 'carried along the light he finds, the globe looks into the pocket by itself for', `${n1(along)} m (${n1(along / (P.run * P.load))} s of running)`);
   const bg = viaB.map((p) => windowOf((a) => lightTo(p, a), 0.2).best);
   function lightTo(p, a) { const g = { name: 'G', ...at(p, 1.3), r: P.G.r }; return march(P.B, a, (g.h - P.B.h) / flat(P.B, g), [g]).on === 'G'; }
@@ -264,7 +108,7 @@ function report() {
   console.log(`      ${alone.length} m2 look into the pocket at all; ${alone.length - new Set([...viaA, ...viaB].map((p) => p.u + ',' + p.v)).size} of them have no light from A or B`);
 
   head('5  Carrying the mirror into the light, in the bowl');
-  const withC = (p, az, g) => with_((s) => { s.B.az = azOf(P.B, P.M); s.C = { ...p, az, free: true }; if (g) s.G = { ...g, h: ground(g.u, g.v) + 1.3 }; else s.G = { u: -34, v: 2, h: 1.3 }; });
+  const withC = (p, az, g) => with_((s) => { s.B.az = azOf(P.B, P.M); s.C = { u: p.u, v: p.v, az, free: true }; if (g) s.G = { ...g, h: ground(g.u, g.v) + 1.3 }; else s.G = { u: -34, v: 2, h: 1.3 }; });
   const E = { u: P.rocks.end[0], v: P.rocks.end[1] }, len = flat(P.T, E) - P.rocks.end[2], spots = [];
   for (let t = 1; t < len; t += 0.5) spots.push({ u: P.T.u + ((E.u - P.T.u) * t) / flat(P.T, E), v: P.T.v + ((E.v - P.T.v) * t) / flat(P.T, E) });
   const good = spots.filter((p) => sees(at(p), FC, 0.4));
@@ -277,7 +121,7 @@ function report() {
   head('6  A light in the middle of the flower');
   const ring = [], bare = [];
   for (let u = -28; u <= 34; u += 0.5) for (let v = -48; v <= -14; v += 0.5) {
-    if (outside(P.bowl, u, v) > -0.6 || inSnow(u, v)) continue;
+    if (outside(P.bowl, u, v) > -0.95 || inSnow(u, v)) continue;
     const g = { u, v, h: DOWN + 1.3 }, k = blades.map((b) => share(g, b));
     if (k.every((x) => x >= 0.15)) ring.push(g);
   }

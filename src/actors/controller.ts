@@ -45,12 +45,16 @@ export function moveBolt(dt: number): void {
   }
   const fw = { x: -Math.sin(cam.yaw), z: -Math.cos(cam.yaw) }, rt = { x: Math.cos(cam.yaw), z: -Math.sin(cam.yaw) };
   const mx = fw.x * iy + rt.x * ix, mz = fw.z * iy + rt.z * ix, spd = carriesInArms() ? MOVE.run * MOVE.carryFactor : MOVE.run;
-  const a = B.ground ? MOVE.accelGround : MOVE.accelAir;
-  B.vel.x += (mx * spd - B.vel.x) * Math.min(1, a * dt);
-  B.vel.z += (mz * spd - B.vel.z) * Math.min(1, a * dt);
+  const a = B.ground ? MOVE.accelGround : MOVE.accelAir, where = place.now, down = where?.carry?.(B.pos.x, B.pos.z, B.ground, mx, mz) ?? null, k = where?.load?.() ?? 1;
+  if (down) {
+    B.vel.x += (down.vx - B.vel.x) * Math.min(1, 3 * dt);
+    B.vel.z += (down.vz - B.vel.z) * Math.min(1, 3 * dt);
+  } else {
+    B.vel.x += (mx * spd * k - B.vel.x) * Math.min(1, a * dt);
+    B.vel.z += (mz * spd * k - B.vel.z) * Math.min(1, a * dt);
+  }
   B.pos.x += B.vel.x * dt;
   B.pos.z += B.vel.z * dt;
-  const where = place.now;
   for (const c of where ? where.colliders : COLLIDERS) {
     if (c.h != null && B.pos.y - heightAt(c.x, c.z) > c.h) continue;
     const dx = B.pos.x - c.x, dz = B.pos.z - c.z, d = Math.hypot(dx, dz), m = c.r + MOVE.bodyRadius;
@@ -79,9 +83,11 @@ export function moveBolt(dt: number): void {
     if (Math.abs(d) < CAMERA.followMaxAngle) cam.yaw += Math.sign(d) * Math.min(Math.abs(d) * CAMERA.follow, CAMERA.followCap) * B.moveAmt * dt;
     cam.pitch += ((where?.pitch ?? CAMERA.pitchRest) - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
   }
-  if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
+  if (down) B.face = angLerp(B.face, Math.atan2(B.vel.x, B.vel.z), Math.min(1, 5 * dt));
+  else if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
+  B.slide = !!down && B.ground;
   const gh = heightAt(B.pos.x, B.pos.z);
-  const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && free;
+  const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && free && !B.slide;
   IN.jumpQueued = false;
   IN.jumpBuf = Math.max(0, IN.jumpBuf - dt);
   if (B.ground) {
@@ -111,7 +117,7 @@ export function moveBolt(dt: number): void {
       B.ground = true;
       B.vy = 0;
       landSound(impact);
-      if (B.air > MOVE.stumbleAir && !carriesInArms()) {
+      if (B.air > MOVE.stumbleAir && !carriesInArms() && !where?.carry) {
         B.stumble = 1;
         cue('stumble', { at: 0.12 });
       }
@@ -124,7 +130,7 @@ export function moveBolt(dt: number): void {
   if (B.ground && sp > 0.8) {
     B.dustT -= dt;
     if (B.dustT <= 0) {
-      B.dustT = MOVE.dustStep;
+      B.dustT = B.slide ? MOVE.dustStep * 0.3 : MOVE.dustStep;
       const bx = B.pos.x - Math.sin(B.face) * 0.35, bz = B.pos.z - Math.cos(B.face) * 0.35;
       emit(dust, bx + (Math.random() - 0.5) * 0.6, gh + 0.05, bz + (Math.random() - 0.5) * 0.6, -B.vel.x * 0.12 + (Math.random() - 0.5) * 0.4, 0.35 + Math.random() * 0.7, -B.vel.z * 0.12 + (Math.random() - 0.5) * 0.4, 1.4 + Math.random(), 0.78, 0.74, 0.68);
     }
