@@ -8,6 +8,7 @@ import { setSun } from '../world/sky';
 import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
 import { DARK_TAU, anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
 import { U } from '../world/dark/shade';
+import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
 import { registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
@@ -71,6 +72,8 @@ addHooks({
       ...visit.run, seen: { ...visit.run.seen }, chapter: CH.current, phase: S.phase, state: puzzleState('c2-light'), deed: visit.deed(), goal: visit.goal(), him: him(), face: B.face,
       light: { A: { ...dark.light.A }, B: { ...dark.light.B }, C: { ...dark.light.C }, G: { ...dark.light.G } }, on: l ? [...l.on] : [], blades: l ? Object.fromEntries(l.blades) : {}, all: !!l?.all, thaw: !!l?.thaw,
       legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
+      // how clearly every way of the light shows in the air
+      airs: [...air.shown.value],
       free: dark.free, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
       // metres of every blade that burn, as the ice itself is told
       burns: BLADES.map((b, i) => (GLOW.value[i]!.x > 0.1 ? Math.max(0, ORIGIN.y + b.top - Math.max(GLOW.value[i]!.y, ORIGIN.y + DOWN)) : 0)),

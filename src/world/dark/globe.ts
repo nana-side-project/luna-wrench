@@ -9,9 +9,9 @@ export const horizon = new THREE.DataTexture(data, N, M, THREE.RGFormat, THREE.H
 horizon.wrapS = THREE.RepeatWrapping;
 horizon.magFilter = horizon.minFilter = THREE.LinearFilter;
 const seen = { u: 1e9, v: 1e9, h: 0 };
-/** Worked out anew only when the globe has moved. */
-export function lookRound(g: Point): void {
-  if (Math.hypot(g.u - seen.u, g.v - seen.v, g.h - seen.h) < 0.04) return;
+/** Worked out anew only when the globe has moved by `least` m: it is the dearest sum of a frame in which he carries it. */
+export function lookRound(g: Point, least = 0.04): void {
+  if (Math.hypot(g.u - seen.u, g.v - seen.v, g.h - seen.h) < least) return;
   Object.assign(seen, g);
   const steps = 88;
   for (let i = 0; i < N; i++) {

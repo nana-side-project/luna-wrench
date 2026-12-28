@@ -10,6 +10,7 @@ import { B, bolt, boltRoot } from '../../actors/bolt';
 import { prints } from '../../fx/ground-marks';
 import { dust, sparks } from '../../fx/particles';
 import { place } from '../../game/place';
+import { OP } from '../../game/state';
 import { camera, flash, getRenderer, scene as plain } from '../../render/renderer';
 import type { Look } from '../../render/post';
 import { stage, type Stage } from '../../render/stage';
@@ -177,7 +178,7 @@ function build(): DarkSet {
     tmp.set(w.x, w.y, w.z).sub(lampAt);
     const far = tmp.length(), lamplit = dark.lamp * (dark.carried === 'g' ? 0.05 : 0.09 * smooth(0.86, 0.97, tmp.normalize().dot(lampDir)) * (1 - smooth(9, 15, far)));
     const k = sunlit ? 1 : lamplit;
-    lookRound(s.G);
+    if (k > 0.001) lookRound(s.G, sunlit ? 0.04 : 0.3); // a glimmer throws no shadow anybody could measure
     U.uGlobe.value.set(w.x, w.y, w.z, k);
     U.uCage.value.set(((-g.cage.rotation.y / (2 * Math.PI)) % 1) + 1, lit.all ? 1 : 0);
     g.halo.material.opacity = (lit.all ? 0.4 : 0.75) * k;
@@ -229,6 +230,8 @@ function build(): DarkSet {
       w2.set(d.x, d.y, d.z, long - 0.12 + (l.on === 'blade' ? 0.4 : 0));
       // a breath of frost hangs in it; more while a hand is on its glass, all along it at once
       const s2 = (l.self === 'A' ? 0.20 : 0.15) + (dark.hand === l.self ? 0.32 : 0) + (l.self === 'A' ? 0.25 : 1.1) * flying;
+      // a way that was not there stands whole in its first picture
+      if (!air.shown.value[i]) air.shown.value[i] = s2;
       air.shown.value[i]! += (s2 - air.shown.value[i]!) * (1 - Math.exp(-rdt * (s2 > air.shown.value[i]! ? 9 : 1.6)));
       U.uSpill.value[i] = l.self === 'A' ? 0 : 0.03 + 0.3 * air.shown.value[i]!;
       // what the end of it throws back into the dark
@@ -545,7 +548,7 @@ function ahead(at2: THREE.Vector3): void {
 }
 /** On its way round to where it wants to be the eye would cut through a corner of rock, and see the stars from inside it: it goes round nearer to him. */
 function outOfRock(c: THREE.PerspectiveCamera): void {
-  if (cam.fp || dark.hand || dark.great >= 0) return;
+  if (cam.fp || dark.hand || OP.cineCam) return;
   const at2 = tmp.set(B.pos.x, B.pos.y + 1.9, B.pos.z);
   for (let i = 0; i < 14 && [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([x, z]) => heightAt(c.position.x + x!, c.position.z + z!) > c.position.y - 0.15); i++) c.position.lerp(at2, 0.1);
 }

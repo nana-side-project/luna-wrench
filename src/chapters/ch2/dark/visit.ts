@@ -671,8 +671,9 @@ export function registerDark(): void {
         dark.free = num(v.free, 0, 0, 1);
         l.C.free = dark.free >= 1;
         const place = (o: Spot, q: number[] | undefined): void => {
-          const u = num(q?.[0], o.u), w = num(q?.[1], o.v);
-          if (stand(u, w, 0.2)) (o.u = u), (o.v = w);
+          // what stood by a wall may lie a hair outside of it after the numbers were rounded: it stands there all the same
+          const [u, w] = keepIn(num(q?.[0], o.u), num(q?.[1], o.v));
+          if (flat({ u, v: w }, { u: num(q?.[0], o.u), v: num(q?.[1], o.v) }) < 0.5 && stand(u, w, 0.2)) (o.u = u), (o.v = w);
         };
         if (l.C.free) place(l.C, v.c);
         l.C.az = num(v.c?.[2], l.C.az);
