@@ -330,6 +330,8 @@ async function play(by) {
   ok(!s.over, 'closed in the last scene: it is there again when he comes back');
   s = await until((s) => s.hail > 0.95, 'he lifts a hand', 40);
   ok(s.all && s.lamp === 0, 'his lamp out, his shadow on the wall, he lifts a hand');
+  s = await step(20);
+  ok(Math.hypot(s.him.u - s.light.G.u, s.him.v - s.light.G.v) < 5.9 && s.shown, 'and he stands in the picture before the lamp');
   await shot('his-shadow');
   await until((s) => s.sub.includes('この景色'), 'her last line', 60);
   await shot('up-the-blade');

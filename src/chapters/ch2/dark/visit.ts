@@ -543,9 +543,10 @@ async function finale(again = false): Promise<void> {
     scene.face = Math.atan2(far.x - B.pos.x, far.z - B.pos.z);
     look.at = far.clone().setY(far.y + 2);
     look.left = 9;
-    await q.hold(1200);
+    // the view has come to rest on it before he lifts the hand
+    await q.hold(still ? 1200 : 3600);
     hail = 0;
-    await q.hold(1500);
+    await q.hold(2000);
     await q.say(SAY.end[0]);
     await q.hold(2600);
     await q.say(SAY.end[1]);
@@ -720,7 +721,10 @@ async function enter(first: boolean): Promise<void> {
   if (first) return arrive();
   // the page was closed between the light and its scene
   if (!run.over && l.all) {
-    const F = P.flower;
+    // wherever he was when it was last written down, he stands before the lamp
+    const F = P.flower, by = besideGlobe(dark.light);
+    B.pos.copy(v3({ ...by, h: groundAt(by.u, by.v) }));
+    B.face = toward(B.pos, v3(dark.light.G));
     travel(0, { pos: v3({ u: F.u + 1.2, v: F.v + 11.5, h: DOWN + 4.6 }), look: v3({ u: F.u, v: F.v, h: DOWN + 3 }) });
     return finale(true);
   }

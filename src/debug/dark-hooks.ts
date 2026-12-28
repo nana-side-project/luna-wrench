@@ -63,8 +63,10 @@ addHooks({
   darkSet: () => darkSet(),
   /** How far the visit has come, and what the light does. */
   visit: () => {
-    const l = dark.lit;
+    const l = dark.lit, eye = darkSet().camera, head = B.pos.clone().setY(B.pos.y + 1.5).project(eye);
     return {
+      /** he is in the picture (rocks and ice are not asked) */
+      shown: Math.abs(head.x) < 0.95 && Math.abs(head.y) < 0.95 && head.z < 1,
       ...visit.run, seen: { ...visit.run.seen }, chapter: CH.current, phase: S.phase, state: puzzleState('c2-light'), deed: visit.deed(), goal: visit.goal(), him: him(), face: B.face,
       light: { A: { ...dark.light.A }, B: { ...dark.light.B }, C: { ...dark.light.C }, G: { ...dark.light.G } }, on: l ? [...l.on] : [], blades: l ? Object.fromEntries(l.blades) : {}, all: !!l?.all, thaw: !!l?.thaw,
       legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
