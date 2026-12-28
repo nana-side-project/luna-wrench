@@ -25,9 +25,13 @@ export function putAt(him: Spot, az: number, s: LightState, load: Load): Spot {
   let best: Spot | null = null, d: number = PUT.slide;
   for (const l of solveLight(bare(s, load)).legs) {
     const su = Math.sin(l.az * RAD), sv = Math.cos(l.az * RAD), t = (want.u - l.from.u) * su + (want.v - l.from.v) * sv;
-    if (t < 1.2 || t > l.t + 0.6) continue;
-    const p = { u: l.from.u + su * t, v: l.from.v + sv * t }, off = flat(p, want);
-    if (off < d && Math.abs(l.from.h + l.slope * t - groundAt(p.u, p.v) - high) < r + 0.25 && flat(p, him) > 0.75 && fits(p, s, load)) (best = p), (d = off);
+    // straight across from where it would stand, or, where he is in the way himself, a step up or down the beam
+    for (const step of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const k = t + step;
+      if (k < 1.2 || k > l.t + 0.6) continue;
+      const p = { u: l.from.u + su * k, v: l.from.v + sv * k }, off = flat(p, want);
+      if (off < d && Math.abs(l.from.h + l.slope * k - groundAt(p.u, p.v) - high) < r + 0.25 && flat(p, him) > 0.9 && fits(p, s, load)) (best = p), (d = off);
+    }
   }
   if (best) return best;
   if (fits(want, s, load)) return want;

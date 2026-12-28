@@ -225,7 +225,7 @@ export const TRACE_GLSL = `
   vec3 veinAt(vec3 p, vec4 big, inout vec3 base, inout float pool, inout float frost){
     vec2 m = vec2(${(ORIGIN.x + PLAN.M.u).toFixed(2)}, ${(ORIGIN.z - PLAN.M.v).toFixed(2)}), w = vec2(${((PLAN.T.u - PLAN.M.u) / VEIN).toFixed(5)}, ${((PLAN.M.v - PLAN.T.v) / VEIN).toFixed(5)}), d = p.xz - m;
     float t = dot(d, w), s = d.x * w.y - d.y * w.x + .35 * sin(t * .7) * smoothstep(0., 3., t) + (big.b - .5) * .9, h = p.y - (${ORIGIN.y.toFixed(1)});
-    if (abs(h) > .9 || t < -21. || t > ${(VEIN + 2).toFixed(1)}) return vec3(0.);
+    if (abs(h) > .9 || t < -21. || p.z > ${(ORIGIN.z - PLAN.ridge.v0 + 2.2).toFixed(1)}) return vec3(0.); // under the ridge it is out of sight, and does not hang on its far side
     float strip = smoothstep(.95, .70, abs(s) + .5 * smoothstep(1., -.6, t)) * step(-.8, t);
     frost *= 1. - strip; pool = max(pool, strip); base = mix(base, vec3(.010, .026, .050), strip);
     float lamp = uVein.y * smoothstep(8.5, 1., t), sun = uVein.x + lamp * .22;

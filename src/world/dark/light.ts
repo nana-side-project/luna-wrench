@@ -68,7 +68,8 @@ export function march(from: Point, az: number, slope: number, { things = [], max
         const p = side(b.a, b.b, pu, pv), q = side(b.a, b.b, u, v);
         if (p * q > 0 || p === q) continue;
         const k = p / (p - q), x = pu + (u - pu) * k, y = pv + (v - pv) * k;
-        if (Math.hypot(x - b.m.u, y - b.m.v) < P.flower.wide / 2) return { on: 'blade', blade: b.i, inner: inner(b, from), t: t - step * (1 - k), at: { u: x, v: y, h } };
+        // the beam is broader than its middle: light that lies half on a clear blade is in it
+        if (Math.hypot(x - b.m.u, y - b.m.v) < P.flower.wide / 2 + (inner(b, from) ? P.beam * 1.5 : 0)) return { on: 'blade', blade: b.i, inner: inner(b, from), t: t - step * (1 - k), at: { u: x, v: y, h } };
       }
       if (h < DOWN + P.flower.snow && inSnow(u, v)) return { on: 'snow', t, at: { u, v, h } };
     }

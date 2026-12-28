@@ -174,6 +174,13 @@ describe('taking and putting down', () => {
       expect(solveLight(t).on.has(load === 'c' ? 'C' : 'G'), load).toBe(true);
     }
   });
+  it('stands in the light when he stands in it himself, whichever way he looks', () => {
+    const s = put({ B: azOf(P.B, P.M), C: { u: -20, v: 14 } });
+    for (const t of [10, 13, 17, 20]) for (let az = 0; az < 360; az += 15) for (const load of ['c', 'g'] as const) {
+      const p = putAt(bowl(t), az, s, load), n = Object.assign(structuredClone(s), load === 'c' ? { C: { ...s.C, ...p } } : { G: { ...s.G, ...at(p) } });
+      expect(solveLight(n).on.has(load === 'c' ? 'C' : 'G'), `${t} m, looking to ${az}, ${load}`).toBe(true);
+    }
+  });
   it('always finds a place, also with his face to the wall', () => {
     const s = put({});
     for (let u = -36; u < 36; u += 6) for (let v = -44; v < 30; v += 6) {
