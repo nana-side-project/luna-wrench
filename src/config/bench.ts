@@ -12,8 +12,8 @@ export const BENCH_FEEL = {
   /* putting it together */
   raise: 2.6, settle: 0.5, // s; and until the page opens by itself, the first time
   /* making a tool */
-  make: 1.8, more: 1.4, next: 0.9, hurry: 1.35, // s until it is on him: a new tool, a further level, and when more are waiting; and how much faster he works then
+  make: 1.8, more: 1.2, next: 0.9, hurry: 1.35, // s until it is on him: a new tool, a further level, and when more are waiting; and how much faster he works then
   hop: 0.22, // of it: from the plate onto him
-  show: 0.5, proud: 0.7, // s he turns so that it is seen, and is pleased with it
+  show: 0.45, proud: 0.35, // s he turns so that it is seen, and is pleased with it
   grains: 14, // specks that come over from the ship for it
 } as const;

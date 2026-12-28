@@ -1,6 +1,7 @@
 // Bolt at work: putting the bench together from the heap, and making a tool. It only shows what game/tools.ts has already
 // done: a level counts from the moment it is paid for, here it takes shape under his wrench, hops onto him and snaps, and
-// he is pleased with it. Whoever leaves early finds it finished. game/bench.ts places him and the camera.
+// he is pleased with it. Whoever leaves early finds it finished. game/bench.ts places him and the camera. The first of a tool
+// is a scene of its own (bench-film.ts), played from the same queue.
 import type { ToolId } from '../config/tools';
 import { TOOLS } from '../config/tools';
 import { BENCH_FEEL as F } from '../config/bench';
@@ -10,13 +11,16 @@ import { B } from '../actors/bolt';
 import { wear, worn, wornAt } from '../actors/bolt-gear';
 import { BEATS, RAISE, SHORT, STUFF, tap } from '../audio/bench';
 import { SAND_BANDS, cue } from '../audio/sfx';
+import { carriesInArms } from '../game/carry';
 import { G, reduced } from '../game/state';
-import { FLASH, camera, flash } from '../render/renderer';
+import { camera } from '../render/renderer';
 import { OUT, PIECES, assemble, atPlate, benchAt, hangSigns, layWork, onBench, showBench } from '../world/bench';
 import { intakeFrom } from '../world/intake';
 import { heightAt } from '../world/terrain';
 import { fly } from './grains';
-import { dust, emit, sparks } from './particles';
+import { canFilm, endFilm, filmAt, filming, firstView, startFilm, stepFilm } from './bench-film';
+import { glint } from './bench-glint';
+import { dust, emit } from './particles';
 
 interface Job {
   id: ToolId | 'bench';
@@ -28,6 +32,8 @@ interface Job {
   hits: readonly number[];
   n: number;
   done: boolean;
+  /** the first of a tool: it is shown as a scene */
+  film: boolean;
 }
 const queue: Job[] = [];
 /** s he is still pleased. */
@@ -45,27 +51,22 @@ const hang = (): void => hangSigns(worn, most);
 
 /** He sets to work at the bench itself. */
 export function workBench(): void {
-  queue.push({ id: 'bench', lv: 0, t: 0, fit: F.raise, end: F.raise + F.settle, hits: reduced() ? SHORT : RAISE, n: 0, done: false });
+  queue.push({ id: 'bench', lv: 0, t: 0, fit: F.raise, end: F.raise + F.settle, hits: reduced() ? SHORT : RAISE, n: 0, done: false, film: false });
   cue('ironSift');
 }
 /** ... or at a level that is paid for. price: what the ship sends over for it. */
 export function workTool(id: ToolId, lv: number, price: number): void {
-  const next = queue.length > 0 || mood.proud > 0, fit = next ? F.next : lv > 1 ? F.more : F.make;
+  const next = queue.length > 0 || mood.proud > 0, film = lv === 1 && canFilm(id) && !carriesInArms(), fit = next ? F.next : lv > 1 ? F.more : F.make;
   mood.proud = 0;
-  queue.push({ id, lv, t: 0, fit, end: fit + F.show, hits: next || reduced() ? SHORT : BEATS[STUFF[id]], n: 0, done: false });
+  queue.push({ id, lv, t: 0, fit, end: fit + F.show, hits: next || reduced() ? SHORT : BEATS[STUFF[id]], n: 0, done: false, film });
   if (!price) return;
   cue('pourSand', { hz: SAND_BANDS[0], level: 0.8 });
   const m = intakeFrom(B.pos.x, B.pos.z);
-  for (let i = 0; i < (reduced() ? 4 : F.grains); i++) fly({ from: at.set(m.x + rnd(0.2), m.y + rnd(0.2), m.z + rnd(0.2)), to: atPlate, secs: 0.5 + 0.1 * Math.random(), wait: 0.03 * i, arc: 0.7 + 0.5 * Math.random(), size: 0.055, lit: 0 });
+  for (let i = 0; i < (reduced() ? 4 : F.grains); i++) fly({ from: at.set(m.x + rnd(0.2), m.y + rnd(0.2), m.z + rnd(0.2)), to: film ? (o) => void filmAt(id, o) : atPlate, secs: 0.5 + 0.1 * Math.random(), wait: 0.03 * i, arc: 0.7 + 0.5 * Math.random(), size: 0.055, lit: 0 });
 }
 
 function puffs(x: number, y: number, z: number, n: number, wide: number): void {
   for (let i = 0; i < n; i++) emit(dust, x + rnd(wide), y, z + rnd(wide), rnd(1.4), 0.3 + Math.random() * 0.6, rnd(1.4), 1.2, 0.72, 0.68, 0.62);
-}
-function glint(p: { x: number; y: number; z: number }, n: number, k: number): void {
-  for (let i = 0; i < n; i++) emit(sparks, p.x, p.y, p.z, rnd(2.4), 0.5 + Math.random() * 1.4, rnd(2.4), 0.4 + Math.random() * 0.5, 1.5, 0.9, 0.38);
-  flash.position.set(p.x, p.y + 0.25, p.z);
-  flash.intensity = Math.max(flash.intensity, FLASH.strike * k);
 }
 /** It is finished: the bench stands, or the piece is on him. */
 function finish(j: Job, quiet: boolean): void {
@@ -89,6 +90,7 @@ function finish(j: Job, quiet: boolean): void {
 }
 /** Whatever lies on the bench is finished at once. */
 export function rush(): void {
+  endFilm();
   for (const j of queue) finish(j, true);
   queue.length = mood.proud = 0;
   B.work = null;
@@ -139,9 +141,27 @@ function work(j: Job, dt: number): void {
   }
   if (j.t >= j.fit) finish(j, false);
 }
+/** Where a scene is seen from: game/bench.ts gives it to the camera. */
+export const filmView = { pos: V(0, 0, 0), look: V(0, 0, 0) };
+/** The scene is over: its tool is on him, and what waits comes next. */
+export function cutFilm(): void {
+  if (!filming()) return;
+  endFilm();
+  queue.shift();
+  hang();
+  const next = filmNext();
+  if (next) firstView(next, filmView);
+}
+/** The scene that comes next or runs now: between two of them the page stays away. */
+export const filmNext = (): ToolId | null => (queue[0]?.film ? (queue[0].id as ToolId) : null);
 /** Once a frame while he stands at his place there. Which way he looks is part of it. */
 export function stepWork(dt: number): void {
   const j = queue[0];
+  if (j?.film) {
+    if (!filming()) startFilm(j.id as ToolId);
+    if (stepFilm(dt, filmView)) cutFilm();
+    return;
+  }
   if (j) {
     const more = queue.length > 1;
     work(j, dt * (more ? F.hurry : 1));
@@ -164,6 +184,7 @@ export function stepWork(dt: number): void {
 }
 /** Another game or save: nothing is under way, and the bench is as the tools say. */
 export function resetWork(up: boolean): void {
+  endFilm();
   queue.length = mood.proud = 0;
   B.work = null;
   B.proud = false;

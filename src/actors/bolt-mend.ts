@@ -28,6 +28,8 @@ export interface Mending {
   /** 0..1: he crouches before a leap, or takes up a load; pull: the wrench on a nut has come round */
   dip: number;
   pull: number;
+  /** not the ship, a thing of his own (the workbench): a part strapped on his basket stays there */
+  aside?: boolean;
   /** a cut: nothing is blended */
   cut: boolean;
   /** he hangs on her: 0 he stands .. 1; wall: how far before him she is; palm: his right hand lies there (grip: 0..1), fingers along palmDir */

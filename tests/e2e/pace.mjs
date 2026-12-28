@@ -85,7 +85,7 @@ async function play({ who, secs }) {
     yield* until(() => document.querySelector('.bench-page')?.getBoundingClientRect().width > 0 && T().visits > out.opened);
     out.opened = T().visits;
     yield* wait(out.opened === 1 ? P.read : P.again);
-    for (;;) {
+    while (T().open) { // after the first tool it is closed, and he has a few grains from its first pull
       if (G().back) { // hand in from the page
         const e = document.querySelector('.bench-page [data-give]');
         e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 }));
@@ -100,6 +100,7 @@ async function play({ who, secs }) {
       e.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       yield;
       if (T().made > was) out.made.push([o.id + ' ' + (T().lv[o.id]), +time().toFixed(1)]);
+      yield* until(() => !l.crafting()); // the first of each is a scene, and it is watched
       yield* wait(quick ? 1.4 : 3);
     }
     document.querySelector('.bench-page .bp-close, .bench-page [data-close]')?.click();
