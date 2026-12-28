@@ -4,8 +4,8 @@ import { PLAN as P, RAD, apart, azOf, flat, groundAt, stand, type Spot } from '.
 import { solveLight, type LightState } from '../../../world/dark/light';
 
 export type Load = 'c' | 'g';
-/** m before him; m to a beam within which it slides into it; m to the next thing. */
-const PUT = { out: 1.2, slide: 0.9, apart: 1.35, steep: 0.35 } as const;
+/** m before him, and degrees to his right, so that he does not hide it; m to a beam within which it slides into it; m to the next thing. */
+const PUT = { out: 1.25, aside: 26, slide: 0.9, apart: 1.35, steep: 0.35 } as const;
 
 const FAR = { u: 1e4, v: 1e4 };
 /** The light as it runs without him and without what he carries. */
@@ -21,7 +21,7 @@ export function fits(p: Spot, s: LightState, load: Load, pad: number = PUT.apart
 }
 /** Where it comes to stand: before him; within reach of a beam in it; and where that will not do, at the nearest good place. */
 export function putAt(him: Spot, az: number, s: LightState, load: Load): Spot {
-  const want = { u: him.u + Math.sin(az * RAD) * PUT.out, v: him.v + Math.cos(az * RAD) * PUT.out }, high = load === 'c' ? P.C.h : P.G.h, r = load === 'c' ? P.C.r : P.G.r;
+  const to = (az + PUT.aside) * RAD, want = { u: him.u + Math.sin(to) * PUT.out, v: him.v + Math.cos(to) * PUT.out }, high = load === 'c' ? P.C.h : P.G.h, r = load === 'c' ? P.C.r : P.G.r;
   let best: Spot | null = null, d: number = PUT.slide;
   for (const l of solveLight(bare(s, load)).legs) {
     const su = Math.sin(l.az * RAD), sv = Math.cos(l.az * RAD), t = (want.u - l.from.u) * su + (want.v - l.from.v) * sv;
@@ -49,16 +49,25 @@ export function firstWay(at: Spot, az: number, s: LightState): number {
   }
   return (az + 360) % 360;
 }
+/** For the last scene: where the globe on his back comes to stand: a step further along its light, if all seven keep theirs there. */
+export function globeAt(s: LightState): Spot {
+  const a = azOf(s.C, s.G) * RAD;
+  for (let d = 1.4; d > 0; d -= 0.2) {
+    const p = { u: s.G.u + Math.sin(a) * d, v: s.G.v + Math.cos(a) * d };
+    if (fits(p, s, 'g') && solveLight({ ...s, him: null, G: { ...p, h: groundAt(p.u, p.v) + P.G.h } }).all) return p;
+  }
+  return { u: s.G.u, v: s.G.v };
+}
 /** For the last scene: where he stands between the globe and the mouth of the ring, out of the light that comes in. */
 export function besideGlobe(s: LightState): Spot {
   const g = s.G, c = s.C, into = azOf(g, c);
-  let best: Spot = { u: g.u + 1, v: g.v + 2.6 }, k = -1;
+  let best: Spot = { u: g.u + 1, v: g.v + 2.6 }, k = -1e3;
   for (let a = -32; a <= 32; a += 4)
-    for (const r of [2.5, 3, 3.5]) {
+    for (const r of [2.6, 3.1, 3.6, 4.2, 5, 5.8]) {
       const p = { u: g.u + Math.sin(a * RAD) * r, v: g.v + Math.cos(a * RAD) * r }, off = Math.abs(apart(a, into)) * RAD * r;
       if (off < 0.85 || !stand(p.u, p.v, 0.3)) continue;
       if (!solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all) continue;
-      const v = 3 - Math.abs(a) / 16;
+      const v = -Math.abs(r - 3.6) - Math.abs(a) / 12; // well away from the globe: his shadow on the wall is then a figure, not a cloud
       if (v > k) (k = v), (best = p);
     }
   return best;

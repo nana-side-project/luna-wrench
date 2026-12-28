@@ -44,7 +44,7 @@ export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], lit: number[] = [], index: number[] = [], C = P.floor;
   const put = (u: number, v: number, h: number, sink = 0): number => {
     pos.push(ORIGIN.x + u, ORIGIN.y + h - sink, ORIGIN.z - v);
-    lit.push(h > 9.5 ? sunOn(u, v, h, sun) : 0, openTo(u, v, h), clamp(h / rimAt((Math.atan2(u - C.u, v - C.v) / RAD + 360) % 360), 0, 1));
+    lit.push(h > 30 ? sunOn(u, v, h, sun) * smooth(30, 35, h) : 0, openTo(u, v, h), clamp(h / rimAt((Math.atan2(u - C.u, v - C.v) / RAD + 360) % 360), 0, 1));
     return pos.length / 3 - 1;
   };
   // ---- the small squares
@@ -206,7 +206,7 @@ vec4 big, fine;
           float s = step(.62, hash(g + 4.4)), big_ = hash(g + 2.2); s *= smoothstep(.05 + .09 * big_ * big_, .01, length(o)) * (.25 + 1.9 * big_ * big_);
           vec3 mir = vec3(.75, .84, 1.1) * s * open_ * 1.9 + uStar * (.8 + 2.2 * open_);
           c += pool * (mir * (fres * .7 + .32) + big.a * .10 * (uStar * 7. * sky + warm * .5 + iceAt(vP, m) + globeOn(vP, m)));
-          { vec3 g_ = uGlobe.xyz - vP; float gl_ = length(g_); c += pool * vec3(1., .82, .58) * uGlobe.w * pow(max(dot(n, normalize(g_ / gl_ + e)), 0.), 160.) * 2.6 / (1. + gl_ * .16) * step(.001, globeAt(vP, n).x); }
+          { vec3 toGl = uGlobe.xyz - vP; float dGl = length(toGl); c += pool * vec3(1., .82, .58) * uGlobe.w * pow(max(dot(n, normalize(toGl / dGl + e)), 0.), 160.) * 2.6 / (1. + dGl * .16) * step(.001, globeAt(vP, n).x); }
           // his lamp and the light of the mirrors go down into it
           vec3 hl = normalize(normalize(uLampAt - vP) + e); c += pool * vec3(1., .82, .6) * uLamp * smoothstep(-.2, .6, dot(normalize(vP - uLampAt), uLampDir)) * pow(max(dot(n, hl), 0.), 220.) * 2.2;
         }`}

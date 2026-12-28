@@ -28,7 +28,7 @@ import { DOWN, ORIGIN, PLAN as P, RAD, apart, azOf, azOfFace, faceOf, flat, grou
 import { DARK_TAU, anew, dark, darkSet, enterDark, him, inDark, setBright, solve as solveNow } from '../../../world/dark/set';
 import { BEAMS, U } from '../../../world/dark/shade';
 import { noSand, stepSand, toss } from '../../../world/dark/sand';
-import { besideGlobe, firstWay, putAt } from './carry';
+import { besideGlobe, firstWay, globeAt, putAt } from './carry';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from './lines';
 
 export const KEY = 'c2-light';
@@ -60,7 +60,7 @@ const run = {
 };
 const fresh = (): void => {
   Object.assign(run, { seen: {}, hand: null, view: 0, tick: 0, lost: 0, signs: 0, asked: {}, face: 0, vein: 0, all: 0, arm: -1, busy: false, over: false, pin: null, glint: null });
-  Object.assign(dark, { light: LIGHT(), free: 0, carried: null, cage: 20, hand: null, great: -1, burst: 0, down: null, pull: -1, noFace: false });
+  Object.assign(dark, { light: LIGHT(), free: 0, carried: null, cage: 20, hand: null, great: -1, burst: 0, down: null, pull: -1, noFace: false, aside: false });
   anew();
 };
 /** A sight for the first time: whoever had lost his way has found another. True only then. */
@@ -348,14 +348,15 @@ function notice(rdt: number, l: Lit): void {
   if (heightHere() < 20 && dark.down === 'chute') say('frost', SAY.frost, () => heightHere() < 34);
   if (dark.sees && (run.face += rdt) > 0.8 && !run.seen['say:face']) (B.tilt = 1), say('face', SAY.face, () => flat(him(), P.B) < 7 || flat(him(), dark.light.C) < 7), sight('face');
   if (!dark.sees) run.face = 0;
+  const through = l.legs.some((x) => x.self === 'T' && x.t > 3);
+  run.vein = through ? run.vein + rdt : 0;
   for (const i of l.blades.keys()) {
-    const inside = l.on.has('T') || l.on.has('C') || l.on.has('G');
+    const inside = through || l.on.has('C') || l.on.has('G');
     if (sight('blade')) renderGoal();
     if (i === 3 && !inside) say('blade', SAY.blade, () => !run.seen.inner, 1);
-    if (inside && l.on.has('C') && l.on.has('T')) sight('bend');
+    if (through && l.on.has('C')) sight('bend');
     if (inside && heightHere() < -8 && !l.all) sight('inner'), say('inner', SAY.inner, () => heightHere() < -8 && !run.over, 0.6);
   }
-  run.vein = l.on.has('M') && l.on.has('T') && l.legs.some((x) => x.self === 'T') ? run.vein + rdt : 0;
   if (run.vein > 0) sight('vein');
   if (run.vein > 1) say('vein', SAY.vein, () => run.vein > 0 && quiet());
   if (dark.carried === 'g' && l.on.has('G')) sight('lamp'), say('globe', SAY.globe, () => dark.carried === 'g', 0.8);
@@ -468,18 +469,18 @@ async function finale(): Promise<void> {
   run.busy = true;
   run.seen.end = true;
   dark.great = 0;
-  dark.noFace = true;
+  dark.noFace = dark.aside = true;
   clearVoice();
   hushMusic(0.05);
   craterTone(0, 0.1);
   const hold = here(), side = { p: besideGlobe(l) as Spot };
   let hail = -1;
   scene.step = (rdt) => {
-    if (hail >= 0) B.hail = smooth(0, 0.9, (hail += rdt)) * (1 - smooth(6.2, 7.4, hail));
+    if (hail >= 0) B.hail = smooth(0, 0.9, (hail += rdt)) * (1 - smooth(8, 9.4, hail));
   };
   /** The globe stands, and he beside it: as it will be when he has the stick again. */
   const settle = (): void => {
-    if (dark.carried === 'g') lay({ u: l.G.u, v: l.G.v }, true);
+    if (dark.carried === 'g') lay(globeAt(l), true);
     else if (dark.carried) lay(undefined, true);
     side.p = besideGlobe(l);
     B.vel.set(0, 0, 0);
@@ -495,18 +496,19 @@ async function finale(): Promise<void> {
     cueMusic('light');
     await q.hold(1400);
     if (dark.carried === 'g') {
-      lay({ u: l.G.u, v: l.G.v }, true);
+      lay(globeAt(l), true);
       cue('tonk', { level: 0.6 });
     } else if (dark.carried) lay(undefined, true);
     side.p = besideGlobe(l);
     if (inside) scene.to = side.p;
-    await q.hold(1000);
+    await q.hold(1600);
     dark.lampWant = 0;
     cue('lampClick');
     await q.hold(500);
     // back and up, inside the ring, until he stands before the lamp and his shadow behind him on the wall
-    const s = side.p, out = azOf(l.G, s) * RAD, bu = -Math.sin(out), bv = -Math.cos(out), far = v3({ u: s.u - bu * 14, v: s.v - bv * 14, h: DOWN + 5.5 });
-    const eye1 = v3({ u: l.G.u + bu * 2.6 + bv * 1.3, v: l.G.v + bv * 2.6 - bu * 1.3, h: DOWN + 2.0 }), eye2 = v3({ u: l.G.u + bu * 3.2 + bv * 0.7, v: l.G.v + bv * 3.2 - bu * 0.7, h: DOWN + 3.2 });
+    const s = side.p, out = azOf(l.G, s) * RAD, bu = -Math.sin(out), bv = -Math.cos(out), cu = l.G.u - F.u, cv = l.G.v - F.v, along = cu * bu + cv * bv, room = Math.min(4.6, -along + Math.sqrt(Math.max(0.1, along * along - cu * cu - cv * cv + 3.8 * 3.8)));
+    const far = v3({ u: s.u - bu * 14, v: s.v - bv * 14, h: DOWN + 3.6 });
+    const eye1 = v3({ u: l.G.u + bu * room * 0.8 + bv * 1.4, v: l.G.v + bv * room * 0.8 - bu * 1.4, h: DOWN + 2.2 }), eye2 = v3({ u: l.G.u + bu * room + bv * 0.9, v: l.G.v + bv * room - bu * 0.9, h: DOWN + 2.9 });
     if (!inside) {
       const over = v3({ u: -2, v: -6, h: 9 }), mid = v3({ u: -1, v: -20, h: 1 });
       if (still) travel(0, { pos: eye2, look: far });
@@ -520,7 +522,7 @@ async function finale(): Promise<void> {
         await q.hold(1500);
       }
     } else if (!still) travel(9.5, here(), { pos: eye1, look: v3({ ...s, h: DOWN + 2 }) }, { pos: eye2, look: far });
-    await q.hold(2300);
+    await q.hold(1700);
     // he notices the shadow
     scene.to = null;
     scene.face = Math.atan2(far.x - B.pos.x, far.z - B.pos.z);
@@ -535,7 +537,8 @@ async function finale(): Promise<void> {
     await q.hold(1800);
     // straight up: 24 m of ice, and grains against the stars
     look.left = 0;
-    if (!still) travel(13, here(), { pos: g(0.4, 2.2, 1.5), look: g(0, -4.4, 6) }, { pos: g(0.2, 1.8, 0.7), look: g(0, -3.4, 19) });
+    const by = l.G.u > F.u ? -1 : 1; // past the globe, on its free side
+    if (!still) travel(13, here(), { pos: g(by * 2.3, 0.2, 1.7), look: g(-by * 0.4, -4.4, 6) }, { pos: g(by * 1.9, 1.0, 0.9), look: g(0, -3.8, 17) });
     await q.hold(5200);
     await q.say(SAY.end[2]);
     await q.hold(6500);
@@ -544,7 +547,7 @@ async function finale(): Promise<void> {
   Object.assign(scene, { to: null, face: null, step: null });
   B.hail = 0;
   look.left = 0;
-  dark.noFace = false;
+  dark.noFace = dark.aside = false;
   B.face = toward(B.pos, v3(l.G));
   cam.yaw = B.face + Math.PI;
   back(2600);
@@ -579,7 +582,12 @@ function update(rdt: number): void {
     stir(rdt);
   }
   scene.step?.(rdt);
-  if (scene.to) walk(rdt, world(scene.to), toward(B.pos, v3(dark.light.G)), 2.4);
+  if (scene.to) {
+    walk(rdt, world(scene.to), toward(B.pos, v3(dark.light.G)), 2.4);
+    // round the globe, if it stands in his way
+    const g = world(dark.light.G), dx = B.pos.x - g.x, dz = B.pos.z - g.z, d = Math.hypot(dx, dz) || 1, near = smooth(1.5, 0.9, d) * 2.2, side = Math.sign(B.vel.x * dz - B.vel.z * dx) || 1;
+    if (B.vel.x * dx + B.vel.z * dz < 0) (B.vel.x += (dz / d) * side * near), (B.vel.z -= (dx / d) * side * near);
+  }
   else if (scene.face !== null) (B.face += turnBy(scene.face, B.face) * (1 - Math.exp(-rdt * 3))), B.vel.set(0, 0, 0);
   if (look.at) {
     look.left -= rdt;

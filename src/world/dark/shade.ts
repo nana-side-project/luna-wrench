@@ -153,7 +153,7 @@ export const LIGHT_GLSL = `
     if (t < 0. || t > uWay[i].w + 1.6) return 0.;
     vec3 s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w);
     vec2 q = abs(vec2(dot(d, s), dot(d, u))); float e = .10 + .014 * t + soft;
-    return uFrom[i].w * (1. - smoothstep(.70 - e, .70 + e, q.x)) * (1. - smoothstep(.70 - e, .70 + e, q.y));
+    return uFrom[i].w * smoothstep(i == 0 ? 4. : .3, i == 0 ? 9. : 1.1, t) * (1. - smoothstep(.70 - e, .70 + e, q.x)) * (1. - smoothstep(.70 - e, .70 + e, q.y));
   }
   /** direct light of the beams on a face */
   float beamsAt(vec3 p, vec3 n){
@@ -192,18 +192,18 @@ export const LIGHT_GLSL = `
   float box(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - .05; }
   float rod(vec2 p, vec2 a, vec2 b, float r){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)) - r; }
   float himAt(vec2 p){
-    float d = min(box(p, vec2(0., 1.55), vec2(.31, .22)), box(p, vec2(0., .95), vec2(.24, .30)));
+    float d = min(min(box(p, vec2(0., 1.55), vec2(.22, .13)) - .08, length(vec2(abs(p.x) - .35, p.y - 1.55)) - .10), box(p, vec2(0., .95), vec2(.24, .30)));
     vec2 q = vec2(abs(p.x), p.y); d = min(d, box(q, vec2(.17, .32), vec2(.07, .27)));
     d = min(d, rod(p, vec2(.22, 1.78), vec2(.24, 2.12), .025));
     d = min(d, rod(p, vec2(-.32, 1.15), vec2(-.46, .70), .085));
     vec2 el = mix(vec2(.45, .92), vec2(.58, 1.32), uHail), ha = mix(vec2(.47, .68), vec2(.66, 2.02), uHail);
-    return min(d, min(rod(p, vec2(.32, 1.15), el, .085), min(rod(p, el, ha, .075), length(p - ha) - .13)));
+    return min(d, min(rod(p, vec2(.32, 1.15), el, .10), min(rod(p, el, ha, .095), length(p - ha) - .15)));
   }
   /** the globe: x what comes free, y what comes through the ice */
   vec2 globeAt(vec3 p, vec3 n){
     if (uGlobe.w < .001) return vec2(0.);
     vec3 d = p - uGlobe.xyz; float l = length(d), r = max(length(d.xz), .05), a = atan(d.x, d.z) / 6.2831853, s = d.y / r;
-    float k = uGlobe.w * (.22 + .78 * max(0., dot(n, -d / l))) * mix(9. / (1.6 + .22 * l * l) * (1. - smoothstep(20., 42., l)), 9. / (2.4 + .13 * l * l * (1. - .72 * smoothstep(8., 60., l))), uCage.y);
+    float k = uGlobe.w * (.22 + .78 * max(0., dot(n, -d / l))) * mix(9. / (3.4 + .22 * l * l) * (1. - smoothstep(20., 42., l)), 7. / (4.6 + .15 * l * l * (1. - .90 * smoothstep(5., 24., l))), uCage.y);
     if (k < .0004) return vec2(0.);
     vec2 h = texture2D(uHorizon, vec2(a, pow(clamp((r - .9) / 64., 0., 1.), .625))).rg;
     k *= smoothstep(h.x - .05, h.x + .04, s);
@@ -211,7 +211,7 @@ export const LIGHT_GLSL = `
     k *= 1. - .42 * smoothstep(.055, .02, bar) * smoothstep(.3, .9, l) * smoothstep(1.6, .8, abs(s));
     if (uHim.w > .01) {
       vec2 b = uHim.xz - uGlobe.xz; float bl = max(length(b), .2); b /= bl; float t = dot(d.xz, b);
-      if (t > bl) { vec3 q = d * (bl / t); vec2 c = vec2(q.x * b.y - q.z * b.x, uGlobe.y + q.y - uHim.y); float soft = .015 + .004 * (t - bl); if (abs(c.x) < 1. && c.y < 2.4) k *= 1. - uHim.w * (1. - smoothstep(-soft, soft, himAt(c))); }
+      if (t > bl) { vec3 q = d * (bl / t); vec2 c = vec2(q.z * b.x - q.x * b.y, uGlobe.y + q.y - uHim.y); float soft = .012 + .0016 * (t - bl); if (abs(c.x) < 1. && c.y < 2.4) k *= 1. - uHim.w * (1. - smoothstep(-soft, soft, himAt(c))); }
     }
     return vec2(k * free, k * (1. - free));
   }

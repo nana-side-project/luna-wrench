@@ -261,7 +261,7 @@ interface CItem {
   sub: HTMLElement | null;
 }
 const compassItems: CItem[] = [];
-let rkItem: CItem | null = null;
+let rkItem: CItem | null = null, stripBare = false;
 function cItem(az: number, html: string, cls?: string): CItem {
   const d = document.createElement('div');
   d.className = 'c ' + (cls || '');
@@ -365,13 +365,17 @@ export function updateCompass(): void {
   const shot = OP.cineCam || OP.release ? camera.getWorldDirection(look) : null, az = shot ? azOf(shot.x, shot.z) : (-cam.yaw * 180) / Math.PI;
   const w = D.compass.clientWidth, facing = ((az % 360) + 360) % 360, span = 150;
   if (rkItem) rkItem.az = azOf(-B.pos.x, -B.pos.z);
+  // in a place with a ground of its own it tells directions and nothing else
+  const bare = !!place.now?.ground;
+  if (bare !== stripBare) for (const it of compassItems) if (it.sub) it.sub.style.visibility = bare ? 'hidden' : '';
+  stripBare = bare;
   compassItems.forEach((it) => {
     const d = ((it.az - facing + 540) % 360) - 180;
-    const vis = Math.abs(d) < span / 2;
+    const vis = Math.abs(d) < span / 2 && !(bare && it === rkItem);
     it.el.style.display = vis ? '' : 'none';
     if (vis) it.el.style.left = w / 2 + (d / span) * w + 'px';
   });
-  if (rkItem) {
+  if (rkItem && !bare) {
     const d = ((rkItem.az - facing + 540) % 360) - 180;
     lightRocketMark(rkItem, w, d, Math.abs(d) < span / 2);
     // a small label under the mark gives way to it

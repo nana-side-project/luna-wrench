@@ -56,6 +56,8 @@ export const dark = {
   /** he can see his face in a glass right now (written here); off: no such thing now */
   sees: false,
   noFace: false,
+  /** the last scene: he stands in nobody's light */
+  aside: false,
   /** C rocks in its frost, s since he pulled (-1: no) */
   pull: -1,
   /** he goes down the dust or the smooth ice */
@@ -96,7 +98,7 @@ const wayOf = (az: number, slope: number): P3 => {
 /** What he carries goes with him, and the light sees where he stands. */
 function follow(): void {
   const s = dark.light, p = him(), az = azOfFace(B.face);
-  s.him = p;
+  s.him = dark.aside ? null : p;
   s.C.on = dark.carried === 'c';
   s.G.on = dark.carried === 'g';
   if (s.C.on) (s.C.u = p.u), (s.C.v = p.v), (s.C.az = az);
@@ -105,7 +107,7 @@ function follow(): void {
 /** The light as it stands now; worked out only when something has moved. */
 export function solve(): Lit {
   follow();
-  const s = dark.light, n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, s.him!.u, s.him!.v, s.him!.h].map(n).join() + dark.carried;
+  const s = dark.light, p = him(), n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, p.u, p.v, p.h, +dark.aside].map(n).join() + dark.carried;
   if (key !== last || !dark.lit) (last = key), (dark.lit = solveLight(s));
   return dark.lit;
 }
@@ -176,7 +178,7 @@ function build(): DarkSet {
     g.halo.material.opacity = 0.75 * k;
     g.halo.scale.setScalar(1.1 + 2.6 * k);
     ball.position.copy(g.root.position);
-    ball.intensity = k * (dark.carried === 'g' ? 1.4 : 26);
+    ball.intensity = k * (dark.carried === 'g' ? 1.4 : lit.all ? 7 : 22);
     // his own shadow stands on the walls, but not while the light is over his head
     U.uHim.value.set(B.pos.x, B.pos.y, B.pos.z, dark.carried === 'g' ? 0 : 1);
     U.uHail.value = B.hail;
@@ -196,8 +198,8 @@ function build(): DarkSet {
       U.uIce.value.set(m.x, m.y, m.z, 0.42);
       ice.position.set(m.x, m.y, m.z);
     }
-    U.uIceK.value = Math.min(1.5, sum * 0.62);
-    ice.intensity = Math.min(3, sum) * 7;
+    U.uIceK.value = Math.min(lit.all ? 0.8 : 1.3, sum * 0.62);
+    ice.intensity = Math.min(3, sum) * (lit.all ? 3.5 : 6);
     // ---- the vein
     const inIt = lit.on.has('M') || lit.on.has('T') ? 1 : 0;
     vein = Math.max(inIt, vein * Math.exp(-rdt / 0.09));
@@ -242,6 +244,8 @@ function build(): DarkSet {
     U.uWon.value = lit.all ? 1 : Math.min(0.5, sum * 0.12);
     eye.k = lit.all ? eye.k + (0.74 - eye.k) * (1 - Math.exp(-rdt * 0.9)) : eye.k + (1 - 0.05 * Math.min(4, sum) - eye.k) * (1 - Math.exp(-rdt * 2.5));
     look.exposure = BRIGHT[dark.bright].eye * eye.k;
+    look.bloom = lit.all ? 0.3 : 0.42 - 0.03 * Math.min(4, sum);
+    look.bloomThreshold = lit.all ? 1 : 0.85;
     scene.environmentIntensity = 0.16 + 0.1 * U.uWon.value;
   }
 
@@ -503,7 +507,13 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
     want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.4);
     return;
   }
-  for (let k = 1; k > 0.3; k -= 0.06) {
+  // a rock between him and the eye: before it, a little higher
+  let free = 1;
+  for (let k = 0.2; k < 1.08 && free === 1; k += 0.05) {
+    const p = fromWorld(lerp(at2.x, want.x, k), lerp(at2.z, want.z, k)), h = lerp(at2.y, want.y, k) - ORIGIN.y;
+    if (ROCKS.some((r) => h < r.top + 0.3 && h > r.foot - 1 && Math.hypot(p.u - r.u, p.v - r.v) < r.r + 0.35)) free = Math.max(0.28, k - 0.1);
+  }
+  for (let k = free; k > 0.27; k -= 0.06) {
     const x = lerp(at2.x, want.x, k), z = lerp(at2.z, want.z, k);
     if (heightAt(x, z) < Math.max(want.y, at2.y) - 0.4 && heightAt(x, z) < at2.y + 2.2) {
       if (k < 1) {

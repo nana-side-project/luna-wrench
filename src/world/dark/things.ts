@@ -341,8 +341,9 @@ function iceMaterial(small = false): THREE.ShaderMaterial {
         ${small ? '' : `// lit from within: gold at its heart, blue at its edges, white where the ice has old cracks; a straight edge where the light does not come down
         float on = vG.x * smoothstep(vG.y - .12, vG.y + .12, vP.y);
         float heart = pow(clamp(dot(n, e), 0., 1.), 1.4), through = .30 + .70 * clear;
-        vec3 in_ = mix(vec3(.10, .32, .80), vec3(.52, .86, 1.10), high * .7 + .3 * t.b) * (.36 + 1.15 * rim) + vec3(1.25, .80, .42) * heart * (.42 + .55 * t.b) + vec3(1., .95, .85) * crack * .55;
-        c += in_ * on * through * 1.25;`}
+        float deep = smoothstep(.15, .85, texture2D(uTile, vec2(dot(vP.xz, vec2(.17, .13)) + .4, vP.y * .035)).b), low = exp(-max(0., vP.y - ${(ORIGIN.y + DOWN).toFixed(1)}) * .11);
+        vec3 in_ = mix(vec3(.05, .20, .62), vec3(.26, .55, .92), high * .6 + .4 * t.b) * (.30 + 1.05 * rim) + vec3(1.45, .82, .34) * heart * (.22 + .80 * deep) * (.45 + .55 * low) + vec3(1., .88, .66) * crack * (.16 + .34 * deep);
+        c += in_ * on * through * (1.15 - .15 * uWon);`}
         c = mix(c, uDeep, 1. - exp(-d * .006));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>

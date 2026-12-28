@@ -145,7 +145,7 @@ describe('a hand on a mirror', () => {
 describe('taking and putting down', () => {
   it('stands a step before him, on the ground, where he could put it', () => {
     const s = put({ C: { u: 5, v: 5 } }), him = { u: 0, v: 5 }, p = putAt(him, 45, s, 'g');
-    expect(flat(p, him)).toBeCloseTo(1.2, 1);
+    expect(flat(p, him)).toBeCloseTo(1.25, 1);
     expect(fits(p, s, 'g')).toBe(true);
   });
   it('slides into a beam that is within reach of it, for the mirror as for the globe', () => {
