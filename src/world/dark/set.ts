@@ -249,7 +249,7 @@ function build(): DarkSet {
     U.uWon.value = lit.all ? 1 : Math.min(0.5, sum * 0.12);
     eye.k = lit.all ? eye.k + (0.74 - eye.k) * (1 - Math.exp(-rdt * 0.9)) : eye.k + (1 - 0.05 * Math.min(4, sum) - eye.k) * (1 - Math.exp(-rdt * 2.5));
     look.exposure = BRIGHT[dark.bright].eye * eye.k;
-    look.bloom = lit.all ? 0.3 : 0.42 - 0.03 * Math.min(4, sum);
+    look.bloom = lit.all ? 0.3 : 0.42 - 0.03 * Math.min(4, sum) - 0.17 * vein;
     look.bloomThreshold = lit.all ? 1 : 0.85;
     scene.environmentIntensity = 0.16 + 0.1 * U.uWon.value;
   }

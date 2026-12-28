@@ -58,7 +58,7 @@ function rocks(): THREE.Object3D[] {
   for (let t = 0; n < N && t < 9000; t++) {
     const a = r() * 6.283, s = Math.sin(a), c = Math.cos(a), kind = r(), low = kind < 0.3, o = low ? P.bowl : P.floor, edge = kind < 0.75, k = edge ? 0.93 + 0.1 * r() : 0.9 * Math.sqrt(r());
     const u = o.u + s * o.a * k, v = o.v + c * o.b * k, size = edge ? 0.12 + (low ? 0.6 : 0.95) * r() ** 4 : 0.05 + 0.24 * r() ** 3, h = groundAt(u, v);
-    if (h > (low ? DOWN + 2.4 : 2.4) || (!low && h < -0.5) || (!low && v < -9) || taken(u, v, size) || [P.slide, P.cleft, P.up, P.chute].some((w) => alongWay(w, u, v).d < w.half + size)) continue;
+    if (h > (low ? DOWN : 0) + 0.5 + size * 0.6 || (!low && h < -0.5) || (!low && v < -9) || taken(u, v, size) || [P.slide, P.cleft, P.up, P.chute].some((w) => alongWay(w, u, v).d < w.half + size)) continue;
     lay(u, v, size, 0.2);
   }
   const side = (w: Way, gap: number, off: number): void => {

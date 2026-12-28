@@ -48,6 +48,7 @@ const run = {
   /** s the stick has been held over */
   pushed: 0,
   slip: false,
+  landed: 9,
   lost: 0, signs: 0,
   /** how often she was asked about each */
   asked: {} as Partial<Record<Row, number>>,
@@ -609,6 +610,9 @@ function update(rdt: number): void {
     stir(rdt);
     if (dark.slip && !run.slip) cue('iceTug', { level: 0.6 });
     run.slip = dark.slip;
+    // down on his feet, the view lifts from the ground before him to what he has come to, unless a finger is on it
+    run.landed = dark.down ? 0 : run.landed + rdt;
+    if (run.landed < 3 && B.ground && performance.now() - IN.camManualT > 1200) cam.pitch += (0.13 - cam.pitch) * (1 - Math.exp(-rdt * 2.4));
   }
   scene.step?.(rdt);
   if (scene.to) {
