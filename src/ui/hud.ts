@@ -124,7 +124,7 @@ export const glowAsk = (): void => glowOnce(D.ask);
  * Verbs of the action button from chapter 2 on. Holds read 「長押しで　拾う」, taps the bare verb (「向ける」), and
  * nothing to do reads 「…」 (chapter 1's own labels 「取り付ける」「長押しで掘る」「ミラの声」 are unchanged).
  */
-export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk' | 'throw' | 'leave' | 'raise';
+export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk' | 'throw' | 'leave' | 'raise' | 'turn' | 'take' | 'lay';
 const VERBS: Record<ActVerb, string> = {
   pickup: '拾う',
   stand: '立てる',
@@ -140,6 +140,9 @@ const VERBS: Record<ActVerb, string> = {
   throw: '砂を投げる',
   leave: 'はなれる',
   raise: '起こす',
+  turn: '回す',
+  take: '持つ',
+  lay: '置く',
 };
 const HOLD_VERBS: Partial<Record<ActVerb, number>> = {
   pickup: HOLD_CH2.pickup,
@@ -157,6 +160,8 @@ export interface ActionLabel {
   what?: string;
   /** only on the button: it can be done anywhere, so no line stands in the picture for it */
   quiet?: boolean;
+  /** a second thing that can be done here, with the view's button (F) */
+  also?: ActVerb | null;
   /** 0..1 progress of a hold in progress (shows the ring) */
   holdP?: number;
 }
@@ -176,6 +181,8 @@ export function actText(l: ActionLabel | null): string {
   if (!l || !l.verb) return '…';
   return holdSecs(l.verb) > 0 ? `長押しで　${VERBS[l.verb]}` : VERBS[l.verb];
 }
+/** What the view's button is just now: a verb of the chapter in its place, 'none' (nothing: it is away), or null (the view). */
+export const secondNow = (): string | null => (action.cur?.also ? VERBS[action.cur.also] : action.cur?.also === null ? 'none' : null);
 /** Set (or clear with null) what the action button and the prompt offer. */
 export function setAction(l: ActionLabel | null): void {
   action.cur = l;
@@ -218,7 +225,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     }
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     const v = ov.verb === 'talk' ? 'ミラの声を聞く' : VERBS[ov.verb], obj = ov.what ? ov.what + 'を' : '';
-    const txt = holdSecs(ov.verb) > 0 ? `${K}長押しで　${obj}${v}` : `${K}${obj}${v}`;
+    const txt = (holdSecs(ov.verb) > 0 ? `${K}長押しで　${obj}${v}` : `${K}${obj}${v}`) + (ov.also && K ? `　<kbd>F</kbd> ${VERBS[ov.also]}` : '');
     if (D.promptT.dataset.t !== txt) {
       D.promptT.innerHTML = txt;
       D.promptT.dataset.t = txt;

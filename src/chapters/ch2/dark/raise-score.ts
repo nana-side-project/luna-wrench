@@ -4,7 +4,7 @@
 import { Matrix4 } from 'three';
 import type { Aim, Score, Shot } from '../../../config/mend';
 import type { Site } from '../../../story/mend-score';
-import { MIRROR } from '../../../world/dark/plan';
+import { MIRRORS } from '../../../areas/south';
 import { LAID, farPose } from '../../../world/dark/fallen';
 import { OUTER } from '../../../world/ship-stance';
 
@@ -33,7 +33,7 @@ export const RAISE: Score = {
 };
 const m = new Matrix4();
 export const raiseSite: Site = {
-  x: MIRROR.far.x, z: MIRROR.far.z,
+  x: MIRRORS.C.x, z: MIRRORS.C.z,
   // from the world's directions into the list's, which `outer()` turns back
   turn: (p, v) => p.applyMatrix4(farPose(1 - v.part, m)).applyMatrix4(m.makeRotationY(-OUTER)),
 };

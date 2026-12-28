@@ -1,0 +1,65 @@
+// 持つ and 置く in the dark crater: one thing at a time on his back, the small mirror or the white globe, and where it comes to stand.
+// Pure sums on the plan; visit.ts does it.
+import { PLAN as P, RAD, apart, azOf, flat, groundAt, stand, type Spot } from '../../../world/dark/plan';
+import { solveLight, type LightState } from '../../../world/dark/light';
+
+export type Load = 'c' | 'g';
+/** m before him; m to a beam within which it slides into it; m to the next thing. */
+const PUT = { out: 1.2, slide: 0.9, apart: 1.35, steep: 0.35 } as const;
+
+const FAR = { u: 1e4, v: 1e4 };
+/** The light as it runs without him and without what he carries. */
+const bare = (s: LightState, load: Load): LightState => ({
+  ...s, him: null, C: { ...s.C, on: false, ...(load === 'c' ? FAR : {}) }, G: { ...s.G, on: false, ...(load === 'g' ? FAR : {}) },
+});
+/** A thing can stand there: he can walk there, it is level enough, and nothing else stands so near. */
+export function fits(p: Spot, s: LightState, load: Load, pad: number = PUT.apart): boolean {
+  if (!stand(p.u, p.v, 0.5)) return false;
+  const h = groundAt(p.u, p.v);
+  for (const [a, b] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const) if (Math.abs(groundAt(p.u + a, p.v + b) - h) > PUT.steep) return false;
+  return ![P.A, P.B, P.M, load === 'c' ? s.G : s.C].some((o) => flat(o, p) < pad);
+}
+/** Where it comes to stand: before him; within reach of a beam in it; and where that will not do, at the nearest good place. */
+export function putAt(him: Spot, az: number, s: LightState, load: Load): Spot {
+  const want = { u: him.u + Math.sin(az * RAD) * PUT.out, v: him.v + Math.cos(az * RAD) * PUT.out }, high = load === 'c' ? P.C.h : P.G.h, r = load === 'c' ? P.C.r : P.G.r;
+  let best: Spot | null = null, d: number = PUT.slide;
+  for (const l of solveLight(bare(s, load)).legs) {
+    const su = Math.sin(l.az * RAD), sv = Math.cos(l.az * RAD), t = (want.u - l.from.u) * su + (want.v - l.from.v) * sv;
+    if (t < 1.2 || t > l.t + 0.6) continue;
+    const p = { u: l.from.u + su * t, v: l.from.v + sv * t }, off = flat(p, want);
+    if (off < d && Math.abs(l.from.h + l.slope * t - groundAt(p.u, p.v) - high) < r + 0.25 && flat(p, him) > 0.75 && fits(p, s, load)) (best = p), (d = off);
+  }
+  if (best) return best;
+  if (fits(want, s, load)) return want;
+  for (let ring = 0.3; ring < 9; ring += 0.3)
+    for (let i = 0; i < 24; i++) {
+      // first on the side he looks to
+      const a = (az + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * 15) * RAD, p = { u: want.u + Math.sin(a) * ring, v: want.v + Math.cos(a) * ring };
+      if (flat(p, him) > 0.95 && fits(p, s, load)) return p;
+    }
+  return want;
+}
+/** How a mirror stands when it is put down: it looks where he does. Edge on to the light it would throw nothing, so it is turned a little then. */
+export function firstWay(at: Spot, az: number, s: LightState): number {
+  for (const l of solveLight(bare(s, 'c')).legs) {
+    const t = (at.u - l.from.u) * Math.sin(l.az * RAD) + (at.v - l.from.v) * Math.cos(l.az * RAD);
+    if (t < 0.5 || t > l.t + 1 || Math.abs((at.u - l.from.u) * Math.cos(l.az * RAD) - (at.v - l.from.v) * Math.sin(l.az * RAD)) > 0.6) continue;
+    const off = apart(az, l.az);
+    if (Math.abs(off) < 25) return (l.az + (off < 0 ? -25 : 25) + 360) % 360;
+  }
+  return (az + 360) % 360;
+}
+/** For the last scene: where he stands between the globe and the mouth of the ring, out of the light that comes in. */
+export function besideGlobe(s: LightState): Spot {
+  const g = s.G, c = s.C, into = azOf(g, c);
+  let best: Spot = { u: g.u + 1, v: g.v + 2.6 }, k = -1;
+  for (let a = -32; a <= 32; a += 4)
+    for (const r of [2.5, 3, 3.5]) {
+      const p = { u: g.u + Math.sin(a * RAD) * r, v: g.v + Math.cos(a * RAD) * r }, off = Math.abs(apart(a, into)) * RAD * r;
+      if (off < 0.85 || !stand(p.u, p.v, 0.3)) continue;
+      if (!solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all) continue;
+      const v = 3 - Math.abs(a) / 16;
+      if (v > k) (k = v), (best = p);
+    }
+  return best;
+}

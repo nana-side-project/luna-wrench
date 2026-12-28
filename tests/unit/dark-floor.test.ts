@@ -1,107 +1,175 @@
-// The dark crater floor in numbers: where one may walk, how the light goes from mirror to mirror, how a plate is found, and the raising of the fallen mirror.
+// The dark crater in numbers: its ground, the light that goes through it at the speed of light, and what his hands do with it.
+// Whether the crater as a whole keeps its promises (one way or five to each step, no light where none may be) is tools/dark-solve.mjs.
 import { describe, expect, it } from 'vitest';
-import { FIND, look, pingGap } from '../../src/chapters/ch2/dark/find';
+import { besideGlobe, firstWay, fits, putAt } from '../../src/chapters/ch2/dark/carry';
 import { RAISE, raiseSite } from '../../src/chapters/ch2/dark/raise-score';
-import { GOAL, HINTS, HOW, MARK, SAY, TITLE } from '../../src/chapters/ch2/dark/lines';
+import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/lines';
 import { clockOf, isBlow, prepare, secsOf, viewAt } from '../../src/story/mend-score';
-import { AIM, ANSWER, apart, beamWay, normalOf, toward, trace, turned, way } from '../../src/world/dark/beams';
-import { BOULDER, F, FLOOR_Y, ICE, MIRROR, PLATES, RAMP_FOOT, RAMP_TOP, ROCKS, START, keepIn, rimR } from '../../src/world/dark/plan';
+import { normalOf } from '../../src/world/dark/beams';
+import { START, at, solveLight, targets, turned, turnedRim, type LightState } from '../../src/world/dark/light';
+import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepIn, stand, toWorld, type Spot } from '../../src/world/dark/plan';
 import { heightAt } from '../../src/world/terrain';
 
-const far = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+const put = (o: Partial<{ A: LightState['A']; B: number; C: Spot & { az?: number }; G: Spot; him: Spot }>): LightState => {
+  const s = START();
+  if (o.A) s.A = o.A;
+  if (o.B !== undefined) s.B.az = o.B;
+  if (o.C) Object.assign(s.C, o.C, { free: true });
+  if (o.G) Object.assign(s.G, at(o.G));
+  if (o.him) s.him = { ...o.him, h: groundAt(o.him.u, o.him.v) };
+  return s;
+};
+const toB = START().A, F = P.flower, TOOTH = azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] });
+/** the level light of the ice tooth in the bowl, m from its mouth */
+const bowl = (t: number): Spot => ({ u: P.T.u + Math.sin(TOOTH * RAD) * t, v: P.T.v + Math.cos(TOOTH * RAD) * t });
+/** where a mirror in it can see the globe through the mouth of the ring */
+const gate = (() => {
+  for (let t = 4; t < 26; t += 0.5) {
+    const c = bowl(t);
+    if (stand(c.u, c.v, 0.5) && solveLight(put({ B: azOf(P.B, P.M), C: { ...c, az: azOf(c, F) }, G: F })).all) return { ...c, az: azOf(c, F) };
+  }
+  throw new Error('no place for the mirror');
+})();
 
-describe('where he may walk', () => {
-  it('leaves everything he has to reach within reach', () => {
-    for (const p of [START, RAMP_FOOT, ...PLATES, MIRROR.near, MIRROR.far, ICE]) expect(far(keepIn(p.x, p.z), p)).toBeLessThan(0.6);
+describe('the ground', () => {
+  it('goes over into the world and back, places and directions', () => {
+    const p = toWorld({ u: 3, v: -7, h: 2 }), q = fromWorld(p.x, p.z);
+    expect([q.u, q.v]).toEqual([3, -7].map((x) => expect.closeTo(x, 9)));
+    for (const a of [0, 45, 200, 330]) expect(Math.abs(apart(azOfFace(faceOf(a)), a))).toBeLessThan(1e-9);
   });
-  it('lets him go down the ramp in one way, never a step too high', () => {
-    let y = heightAt(RAMP_TOP.x, RAMP_TOP.z);
-    for (let k = 0; k <= 1; k += 0.005) {
-      const x = RAMP_TOP.x + (RAMP_FOOT.x - RAMP_TOP.x) * k, z = RAMP_TOP.z + (RAMP_FOOT.z - RAMP_TOP.z) * k, p = keepIn(x, z);
-      expect(far(p, { x, z })).toBeLessThan(2.2);
-      expect(Math.abs(heightAt(p.x, p.z) - y)).toBeLessThan(0.5);
-      y = heightAt(p.x, p.z);
-    }
-    expect(y).toBeLessThan(FLOOR_Y + 0.6);
+  it('is a deep and wide hole: 34 m from the rim to the floor, and 14 more in the bowl', () => {
+    expect(groundAt(P.start.u, P.start.v)).toBeGreaterThan(32);
+    expect(groundAt(0, 10)).toBeCloseTo(0, 0);
+    expect(groundAt(F.u, F.v)).toBeCloseTo(DOWN, 0);
   });
-  it('keeps him off the walls, all round', () => {
-    for (let a = 0; a < 6.28; a += 0.1) {
-      const r = rimR(a) + 20, p = keepIn(F.L(0, 0).x + Math.sin(a) * r, F.L(0, 0).z - Math.cos(a) * r), h = heightAt(p.x, p.z) - FLOOR_Y;
-      const { u, v } = F.toLocal(p), onRim = v > 22.8 && Math.abs(u) < 7.6, onRamp = Math.abs((u + 19) * 18.2 - (v - 5) * 19) / Math.hypot(18.2, 19) < 2.2;
-      expect(h < 1 || onRim || onRamp, `${a.toFixed(1)}: ${h.toFixed(1)} m up`).toBe(true);
+  it('lets him stand at everything he has to reach', () => {
+    for (const p of [P.start, P.C, P.G, F, gate]) expect(stand(p.u, p.v), JSON.stringify(p)).toBe(true);
+    for (const p of [P.A, P.B, P.M]) expect(Array.from({ length: 24 }, (_, i) => ({ u: p.u + 1.7 * Math.sin(i * 0.26), v: p.v + 1.7 * Math.cos(i * 0.26) })).some((q) => stand(q.u, q.v)), JSON.stringify(p)).toBe(true);
+  });
+  it('keeps him in the crater from wherever he tries to leave it', () => {
+    for (let a = 0; a < 360; a += 5) {
+      const [u, v] = keepIn(Math.sin(a * RAD) * 90, Math.cos(a * RAD) * 90);
+      const again = keepIn(u, v);
+      expect(Math.hypot(again[0] - u, again[1] - v), `${a}: ${u.toFixed(1)}, ${v.toFixed(1)}`).toBeLessThan(0.05);
     }
+  });
+  it('knows where he has come down', () => {
+    expect(isDown(F.u, F.v, 'slide')).toBe(true);
+    expect(goesDown(0, 10)).toBeNull();
   });
 });
 
-describe('the way of the light', () => {
-  const from = MIRROR.near;
-  it('goes from the near mirror to the far one, and from there into the ice', () => {
-    const one = trace(from, beamWay('near', ANSWER.near), heightAt), gap = far(from, MIRROR.far);
-    expect(one.len).toBeGreaterThan(gap - 0.8);
-    expect(trace(MIRROR.far, beamWay('far', ANSWER.far), heightAt).len).toBeGreaterThan(far(MIRROR.far, ICE) - 0.5);
+describe('the light', () => {
+  it('stands whole at once: he comes, and the globe in the camp is already lit from far above', () => {
+    const l = solveLight(START());
+    expect(l.legs.map((x) => `${x.self}>${x.on}`)).toEqual(['A>B', 'B>G']);
+    expect(l.blades.size).toBe(0);
+    expect(l.legs[0]!.t).toBeCloseTo(flat(P.A, P.B), -0.5);
   });
-  it('cannot go straight to the ice: the great boulder stands between', () => {
-    const hit = trace(from, way(from, { x: ICE.x, y: ICE.y + 0.9, z: ICE.z }), heightAt);
-    expect(ROCKS[hit.on as number]).toMatchObject({ x: BOULDER.x, z: BOULDER.z });
-    expect(hit.len).toBeLessThan(far(from, ICE) - 4);
+  it('is one light: turned away above, everything below is dark in the same moment', () => {
+    const l = solveLight(put({ A: { az: toB.az + 9, slope: toB.slope }, B: azOf(P.B, P.M) }));
+    expect([...l.on]).toEqual([]);
+    expect(l.legs).toHaveLength(1);
   });
-  it('leaves a mirror as light does: the same angle in and out', () => {
-    for (const a of [0, 1, -2]) {
-      const i = way(MIRROR.rim, from), o = beamWay('near', a), n = normalOf(i, o), dot = (p: typeof i, q: typeof i): number => p.x * q.x + p.y * q.y + p.z * q.z;
+  it('leaves a glass as light does: the same angle in and out', () => {
+    for (const a of [10, 90, 200]) {
+      const d = (az: number, s: number): { x: number; y: number; z: number } => { const l = Math.hypot(1, s); return { x: Math.sin(az * RAD) / l, y: s / l, z: -Math.cos(az * RAD) / l }; };
+      const i = d(toB.az, toB.slope), o = d(a, 0), n = normalOf(i, o), dot = (p: typeof i, q: typeof i): number => p.x * q.x + p.y * q.y + p.z * q.z;
       expect(dot(i, n)).toBeCloseTo(-dot(o, n), 6);
     }
   });
-  it('comes to rest where it should when the stick is let go near it, and nowhere else', () => {
-    for (const w of ['near', 'far'] as const) {
-      for (const off of [-0.14, -0.06, 0.06, 0.14]) {
-        let a = ANSWER[w] + off;
-        for (let t = 0; t < 2; t += 1 / 60) a = turned(w, a, 0, 1 / 60);
-        expect(Math.abs(apart(a, ANSWER[w]))).toBeLessThan(AIM.catch);
-      }
-      expect(turned(w, ANSWER[w] + 0.5, 0, 1 / 60)).toBe(ANSWER[w] + 0.5);
-    }
+  it('goes into the ice at the knob and comes out at the tooth, level, into the bowl', () => {
+    const l = solveLight(put({ B: azOf(P.B, P.M) }));
+    expect([...l.on]).toEqual(['B', 'M']);
+    expect(l.legs.at(-1)).toMatchObject({ self: 'T', slope: 0 });
+    expect(l.legs.at(-1)!.t).toBeGreaterThan(20);
+    expect(l.blades.size).toBe(0);
   });
-  it('is found by whoever stops there, not by whoever goes on turning', () => {
-    // the stick held: it goes on past, on a slow machine too
-    for (const fps of [20, 60]) {
-      let a = ANSWER.near - 0.5, passed = 0;
-      for (let t = 0; t < 4; t += 1 / fps) (a = turned('near', a, 1, 1 / fps)), (passed ||= a > ANSWER.near + AIM.near ? 1 : 0);
-      expect(passed).toBe(1);
-    }
+  it('from the globe goes to all sides: in the middle of the ring to all seven, outside it to none', () => {
+    const s = put({ B: azOf(P.B, P.M), C: gate, G: F }), l = solveLight(s);
+    expect(l.all).toBe(true);
+    expect(l.blades.size).toBe(7);
+    expect(solveLight(put({ B: azOf(P.B, P.M), C: gate, G: { u: 20, v: 5 } })).all).toBe(false);
   });
-  it('is slow past the right place, slow enough to stop, and quick elsewhere', () => {
-    const v = (a: number): number => Math.abs(turned('near', a, 1, 1 / 60) - a) * 60;
-    expect(v(ANSWER.near + 0.01)).toBeLessThan(0.4);
-    expect(v(ANSWER.near + 1)).toBeCloseTo(1.05, 2);
-    let a = ANSWER.near - 0.05, t = 0;
-    for (; a < ANSWER.near + AIM.near; t += 1 / 60) a = turned('near', a, 1, 1 / 60);
-    expect(t).toBeGreaterThan(0.25);
+  it('wakes one blade at a time from a mirror, never the ring', () => {
+    const c = { ...gate }, n = new Set<number>();
+    for (let a = 0; a < 360; a += 1) {
+      const l = solveLight(put({ B: azOf(P.B, P.M), C: { ...c, az: a } }));
+      expect(l.blades.size).toBeLessThan(2);
+      for (const i of l.blades.keys()) n.add(i);
+    }
+    expect(n.size).toBeGreaterThan(1);
+  });
+  it('stops at him, and goes on when he steps out of it', () => {
+    const one = START(), l = solveLight(one).legs[1]!, him = { u: P.B.u + Math.sin(l.az * RAD) * 5, v: P.B.v + Math.cos(l.az * RAD) * 5 };
+    expect(solveLight({ ...one, him: { ...him, h: 0 } }).legs.at(-1)!.on).toBe('him');
+    expect(solveLight({ ...one, him: { u: him.u + 1.5, v: him.v + 1.5, h: 0 } }).on.has('G')).toBe(true);
+  });
+  it('thaws the frozen foot from more places than one, and only where it can look into the hollow', () => {
+    let n = 0;
+    for (let u = -34; u < -14; u += 1.5) for (let v = -10; v < 12; v += 1.5) if (stand(u, v) && solveLight(put({ G: { u, v }, B: azOf(P.B, { u, v }) })).thaw) n++;
+    expect(n).toBeGreaterThan(3);
+    expect(solveLight(START()).thaw).toBe(false);
   });
 });
 
-describe('finding a plate', () => {
-  it('sees what lies in the lamp, and nothing behind a rock', () => {
-    const p = PLATES[0]!, at = { x: p.x + 6, z: p.z }, a = toward(at, p);
-    expect(look(at, a, p)).toMatchObject({ lit: true, clear: true });
-    expect(look(at, a + 1, p).lit).toBe(false);
-    const behind = { x: BOULDER.x + 4, z: BOULDER.z }, past = { x: BOULDER.x - 4, z: BOULDER.z };
-    expect(look(behind, toward(behind, past), past)).toMatchObject({ lit: false, clear: false });
+describe('a hand on a mirror', () => {
+  const hold = (az: number, stick: number, secs: number, near: { az: number }[] = [], fps = 60): number => { for (let t = 0; t < secs; t += 1 / fps) az = turned(az, stick, 1 / fps, near); return az; };
+  it('goes all the way round, both ways, whatever stands there', () => {
+    const s = START(), near = targets(P.B, s, 'B');
+    for (const dir of [1, -1]) {
+      let az = 0, way = 0;
+      for (let t = 0; t < 30; t += 1 / 20) { const to = turned(az, dir, 1 / 20, near); way += apart(to, az) * dir; az = to; }
+      expect(way).toBeGreaterThan(720);
+    }
   });
-  it('is a way of three plates: from no plate can the next one but one be made out, and never two at one spot by a turn alone', () => {
-    const made = (from: { x: number; z: number }, p: (typeof PLATES)[number]): boolean => { const l = look(from, toward(from, p), p); return l.lit && l.near; };
-    for (const p of PLATES) expect(made(MIRROR.near, p), 'from the lit mirror it only twinkles').toBe(false);
-    PLATES.slice(0, -1).forEach((p, i) => expect(made(p, PLATES[i + 1]!), `from plate ${i}`).toBe(false));
+  it('is slow near whatever can answer, the useless as the useful, and never stops there', () => {
+    const v = (az: number): number => Math.abs(apart(turned(az, 1, 1 / 60, [{ az: 100 }]), az)) * 60;
+    expect(v(100)).toBeCloseTo(15, 0);
+    expect(v(160)).toBeCloseTo(60, 0);
+    expect(hold(90, 1, 2, [{ az: 100 }])).toBeGreaterThan(105);
   });
-  it('answers quicker the nearer he looks, and not at all behind his back', () => {
-    const gap = (deg: number): number | null => pingGap({ off: (deg * Math.PI) / 180, dist: 9, clear: true, lit: false, near: false });
-    expect(gap(0)!).toBeLessThan(gap(30)!);
-    expect(gap(30)!).toBeLessThan(gap(FIND.from - 1)!);
-    expect(gap(FIND.from + 1)).toBeNull();
-    expect(gap(180)).toBeNull();
+  it('comes to rest in the middle of a thing when let go close to it, and stays where it is elsewhere', () => {
+    expect(hold(98.9, 0, 2, [{ az: 100 }])).toBeCloseTo(100, 1);
+    expect(hold(97, 0, 2, [{ az: 100 }])).toBe(97);
   });
-  it('has each plate point to the next, and the last to the fallen mirror', () => {
-    const next = [PLATES[1]!, PLATES[2]!, MIRROR.far];
-    PLATES.forEach((p, i) => expect(Math.abs(apart(p.to, toward(p, next[i]!)))).toBeLessThan(1e-6));
+  it('up on the rim goes up and down too, within its frame', () => {
+    let a = START().A;
+    for (let t = 0; t < 20; t += 1 / 30) a = turnedRim(a, 0, 1, 1 / 30, []);
+    expect(Math.atan(a.slope) / RAD).toBeCloseTo(20, 3);
+    for (let t = 0; t < 20; t += 1 / 30) a = turnedRim(a, 0, -1, 1 / 30, []);
+    expect(Math.atan(a.slope) / RAD).toBeCloseTo(-80, 3);
+  });
+});
+
+describe('taking and putting down', () => {
+  it('stands a step before him, on the ground, where he could put it', () => {
+    const s = put({ C: { u: 5, v: 5 } }), him = { u: 0, v: 5 }, p = putAt(him, 45, s, 'g');
+    expect(flat(p, him)).toBeCloseTo(1.2, 1);
+    expect(fits(p, s, 'g')).toBe(true);
+  });
+  it('slides into a beam that is within reach of it, for the mirror as for the globe', () => {
+    const s = put({ B: azOf(P.B, P.M), C: { u: -20, v: 14 } }), m = bowl(12), him = { u: m.u + Math.cos(TOOTH * RAD) * 1.9, v: m.v - Math.sin(TOOTH * RAD) * 1.9 };
+    for (const load of ['c', 'g'] as const) {
+      const p = putAt(him, TOOTH - 90, s, load), t = Object.assign(structuredClone(s), load === 'c' ? { C: { ...s.C, ...p } } : { G: { ...s.G, ...at(p) } });
+      expect(solveLight(t).on.has(load === 'c' ? 'C' : 'G'), load).toBe(true);
+    }
+  });
+  it('always finds a place, also with his face to the wall', () => {
+    const s = put({});
+    for (let u = -36; u < 36; u += 6) for (let v = -44; v < 30; v += 6) {
+      if (!stand(u, v)) continue;
+      for (const az of [0, 90, 180, 270]) for (const load of ['c', 'g'] as const) expect(stand(...(Object.values(putAt({ u, v }, az, s, load)).slice(0, 2) as [number, number]), 0.3), `${u},${v},${az},${load}`).toBe(true);
+    }
+  });
+  it('never puts a mirror down edge on to its light', () => {
+    const m = bowl(12), s = put({ B: azOf(P.B, P.M), C: m });
+    for (let a = 0; a < 360; a += 15) expect(Math.abs(apart(firstWay(m, a, s), TOOTH))).toBeGreaterThan(20);
+  });
+  it('has a place beside the globe for the last picture that takes nobody the light', () => {
+    const s = put({ B: azOf(P.B, P.M), C: gate, G: F }), p = besideGlobe(s);
+    expect(stand(p.u, p.v, 0.2)).toBe(true);
+    expect(solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all).toBe(true);
   });
 });
 
@@ -117,13 +185,17 @@ describe('the raising', () => {
     for (let t = 0; t < secsOf(work); t += 0.1) {
       const at = viewAt(work, clockOf(work), t).pos, e = { x: at.x + raiseSite.x, y: at.y, z: at.z + raiseSite.z }; // its sums are round the foot
       expect(e.y, `at ${t.toFixed(1)}`).toBeGreaterThan(heightAt(e.x, e.z) + 0.4);
-      for (const r of ROCKS) expect(far(e, r)).toBeGreaterThan(r.r);
-    }
+          }
   });
 });
 
 it('nothing said in the dark is long, and Mira never tells more than she can know', () => {
-  const all = JSON.stringify([SAY, HINTS, MARK, TITLE, HOW, GOAL]);
+  const all = JSON.stringify([SAY, HINTS, MENU, TITLE, HOW, GOAL]);
   expect(all).not.toMatch(/記憶|前の.{0,4}ボルト|起動/);
   for (const line of Object.values(SAY).flat(2)) expect((line as string).length).toBeLessThan(48);
+});
+it('nothing written names the next thing to do; only the third answer to whoever asks does', () => {
+  const free = JSON.stringify([SAY, GOAL, ...Object.values(HINTS).map((h) => h.slice(0, 2))]);
+  expect(free).not.toMatch(/ください|しよう|してみて|まわして|向けて|[0-9０-９]\s*[/／]/);
+  expect(BLADES).toHaveLength(7);
 });

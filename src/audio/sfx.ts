@@ -371,13 +371,13 @@ const CUES = {
   /* --- the dark crater floor (world/dark) --- */
   /** His lamp comes on in the dark: a small click, and the breath of a glowing wire. */
   lampClick: { level: 0.05, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (wood(d, 0, note('A4'), 0.7, r, 0.02), mode(d, 0.03, note('D4'), 0.5, 0.45, 0.06), puff(d, 0.02, r, 200, 600, 0.08, 0.04, 0.16, 0.3))) },
-  /** Something out there answers the lamp: a drop of glass, far off. */
+  /** Something out there answers a light: a drop of glass, far off. */
   darkPing: { level: 0.03, wet: 'far', make: (_r, hz) => into(1.2, (d) => (drop(d, 0, hz, 1, 0.05), bell(d, 0.01, hz, 0.4, 0.2))) },
-  /** A plate throws his light back at him: the whole note, and its fifth after it. */
-  plateShine: { level: 0.06, wet: 'far', must: true, make: (r, hz) => into(3, (d) => (bell(d, 0, hz, 1, 0.7), mode(d, 0.02, hz / 2, 0.9, 0.35, 0.09), drop(d, 0.16, hz * 1.5, 0.32, 0.06), puff(d, 0, r, 300, 1100, 0.05, 0.02, 0.2, 0.12))) },
   /** A mirror turns by a little on its old post. */
   mirrorTick: { level: 0.022, wet: 'near', n: 4, vary: 40, make: (r) => into(0.3, (d) => (gourd(d, 0, note('D4'), 0.7, r, 0.03), puff(d, 0, r, 200, 800, 0.006, 0, 0.012, 0.5))) },
-  /** Light arrives in a mirror: it swells out of nothing and stands. */
+  /** He pulls at a foot that is frozen in: old ice creaks, and a little of it trickles. */
+  iceTug: { level: 0.05, wet: 'near', n: 2, vary: 40, make: (r) => into(0.9, (d) => { gourd(d, 0, note('A3'), 0.7, r, 0.05); for (let i = 0; i < 7; i++) drop(d, 0.12 + 0.55 * r() ** 1.4, note(i % 2 ? 'A5' : 'D6'), 0.12 + 0.12 * r(), 0.02); }) },
+  /** Light stands in a blade of ice: it swells out of nothing. */
   lightOn: { level: 0.085, wet: 'far', must: true, make: (r, hz) => into(3.2, (d) => {
     mode(d, 0, hz / 4, 1.3, 0.5, 0.35);
     mode(d, 0, hz / 2, 1.1, 0.42, 0.22);
@@ -455,8 +455,9 @@ export const SAND_BANDS = [800, 1100, 1450] as const;
 /** Her hull, struck into the middle again and again: a step higher each time. */
 export const HULL_NOTES = ['A3', 'B3', 'D4', 'E4'].map(note);
 /** Heard on the dark crater floor alone: made when he goes there (prepareDark). */
-const DARK: readonly CueName[] = ['lampClick', 'darkPing', 'plateShine', 'mirrorTick', 'lightOn', 'sandBurst', 'sandGold', 'iceWake', 'iceGrain'];
-export const LIGHT_NOTES = ['D5', 'F#5', 'A5'].map(note), PLATE_NOTES = ['D5', 'E5', 'F#5'].map(note), PING_NOTES = ['A4', 'B4', 'D5', 'E5'].map(note);
+const DARK: readonly CueName[] = ['lampClick', 'darkPing', 'mirrorTick', 'iceTug', 'lightOn', 'sandBurst', 'sandGold', 'iceWake', 'iceGrain'];
+/** One for each blade of the flower, from the lowest to the highest; and one for everything else that answers light. */
+export const LIGHT_NOTES = ['D4', 'F#4', 'A4', 'B4', 'D5', 'F#5', 'A5'].map(note), PING_NOTES = ['A4', 'D5'].map(note);
 /** Everything the game will want, in the order it will want it, in small bites. */
 function* cueJobs(name: CueName, hz = 0): Generator<void> {
   const D = DEFS[name];
@@ -510,7 +511,7 @@ function urgently(jobs: Generator<void>): void {
 /** He goes down into the dark: its sounds are made ready. */
 export function prepareDark(): void {
   urgently((function* () {
-    for (const n of DARK) for (const hz of n === 'lightOn' ? LIGHT_NOTES : n === 'plateShine' ? PLATE_NOTES : n === 'darkPing' ? PING_NOTES : [0]) yield* cueJobs(n, hz);
+    for (const n of DARK) for (const hz of n === 'lightOn' ? LIGHT_NOTES : n === 'darkPing' ? PING_NOTES : [0]) yield* cueJobs(n, hz);
   })());
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);

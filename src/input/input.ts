@@ -198,6 +198,7 @@ export function initInput(): void {
       return;
     }
     if (k === 'f' && !e.repeat) {
+      if (actHooks.second()) return;
       cam.fp = !cam.fp;
       if (cam.fp) cam.fpPitch = 0.06;
       return;
@@ -352,6 +353,7 @@ export function initInput(): void {
     }),
   );
   D.tEye.addEventListener('click', () => {
+    if (actHooks.second()) return;
     cam.fp = !cam.fp;
     if (cam.fp) cam.fpPitch = 0.1;
   });

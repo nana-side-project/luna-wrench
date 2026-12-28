@@ -1,27 +1,25 @@
-// The dark floor of the south crater, before chapter 2 is there to lead to it: `?try=dark`, or `<html data-try="dark">` in a
+// The dark crater, before chapter 2 is there to lead to it: `?try=dark`, or `<html data-try="dark">` in a
 // page made for it (a single file is opened without an address of its own), puts the visit behind the start button
 // (chapters/ch2/dark/), and keeps the player's own save out of it. The hooks below set the place by hand for pictures and tests.
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { OP, S } from '../game/state';
 import { setSun } from '../world/sky';
-import { heightAt } from '../world/terrain';
-import { F } from '../world/dark/plan';
-import { DARK_TAU, dark, darkSet, enterDark, leaveDark } from '../world/dark/set';
+import { PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
+import { DARK_TAU, anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
 import { U } from '../world/dark/shade';
 import { registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
 import { CH, puzzleState } from '../game/chapters';
 import { emptySave, useStorage } from '../game/save';
-import { START } from '../world/dark/plan';
 import { addHooks } from './hooks';
 
-/** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. */
+/** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. The first trial kept its own under `try-dark:`; the two know nothing of each other. */
 const asked = (): boolean =>
   typeof location !== 'undefined' && (new URLSearchParams(location.search).get('try') === 'dark' || document.documentElement.dataset.try === 'dark');
 if (asked()) {
-  const own = (k: string): string => 'try-dark:' + k;
+  const own = (k: string): string => 'try-dark2:' + k;
   try {
     const l = localStorage;
     useStorage({ getItem: (k) => l.getItem(own(k)), setItem: (k, v) => l.setItem(own(k), v), removeItem: (k) => l.removeItem(own(k)) });
@@ -29,7 +27,8 @@ if (asked()) {
     useStorage(null);
   }
   registerDark();
-  entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: START.x, z: START.z, face: START.face } });
+  const at = toWorld({ ...PLAN.start, h: 0 });
+  entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: at.x, z: at.z, face: faceOf(PLAN.start.az) } });
 }
 
 addHooks({
@@ -38,19 +37,21 @@ addHooks({
     if (!o) return leaveDark();
     setSun(DARK_TAU);
     enterDark();
-    return Object.assign(dark, o);
+    Object.assign(dark, o);
+    anew();
+    return dark;
   },
-  /** Stand at L(u, v), look along yaw. */
-  darkAt: (u: number, v: number, face = 0, yaw?: number) => {
-    const p = F.L(u, v);
-    B.pos.set(p.x, heightAt(p.x, p.z), p.z);
+  /** Stand at (u, v) of the plan and look along `az` (degrees from north). */
+  darkAt: (u: number, v: number, az = 0, h = groundAt(u, v)) => {
+    const p = toWorld({ u, v, h });
+    B.pos.set(p.x, p.y, p.z);
     B.vel.set(0, 0, 0);
-    B.face = face;
+    B.face = faceOf(az);
     B.lie = B.lieTarget = 0;
     cam.fp = OP.lock = false;
-    if (yaw !== undefined) cam.yaw = yaw;
+    cam.yaw = B.face + Math.PI;
     OP.snap = true;
-    return { x: p.x, y: B.pos.y, z: p.z, phase: S.phase };
+    return { ...p, phase: S.phase, stand: stand(u, v) };
   },
   darkU: (o: Record<string, number[] | number>) => {
     for (const [k, v] of Object.entries(o)) {
@@ -60,7 +61,15 @@ addHooks({
     }
   },
   darkSet: () => darkSet(),
-  /** How far the visit has come. */
-  visit: () => ({ ...visit.run, chapter: CH.current, plates: visit.run.plates, state: [puzzleState('c2-reflectors'), puzzleState('c2-mirrors')], deed: visit.deed(), goal: visit.goal(), turn: { ...dark.turn }, on: [...dark.on], front: [...dark.front], won: dark.won, ice: dark.ice, up: dark.up, lamp: dark.lamp }),
-  visitDo: (what: 'finale' | 'face' | 'lift') => void visit[what](),
+  /** How far the visit has come, and what the light does. */
+  visit: () => {
+    const l = dark.lit;
+    return {
+      ...visit.run, seen: { ...visit.run.seen }, chapter: CH.current, phase: S.phase, state: puzzleState('c2-light'), deed: visit.deed(), goal: visit.goal(), him: him(), face: B.face,
+      light: { A: { ...dark.light.A }, B: { ...dark.light.B }, C: { ...dark.light.C }, G: { ...dark.light.G } }, on: l ? [...l.on] : [], blades: l ? Object.fromEntries(l.blades) : {}, all: !!l?.all, thaw: !!l?.thaw,
+      legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
+      free: dark.free, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
+    };
+  },
+  visitDo: (what: 'finale' | 'letGo' | 'lay') => void visit[what](),
 });
