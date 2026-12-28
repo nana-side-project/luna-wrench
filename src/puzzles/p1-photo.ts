@@ -1,7 +1,8 @@
 // Puzzle 1: Mira's memory photo. She sends a broken photo of the rabbit rock; Bolt finds where it was taken
 // (the photo clears as he gets warmer), and the fuel pump is buried there.
-import { HINTS, P1, SIGNAL_INSIST } from '../config/tuning';
+import { HINTS, LOST, P1, SIGNAL_INSIST } from '../config/tuning';
 import { hintEl } from '../game/hints';
+import { goingOn, lostFor } from '../game/lost';
 import { lerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
 import { signalDue } from '../audio/follow';
@@ -23,7 +24,8 @@ import { ghost, photo, resetPhotoState, setPhoto } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint } from '../ui/hud';
 import { shipView } from '../story/first-word';
 import { miraLine } from '../ui/text';
-import { buildPump, homePart, lookThere, matchChime, partGlow, tornPipe } from './common';
+import { watching } from '../ui/watch';
+import { buildPump, homePart, lookThere, matchChime, partGlow, sayAgain, tornPipe } from './common';
 
 export const pump = buildPump();
 const pumpGl = partGlow(pump);
@@ -97,6 +99,10 @@ export function photoFit(x: number, z: number): { off: number; eff: number } {
   return { off, eff: off + Math.abs(al - 26) * 0.12 };
 }
 
+/** Said again, now and then, once every hint has been given; and while he does not see where to dig. */
+const AGAIN = ['……ウサギ……ミミ……', '……ライト……ミテ……', '……ニシ……ノ……ウサギ……'];
+const DIG = ['……ポンプ……ウマッテル……', '……ココ！'];
+
 let pingT = 1.5;
 const tmpDir = V(0, 0, 0);
 function update(rdt: number): void {
@@ -115,7 +121,7 @@ function update(rdt: number): void {
       c = Math.max(c, 0.88);
     }
     photo.clarity += (Math.min(0.97, c) - photo.clarity) * Math.min(1, rdt * 3);
-    if (S.phase !== 'play') return;
+    if (S.phase !== 'play' || watching()) return; // who only watches is told nothing
     if (Math.min(fb.off, fc.off) < P1.matchOff && B.ground) {
       photo.hold += rdt;
       if (photo.hold > P1.matchHold) onMatch(false);
@@ -161,13 +167,19 @@ function update(rdt: number): void {
       S.hints++;
       void miraLine('……ニシ……ノ……ウサギ……');
     }
+    if (S.hintLv >= 4 && lostFor(rdt, LOST.again, { far: fit.off })) sayAgain(AGAIN);
   } else {
     if (photo.reveal < 1) photo.reveal = Math.min(1, photo.reveal + rdt / P1.revealSecs);
+    if (!S.found && lostFor(rdt, S.hintLv < 9 ? H.afterMatch : LOST.again)) {
+      S.hintLv = 9;
+      sayAgain(DIG);
+    }
   }
 }
 
 function onMatch(fromDig: boolean): void {
   S.matched = true;
+  goingOn();
   S.tMatch = (performance.now() - S.t0) / 1000;
   photo.hold = 0;
   hideHint();

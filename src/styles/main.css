@@ -122,6 +122,10 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .tb.wide{grid-column:span 2;width:auto;height:40px;border-radius:20px}
 .tb.wait{border-color:var(--mira);color:var(--mira)}
 .tb.wait.pulse{animation:breathe 1.6s ease-in-out infinite}
+/* while a hint about jumping stands there: a soft light on 「ジャンプ」, on a PC on its key */
+#stage.jump-lit :is(#tJump,#kJump kbd){border-color:var(--mira);color:var(--mira);background-color:color-mix(in srgb,var(--mira) 24%,rgba(9,12,19,.85));box-shadow:0 0 0 2px var(--mira),0 0 18px 5px color-mix(in srgb,var(--mira) 70%,transparent);animation:jump-lit 2.4s ease-in-out infinite}
+#stage.jump-lit #kJump{color:var(--ink)}
+@keyframes jump-lit{50%{box-shadow:0 0 0 1px var(--mira),0 0 10px 2px color-mix(in srgb,var(--mira) 40%,transparent)}}
 #kWait[hidden]{display:none}
 
 /* overlays */
@@ -217,7 +221,8 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #sub.late[data-tag]:not(:empty)::before{animation:latePort .4s step-end}
 @keyframes latePort{from{background-size:0 0,14px 12px}to{background-size:10px 10px,14px 12px}}
 /* the ship's own alarm: grey, mechanical, nobody's voice yet */
-#sub[data-who="ship"]{color:#AEB4C0;font-family:var(--f-mono);text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95)}
+#sub[data-who="ship"]:not(:empty){background:rgba(6,7,11,.62);box-shadow:0 0 12px 4px rgba(6,7,11,.62)} /* over the lit plain too */
+#sub[data-who="ship"]{color:#C6CBD5;font-family:var(--f-mono);text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95)}
 /* touch: only the free space between the joystick and the buttons */
 #stage.touchui #sub{left:calc(max(20px,env(safe-area-inset-left,0px)) + 128px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);width:fit-content;max-width:none;margin-inline:auto;transform:none}
 #stage.touchui #sub:not(:empty){padding:5px 10px}
@@ -473,7 +478,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .ch2-confirm{display:grid;gap:12px;justify-items:center}
 .ch2-confirm p{color:var(--ink);font-size:14px}
 /* 動きを減らす (menu): the reduced paths at runtime, like the OS setting */
-#stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
+#stage.ch2-rm .cue,#stage.ch2-rm .tb.wait.pulse,#stage.ch2-rm.jump-lit :is(#tJump,#kJump kbd),#stage.ch2-rm .photo.in,#stage.ch2-rm .ch2-glow,#stage.ch2-rm .rotate .ph{animation:none}
 #stage.ch2-rm .hud,#stage.ch2-rm #lids i,#stage.ch2-rm #gl,#stage.ch2-rm .title,#stage.ch2-rm .photo{transition:none}
 /* a line stands low, clear of Bolt */
 #stage #sub.low{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 44px)}

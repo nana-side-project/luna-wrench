@@ -9,7 +9,7 @@ const step = (unit: string, digits = 0) => (from: number, to: number): string =>
 export function registerGatherText(): void {
   Object.assign(benchText, {
     tools: {
-      width: { what: '歩くだけで、砂が集まる', gives: step('m', 1) },
+      width: { what: '歩くだけで、砂が集まる', gives: (from: number, to: number) => `はば ${step('m', 1)(from, to)}` },
       basket: { what: '一度に、たくさん運べる', gives: step('つぶ') },
       throw: { what: '遠くから、船にとどく', gives: step('m') },
       pull: { what: 'わきの砂も、集まる', gives: step('m', 1) },
@@ -39,7 +39,7 @@ export function registerGatherText(): void {
     benchRaise: '作業台をつくる',
     benchRaiseButton: 'つくる',
     remind: '作業台で強化する',
-    tools: { width: 'はば', basket: 'かご', throw: '投げる', pull: '引きよせ', legs: 'あし', teeth: '歯', aim: 'ねらい', auto: 'じどう渡し' },
+    tools: { width: '熊手', basket: 'かご', throw: '投げる', pull: '引きよせ', legs: 'あし', teeth: '歯', aim: 'ねらい', auto: 'じどう渡し' },
     shelf: '船が直ると、作業台に棚が1つ増える',
     lead: { dig: '黒い砂を掘る', bring: 'ロケットへ、砂をわたす', raise: '作業台をつくる', open: '作業台で、道具をつくる', comb: '黒い砂の上を歩く', seal: 'ロケットへ、砂をわたす' },
     throwButton: '投げる',

@@ -50,8 +50,8 @@ interface Card {
 }
 const cards = new Map<ToolId, Card>();
 let root: HTMLElement | null = null, bankEl: HTMLElement, giveEl: HTMLButtonElement, row: HTMLElement, note: HTMLElement;
-/** open: s since it opened; rest: s since the last touch; settled: taps count; begun: this one began on the open page. */
-const at = { open: 0, rest: 0, settled: false, begun: false, bank: 0, head: '', list: '', left: 0, w: 0 };
+/** open: s since it opened; rest: s since the last touch; settled: taps count; begun: this one began on the open page; early: s in which nothing counts; after: it is back after a scene. */
+const at = { open: 0, rest: 0, settled: false, begun: false, early: BENCH_FEEL.noBuy as number, after: false, bank: 0, head: '', list: '', left: 0, w: 0 };
 const q = <T extends HTMLElement>(el: HTMLElement, s: string): T => el.querySelector<T>(s)!;
 
 function build(): HTMLElement {
@@ -69,17 +69,17 @@ function build(): HTMLElement {
   // page counts, and none before the finger has rested. From then on every tap does. (detail 0: the keyboard.)
   el.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    at.settled ||= at.open >= BENCH_FEEL.noBuy && at.rest >= BENCH_FEEL.rest;
+    at.settled ||= at.open >= at.early && at.rest >= BENCH_FEEL.rest;
     at.rest = 0;
     at.begun = at.settled;
-    if ((e.target as HTMLElement).closest('[data-give]')) actDown();
+    if ((e.target as HTMLElement).closest('[data-give]') && (at.begun || !at.after)) actDown();
   });
   for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) el.addEventListener(n, () => actUp());
   el.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press hands in
   el.addEventListener('click', (e) => {
     const t = e.target as HTMLElement, card = t.closest<HTMLElement>('[data-tool]');
+    if (e.detail !== 0 && !at.begun && (at.after || !t.closest('[data-close]'))) return;
     if (t.closest('[data-close]')) return closeBench();
-    if (e.detail !== 0 && !at.begun) return;
     if (card) press(card.dataset.tool as ToolId);
     else if (!t.closest('[data-give]') && busy()) rush(); // beside the cards: what lies on the bench is ready at once
   });
@@ -105,8 +105,8 @@ function again(el: HTMLElement, cls: string): void {
 }
 /** Arrows go from card to card, Enter (the browser's own click) or E, his own key, makes it. Before the game's keys: walking is WASD here. */
 function keys(e: KeyboardEvent): void {
-  if (e.key === 'Enter' && e.repeat) return e.preventDefault(); // one press, one level
-  if (e.key.toLowerCase() === 'e' && !e.repeat && at.open >= BENCH_FEEL.noBuy && row.contains(document.activeElement)) return (document.activeElement as HTMLElement).click();
+  if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || at.open < at.early)) return e.preventDefault(); // one press, one level; and none with the press that has left a scene
+  if (e.key.toLowerCase() === 'e' && !e.repeat && at.open >= at.early && row.contains(document.activeElement)) return (document.activeElement as HTMLElement).click();
   const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (!d) return;
   e.preventDefault();
@@ -119,7 +119,7 @@ function keys(e: KeyboardEvent): void {
 export function layBenchPage(): void {
   root ??= build();
   root.hidden = false;
-  Object.assign(at, { open: 0, rest: 0, settled: false, begun: false, bank: iron.ship, head: '', list: '', w: 0 });
+  Object.assign(at, { open: 0, rest: 0, settled: false, begun: false, early: BENCH_FEEL.noBuy, after: false, bank: iron.ship, head: '', list: '', w: 0 });
   for (const c of cards.values()) (c.sig = ''), c.el.classList.remove('hit', 'no');
   stepBenchPage(0);
 }
@@ -140,6 +140,15 @@ export function hideBenchPage(): void {
   root.classList.remove('on');
   if (root.contains(document.activeElement)) D.canvas.focus();
   root.hidden = true;
+}
+/** After a scene in which it was away: as it was, the keys on the card of that tool again. */
+export function backBenchPage(id: ToolId): void {
+  if (!root) return;
+  root.hidden = false;
+  Object.assign(at, { settled: false, begun: false, early: BENCH_FEEL.back, after: true, w: 0 });
+  stepBenchPage(0);
+  showBenchPage();
+  if (!touch.mode) cards.get(id)?.el.focus({ preventScroll: true });
 }
 /** Where it begins, as a share of the picture's width: what lies left of it is Bolt's. */
 export function benchPageLeft(): number {

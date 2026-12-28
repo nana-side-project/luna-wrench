@@ -16,9 +16,9 @@ import { heightAt } from '../../world/terrain';
 const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
 /** Behind the dark: the cabin takes the Moon's place. False when it cannot (not in this build, or late): the movie then tells itself in words. */
 export async function enterCabin(): Promise<boolean> {
+  nameMemoryUnit('記憶装置');
   if (!(await needPack('cabin', PACK.late, frame, playNow))) return false;
   resetCabin();
-  nameMemoryUnit('記憶装置');
   goCabin();
   return true;
 }

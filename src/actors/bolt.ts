@@ -434,7 +434,7 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   if (B.heaveT != null && (B.heaveT += dt) > IRON_FEEL.heave) B.heaveT = null;
   if (B.strikeT != null) B.strikeT += dt;
   B.walkT += dt * B.moveAmt * 10.5;
-  work.at = !!B.mend;
+  work.at = !!B.mend && !B.mend.aside;
   const c = B.carryMesh;
   if (c && c.m !== held.m) measure(c.m);
   else if (!c) held.m = null;

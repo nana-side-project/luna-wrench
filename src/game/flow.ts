@@ -11,7 +11,7 @@ import { shipPose } from '../world/ship-pose';
 import type { ShipStage } from '../config/ship';
 import { mend, mending } from '../story/mending';
 import { aimLamp } from '../world/lamp';
-import { setSun, sunState } from '../world/sky';
+import { gameTau, setSun } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
 import { resetHoles, resetPrints } from '../fx/ground-marks';
 import { B, boltHooks, carryAnchor } from '../actors/bolt';
@@ -38,6 +38,7 @@ import { p2 } from '../puzzles/p2-signal';
 import { p3 } from '../puzzles/p3-shadow';
 import { p4 } from '../puzzles/p4-words';
 import { lampAt } from '../puzzles/last-hint';
+import { goingOn } from './lost';
 import { resetSight } from '../ui/sight';
 import { veil } from '../ui/movie-ui';
 import { fitted, mendCh1 } from './ch1-save';
@@ -151,7 +152,7 @@ function ch1Snapshot(): SaveData {
     carry: S.carry && !(mending.on && S.phase === 'cine'), // the press has decided it: the part is on her
     B: { x: at.x, y: at.y, z: at.z },
     el: ch1Elapsed(),
-    tau: sunState.tau,
+    tau: gameTau(),
     rw: (S.phase === 'reward' || S.phase === 'cine') && !S.done,
     extra: curPuzzle().save?.(),
   };
@@ -198,7 +199,7 @@ function registerSaves(): void {
     },
   });
   registerSave('tau', {
-    save: () => (seqState.id && seqState.again ? undefined : sunState.tau),
+    save: () => (seqState.id && seqState.again ? undefined : gameTau()),
     load: (v) => setSun(v), // applySave() runs only when a later chapter resumes (chapter 1 has its snapshot)
   });
   registerSave('bolt', {
@@ -341,6 +342,7 @@ const between = { on: false };
 /** The first iron, in line, begins, once the pump is on her and the movie over (game/line.ts). S.p counts the next puzzle from now on. */
 export function startGather(): void {
   Object.assign(S, { p: 2, gather: true, lined: 0, matched: false, found: false, carry: false, heard: false, waiting: false, hintLv: 0, talkN: 0, held: 0, heldM: 0, t0: performance.now() });
+  goingOn();
   S.phase = 'play';
   gatherScene();
   dishFollows();
@@ -353,6 +355,7 @@ export function startGather(): void {
 /** Puzzle n (2 to 4) begins, whatever was before. how: out of the first iron, or by itself. */
 export function startPuzzle(n: number, how: StartHow = {}): void {
   Object.assign(S, { p: n, gather: false, held: 0, heldM: 0 });
+  goingOn();
   gatherScene();
   if (S.lined) patch(); // the plates that are on their way to the tear fly on
   else {
@@ -483,6 +486,7 @@ export function resetGame(withOpening: boolean): void {
   dropLines();
   clearSave();
   resetLater();
+  goingOn();
   resetState();
   greeting.first = false;
   G.mlv = 0;
@@ -553,6 +557,7 @@ function stateOf(data: SaveData): Partial<GameState> {
  */
 export function restoreGame(raw: SaveData): void {
   const data = mendCh1(raw);
+  goingOn();
   resetState(stateOf(data));
   setRepaired(fitted(data)); // rw: installed, reward not yet dismissed
   shipPose(fitted(data) as ShipStage);

@@ -46,7 +46,7 @@
     <div class="prompt" id="prompt" hidden><span id="promptT"></span><span class="ring" id="ring" hidden></span></div>
     <div class="keys" id="keys" hidden aria-hidden="true">
       <span>移動<kbd>WASD</kbd></span>
-      <span>ジャンプ（1/6G）<kbd>SPACE</kbd></span>
+      <span id="kJump">ジャンプ（1/6G）<kbd>SPACE</kbd></span>
       <span>話す・掘る（長押し）<kbd>E</kbd></span>
       <span id="kWait" hidden>時間を進める（長押し）<kbd>Q</kbd></span>
       <span id="kThrow" hidden>投げる<kbd>R</kbd></span>
@@ -109,7 +109,7 @@
       <div class="end-mem" id="endMem"><span>思い出を見る</span></div>
     </div>
   </div>
-  <button class="leave" id="leave" type="button" hidden>とばす<kbd>Enter</kbd></button>
+  <button class="leave" id="leave" type="button" hidden aria-keyshortcuts="Enter">とばす<kbd aria-hidden="true">Enter</kbd></button>
   <div class="lw-vol" id="vol" role="group" aria-label="音">
     <button id="mute" type="button" aria-label="音を消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M3.5 9.5h3.7L12 5.4v13.2l-4.8-4.1H3.5z"/><path class="w1" d="M15 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="wx" d="M15.4 9.6l4.8 4.8M20.2 9.6l-4.8 4.8"/></svg></button>
     <div class="lw-slider" data-ch="master"><input type="range" min="0" max="100" step="5" aria-label="全体の音量"><span class="lw-track" aria-hidden="true"><i></i></span></div>

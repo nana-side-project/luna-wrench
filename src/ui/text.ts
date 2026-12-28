@@ -39,6 +39,8 @@ export interface LineOpts extends LinePlace {
   hesitate?: boolean;
   /** called before each character sounds, with its place in the text (reduced motion: once, with the last one) */
   onChar?: (i: number) => void;
+  /** it goes with a picture that moves by the clock: on a device that draws slowly it writes several letters at once and never falls behind (opening lines) */
+  steady?: boolean;
 }
 
 /** A line begins in the subtitle: whose it is, where it is heard from, and where on the screen it goes. */
@@ -315,7 +317,7 @@ export function say(text: string, speed: number, hold: number = TEXT.sayHold, o:
   return new Promise((res) => {
     const el = D.sub;
     openSub(who, o.hesitate);
-    let i = 0;
+    let i = 0, due = playNow();
     G.speaking = 1;
     const stepC = (): void => {
       if (opCtl.skip) {
@@ -349,8 +351,11 @@ export function say(text: string, speed: number, hold: number = TEXT.sayHold, o:
       el.textContent = text.slice(0, i);
       subRest(el, text.slice(i));
       if (!isSilent(ch)) speechTick();
+      const wait = ch === '…' ? speed * TEXT.sayEllipsis : '、。'.includes(ch) ? speed * TEXT.sayPause : speed;
+      due += wait;
+      if (o.steady && playNow() >= due) return stepC(); // late: the next letter is due already
       blip(ch, G.mlv, who, text[i]);
-      setTimeout(stepC, ch === '…' ? speed * TEXT.sayEllipsis : '、。'.includes(ch) ? speed * TEXT.sayPause : speed);
+      setTimeout(stepC, o.steady ? due - playNow() : wait);
     };
     stepC();
   });

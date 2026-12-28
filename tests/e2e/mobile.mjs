@@ -35,6 +35,7 @@ const browser = await chromium.launch({
 async function phone(viewport) {
   const ctx = await browser.newContext({ viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(SLOW); // a tap waits for the next picture, and software may take long over one
   page.on('pageerror', (e) => {
     errors.push(e.message);
     console.log('[pageerror]', e.message);
@@ -108,6 +109,31 @@ try {
     check(top, '#rotate is on top of the cold screen');
     await P.shot('portrait-cold');
     await P.ctx.close();
+  }
+
+  // ---------- the longest reward, that of puzzle 2, on phones held sideways ----------
+  if (!REF) {
+    for (const size of [LAND, { width: 667, height: 375 }]) {
+      const R = await phone(size);
+      await R.page.addInitScript(() => localStorage.setItem('lw-save-v1', JSON.stringify({ p: 2, phase: 'reward', opened: true, matched: true, found: true, carry: false, done: false, hints: 0, times: [80, 60, 0, 0], heard: true, B: { x: 0, y: 0, z: 6 }, el: 0, tau: 0, rw: true })));
+      await R.load();
+      await R.page.evaluate(() => document.querySelector('#continue').click());
+      await R.until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, null, 'the reward of puzzle 2');
+      const tag = await R.box('#rwTag'), next = await R.box('#rwNext'), lines = await R.page.$$eval('#rwLines p', (p) => p.length);
+      check(lines === 3 && tag.y >= 6 && next.b <= size.height - 6, `the reward of puzzle 2 fits in ${size.width} x ${size.height}: ${lines} lines, tag ${fmtBox(tag)}, button ${fmtBox(next)}`);
+      await R.shot(`reward-${size.width}`);
+      await R.ctx.close();
+      // puzzle 4 with the amounts on the screen: her three words keep clear of the stick
+      const Q = await phone(size);
+      await Q.page.addInitScript(() => localStorage.setItem('lw-save-v2', JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: { iron: { v: 1, given: 50, toolAt: 12, back: 40, dug: 90 } }, ch1: { p: 4, gather: false, lined: 1, phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 60, 60, 0], heard: true, metRocket: true, t0: 0, B: { x: 0, y: 0, z: 9 }, el: 5, tau: 0.54, rw: false } })));
+      await Q.load();
+      await Q.page.evaluate(() => document.querySelector('#continue').click());
+      await Q.until(() => !document.querySelector('#words').hidden && document.querySelector('#stage').classList.contains('iron-on'), null, 'the words of puzzle 4 and the amounts');
+      const card = await Q.box('#words'), joy = await Q.box('#joy'), line = await Q.box('.iron-line'), high = await Q.page.$$eval('#words li', (l) => Math.max(...l.map((x) => x.getBoundingClientRect().height)));
+      check(card.shown && joy.shown && !overlap(card, joy) && !overlap(card, line) && high < 30, `her words in ${size.width} x ${size.height}: ${fmtBox(card)}, a line ${high.toFixed(0)} px high; the stick ${fmtBox(joy)}, the amounts ${fmtBox(line)}`);
+      await Q.shot(`words-${size.width}`);
+      await Q.ctx.close();
+    }
   }
 
   // ---------- landscape play ----------
@@ -190,11 +216,12 @@ try {
       await quiet();
       await page.waitForTimeout(300);
       await page.evaluate((t) => window.__lw.sayNow(t), text);
-      await until(() => document.querySelector('#sub').textContent.length > 3, null, 'a line', 60000);
-      return page.evaluate(() => {
+      // all of it is read at the moment the line is there: a short one may be over before a second question reaches the page
+      const seen = await until(() => {
         const el = document.querySelector('#sub'), r = el.getBoundingClientRect();
-        return { x: r.left - 4, y: r.top - 4, r: r.right + 4, b: r.bottom + 4, w: r.width, h: r.height, shown: true, tag: el.dataset.tag, low: el.classList.contains('low'), t: performance.now(), text: el.textContent };
-      });
+        return el.textContent.length > 3 && el.dataset.who && { x: r.left - 4, y: r.top - 4, r: r.right + 4, b: r.bottom + 4, w: r.width, h: r.height, shown: true, tag: el.dataset.tag, low: el.classList.contains('low'), t: performance.now(), text: el.textContent, hint: getComputedStyle(document.querySelector('#hint')).visibility };
+      }, null, 'a line', 60000);
+      return seen.jsonValue();
     };
     await page.evaluate(() => window.__lw.teleport(20, -60)); // nothing to do here: no prompt but digging
     for (const vp of [{ width: 667, height: 375 }, LAND]) {
@@ -217,7 +244,8 @@ try {
     await quiet();
     const hint = () => page.evaluate(() => getComputedStyle(document.querySelector('#hint')).visibility);
     await page.evaluate(() => (document.querySelector('#hint').hidden = false));
-    check((await say('……チガウ……')).low && (await hint()) === 'hidden', 'a line that begins under a hint stands low, and the hint waits');
+    const under = await say('……チガウ……');
+    check(under.low && under.hint === 'hidden', 'a line that begins under a hint stands low, and the hint waits');
     await quiet();
     check((await hint()) === 'visible', 'the hint is back when the line has gone');
     await page.evaluate(() => (document.querySelector('#hint').hidden = true));
@@ -311,31 +339,6 @@ try {
   log(`  released near the moment: matched=${matched}, tau ${(await page.evaluate(() => window.__lw.p3().tau)).toFixed(4)}`);
   check(matched, 'releasing 「待つ」 near the moment matches the shadow');
   check(clock1 !== clock0, 'clock pill shows the new time');
-
-  // ---------- the longest reward, that of puzzle 2, on phones held sideways ----------
-  if (!REF) {
-    for (const size of [LAND, { width: 667, height: 375 }]) {
-      const R = await phone(size);
-      await R.page.addInitScript(() => localStorage.setItem('lw-save-v1', JSON.stringify({ p: 2, phase: 'reward', opened: true, matched: true, found: true, carry: false, done: false, hints: 0, times: [80, 60, 0, 0], heard: true, B: { x: 0, y: 0, z: 6 }, el: 0, tau: 0, rw: true })));
-      await R.load();
-      await R.page.tap('#continue');
-      await R.until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden, null, 'the reward of puzzle 2');
-      const tag = await R.box('#rwTag'), next = await R.box('#rwNext'), lines = await R.page.$$eval('#rwLines p', (p) => p.length);
-      check(lines === 3 && tag.y >= 6 && next.b <= size.height - 6, `the reward of puzzle 2 fits in ${size.width} x ${size.height}: ${lines} lines, tag ${fmtBox(tag)}, button ${fmtBox(next)}`);
-      await R.shot(`reward-${size.width}`);
-      await R.ctx.close();
-      // puzzle 4 with the amounts on the screen: her three words keep clear of the stick
-      const Q = await phone(size);
-      await Q.page.addInitScript(() => localStorage.setItem('lw-save-v2', JSON.stringify({ v: 2, chapter: 1, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: { iron: { v: 1, given: 50, toolAt: 12, back: 40, dug: 90 } }, ch1: { p: 4, gather: false, lined: 1, phase: 'play', opened: true, matched: false, found: false, carry: false, done: false, hints: 0, times: [80, 60, 60, 0], heard: true, metRocket: true, t0: 0, B: { x: 0, y: 0, z: 9 }, el: 5, tau: 0.54, rw: false } })));
-      await Q.load();
-      await Q.page.tap('#continue');
-      await Q.until(() => !document.querySelector('#words').hidden && document.querySelector('#stage').classList.contains('iron-on'), null, 'the words of puzzle 4 and the amounts');
-      const card = await Q.box('#words'), joy = await Q.box('#joy'), line = await Q.box('.iron-line'), high = await Q.page.$$eval('#words li', (l) => Math.max(...l.map((x) => x.getBoundingClientRect().height)));
-      check(card.shown && joy.shown && !overlap(card, joy) && !overlap(card, line) && high < 30, `her words in ${size.width} x ${size.height}: ${fmtBox(card)}, a line ${high.toFixed(0)} px high; the stick ${fmtBox(joy)}, the amounts ${fmtBox(line)}`);
-      await Q.shot(`words-${size.width}`);
-      await Q.ctx.close();
-    }
-  }
 
   // ---------- the end card on a 390 px high screen ----------
   if (!REF) {

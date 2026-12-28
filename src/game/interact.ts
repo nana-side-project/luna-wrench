@@ -51,7 +51,7 @@ export function findInteract(): Interaction | null {
   if (gathering() && !step && !pour.on) return null; // the tear is closed: the view goes there with the next picture
   // on the bench's own page there is only handing in (its button calls actDown and actUp), and in the first iron only the
   // one tool; while he aims his hands are full
-  if (bench.open) return bench.page && !step && iron.back >= 1 ? { type: 'give' } : null;
+  if (bench.open) return bench.page && !bench.film && !step && iron.back >= 1 ? { type: 'give' } : null;
   if (throwing.aiming) return null;
   const d = Math.hypot(B.pos.x, B.pos.z);
   if (d < 6.5 && S.carry) return { type: 'install' };
@@ -113,7 +113,9 @@ export const talkHooks = { stage: (talk: () => void): boolean => (void talk, fal
 
 function talkMira(): void {
   if (!goOn()) return;
-  const talk = (): void => curPuzzle().talk();
+  const talk = (): void => {
+    if (curPuzzle().talk() !== false) S.lost = 0; // she has just helped
+  };
   if (!talkHooks.stage(talk)) talk();
 }
 

@@ -19,7 +19,7 @@ import { STOP, alongAt, footAt, hopAt, lineZ } from './landing-way';
 import { BOLT_PANE } from './mira-panes';
 import { flameLight } from './rocket';
 import { OUTER, pol, type Joint } from './ship-stance';
-import { setSun, sky, sunState } from './sky';
+import { gameTau, setSun, sky, sunState } from './sky';
 import { spaceNow, spaceReady } from './space';
 import { heightAt } from './terrain';
 import { showLanded } from './terrain/iron-map';
@@ -114,13 +114,13 @@ function plough(T: number): void {
 
 /* ---------- the plain as it was ---------- */
 const LAND = /^(Rocks|Pebbles|Gravel|Ridge|Mounds|Wall|Ground|Rabbit|Base|Landing)/;
-let away: { o: THREE.Object3D; mask: number }[] | null = null, tau = 0, lit: { l: THREE.Light; was: number }[] = [];
+let away: { o: THREE.Object3D; mask: number }[] | null = null, lit: { l: THREE.Light; was: number }[] = [];
 const flame = { in: scene as THREE.Object3D, position: V(0, 0, 0), distance: 0, intensity: 0 };
 /** Everything goes that came later than she did, or that belongs to the game: not switched off (a light inside would go, and every material would be built anew), only not drawn. */
 function clearPlain(): void {
   if (away) return;
   away = [];
-  tau = sunState.tau;
+  sunState.of = sunState.tau;
   for (const c of scene.children) {
     if (c === ship || c === sky || (c as THREE.Light).isLight || LAND.test(c.name) || c.children.some((x) => LAND.test(x.name))) continue;
     c.traverse((o) => {
@@ -158,7 +158,8 @@ export function leaveLanding(): void {
   groundFocus.at = null;
   showLanded(1);
   showTracks(STOP);
-  setSun(tau);
+  setSun(gameTau());
+  sunState.of = null;
 }
 
 /* ---------- a picture ---------- */
@@ -224,7 +225,7 @@ function draw(name: LandingShotName, t: number): void {
     plough(T);
   }
   if (skin) skin.visible = true;
-  showLanded(name === 'L6' ? 1 : 0);
+  showLanded(name === 'L6' ? 1 : 0, 0); // his digging and raking came later
   showTracks(Math.max(0, T));
   // her lights: one window, and the red one at her nose
   const glow = blowAt(T);

@@ -15,6 +15,7 @@ import { BRAKE, SPACE_SHOTS, STONE } from '../../config/space';
 import { spaceHole, spaceReady, spaceShot, space } from '../../world/space';
 import { cabin, cabinNode, cabinShot, exposeCabin, lightLamps, memoryUnit, shakeCabin, showProps, spin, swingCharm, write } from '../../world/cabin';
 import { landingReady, landingShot, leaveLanding } from '../../world/landing';
+import { leaveMemoryAlone, readyMemoryAlone, showMemoryAlone } from '../../world/memory-alone';
 import { FAILS } from '../../world/memory-unit';
 import { turnDish } from '../../world/dish';
 import { EARTH_DIR } from '../../world/layout';
@@ -52,8 +53,8 @@ const INSIDE = { lamps: 7, gap: 330, first: 250, secs: 2700 } as const;
 const HELD = { pos: V(0.84, 1.02, 0.98), at: V(0.64, 1.6, -0.5), fov: 78 } as const;
 /** The memory unit, close. */
 const UNIT = { pos: V(0.6, 1.56, 0.45), at: V(1.45, 1.56, 0.25), fov: 50 } as const;
-/** Him, and the memory unit behind him. */
-const FACE = { pos: V(0.42, 1.48, 0.7), at: V(0.88, 1.52, -0.3), fov: 54 } as const;
+/** His whole face, and the whole memory unit beside it, past Mira's column. */
+const FACE = { pos: V(0.52, 1.5, 0.94), at: V(0.96, 1.52, -0.1), fov: 55 } as const;
 /** The room while she catches the ship: thrown over, too far back, level; then the engine shakes it. */
 const caught = (t: number): { roll: number; shake: number } => ({
   roll: 13 * Math.exp(-1.5 * t) * Math.cos(3.1 * t) + 2.2 * Math.sin(1.9 * t) * smooth(1.6, 2.4, t),
@@ -165,13 +166,17 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     exposeCabin(2.6, 0);
     actor.mood = 'worry';
     cabinShot({ ...UNIT, toPos: V(0.76, 1.57, 0.41), secs: 3, sway: struck });
-    if (on) cue('touchDown', { level: 0.5 });
-    FAILS.forEach((at, i) => at < 9 && cue('cellOut', { at, hz: CELL_NOTES[i % CELL_NOTES.length], level: 1 - at * 0.15 }));
-    await q.hold(UNIT_MS);
+  } else {
+    showMemoryAlone(FAR, struck); // without the cabin it is seen by itself
+    veil(0, 0);
   }
+  if (on) cue('touchDown', { level: 0.5 });
+  FAILS.forEach((at, i) => at < 9 && cue('cellOut', { at, hz: CELL_NOTES[i % CELL_NOTES.length], level: 1 - at * 0.15 }));
+  await q.hold(UNIT_MS);
   veil(1, 0.12);
   endLampChord(0.6);
   await q.hold(700);
+  if (!seen) leaveMemoryAlone();
   if (on) {
     veil(0, 0.5);
     landingShot('L6', FAR);
@@ -185,14 +190,14 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     memoryUnit('broken');
     exposeCabin(2.2, 0);
     actor.mood = 'worry';
-    actor.look = { yaw: 0.14, pitch: 0.04 };
-    cabinShot({ ...FACE, toPos: V(0.42, 1.48, 0.66), secs: 5, sway: () => ({ roll: -11, shake: 0 }) });
+    actor.look = { yaw: 0.4, pitch: 0.03 };
+    cabinShot({ ...FACE, toPos: V(0.52, 1.5, 0.89), secs: 5, sway: () => ({ roll: -9, shake: 0 }) });
     veil(0, 0.5);
-    await q.hold(1500);
-    actor.look = { yaw: 0.34, pitch: 0.22 };
-    await q.hold(1700);
-    veil(1, 0.5);
-    await q.hold(700);
+    await q.hold(1300);
+    actor.look = { yaw: 0.58, pitch: 0.27 };
+    await q.hold(1300);
+    veil(1, 0.4);
+    await q.hold(500);
   }
 }
 /** His hand: up to the grip, there it closes, and tighter while the lamps go out: he holds on until it is over. */
@@ -234,12 +239,15 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
     cabinShot({ ...BACK, toPos: V(0.88, 1.45, 1.02), secs: 11 });
     await q.hold(250);
     veil(0, out ? 0.8 : 1.5);
-  } else darkWord(SCREEN.join('　'));
-  await q.hold(1700);
+  } else {
+    darkWord(SCREEN.join('　'));
+    void readyMemoryAlone();
+  }
+  await q.hold(1200);
   actor.look = { yaw: 0.9, pitch: -0.05 }; // to the screen, and back
   await q.say(LINES.near, { speed: 90 });
   actor.look = { yaw: 0.5, pitch: 0.02 };
-  await q.hold(700);
+  await q.hold(400);
 
   if (out) {
     // something small, outside: it is seen coming, and it touches
@@ -272,7 +280,7 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
     await q.hold(980);
   } else await q.hold(750);
   if (seen) cabinShot({ ...PORT, toPos: V(0.4, 1.6, -0.1), secs: 6 });
-  await q.hold(1500);
+  await q.hold(900);
   await q.say(LINES.hold, { speed: 80 });
   actor.lean = 0.07;
   actor.look = { yaw: 0.35, pitch: -0.12 };
@@ -280,7 +288,7 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
   darkWord(null);
   let over = false;
   await Promise.all([(async () => {
-    await q.hold(2000); // first his hand on the grip
+    await q.hold(1700); // first his hand on the grip
     await lampsOut(q, seen, out);
     await down(q, seen, plain);
     over = true;
@@ -308,11 +316,11 @@ async function body(q: SeqCtx): Promise<void> {
   moonShot(over, V(-4.6, g + 2.9, -0.4), over.clone().add(V(0.7, -0.15, -0.3)), 9);
   await q.hold(150);
   veil(0, 0.9);
-  await q.hold(1700);
+  await q.hold(1200);
   await q.say('……着陸、あまり上手じゃなかったわね。', { speed: 100 });
-  await q.hold(400);
-  veil(1, 0.35);
-  await q.hold(400);
+  await q.hold(300);
+  veil(1, 0.3);
+  await q.hold(320);
   lookUpAt(shipPoint(0.25, 5.3, 2.4)); // the antenna; then where it looks
   // from behind him, a little above: the ship, the antenna, and the Earth low over the rim
   const eye = V(4.2, heightAt(0, 0) + 2.7, 8.4);
@@ -330,7 +338,7 @@ async function body(q: SeqCtx): Promise<void> {
   await Promise.all([dish, (async () => {
     await q.hold(150);
     veil(0, 1.1);
-    await q.hold(2300);
+    await q.hold(1600);
     await q.say('帰り道、だったのね。……わたしたち。', { speed: 100 });
     lookUpAt(EARTH_DIR.clone().multiplyScalar(400));
     await q.hold(500);
@@ -340,4 +348,4 @@ async function body(q: SeqCtx): Promise<void> {
   await q.hold(850);
 }
 
-export const threeDays: Movie = { id: 'ch1-B', after: 2, title: 'あと3日', recap: '地球まであと3日で、落ちた', body };
+export const threeDays: Movie = { id: 'ch1-B', after: 2, title: 'あと3日', recap: '地球まであと3日で、不時着した', body };

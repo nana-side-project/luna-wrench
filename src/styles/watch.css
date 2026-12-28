@@ -1,9 +1,10 @@
 /* The player only watches (ui/watch.ts): the picture alone. Everything of the game steps back at once and comes back softly. */
 #stage .touch,#stage .hint{transition:opacity .7s ease}
-#stage.watch :is(.hud:not(:has(.told)),.touch,.hint,.cue,#ghost,#skip){opacity:0!important;visibility:hidden;pointer-events:none!important;transition:opacity .25s ease-out,visibility 0s .25s}
+#stage.watch:not(.photo-told) .hud,
+#stage.watch :is(.touch,.hint,.cue,#ghost,#skip,.bench-remind){opacity:0!important;visibility:hidden;pointer-events:none!important;transition:opacity .25s ease-out,visibility 0s .25s}
 #stage.watch :is(.hud,.touch) *{pointer-events:none!important}
 /* ... but the photo she sends at the end of the opening is a part of what she says */
-#stage .hud:has(.told)>:not(.told){opacity:0!important;visibility:hidden}
+#stage.photo-told .hud>:not(#photo){opacity:0!important;visibility:hidden}
 #stage.told-over .hud>:not(#photo){animation:told-over 1.2s ease}
 @keyframes told-over{from{opacity:0}}
 /* the sound button and, on a phone, the pause of a movie come with the word that leaves: with the first touch */
@@ -16,5 +17,5 @@
 .leave:is(:hover,:active,:focus-visible){opacity:1}
 .leave kbd{font-family:var(--f-mono);font-size:11px;border:1px solid rgba(255,255,255,.4);padding:0 6px;background:rgba(0,0,0,.35)}
 @media (max-width:560px){.leave{right:calc(max(16px,env(safe-area-inset-right,0px)) + 52px)}}
-#stage.touchui .leave{right:calc(max(16px,env(safe-area-inset-right,0px)) + 48px);top:max(12px,env(safe-area-inset-top,0px));height:44px;min-width:72px;justify-content:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stage.touchui .leave{right:calc(max(16px,env(safe-area-inset-right,0px)) + 48px);top:max(12px,env(safe-area-inset-top,0px));height:44px;min-width:72px;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent}
 #stage.touchui .leave kbd{display:none}

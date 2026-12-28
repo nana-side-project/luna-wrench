@@ -42,6 +42,7 @@ const browser = await chromium.launch({
 async function open(viewport, touch) {
   const ctx = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(SLOW); // a click waits for the next picture, and software may take long over one
   page.on('pageerror', (e) => {
     errors.push(e.message);
     console.log('[pageerror]', e.message);

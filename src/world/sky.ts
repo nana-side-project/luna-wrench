@@ -188,8 +188,10 @@ export function sunAt(tau: number): THREE.Vector3 {
   const u = (tau - 0.8) / 0.2;
   return dirAzEl(270 + 180 * u, 7 - 32 * Math.sin(Math.PI * u));
 }
-/** The current lunar time of day (0..1). */
-export const sunState = { tau: 0 };
+/** The current lunar time of day (0..1). of: the game's own hour while a movie shows another one (world/landing.ts). */
+export const sunState = { tau: 0, of: null as number | null };
+/** The hour of the game, whatever a movie shows: what a save keeps, also when the page is closed in the middle of it. */
+export const gameTau = (): number => sunState.of ?? sunState.tau;
 /** Move the sun to a time of day: rewrites SUN_DIR in place and relights everything. */
 export function setSun(tau: number): void {
   sunState.tau = ((tau % 1) + 1) % 1;

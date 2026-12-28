@@ -282,9 +282,11 @@ try {
         await shot('p4-wall');
       }
       await digAndInstall(p.P4);
+      await lw(() => (window.__lw.maxStep = 5)); // the fire burns by the clock: the flame grows by it too, however few pictures are drawn
       await until(() => window.__lw.ignite().on, 'engine burning');
       await until(() => window.__lw.ignite().t > 1.6, 'full flame');
       await shot('test-fire');
+      await lw(() => (window.__lw.maxStep = 0.25));
       await nextPuzzle(0);
       if (want('repaired')) {
         await cam({ free: { pos: [-5.5, 3, -7], look: [0, 3, 0] } });

@@ -10,7 +10,7 @@ import { S, fresh, resetState } from '../../src/game/state';
 
 /** A snapshot as the builds before the gathering time wrote it. */
 const old = (o: Partial<SaveData>): SaveData => {
-  const { gather: _g, lined: _l, held: _h, heldM: _m, ...s } = fresh();
+  const { gather: _g, lined: _l, held: _h, heldM: _m, lost: _c, ...s } = fresh();
   return { ...s, phase: 'play', opened: true, times: [83, 141, 205, 0], B: { x: 3, y: 0.2, z: 5 }, el: 12, tau: 0, rw: false, ...o };
 };
 const OLD: Record<string, [SaveData, { p: number; parts: number; carry?: boolean; rw?: boolean; done?: boolean }]> = {
@@ -26,6 +26,12 @@ const OLD: Record<string, [SaveData, { p: number; parts: number; carry?: boolean
   'the end of the chapter': [old({ p: 4, phase: 'end', done: true, found: true }), { p: 4, parts: 4, done: true }],
 };
 describe('chapter 1 snapshots', () => {
+  it('keeps the clock of the lost player, and leaves it out where an older build had none', () => {
+    expect('lost' in mendCh1(old({ p: 2 }))).toBe(false);
+    expect(mendCh1(old({ p: 2, lost: 12.5 })).lost).toBe(12.5);
+    expect(mendCh1(old({ p: 2, lost: -3 })).lost).toBe(0);
+    expect('lost' in mendCh1(old({ p: 2, gather: true, lost: 9 }))).toBe(false);
+  });
   for (const [name, [snap, want]] of Object.entries(OLD))
     it(`from before the gathering: ${name}`, () => {
       const s = mendCh1(JSON.parse(JSON.stringify(snap)));

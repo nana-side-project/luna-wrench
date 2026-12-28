@@ -195,9 +195,9 @@ addHooks({
     skipSequence();
     return seqState.id;
   },
-  /** A stand-in cinematic: one line, then it waits for ever (until skipped); skippable from 3 s on a first viewing. */
+  /** A stand-in cinematic: one line, then it waits for ever (until skipped); skippable on a first viewing. */
   devSeq: (): void => devSeqRun('dev-seq', true),
-  /** The same without skipFirst ('dev-replay'): not skippable on a first viewing; after 3 s once it was started before. */
+  /** The same without skipFirst ('dev-replay'): not skippable on a first viewing, but once it was started before. */
   devSeqReplay: (): void => devSeqRun('dev-replay', false),
   /**
    * A stand-in cinematic with a playable shot ('dev-play'): it waits for devPlay({ go: true }), then plays (goal

@@ -153,7 +153,7 @@ function show(key: string | null, cands: readonly WidgetCandidate[]): void {
     layoutWidget();
   } else if (!dom.root.hidden) {
     dom.root.hidden = true;
-    }
+  }
   shownKey = key && spec ? key : null;
 }
 

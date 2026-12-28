@@ -1,5 +1,5 @@
 // Debug hooks for the mending (window.__lw): __lw.mending() what the runner knows (null: nothing runs), __lw.mendSeek(n, t) second t of part n, in one
-// jump, (null: gives Bolt and the camera back), __lw.mendTip() how far the wrench's head is from a point of the ship [az, r, y] on a
+// jump (null: gives Bolt and the camera back), __lw.mendTip() how far the wrench's head is from a point of the ship [az, r, y] on a
 // joint, __lw.plateSeek(plates, t, bits) second t of his work on these iron plates while `bits` are on her already, from the ground beside her, __lw.partTop() where the part he carries is and where its upper side looks (null: he carries none), __lw.dishTop() the same of the antenna on her, __lw.mendBlows(n) the second and the point of every blow of part n, __lw.steel() the new pieces on her, __lw.boltFeet() how high his lower foot is, __lw.mendPlay(n) the scene from where he stands, __lw.sounds(on) the list of all sounds since then: [game second, name, options].
 import * as THREE from 'three';
 import { B, bolt } from '../actors/bolt';

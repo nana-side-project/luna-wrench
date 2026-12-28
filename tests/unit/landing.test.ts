@@ -61,7 +61,7 @@ describe('the memory unit', () => {
     FAILS.forEach((t, i) => {
       expect(cellLight(i, -1)).toBe(1);
       const after = cellLight(i, 60);
-      if (t === Infinity) expect(after > 0.03 && after < 0.2).toBe(true);
+      if (t === Infinity) expect(after > 0.02 && after < 0.06).toBe(true);
       else expect(after).toBeLessThan(0.001);
     });
   });

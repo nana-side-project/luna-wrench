@@ -29,6 +29,7 @@ const browser = await chromium.launch({
 });
 const ctx = await browser.newContext({ viewport: { width: 800, height: 500 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
 const page = await ctx.newPage();
+page.setDefaultTimeout(SLOW); // a click waits for the next picture, and software may take long over one
 page.on('pageerror', (e) => {
   errors.push(e.message);
   console.log('[pageerror]', e.message);
@@ -261,7 +262,7 @@ try {
     await until(() => window.__lw.sig().clear, null, 'clear signal near the antenna');
     await digUp();
     await install();
-    await rewardContinue('墜落の理由が分かった');
+    await rewardContinue('不時着の理由が分かった');
     await inGather(page, 3); // by itself
     if (await page.isHidden('#clock')) throw new Error('lunar clock not shown in puzzle 3');
   });

@@ -1,5 +1,5 @@
-// Where the player only watches: the movies, the repairs, the plates Bolt drives home, the test fire, and what the opening shows from
-// outside. The whole screen is the picture's then (styles/watch.css): no button, no stick, no goal, nothing to answer.
+// Where the player only watches: the movies, the repairs, the plates Bolt drives home, the workbench while he builds it or
+// makes the first of a tool, the test fire, and what the opening shows from outside. The whole screen is the picture's then (styles/watch.css): no button, no stick, no goal, nothing to answer.
 // - What counts as such a scene: every S.phase 'cine' and 'reward', and what a scene adds here itself (`scenes`) while the phase
 //   stays 'play' or 'op'. It is asked once a frame, before the picture is drawn, so nothing flashes up between two scenes.
 // - Leaving is there and is not offered: any touch, click or key first brings a small faint word at the top right, beside the
@@ -66,5 +66,15 @@ export function initWatch(): void {
   window.addEventListener('pointerdown', (e) => {
     if (!isPaused() && !(e.target instanceof Element && e.target.closest('#leave'))) askLeave();
   }, { capture: true, passive: true });
-  D.leave.addEventListener('click', leaveScene);
+  // while the other thumb rests on the screen a phone makes no click of a tap: the finger itself counts, and a click only without one (keys, a screen reader)
+  let finger = -1;
+  D.leave.addEventListener('pointerdown', (e) => void (finger = e.pointerId));
+  D.leave.addEventListener('pointerup', (e) => {
+    const on = document.elementFromPoint(e.clientX, e.clientY);
+    if (finger === e.pointerId && on && D.leave.contains(on)) leaveScene();
+    finger = -1;
+  });
+  D.leave.addEventListener('click', (e) => {
+    if (!e.detail) leaveScene();
+  });
 }

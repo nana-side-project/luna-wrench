@@ -68,6 +68,7 @@ async function flight(over: () => boolean): Promise<boolean> {
   endLampChord(0.5); // her voices go with her light
   veil(1, O.flightOut / 1000);
   await step(opHold(O.flightOut + 120));
+  void landingReady(); // the plain's shaders, behind this short black: neither before the first picture nor at the cut to the plain
   spaceShot('O2');
   veil(0, 0.35);
   return true;
@@ -136,7 +137,7 @@ export async function runOpening(): Promise<void> {
     } else rumble(3.4);
     const last = 'ショウトツ マデ……ザザッ……3、2……', count = last.indexOf('3');
     // the picture goes with the count; with reduced motion the line stands there whole, and it goes after it
-    await step(say(last, 80, 250, { who: 'ship', onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
+    await step(say(last, 80, 250, { who: 'ship', steady: true, onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
     if (outside) {
       veil(1, 0);
       shutEyes();
@@ -273,7 +274,7 @@ export async function runOpening(): Promise<void> {
     cue('photo');
     await step(opWait(O.photoDelay));
     D.stage.classList.remove('op');
-    D.photo.classList.add('told'); // she sends it, so it is seen while the rest of the screen still waits (styles/watch.css)
+    D.stage.classList.add('photo-told'); // she sends it, so it is seen while the rest of the screen still waits (styles/watch.css)
     showPhoto(true);
     await step(opWait(O.afterPhoto));
     await step(say('……ポンプ……ココ……ドコ？', 150, 700));
@@ -303,8 +304,8 @@ export function finishOpening(skipped: boolean): void {
   }
   S.opened = true;
   D.stage.classList.remove('op');
-  if (D.photo.classList.contains('told')) {
-    D.photo.classList.remove('told');
+  if (D.stage.classList.contains('photo-told')) {
+    D.stage.classList.remove('photo-told');
     D.stage.classList.add('told-over');
     setTimeout(() => D.stage.classList.remove('told-over'), 1300);
   }

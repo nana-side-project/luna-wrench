@@ -145,6 +145,7 @@ try {
     check(shots.filter(Boolean).join() === 'O1,O2,L0' && !shots.at(-1), `the ship is seen lit, then dark and tumbling, then coming down over the plain, and is gone before the crash (${shots.join()})`);
     // this test taps the moment the page is there, so the set is finished behind a black picture (SPACE_READY.late at most);
     // from the first picture it is 15.5 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
+    // (the count over the plain keeps the picture's clock, however slow the frames)
     const t = await page.evaluate((t) => {
       const lit = window.__tl.find((e) => e.k === 'state' && JSON.parse(e.v).shot).t, cue = window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown')).t;
       return { black: (lit - t) / 1000, cue: (cue - lit) / 1000, frame: (performance.now() - window.__tl[0].t) / window.__frames.n / 1000 };

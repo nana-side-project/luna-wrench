@@ -53,7 +53,8 @@ export const LINE_STEPS = {
     await page.keyboard.press('e');
     await at(page, () => window.__lw.tools().up, null, 'the bench is being put together', timeout);
   },
-  async open(page, timeout) {
+  // the first tool is made in a scene of some 7 seconds, hundreds of frames on a slow machine: more than Playwright waits by itself
+  async open(page, timeout = 240000) {
     // it opens by itself the first time; whoever closed it opens it again
     if (!(await page.evaluate(() => window.__lw.tools().open))) {
       await page.evaluate(() => window.__lw.toBench());

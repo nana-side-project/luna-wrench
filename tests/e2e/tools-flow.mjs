@@ -259,6 +259,12 @@ try {
     t = await T();
     check(t.made === 0 && t.lead === null && !(await shown('#goalLead')), `puzzle ${n} without a tool, and no line leads to the bench`, t);
     if (n !== 3) continue;
+    // he has waited once: until then the hint 「待つ」 comes after 20 s and stays, and has the place of the reminder
+    await L(() => window.__lw.hintSpeed('off'));
+    await page.keyboard.down('q');
+    await at(() => window.__lw.S().waiting, null, 'he waits once');
+    await page.keyboard.up('q');
+    await at(() => !window.__lw.S().waiting && document.querySelector('#hint').hidden, null, 'and lets go, with no hint left');
     await soon();
     await at(() => document.querySelector('.bench-remind.on'), null, 'the faint words').then(() => check(true, 'only the faint words speak of it'), (e) => check(false, e.message));
     // while he waits for the shadow nothing disturbs him

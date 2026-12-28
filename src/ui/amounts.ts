@@ -22,7 +22,7 @@ export function updateAmounts(rdt: number): void {
   if (!on) {
     if (el) el.hidden = true;
     gone.t = 0;
-    D.stage.classList.remove('iron-on');
+    D.stage.classList.toggle('iron-on', false); // toggle() writes nothing when nothing changes: remove() would, and every picture would work out all styles anew
     return;
   }
   if (!el) {
@@ -32,7 +32,7 @@ export function updateAmounts(rdt: number): void {
     D.status.after(el);
   }
   el.hidden = false;
-  D.stage.classList.add('iron-on');
+  D.stage.classList.toggle('iron-on', true);
   gone.t = Math.max(0, gone.t - rdt);
   const now = [gatherText.back, `${n(iron.back)}／${n(kit.cap)}`, gatherText.ship, n(iron.ship), gone.t && gone.n ? `＋${n(gone.n)}${gone.centre ? `　${gatherText.centre}` : ''}` : ''];
   if (now.join() === was) return;

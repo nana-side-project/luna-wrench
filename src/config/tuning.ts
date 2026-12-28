@@ -342,10 +342,21 @@ export const TOAST = { defaultMs: 2600 } as const;
 
 /** Hint ladders: seconds into a puzzle before each hint. */
 export const HINTS = {
-  p1: { pulse: 45, rabbitEars: 100, lamp: 160, west: 230, pulseSecs: 2.8, talkPulse: 2.2, digNearPulse: 1.8, ghostHintEff: 22, hintMs: 6500 },
-  p2: { echo: 40, high: 90, jumpHint: 150, north: 170, lamp: 240, echoRadius: 15, jumpHintMs: 5200, introDelay: 400, introHintDelay: 2000, introHintMs: 6000 },
-  p3: { waitHint: 20, pulse: 70, shadowTurns: 130, lamp: 200, afterMatch: 50, pulseSecs: 2.2, introDelay: 700, matchLineDelay: 500 },
+  p1: { pulse: 45, rabbitEars: 100, lamp: 160, west: 215, afterMatch: 50, pulseSecs: 2.8, talkPulse: 2.2, digNearPulse: 1.8, ghostHintEff: 22, hintMs: 6500 },
+  // puzzle 2 counts on the clock of the lost player: s of free search from the one before (or from a step forward) to each
+  p2: { jump: 21, echo: 35, again: 35, way: 35, rille: 35, lamp: 38, near: 30, flewLately: 25, lineMs: 9000, echoRadius: 15, jumpHintMs: 5200, introDelay: 400, introHintDelay: 2000, introHintMs: 6000 },
+  p3: { waitHint: 20, pulse: 70, shadowTurns: 125, lamp: 180, afterMatch: 50, pulseSecs: 2.2, introDelay: 700, matchLineDelay: 500 },
   p4: { compare: 15, cold: 60, wall: 120, lamp: 180, afterMatch: 40, compareMs: 7000, zoneRepeatMs: 15000, warmRepeatMs: 25000, introDelay: 700 },
+} as const;
+/** The clock of a player who is lost (game/lost.ts): s, m. */
+export const LOST = {
+  again: 80, // s of free search between two hints once every step has been given (puzzles 1 to 4)
+  breath: 6, // s after her last words before a hint ...
+  breathShort: 2, // ... before the first one of puzzle 2, which must not come late
+  record: 10, // m nearer than ever: a step forward
+  sample: 0.5, // s ...
+  samples: 6, // ... so many of them: the last 3 s
+  heading: 5, // m nearer in that time, all the way: he is going there
 } as const;
 
 /* ---------- puzzle mechanics ---------- */
@@ -546,7 +557,7 @@ export const SAVE_V2 = {
 /** The widget slot's owner rule (3.8). */
 export const WIDGET_OWNER = { tapHold: 60, hysteresis: 8, minSwitch: 5 } as const;
 
-/** Cinematic sequencer (9 #17): hold 1 s to skip; first viewing only after 3 s where allowed; reduced motion caps waits. */
+/** Cinematic sequencer (9 #17): reduced motion caps waits (ms). */
 export const SEQ = { reducedWait: 60 } as const;
 /** The word that leaves a scene (ui/watch.ts): it stays so long after the last touch (s), and is heard only after `least`. */
 export const WATCH = { stays: 4, least: 0.4 } as const;

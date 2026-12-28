@@ -103,6 +103,8 @@ const CASES = {
     let beat = 0, least = 9, saw = 0, wide = 0;
     for (let i = 0; i < 460; i++) {
       const s = await g.step(1 / 30);
+      // the buttons fade in 0.25 s of real time (styles/watch.css), and a quick machine makes these pictures sooner than that
+      if (i === 20) await g.page.waitForTimeout(400);
       if (i === 20) saw = await g.page.evaluate(() => Object.fromEntries(['tAct', 'joy', 'goal', 'mute', 'leave'].map((k) => [k, document.getElementById(k).checkVisibility({ visibilityProperty: true })])));
       if (!s.m) break;
       beat = s.m.beat;

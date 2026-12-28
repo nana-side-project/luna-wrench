@@ -10,7 +10,7 @@ import { rake } from '../game/raking';
 import { onTools, tools } from '../game/tools';
 import { tier } from '../render/quality';
 import { B, bolt } from './bolt';
-import { basketSpot, setBasket } from './bolt-load';
+import { basketSeat, basketSpot, setBasket } from './bolt-load';
 import { HITCH, fitRake } from './bolt-rake';
 
 const { orange, cream, dark, steel, copper, black } = HUE;
@@ -28,7 +28,7 @@ function hitch(n: number): THREE.BufferGeometry[] {
   return g;
 }
 /** Pull 1..4: a pair of coils under his pack, a turn more and larger with every level. */
-function coils(n: number): THREE.BufferGeometry[] {
+export function coils(n: number): THREE.BufferGeometry[] {
   if (!n) return [];
   const R = 0.06 + 0.011 * n, l = 0.09 + 0.03 * n, y = HITCH.y + 0.16, g: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
@@ -39,7 +39,7 @@ function coils(n: number): THREE.BufferGeometry[] {
   return g;
 }
 /** Throwing 1..4, on the right forearm (its elbow at the origin, the wrist at y = -0.31): a broad cuff, a spring, a cup, a brace. */
-function sling(n: number): THREE.BufferGeometry[] {
+export function sling(n: number): THREE.BufferGeometry[] {
   if (!n) return [];
   const cuff = paint(new THREE.CylinderGeometry(0.135, 0.125, 0.13, 12, 1, true).translate(0, -0.22, 0), orange);
   const g = [cuff, ring(0.135, 0.02, cream, 0, -0.155, 0), ring(0.125, 0.02, cream, 0, -0.285, 0), box(0.08, 0.09, 0.05, dark, 0, -0.22, -0.14)];
@@ -71,16 +71,16 @@ function make(m: typeof low, g: THREE.BufferGeometry[]): void {
   m.userData.any = g.length > 0;
 }
 /** The hitch, the coils and the rake behind him as worn. */
-function wearBehind(snap: boolean): void {
+function wearBehind(snap: boolean, unfold = snap): void {
   make(low, [...hitch(worn.width), ...coils(worn.pull)]);
-  fitRake(worn.width, worn.pull, worn.teeth, snap);
+  fitRake(worn.width, worn.pull, worn.teeth, unfold);
   if (snap) pop.low = 1;
 }
-/** Put on the level he has now. snap: it jumps on. */
-export function wear(id: ToolId, snap: boolean): void {
+/** Put on the level he has now. snap: it jumps on; whole: ... and is open already (the scene at the workbench has brought it to its place). */
+export function wear(id: ToolId, snap: boolean, whole = false): void {
   worn[id] = tools.lv[id];
-  if (id === 'basket') setBasket(worn.basket, snap);
-  else if (id === 'width' || id === 'pull' || id === 'teeth') wearBehind(snap);
+  if (id === 'basket') setBasket(worn.basket, snap, whole);
+  else if (id === 'width' || id === 'pull' || id === 'teeth') wearBehind(snap, snap && !whole);
   else if (id === 'throw') {
     make(arm, sling(worn.throw));
     if (snap) pop.arm = 1;
@@ -97,6 +97,13 @@ export function wornAt(id: ToolId, o: THREE.Vector3): THREE.Vector3 {
   if (id === 'basket') return basketSpot(o);
   if (id === 'throw') return fore.localToWorld(o.set(0, -0.2, 0));
   return root.localToWorld(o.set(HITCH.x, HITCH.y + 0.1, HITCH.z));
+}
+/** ... and how the piece itself lies there: where its own origin is (fx/bench-film.ts brings it there). */
+export function seatOf(id: ToolId, p: THREE.Vector3, q: THREE.Quaternion): void {
+  if (id === 'basket') return basketSeat(p, q);
+  const on = id === 'throw' ? fore : root;
+  on.localToWorld(p.set(0, 0, 0));
+  on.getWorldQuaternion(q);
 }
 /** Once a frame. shown: false in scenes that know no gear. */
 export function stepGear(dt: number, shown: boolean): void {

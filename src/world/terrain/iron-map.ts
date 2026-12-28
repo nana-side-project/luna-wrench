@@ -26,6 +26,8 @@ function ironTexels(): Uint8Array<ArrayBuffer> {
 }
 
 const uLanded = { value: 1 };
+/** 0: as she fell, before he had dug or raked anything. */
+const uTouched = { value: 1 };
 /** What he has dug away: one byte for each half metre (world/iron-dug.ts), smoothed between them by the hardware. */
 const dugTex = new THREE.DataTexture(new Uint8Array(DUG_SIDE * DUG_SIDE), DUG_SIDE, DUG_SIDE, THREE.RedFormat);
 dugTex.magFilter = THREE.LinearFilter;
@@ -53,14 +55,17 @@ export function ironUniforms(): Record<string, THREE.IUniform> {
     t.needsUpdate = true;
     uIron = { value: t };
   }
-  return { uIron, uLanded, uDug: { value: dugTex } };
+  return { uIron, uLanded, uTouched, uDug: { value: dugTex } };
 }
 
 /** Things that stand by the ship only since she came down: whoever builds one (the workbench) puts it here once. */
 export const sinceLanding: THREE.Object3D[] = [];
-/** How far she has come down, for the movies that show it: 0 the plain without her streaks and scars and with nothing dug, 1 as in the game. */
-export const showLanded = (k: number): void => void (uLanded.value = k);
-export const landedNow = (): number => uLanded.value;
+/** How far she has come down, for the movies that show it: 0 the plain without her streaks and scars and with nothing dug, 1 as in the game. touched: 0 without what he has dug and raked since. */
+export function showLanded(k: number, touched = 1): void {
+  uLanded.value = k;
+  uTouched.value = touched;
+}
+export const landedNow = (): readonly number[] => [uLanded.value, uTouched.value];
 /** Take a picture of the plain as it was before the ship came down: no streaks, no tracks, no scars and nothing dug, only the old patches. */
 export function beforeLanding<T>(take: () => T): T {
   const seen = sinceLanding.filter((o) => o.visible), was = [uLanded.value, uTracks.value] as const;
@@ -74,7 +79,7 @@ export function beforeLanding<T>(take: () => T): T {
   }
 }
 
-export const IRON_PARS = '\nuniform sampler2D uIron, uDug; uniform float uLanded; float iSpark = 0.;';
+export const IRON_PARS = '\nuniform sampler2D uIron, uDug; uniform float uLanded, uTouched; float iSpark = 0.;';
 /** After the soil's detail (dF, dM: fine and middle grain, dA: albedo factor) and the rake's lines (kC, kLow: comb-map.ts), before the colour is put together. */
 export const IRON_FRAGMENT = `
   if (max(abs(vW.x), abs(vW.z)) < ${(IRON_HALF - 1).toFixed(1)}) {
@@ -86,7 +91,7 @@ export const IRON_FRAGMENT = `
       float iron = mix(smoothstep(.22, .78, iR + ((dF.z - .5) * .34 + (dM.z - .5) * .22) * step(.02, iR)), iR, iFar);
       // where he has dug, the dark layer is gone bit by bit and the pale soil under it lies open, in a shallow, turned-over hollow
       // the counts lie in squares of half a metre: the soil's own grain breaks their edges
-      float iDug = texture2D(uDug, iUv + (dM.xy - .5) * ${(1.3 / DUG_SIDE).toFixed(6)}).r * uLanded;
+      float iDug = texture2D(uDug, iUv + (dM.xy - .5) * ${(1.3 / DUG_SIDE).toFixed(6)}).r * uLanded * uTouched;
       if (iDug > .004) {
         float iOpen = clamp(iDug * 1.12 + ((dF.z - .5) * .5 + (dM.z - .5) * .5) * (1. - iFar) * smoothstep(0., .3, iDug), 0., 1.);
         iron *= 1. - ${(1 - STAIN).toFixed(2)} * iOpen;
@@ -95,7 +100,7 @@ export const IRON_FRAGMENT = `
         dA *= 1. - .16 * iOpen * (1. - iFar) * dM.z;
       }
       // the rake has taken the dark away; in its furrows what lies deeper still shows
-      iron *= mix(1., mix(.10, .46 * (1. - iDug * uLanded), kLow), kC);
+      iron *= mix(1., mix(.10, .46 * (1. - iDug), kLow), kC);
       soil = mix(soil, vec3(dot(soil, vec3(.3, .55, .15))) * vec3(1.14, 1., .84), .97 * iron);
       dA *= 1. - .83 * iron * (.93 + .14 * dM.z);
       // a few flat grains throw the sun back, only close by and only where it shines (see iSpark below)

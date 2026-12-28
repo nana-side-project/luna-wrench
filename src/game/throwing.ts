@@ -124,6 +124,12 @@ function send(): void {
   run.thrown = true;
   throwHooks.off(b);
 }
+/** A ball without a grain in it, from his hand into the hatch: the scene at the workbench shows him what a throw is (fx/bench-film.ts). It takes `secs`. */
+export function showThrow(secs: number): void {
+  const from = fromHand(), h = hatchFrom(B.pos.x, B.pos.z), b: Ball = { n: 0, way: 'fly', at: { ...from }, t: 0, arc: arcOf(from, homeward(B.pos.x, B.pos.z), h.at, h.out, heightAt, secs), centre: false, hits: true };
+  balls.push(b);
+  throwHooks.off(b);
+}
 /** It lifts off by itself into the hatch. */
 function goHome(b: Ball): void {
   const h = hatchFrom(b.at.x, b.at.z), l = Math.hypot(h.at.x - b.at.x, h.at.z - b.at.z);

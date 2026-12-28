@@ -29,7 +29,7 @@ export function cellLight(i: number, t: number): number {
   // it stutters towards its end: longer dark gaps, and once more bright
   const r = mulberry32(i * 131 + Math.floor(t / 0.11))(), gap = reduced() ? 1 : r < 0.25 + 0.5 * clamp01(t / off) ? 0.12 : 0.7 + 0.5 * r;
   if (t < off) return gap;
-  if (last) return 0.075 + 0.025 * Math.sin(t * 2.2 + i);
+  if (last) return 0.036 + 0.012 * Math.sin(t * 2.2 + i);
   return Math.exp(-(t - off) * 9) * 0.8;
 }
 /** The unit as it is `t` seconds after the blow; -1: whole; Infinity: as it has been ever since. */
@@ -69,8 +69,12 @@ export function nameMemoryUnit(text: string): void {
   g.fillText(text, 256, 71);
   tex.needsUpdate = true;
 }
-/** Put it on the wall. Called once, before the room's shaders are built. */
+/** Where it hangs now (null: it is not built yet), and hanging it somewhere else. */
+export const memoryUnitIn = (): THREE.Object3D | null => unit.parent;
+export const takeMemoryUnit = (into: THREE.Object3D): void => void into.add(unit);
+/** Put it on the wall, before the shaders of `into` are built. It is made once. */
 export function buildMemoryUnit(into: THREE.Object3D): void {
+  if (unit.parent) return takeMemoryUnit(into);
   const parts: THREE.BufferGeometry[] = [];
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string): void => {
     const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), k = new THREE.Color(color), n = g.attributes.position!.count;

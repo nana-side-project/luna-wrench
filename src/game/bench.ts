@@ -2,7 +2,7 @@
 // where he stands and is seen from meanwhile. What it sells is game/tools.ts, how it looks world/bench.ts, his work
 // fx/bench-work.ts, its page ui/bench-menu.ts. While he is at work there, or chooses, nothing else of the game begins.
 import { BENCH_FEEL as F } from '../config/bench';
-import { BENCH } from '../config/tools';
+import { BENCH, type ToolId } from '../config/tools';
 import { CAMERA } from '../config/tuning';
 import { angLerp, smooth } from '../core/math';
 import { V } from '../core/three-helpers';
@@ -11,12 +11,14 @@ import { wear } from '../actors/bolt-gear';
 import { cue } from '../audio/sfx';
 import { cineShot, releaseCine } from '../camera/rig';
 import { cam } from '../camera/state';
-import { busy, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
+import { filming } from '../fx/bench-film';
+import { busy, cutFilm, filmNext, filmView, raising, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
 import { IN, joy, keys, standStill } from '../input/controls';
 import { camera } from '../render/renderer';
-import { benchPageLeft, hideBenchPage, layBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
+import { backBenchPage, benchPageLeft, hideBenchPage, layBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
 import { D } from '../ui/dom';
 import { renderGoal } from '../ui/hud';
+import { scenes } from '../ui/watch';
 import { OUT, benchAt, stepBenchFade } from '../world/bench';
 import { heightAt } from '../world/terrain';
 import { plating } from './plating';
@@ -24,8 +26,8 @@ import { canGather, leadStep, occupied } from './gather';
 import { G, OP, S } from './state';
 import { benchClosed, benchOpened, benchStage, leadToBench, onTools, raiseBench, tools } from './tools';
 
-/** open: he is at it. page: its page is on the screen (not yet while he puts the bench together). */
-export const bench = { open: false, page: false };
+/** open: he is at it. page: its page is on the screen (not yet while he puts the bench together). film: the tool whose first making is shown: the page is away, and there is only something to see. */
+export const bench = { open: false, page: false, film: null as ToolId | null };
 /** free: the stick was let go since it opened, and only then does walking close it; lead: as last shown; wait: s until the page comes, the first time. */
 const run = { free: false, lead: '', yaw: 0, wait: 0 };
 /** Round to his place: 0..1 of the way, s it takes, and where from (angle and distance from the bench's middle). */
@@ -77,23 +79,29 @@ function arrive(): void {
   run.free = false;
   run.yaw = cam.yaw;
   B.vel.set(0, 0, 0);
+  toPlace();
+  look();
+}
+/** From where he is now round to his place. */
+function toPlace(): void {
   walk.a = Math.atan2(B.pos.x - X, B.pos.z - Z);
   walk.r = away();
   const turn = Math.abs(Math.atan2(Math.sin(OUT.a - walk.a), Math.cos(OUT.a - walk.a))), way = turn * F.stand + Math.abs(walk.r - F.stand);
   walk.secs = Math.max(0.25, way / F.step);
   walk.k = way < 0.15 ? 1 : 0;
-  look();
 }
 function leave(): void {
+  const shown = bench.film ? filmView.pos : shot.pos, made = bench.film === 'width';
   rush();
   bench.open = bench.page = false;
+  bench.film = null;
   D.stage.classList.remove('bench-open');
   walk.k = 1;
-  if (OP.cineCam?.pos !== shot.pos) return; // a scene has taken over
+  if (OP.cineCam?.pos !== shown) return; // a scene has taken over
   // with his first tool on him he sees at once where to walk: outwards, along the dark sand behind the bench
-  const out = leadStep() === 'comb';
-  if (out) turnBolt(OUT.a);
-  cam.yaw = out ? OUT.a + Math.PI : run.yaw;
+  const out = made || leadStep() === 'comb', turned = Math.atan2(Math.sin(B.face - OUT.a), Math.cos(B.face - OUT.a)), a = Math.abs(turned) < 0.5 ? B.face : OUT.a; // as he goes already
+  if (out) turnBolt(a);
+  cam.yaw = out ? a + Math.PI : run.yaw;
   releaseCine(F.ease);
 }
 /** Round the bench to his place at it. */
@@ -108,6 +116,35 @@ function stepWalk(dt: number): void {
     B.vel.set((B.pos.x - x) / Math.max(dt, 1e-3), 0, (B.pos.z - z) / Math.max(dt, 1e-3)).clampLength(0, F.step);
     B.face = angLerp(B.face, Math.atan2(B.vel.x, B.vel.z), Math.min(1, dt * 12));
   }
+}
+
+/* ---------- the first of a tool is a scene ---------- */
+/** The page makes room for it, and comes back after it; after the first rake he goes on along the dark sand instead. */
+function stepFilmView(): void {
+  const id = filming() ?? (bench.film && filmNext());
+  if (id === bench.film) return;
+  const was = bench.film;
+  bench.film = id;
+  if (id) {
+    if (was) toPlace(); // straight on to the next one
+    hideBenchPage();
+    cineShot(filmView.pos, filmView.look, F.ease);
+  } else if (was === 'width' && !busy()) {
+    bench.film = was; // leave() takes the view from there
+    closeBench();
+  } else {
+    toPlace();
+    backBenchPage(was!);
+    look();
+  }
+}
+/** While he puts the bench together or makes the first of a tool the player only watches (ui/watch.ts). Whoever leaves finds it done: the page
+ * comes, or comes back; after the first rake he goes on, as when it is over. */
+const onlySeen = (): boolean => bench.open && (!!bench.film || raising());
+function leaveWork(): void {
+  if (bench.film === 'width') closeBench();
+  else if (bench.film) cutFilm();
+  else rush();
 }
 
 /* ---------- open and close ---------- */
@@ -145,13 +182,15 @@ export function stepBench(rdt: number): void {
   stepBenchFade(rdt, B.pos, bench.open);
   if (!bench.open) return;
   if (!pushing()) run.free = true;
-  else if (run.free && G.holdKind !== 'give') return closeBench();
+  else if (run.free && !onlySeen() && G.holdKind !== 'give') return closeBench();
   if (S.phase !== 'play' || !canGather()) return closeBench();
   if (bench.page && leadStep() === 'comb' && !busy()) return closeBench(); // the first tool is on him: nothing more is sold yet
   stepWalk(rdt);
   cam.yaw = run.yaw; // his way round it turns nothing
   if (shot.aspect !== camera.aspect) frameShot();
   if (walk.k >= 1) stepWork(rdt);
+  stepFilmView();
+  if (bench.film || !bench.open) return;
   // the first time, and only then, the page opens by itself
   if (bench.page) {
     if (run.wait > 0 && (run.wait -= rdt) <= 0) showBenchPage();
@@ -165,6 +204,7 @@ export function stepBench(rdt: number): void {
 export function initBench(): void {
   occupied.push(() => bench.open);
   standStill.push(() => bench.open);
+  scenes.push({ on: onlySeen, leave: leaveWork });
   onTools('set', () => {
     closeBench();
     resetWork(tools.up);

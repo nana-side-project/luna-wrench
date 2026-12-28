@@ -15,6 +15,9 @@ import { shrinkTextures } from '../render/shrink';
 import { halo, litDisplay } from '../world/halo';
 import type { GP } from '../world/layout';
 import { heightAt } from '../world/terrain';
+import { longestAgo } from '../game/lost';
+import { miraLine } from '../ui/text';
+import { words } from '../ui/words';
 
 /** The sound when a clue clicks into place; the piano answers it. */
 export function matchChime(): void {
@@ -125,4 +128,10 @@ export function homePart(m: THREE.Object3D, x: number, z: number, up: number, rx
   m.rotation.set(rx, ry, rz);
   m.scale.setScalar(1);
   m.visible = false;
+}
+
+/** She helps a player who is still lost once more: of these lines the one she has said longest ago. */
+export function sayAgain(from: readonly string[], speed?: number): void {
+  S.hints++;
+  void miraLine(longestAgo(from, words()), speed);
 }
