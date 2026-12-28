@@ -213,7 +213,7 @@ function turn(rdt: number): void {
   }
   // the view stands behind the glass and looks where its light goes
   const still = reduced(), e = still ? 1 : smooth(0, 1, run.view), to = v3(patch(w, w === 'A' ? 95 : 14));
-  if (!still || run.view < 0.05) view.yaw += apart(az, view.yaw) * (still ? 1 : 1 - Math.exp(-rdt * 4));
+  view.yaw += apart(az, view.yaw) * (run.view < 0.05 && still ? 1 : 1 - Math.exp(-rdt * 4)); // also with less movement: his own hand turns it, and a view that stayed would not see where the light goes
   const dx = Math.sin(view.yaw * RAD), dz = -Math.cos(view.yaw * RAD), rim = w === 'A';
   // with a wall behind his back it comes nearer, it does not climb the wall
   let room = 1;

@@ -60,17 +60,18 @@ export function firstWay(at: Spot, az: number, s: LightState): number {
   }
   return (az + 360) % 360;
 }
-/** For the last scene: where the globe on his back comes to stand: a step further along its light, if all seven keep theirs there. */
+/** For the last scene: where the globe on his back comes to stand: a step up or down its light, on the side of the ring's middle, if all seven keep theirs there. */
 export function globeAt(s: LightState): Spot {
-  const a = azOf(s.C, s.G) * RAD;
-  for (let d = 1.4; d > 0; d -= 0.2) {
-    const p = { u: s.G.u + Math.sin(a) * d, v: s.G.v + Math.cos(a) * d };
-    if (fits(p, s, 'g') && solveLight({ ...s, him: null, G: { ...p, h: groundAt(p.u, p.v) + P.G.h } }).all) return p;
-  }
+  const a = azOf(s.C, s.G) * RAD, on = (d: number): Spot => ({ u: s.G.u + Math.sin(a) * d, v: s.G.v + Math.cos(a) * d }), nearer = flat(on(1.4), P.flower) <= flat(on(-1.4), P.flower) ? 1 : -1;
+  for (const way of [nearer, -nearer])
+    for (let d = 1.4; d > 0; d -= 0.2) {
+      const p = on(d * way);
+      if (fits(p, s, 'g') && solveLight({ ...s, him: null, G: { ...p, h: groundAt(p.u, p.v) + P.G.h } }).all) return p;
+    }
   return { u: s.G.u, v: s.G.v };
 }
 /** What of his shadow falls on the wall, from the tip of his left elbow to the hand he lifts: m to his right, m over the ground; and where each comes to lie. */
-const FIGURE: readonly (readonly [number, number])[] = [[-0.55, 0.9], [-0.4, 1.7], [0, 2], [0.45, 1.7], [0.6, 2], [0.75, 2.2]];
+const FIGURE: readonly (readonly [number, number])[] = [[-0.75, 0.9], [-0.5, 1.7], [0, 2], [0.5, 1.7], [0.75, 2], [0.95, 2.2]];
 function shadowOf(g: Point, him: Spot): Point[] {
   const a = azOf(g, him) * RAD, r = flat(g, him), h = groundAt(him.u, him.v), out: Point[] = [];
   for (const [x, y] of FIGURE) {
@@ -89,7 +90,7 @@ export function besideGlobe(s: LightState): Spot {
       if (off < 0.85 || !stand(p.u, p.v, 0.3)) continue;
       if (!solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all) continue;
       // well away from the globe: his shadow on the wall is then a figure, not a cloud; and none of it on the ice beside the mouth
-      const v = shadowOf(g, p).length * 1.5 - Math.abs(r - 3.6) - Math.abs(a) / 12;
+      const v = shadowOf(g, p).length * 6 - Math.abs(r - 3.6) - Math.abs(a) / 12;
       if (v > k) (k = v), (best = p);
     }
   return best;

@@ -117,7 +117,7 @@ One stick and the big button, one second button, jump.
 - **Help for thumbs, the same for everything that can answer** (B, C, G, M, T, each blade, the tip): within 3° the turning is four times slower; if the thumb rests within 1.5°, the mirror eases onto its middle. On the rim it is 6° and 4.6°: somebody who nudges the mirror and nudges it back has his light again. Nothing locks, nothing ends the turning, no sound means "right". Since the useless answers pull as strongly as the useful ones, the pull says nothing.
 - **Height finds itself** on the floor: the mirror tips softly to whatever can answer in that direction (within 5°), else it lies level.
 - **持つ.** One thing at a time, upright in the basket. Speed × 0.8, normal jump.
-- **置く.** 1.2 m before him on any walkable ground, one 「トン」 with the wrench on the foot. Then he is *already turning it* if it is the mirror: putting down and trying are one gesture. A thing put down within 2 m of a beam slides its middle into the beam; if he stands in the light himself, it always does. The beam is as broad as it looks: light that lies half on a clear blade wakes it. If the spot is too steep or too close to another thing, it takes the nearest good place; the button is never dead.
+- **置く.** 1.2 m before him on any walkable ground, one 「トン」 with the wrench on the foot. Then he is *already turning it* if it is the mirror: putting down and trying are one gesture. A thing put down within 2 m of a beam slides its middle into the beam; if he stands in the light himself, it always does. The beam is as broad as it looks: light that lies half on a clear blade wakes it. If the spot is too steep or too close to another thing, it takes the nearest good place on his own level (on a steep way a steep one, and only from the dust of the chute down to its foot); never on the smooth ice or where one comes off it, for whoever slides down has no hand free. The button is never dead.
 - While C's foot is frozen, 持つ makes him pull: it rocks, frost trickles, it stays (1.2 s, as often as one likes). The glass turns all the while.
 
 ### Camera
@@ -127,7 +127,7 @@ One stick and the big button, one second button, jump.
 | A | beside, behind and above the mirror, never at its back, looking down where the spot is; the spot stays in the middle half of the picture. The first picture is still, control after 2 s |
 | B | 4.3 m behind and 3.2 m up, as now but higher, so that dip, tip and the open part of the vein are in the picture. It follows with 4/s and looks at the patch or 14 m ahead, whichever is nearer |
 | C in the bowl | the same; before the mouth it stands so that the whole ring and the lower 10 m of the south blade are seen |
-| Turning with reduced motion | the view stands still and only the look follows |
+| Turning with reduced motion | it is there at once, without a way to it; then it follows his hand as always. (A view that stood still looked at the back of the light: nobody could see where it went) |
 | Carrying | the usual view, 1 m farther back and higher, so that the globe does not cover him |
 
 Nothing ever takes the view to a new object. Only the last scene moves it.
@@ -285,6 +285,7 @@ Condition: all seven blades have light (each at least 15 % of its clear side) fo
 | 3 | A click: Bolt puts out his lamp. He does not need it |
 | 3.5 to 13 | The view goes slowly back and up between two bars and turns with the light: his shadow runs from his feet over the bowl and up the wall |
 | 4 to 12 | Frost lets go of all blades and rises straight up, gold in the bars, blue between them |
+| | He stands where all of his shadow, hand and all, falls on the wall between the ice, and the view where it can be seen past him |
 | 6 | He notices the shadow. He lifts a hand. High on the wall a hand is lifted |
 | 8 | 「……ぜんぶ、ともった。」 |
 | 14 | 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 |
