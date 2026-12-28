@@ -36,8 +36,19 @@ async function game(kind, { reduced = false, at = BESIDE, r = 4.9, fp = false, b
       for (let i = 0; i < most; i++) { const x = await g.step(dt); if (f(x)) return x; }
       return fail(`it never came: ${what}; ${say(await look())}`);
     },
-    key: (k, type = 'keydown') => page.evaluate(([k, type]) => window.dispatchEvent(new KeyboardEvent(type, { key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), bubbles: true })), [k, type]),
-    joy: () => page.evaluate(() => { const r = document.querySelector('#joy').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }),
+    key: (k, type = 'keydown') => page.evaluate(([k, type]) => window.dispatchEvent(new KeyboardEvent(type, { key: k, code: k === ' ' ? 'Space' : k.length > 1 ? k : 'Key' + k.toUpperCase(), bubbles: true })), [k, type]),
+    /** Leaves as a player does (ui/watch.ts): the first press brings the word, one on it goes. */
+    async leave(byKey) {
+      const word = () => page.evaluate(() => { const e = document.querySelector('#leave'), r = e.getBoundingClientRect(); return e.hidden ? null : [r.x + r.width / 2, r.y + r.height / 2]; });
+      const press = async (at) => (byKey ? (await g.key('Enter'), await g.key('Enter', 'keyup')) : (await touch('touchStart', at), await touch('touchEnd')));
+      await press([100, 150]);
+      await g.step(0.1, 5);
+      const at = await word();
+      if (!at) fail('no word to leave with');
+      const { t } = await look();
+      await press(at);
+      return t;
+    },
     async load() {
       await page.waitForFunction(() => window.__lw?.frames > 1, null, { timeout: 120000 });
       await page.evaluate(() => {
@@ -152,27 +163,19 @@ const CASES = {
     if (x.saw.beats !== 9) fail('beats ' + x.saw.beats);
     return [g, ''];
   },
-  async 'stick or keys after every beat'() {
+  async 'left after every beat'() {
     const out = [];
     for (let beat = 0; beat <= 9; beat++) {
       const g = await game('tear'), was = (await g.look()).l.settled;
       await g.pour(beat % 2 === 1);
       await g.until((s) => (s.m?.beat ?? -1) >= beat, 'beat ' + beat);
-      const t = (await g.look()).t;
-      if (beat % 2) await g.key('w');
-      else {
-        const [x, y] = await g.joy();
-        await g.touch('touchStart', [x, y]);
-        await g.touch('touchMove', [x + 60, y]);
-      }
+      const t = await g.leave(beat % 2 === 1);
       const gone = await g.until((s) => !s.m, 'he comes down', 0.05, 60);
       if (gone.high > 0.05) fail('left in the air: ' + gone.high);
       if (gone.t - t > 2.2) fail(`he is free only after ${gone.t - t} s`);
-      await g.key('w', 'keyup');
-      if (!(beat % 2)) await g.touch('touchEnd');
       const x = await g.done(false);
       clean(x, 4);
-      if (x.lined !== 1 || !x.saw.swell || x.l.settled !== was) fail(`after beat ${beat}: ` + say([x.lined, x.saw.swell, x.l.settled, was]));
+      if (x.lined !== 1 || !x.l.swelled || x.l.settled !== was) fail(`after beat ${beat}: ` + say([x.lined, x.l.swelled, x.l.settled, was])); // her windows have risen all the same
       if (g.errors.length) fail(g.errors.join());
       out.push((gone.t - t).toFixed(2));
       if (beat === 9) return [g, 'free after ' + out.join(' ') + ' s'];

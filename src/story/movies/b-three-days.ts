@@ -17,7 +17,7 @@ import { lightWindows } from '../../world/mira-lights';
 import { litSet } from '../../world/mira-panes';
 import { heightAt } from '../../world/terrain';
 import { cast } from '../../game/names';
-import { pressState, seqState, type SeqCtx } from '../sequencer';
+import { seqState, type SeqCtx } from '../sequencer';
 import type { Movie } from './index';
 import { boltAt, enterCabin, goCabin, lookUpAt, moonShot, shipPoint } from './outside';
 
@@ -42,7 +42,7 @@ const FAR = 0.3;
 /** Which lamp is the first that is seen going out from outside, and how long before it the picture changes (ms): world/space.ts lets a window go dark at the same beat. */
 const OUTSIDE = { lamp: 4, lead: 200 } as const;
 
-/** The twelve lamps go out; with each the stars turn slower and one voice of the ship falls silent. He holds on, pressed or not. */
+/** The twelve lamps go out; with each the stars turn slower and one voice of the ship falls silent. */
 async function lampsOut(q: SeqCtx, seen: boolean, out: boolean): Promise<void> {
   const t0 = playNow(), at = (ms: number): Promise<void> => q.hold(t0 + ms - playNow()), fast = spin.want;
   const gap = (LAMPS_MS - 3400) / 11;
@@ -75,17 +75,15 @@ async function lampsOut(q: SeqCtx, seen: boolean, out: boolean): Promise<void> {
     if (left === 1) actor.mood = 'worry';
   }
 }
-/** His hand: up to the grip when the player holds, and by itself a little later. */
-async function holdOn(q: SeqCtx): Promise<void> {
+/** His hand: up to the grip, there it closes, and tighter while the lamps go out: he holds on until it is over. */
+async function holdOn(q: SeqCtx, over: () => boolean): Promise<void> {
   const t0 = playNow();
-  let up = false;
-  while (pressState.on) {
-    if (!up && (pressState.held || playNow() - t0 > 1400)) {
-      up = true;
-      reach('L', GRIP, 0.75, 0.2);
-      actor.mood = 'focus';
-    }
-    actor.squeeze += ((pressState.held ? 1 : up ? 0.45 : 0) - actor.squeeze) * 0.3;
+  await q.hold(900);
+  reach('L', GRIP, 0.75, 0.2);
+  actor.mood = 'focus';
+  while (!over()) {
+    const t = playNow() - t0, to = t < 1700 ? 0 : t < 5000 ? 0.6 : 1;
+    actor.squeeze += (to - actor.squeeze) * 0.16;
     await q.hold(40);
   }
 }
@@ -159,7 +157,8 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean): Promise<void> {
   actor.look = { yaw: 0.35, pitch: -0.12 };
   if (seen) cabinShot({ ...BACK, toPos: V(0.95, 1.47, 1.05), secs: 8 });
   darkWord(null);
-  await Promise.all([q.press({ label: '長押しで　つかまる', secs: 0.8, auto: LAMPS_MS, stay: true }), lampsOut(q, seen, out), holdOn(q)]);
+  let over = false;
+  await Promise.all([Promise.all([q.hold(LAMPS_MS), lampsOut(q, seen, out)]).then(() => (over = true)), holdOn(q, () => over)]);
   await q.hold(900);
 }
 

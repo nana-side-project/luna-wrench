@@ -40,7 +40,13 @@ async function open(viewport, touch) {
     });
     await page.evaluate(() => document.querySelector('#start').click());
     await until(() => !document.querySelector('#skip').hidden);
-    check(await page.locator('#mute').isVisible(), 'the sound button shows in the opening');
+    // the player watches (ui/watch.ts): the sound button comes with his first touch or key
+    await until(() => document.querySelector('#stage').matches('.scene'));
+    await until(() => !document.querySelector('#mute').checkVisibility({ visibilityProperty: true })); // it fades
+    check(true, 'nothing stands in the picture of the opening');
+    await page.keyboard.press('e');
+    await until(() => document.querySelector('#mute').checkVisibility({ visibilityProperty: true }));
+    check(true, 'a key brings the sound button in the opening');
     await page.evaluate(() => document.querySelector('#skip').click());
     await until(() => window.__lw.S().phase === 'play' && window.__lw.S().opened);
   };

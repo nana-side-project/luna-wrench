@@ -24,7 +24,7 @@ const give = (n: number): void => {
 addHooks({
   /** s the button has to be held to dig. */
   needOf,
-  line: () => ({ mode: line.mode, t: line.t, step: leadStep(), lined: S.lined, stuck: line.stuck, calls: { ...line.calls }, asked: patching.asked, good: patching.good, settled: patching.settled, bits: plates.bits, plates: platesNow(), driving: plating.on && { ...plating.on, wait: plating.wait }, toolAt: iron.toolAt }),
+  line: () => ({ mode: line.mode, t: line.t, step: leadStep(), lined: S.lined, swelled: line.swelled, stuck: line.stuck, calls: { ...line.calls }, asked: patching.asked, good: patching.good, settled: patching.settled, bits: plates.bits, plates: platesNow(), driving: plating.on && { ...plating.on, wait: plating.wait }, toolAt: iron.toolAt }),
   /** As if so many s had passed without progress. */
   stuckFor: (s: number): void => {
     line.stuck = s;

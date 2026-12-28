@@ -2,6 +2,7 @@
 // step ends, one line says what to do, nothing else is offered, dark sand comes up, the amounts show, a hand-in can be let
 // go and taken up again, whoever does not go on is helped, all of it is kept, the ship is asked for each plate, and when the
 // tear is closed puzzle 2 begins by itself. LW_URL, LW_OUT as in run-all.
+import { leaveScene } from './leave-helper.mjs';
 import { mkdirSync } from 'node:fs';
 import { LINE_STEPS, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -44,17 +45,15 @@ try {
   await until(() => window.__lw.line().mode === 'view' && (window.__lw.maxStep = 0.02), 'the view on the tear');
   await frames(2);
   must((await L()).calls.call === 1, 'the ship is asked to speak out of the tear');
-  must((await g()).calm && (await label()).join() === '…,' && (await page.evaluate(() => document.querySelector('#goal').classList.contains('goal-waits') && !window.__lw.sight().length && !!window.__lw.op().cineCam)), 'nothing is said, framed or offered meanwhile');
+  must((await g()).calm && (await page.evaluate(() => document.querySelector('#stage').matches('.watch.scene') && !['#goal', '#tAct', '#joy', '#prompt'].some((q) => document.querySelector(q).checkVisibility({ visibilityProperty: true })) && !window.__lw.sight().length && !!window.__lw.op().cineCam)), 'nothing is said, framed or offered meanwhile');
   await page.screenshot({ path: OUT + '/tear.png' });
   await page.evaluate(() => { window.__lw.maxStep = 0.25; });
   await until(() => window.__lw.line().t > 0.5 || window.__lw.line().mode === 'work', 'light');
-  await page.keyboard.down('w');
-  await until(() => window.__lw.line().mode === 'work', 'his first step ends it');
-  await page.keyboard.up('w');
+  await leaveScene(page, () => window.__lw.line().mode === 'work');
   const early = (await L()).t;
   await frames(2);
   must((await goal()).join() === '船の穴を、鉄でふさぐ,黒い砂を掘る' && (await line()) === null, 'then one line says what to do, and there are no amounts yet');
-  must((await L()).step === 'dig' && early < 3, 'his first step ended the view');
+  must((await L()).step === 'dig' && early < 3, 'the word that leaves ended the view');
   await until(() => !window.__lw.op().cineCam && !window.__lw.op().release && window.__lw.sight().some((m) => m.id === 'iron' && m.text === '鉄' && m.box), 'his sight names the dark sand');
   must(true, 'a circle and one word: 鉄');
   await page.evaluate(() => window.__lw.teleport(0, 4.4));

@@ -1,7 +1,7 @@
 // A film of Bolt mending the ship, made on a machine that is far too slow to play it: the page's clock is held still and moved on
 // by exactly one picture at a time, so every pose, ease and camera is the game's own. The sounds the game asked for are written down
 // with their second, rendered through the real audio code and laid under the pictures.
-//   node tools/film-mend.mjs <out folder> [--part 1 | --plates tear: the hand-in that closes the tear, with his blows on its last three plates, or first: the first plate] [--w 960] [--fps 30] [--from s --to s --every n] [--taps 0.5,0.9] [--fire s: so much of the test fire after part 4] [--reduced] [--name film] [--gain dB]
+//   node tools/film-mend.mjs <out folder> [--part 1 | --plates tear: the hand-in that closes the tear, with his blows on its last three plates, or first: the first plate] [--w 960] [--fps 30] [--from s --to s --every n] [--fire s: so much of the test fire after part 4] [--reduced] [--name film] [--gain dB]
 // LW_URL: a built game; the sound needs LW_PORT (default 4611) free. Without sound: --silent. Pictures only: --stills.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/
 const args = process.argv.slice(2), has = (n) => args.includes('--' + n), opt = (n, d) => (has(n) ? args[args.indexOf('--' + n) + 1] : d);
 const out = path.resolve(args[0]), part = +opt('part', 1), W = +opt('w', 960), H = 2 * Math.round((W * 390) / 844 / 2), fps = +opt('fps', 30), every = +opt('every', 1), fire = +opt('fire', 2), from = +opt('from', 0), to = +opt('to', 99), name = opt('name', 'film');
 const plates = opt('plates', null);
-const taps = has('taps') ? opt('taps').split(',').map(Number) : null, URL = process.env.LW_URL || 'http://localhost:4173/', dir = path.join(out, name + '-frames');
+const URL = process.env.LW_URL || 'http://localhost:4173/', dir = path.join(out, name + '-frames');
 fs.mkdirSync(dir, { recursive: true });
 for (const f of fs.readdirSync(dir)) if (/^\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f));
 
@@ -58,13 +58,11 @@ else {
 }
 await page.evaluate(() => (window.__lw.sounds(true), (window.__film.timers = true))); // the test fire goes by timers
 await key('keydown');
-if (taps) await key('keyup');
+if (!plates) await key('keyup'); // one press starts it
 const t0 = await page.evaluate(() => performance.now() / 1000), frame = 1000 / fps;
-const list = [...(taps ?? [])];
 let n = 0, shot = 0;
 for (; ; n++) {
   const t = (n + 1) / fps;
-  while (list.length && list[0] <= t) (list.shift(), await key('keydown'), await key('keyup'));
   const take = t >= from && t <= to && n % every === 0;
   const r = await page.evaluate(([ms, take]) => {
     window.__film.blind = !take; // pictures nobody takes are not drawn

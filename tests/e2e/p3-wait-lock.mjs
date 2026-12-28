@@ -1,6 +1,7 @@
 // Regression test: in puzzle 3, holding Q (wait) while digging up the navigation core used to leave S.waiting true
 // for good, so Bolt could never move or jump again (a soft lock inherited from the prototype).
 // Needs a server at LW_URL (default http://localhost:4173/). Exits non-zero on failure or any page error.
+import { leaveScene } from './leave-helper.mjs';
 const PW = process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs';
 const { chromium } = await import(PW);
 
@@ -36,7 +37,7 @@ try {
   await page.evaluate(() => (localStorage.clear(), window.__lw.fastText(true)));
   await page.click('#start');
   await until(() => !document.querySelector('#skip').hidden, null, 'skip button');
-  await page.click('#skip');
+  await leaveScene(page, () => window.__lw.S().phase !== 'op');
   await until(() => window.__lw.S().phase === 'play' && window.__lw.S().opened, null, 'play after skip');
   log('playing; jumping to puzzle 3');
 

@@ -9,31 +9,24 @@ Checked once more against the code of wt and wt2 and with 20 trial pictures; wha
 
 - **One blow, one step.** Each blow moves one piece of Mira one step, starting in the frame the wrench lands. It stays there. New steel (cuff, lug, clamp) holds it, glows, cools and remains for the rest of the game.
 - **Hold and scene are one thing.** Pressing 取付 starts it: go to the place, set the part, strike, wide picture, reward.
-- **Holding = he works on in his rhythm. A tap = one blow. The stick = finished at once.**
+- **One press starts it, then the player watches: Bolt works in his own rhythm.**
 - **His body reaches every place.** From the ground, in a Moon leap, or holding on to her hull with his magnet palm. No ladder, no winch, no knock that travels up.
 - **Four different ways of working:** drive a leg home (heavy) / fly with the wings (light) / turn her head up with the wrench (tender) / close the wound and one great leap (triumph).
 
-Taken from FEEL: the finger, the save at the seat, holding on to the hull, one place for tools and the cooling seam. Taken from PICTURE: one blow one notch, the new pieces that stay, the camera that only pulls back, the wing that rises beside him, the look before the blow. Dropped: the hauling rope, the hose, the travelling spark, the half-mended rest state in the save, the ship's thin line.
+Taken from FEEL: the save at the seat, holding on to the hull, one place for tools and the cooling seam. Taken from PICTURE: one blow one notch, the new pieces that stay, the camera that only pulls back, the wing that rises beside him, the look before the blow. Dropped: the hauling rope, the hose, the travelling spark, the half-mended rest state in the save, the ship's thin line.
 
-## 2. The finger
+## 2. The player watches
 
-| Input | Effect |
-|---|---|
-| Hold (button or E) | Blow after blow: ton / ten 0.60 s, KAN 0.80, turn 0.75, last tap 0.55 |
-| Tap anywhere but the stick, volume and pause | One blow. Contact 0.12 s after the touch. Shortest gap 0.36 s. One early tap is kept, never two. A tap during a walk or leap makes that leg 1.6 times as fast and is kept as the next blow |
-| Let go | He waits 1.2 s, wrench raised, eyes on the piece, then goes on by himself, one blow every 0.95 s |
-| Stick over 0.5 for 0.25 s (a brush of the thumb must not cost him a scene that comes once), WASD, arrows, jump | Everything left eases home together in 0.5 s, one soft KAN, no wide picture; then the reward. A stick already pushed when it began must come back under 0.2 first (the `free` idea of `moves()` in line.ts) |
-| The wide picture | The stick ends it at once. A tap ends it only from 1.2 s after the last blow: whoever taps along taps once too often, and would throw away the very picture that shows what he has made |
+Changed on 2026-12-27, after the owner had played it: 「ミラをトンテンカンと直してるときは、ユーザー側は見るだけでいいかも！ボタン表示されると少し戸惑うかも。」 Until then a tap was a blow, a held button his rhythm, and the stick the end.
 
-- Pressing is the decision. Once he has started he finishes, also if the finger lifts at once. There is no "half fitted" state.
-- Button: 「長押しで取付」 until the part sits, then the existing 「叩く」. No other text. In `updateInteract()` that word is shown only in phase `op`; in `cine` the button reads 「…」, so it needs a branch.
-- **Thumbs.** On 844 x 390 the buttons take x 686 to 824 from y 188 down, the stick x 20 to 140 from y 256 down. While he mends only the stick and 「叩く」 (y 336 to 376) stay; 視点, 投げる, ジャンプ, photo, goal and compass step back. All stills are without the HUD.
+- One press of 「取り付ける」 starts it, and that is the decision. Once he has started he finishes. There is no "half fitted" state.
+- Then blow after blow in his own rhythm: ton / ten 0.60 s, KAN 0.80, turn 0.75, last tap 0.55. No finger and no key changes it.
+- Nothing stands on the screen. Leaving early is the same as in every scene (`ui/watch.ts`): a touch brings 「とばす」, a tap on that word leaves. Then everything left eases home together in 0.5 s, one soft KAN, no wide picture; then the reward.
 - In chapter 1 the pause menu does not open in phase `cine` (`menuAllowed()`). That stays: the scene is short, and the hidden page stops it.
-- Between blows the wrench stays RAISED. The present strike hits 0.43 s after it starts; that is too late for a tap.
 
 **One blow (s):** 0 falls. 0.12 contact: sound, 8 to 12 sparks (KAN 16), `flash` at 0.5 of FLASH.strike, the piece starts. 0.12 to 0.45 the piece travels, 4 % too far, settles; dust. KAN only: wrench rests on the metal 0.05 s. 0.25 to 0.50 the wrench goes up. The camera never shakes.
 
-Sound must meet the contact: on a tap call the cue at once with `at = max(0, 0.12 - outputLatency)`.
+Sound must meet the contact: the cue is ordered with `at = max(0, 0.12 - outputLatency)` while the wrench falls.
 
 ## 3. How he reaches
 
@@ -119,15 +112,15 @@ From here the wrench and the nose turn about nearly the same axis, in the plane 
 Then `igniteCine()` as now, Bolt put at az 168. **The fire alone cannot be the wide picture**, as was planned: `igniteCine()` cuts to az 126, r 17, from where the new cover is out of sight and the new wing only an edge. So the view draws back first (4-5: cover, wing, lugs and Bolt in one picture), and the cut to the fire comes after. The way he gets from the igniter to az 190 must not lead through the leg at 222.
 
 ### Times (sums, s)
-| | Held | Brisk taps | Hands off | Today (hold + healing) |
-|---|---|---|---|---|
-| 1 | 7.1 | 3.7 | 9.2 | 6.9 |
-| 2 | 9.8 | 5.7 | 12.1 | 6.4 |
-| 3 | 9.0 | 5.0 | 11.0 | 6.4 |
-| 4 | 5.8 + fire | 3.8 | 7.2 | 6.4 + fire |
-| Chapter | **31.7** | 18.2 | 39.5 | 26.1 |
+| | Now | Before the mending by hand (hold + healing) |
+|---|---|---|
+| 1 | 7.1 | 6.9 |
+| 2 | 9.8 | 6.4 |
+| 3 | 9.0 | 6.4 |
+| 4 | 5.8 + fire | 6.4 + fire |
+| Chapter | **31.7** | 26.1 |
 
-Brisk = every way at 1.6 times the speed, 0.4 s from blow to blow, and the wide picture ended at 1.2 s. The stick: 1.2 s in all (0.25 until it is no brush, 0.5 until all is home, 0.45 of rest); measured at 60 and 30 pictures a second in all four.
+Left early: 0.95 s from the tap on the word to the reward (0.5 until all is home, 0.45 of rest).
 
 If the owner finds 2 too long, drop the TEN on the far wing first.
 
@@ -172,7 +165,7 @@ He hangs 20 to 24 deg to the plate's right (higher az), about 0.35 m below its m
 | Later, sand poured at the ship | **Only if his finger stays down** after the last grain, and only where he can hang: one plate, ton ten KAN; a second gets one KAN, the rest seat themselves. Whoever lets go keeps the game in his hand, and the plates seat themselves as today. (Standing still is no wish: he may be reading the bench. This can happen a dozen times.) | 3.4 to 4 |
 | Later, thrown from afar | Flies and seats itself as today. **Option, last step, cut first:** it stays loose (at most three) and he drives it home the next time he pours at the ship | |
 
-`updateInteract()` clears `IN.eHeld` when a pour ends; remember before that whether the finger is still down. In the line he strikes on in his own rhythm whether it is held or not, without the 1.2 s wait: the pour was the decision.
+`updateInteract()` clears `IN.eHeld` when a pour ends; remember before that whether the finger is still down. In the line he strikes on whether it is held or not: the pour was the decision.
 
 Plates always count and are saved from `closePlate()` on, as now. A loaded game shows them flat.
 
@@ -182,7 +175,7 @@ Plates always count and are saved from `closePlate()` on, as now. A loaded game 
 - **Trap 2.** `B.pos` goes into the save while he hangs at 7 m. `restoreGame()` puts his height right, but x and z would lie inside her. Save his last place on the ground instead.
 - **Between the press and the seat** (0.5 to 1.0 s) phase `cine` already writes `rw: true`, and `fitted()` counts the part: a page closed there opens with her mended. Good, but `finishInstall()` must set `S.phase = 'reward'` only after the mending, not at its beginning.
 - Seat = `setRepaired(n)` then `autosave()`, as today in finishInstall. The mending afterwards overrides only what is seen (`pose()`, `ship.show()`), never the save.
-- Page closed after the press: opens with her mended and the reward. Hidden page, pause: all time is `playNow()`, also the 1.2 s wait.
+- Page closed after the press: opens with her mended and the reward. Hidden page, pause: all time is `playNow()`.
 - Another game or save meanwhile: the present `mine()` guard; clear `B.mend`, `B.hang`, the cover bone and the ajar values. An error: `shipPose(n)`.
 - End, always: `shipPose(n)`, all new pieces of stages up to n on, heat 0, Bolt on the ground at az 72, r 7.5 (part 4: 168).
 - Reduced motion: one still camera per place, cuts between; no leaps, no flying wings, no overshoot; he is simply there. The blows stay, pieces move in 0.2 s. Wide picture still, 1.5 s.
@@ -242,18 +235,18 @@ Not shown: igniter blow, TEN on the far wing, first blow on the flat wing, every
 
 ## 10. Tests
 
-- Unit: every list ends exactly in `hurtAt(n)`; each `from` equals the `to` before it; held time within 0.3 s of the table; `seek` is the same forwards and in one jump; tip within 0.15 m of the aim at every contact; a leap never above 2.25 m.
+- Unit: every list ends exactly in `hurtAt(n)`; each `from` equals the `to` before it; the time within 0.3 s of the table; `seek` is the same forwards and in one jump; tip within 0.15 m of the aim at every contact; a leap never above 2.25 m.
 - Unit: the wing's middle never nearer than 2.6 m to her axis before the last 15 % of the flight.
-- e2e, each repair: hold / taps only / one short press then hands off / stick after each beat / page closed at each beat / hidden page / reduced motion. Also from four sides of her, and with six taps too many: the wide picture must still be seen. Always the same end: `shipPose(n)`, reward, Bolt on the ground, no `B.mend`.
+- e2e, each repair: watched / mashed at with taps and keys / left after each beat / page closed at each beat / hidden page / reduced motion. Also from four sides of her. Always the same end: `shipPose(n)`, reward, Bolt on the ground, no `B.mend`.
 - e2e: page closed while he strikes a plate of the line opens in the line or in puzzle 2, **never** at a reward.
 - `budget.mjs`: every contact and every wide picture; the fire with all pieces on.
-- Pictures: before and after every blow at 1688 x 780. At 844 x 390 no needed piece under the stick, or right of x 620 where the button lies (1-3: foot at x 565, Bolt to 680; 2-2 retaken for this: blow at x 600, Bolt to 705, above 「叩く」).
+- Pictures: before and after every blow at 1688 x 780. At 844 x 390 no needed piece under the stick, or right of x 620 (1-3: foot at x 565, Bolt to 680; 2-2: blow at x 600, Bolt to 705). The buttons that lay there are away by now.
 - Three people who do not know the game point at the mended place. If one cannot, change camera or size, never add text.
 - Update: `line.test.ts` (HOLDS.fit), `run-all.mjs`, `gallery.mjs`, `tools-flow.mjs`, `gather-reload.mjs`, `opening.mjs` where they hold E for the fitting.
 
 ## 11. What the second look overturned
 
-1. A tap too many threw the wide picture away. Taps now count there only after 1.2 s.
+1. A tap too many threw the wide picture away. (Taps do nothing any more, section 2.)
 2. "Hop to the place in 0.5 s" was impossible from the far side. The scene opens with a cut.
 3. The fire does not show what was mended last. The view draws back first; 0.6 s more.
 4. The last three plates needed three camera changes, and he hung where the next plate waited. New order 0, 2, 1, 3.
