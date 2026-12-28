@@ -152,11 +152,13 @@ async function play(by) {
   for (let i = 0; i < 80 && !('3' in s.blades); i++) s = await step(1);
   await stick(0, 0);
   ok('3' in s.blades && s.seen.blade, 'far back over the ridge a black tip answers');
+  ok(s.burns[3] > 0.5 && s.burns.every((m, i) => i === 3 || !m), `and it burns there to be seen, ${s.burns[3].toFixed(1)} m of it, no other`);
   await shot('the-tip-answers');
   await step(30);
   await press('act');
-  s = await until((s) => s.sub.includes('光った'), 'her word for it', 8);
-  ok(s.goal.p === 'あの氷が、光るところ', 'she has seen it too, and the card says only that');
+  s = await step(80);
+  ok(!s.sub, 'and nobody tells him where');
+  ok(s.goal.p === 'あの氷が、光るところ', 'the card keeps what he has seen, no more');
   // back to the lower mirror: left and right, up and down
   await press('act');
   await step(20);

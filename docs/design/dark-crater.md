@@ -1,6 +1,6 @@
 # くらやみの光, second version: the crater to build
 
-> Status: **playable from the rim to the end as a trial** (`?try=dark`, 2026-12-28); not built: the hand print (question open), a real chapter around it. Changed while building: blades 2 and 4 are 4.2 m, the crag of the ridge is 0.4 m higher, C rides at 1.75 m and G at 2.1 m; 置く goes 26 degrees to his right, so that he does not hide the thing, and slides within 1.2 m; his body does not stop the light of the glass his hand is on. Replaces `dark-floor.md`. The owner's page is `dark-crater-owner.md`.
+> Status: **playable from the rim to the end as a trial** (`?try=dark`, 2026-12-28); not built: the hand print (question open), a real chapter around it. Changed while building: blades 2 and 4 are 4.2 m, the crag of the ridge is 0.4 m higher, C rides at 1.75 m and G at 2.1 m; 置く goes 26 degrees to his right, so that he does not hide the thing, and slides within 2 m, also a step up or down the beam when he is in the way himself; his body does not stop the light of the glass his hand is on. Replaces `dark-floor.md`. The owner's page is `dark-crater-owner.md`.
 > The places, angles and ways were worked out by `node tools/dark-solve.mjs` (35 s, no browser; `map` draws the ground as text). Whoever moves a thing here moves it there first and runs it again.
 > Times for players are estimates on paper. Everything the player reads is Japanese; lines marked 案 are drafts, 既存 are in the trial already.
 
@@ -65,7 +65,7 @@ Frame **D(u, v)**: metres east and north; h = height over the upper floor.
 
 | Thing | D(u, v), h of its middle | Form | Turning, carrying |
 |---|---|---|---|
-| **A** rim mirror | (12, 46), 38 | the present rim mirror, standing and mended | left/right **and** up/down, no end stops except its own frame (−80° to +20°) |
+| **A** rim mirror | (12, 46), 38 | the present rim mirror, standing and mended | left/right **and** up/down, no end stops except its own frame (−72° to +12°) |
 | **B** | (−6, 6), 1.6 | 1.4 m on a post, the present near mirror | 360°; too heavy to carry (foot sunk in the ice: seen, not said) |
 | **G** white globe | (−34, −2), 1.3 | milk-glass cover of a ship's work light, 0.7 m, in a light cage on three legs | carried; 360°: the bars of its cage throw long shadows that wheel round him |
 | **C** | (−22, −8.5), 1.3, starts looking to azimuth 20° | 1.0 m, on a folding foot | 360° **at once**; carried only after the frost has left its foot |
@@ -82,8 +82,8 @@ Frame **D(u, v)**: metres east and north; h = height over the upper floor.
 |---|---|---|
 | **Leap or slide** down the dust chute | (7.5, 45.4) to (1, 25), 12 m wide | about 6.5 s. Leap anywhere on the lip; where the wall is steep he goes down on both feet, dust gold, then blue. Forward speed is held at 6 m/s so that he always lands north of the frost with the black tip before him. No stumble |
 | On foot, both ways | (13, 47.5) – (33, 26) – (37, 8) | from B up to A about 11 s |
-| **Slide** (one way) | (−34, −7) to (−21, −27.5) | smooth ice, 3 s, from the camp into the bowl |
-| **Cleft**, both ways | (33, −5) – (39, −15) – (31, −28), 4 m wide | 26 m, one bend that stops all light |
+| **Slide** (one way) | (−34, −7) to (−21, −27.5) | one tongue of smooth black ice, 3 s, from the camp into the bowl. From below his boots slip after a few steps and carry him back: seen and heard, no wall of air. It must never look like stairs |
+| **Cleft**, both ways | (33, −5) – (39, −15) – (31, −28), 4 m wide | 26 m, one bend that stops all light. Hoar lies thick along its floor, so that both mouths show as a pale way in the dark |
 
 Nothing is ever locked, so nothing has to be opened. Longest way between any two places of interest: 15.0 s at the game's 7.8 m/s; with a load (× 0.8) at most 9.4 s on the ways one makes loaded.
 
@@ -110,21 +110,21 @@ One stick and the big button, one second button, jump.
 | At A or B | 回す | – |
 | At C or G | 回す | 持つ |
 | Turning | はなれる (the only way out: the stick must not mean two things) | – |
-| Carrying | 置く | – |
-| Elsewhere | すなを投げる | 視点 |
+| Carrying | 置く | 回す, if he stands at a mirror or the globe that is standing |
+| Elsewhere | すなを投げる | 視点 (not within 4.4 m of C or G: there it was pressed for 持つ) |
 
-- **回す.** Stick left/right, up to 60°/s, soft near the middle (power 1.6), endless. At A also up/down, and the stick moves *the spot*: push left, the spot goes left in the picture.
-- **Help for thumbs, the same for everything that can answer** (B, C, G, M, T, each blade, the tip): within 3° the turning is four times slower; if the thumb rests within 1.5°, the mirror eases onto its middle. Nothing locks, nothing ends the turning, no sound means "right". Since the useless answers pull as strongly as the useful ones, the pull says nothing.
+- **回す.** Stick left/right, up to 60°/s, soft near the middle (power 1.6), endless. At A also up/down, and the stick moves *the spot*: push left, the spot goes left in the picture. The rim is slower (24°/s and 18°/s) and begins at less than half of that, because there a degree is a metre; a push that leans only a little up is not meant to go up.
+- **Help for thumbs, the same for everything that can answer** (B, C, G, M, T, each blade, the tip): within 3° the turning is four times slower; if the thumb rests within 1.5°, the mirror eases onto its middle. On the rim it is 6° and 4.6°: somebody who nudges the mirror and nudges it back has his light again. Nothing locks, nothing ends the turning, no sound means "right". Since the useless answers pull as strongly as the useful ones, the pull says nothing.
 - **Height finds itself** on the floor: the mirror tips softly to whatever can answer in that direction (within 5°), else it lies level.
 - **持つ.** One thing at a time, upright in the basket. Speed × 0.8, normal jump.
-- **置く.** 1.2 m before him on any walkable ground, one 「トン」 with the wrench on the foot. Then he is *already turning it* if it is the mirror: putting down and trying are one gesture. A thing put down within 0.9 m of a beam slides its middle into the beam. If the spot is too steep or too close to another thing, it takes the nearest good place; the button is never dead.
+- **置く.** 1.2 m before him on any walkable ground, one 「トン」 with the wrench on the foot. Then he is *already turning it* if it is the mirror: putting down and trying are one gesture. A thing put down within 2 m of a beam slides its middle into the beam; if he stands in the light himself, it always does. The beam is as broad as it looks: light that lies half on a clear blade wakes it. If the spot is too steep or too close to another thing, it takes the nearest good place; the button is never dead.
 - While C's foot is frozen, 持つ makes him pull: it rocks, frost trickles, it stays (1.2 s, as often as one likes). The glass turns all the while.
 
 ### Camera
 
 | | |
 |---|---|
-| A | behind and above the mirror, looking down where the spot is; the spot stays in the middle half of the picture. The first picture is still, control after 2 s |
+| A | beside, behind and above the mirror, never at its back, looking down where the spot is; the spot stays in the middle half of the picture. The first picture is still, control after 2 s |
 | B | 4.3 m behind and 3.2 m up, as now but higher, so that dip, tip and the open part of the vein are in the picture. It follows with 4/s and looks at the patch or 14 m ahead, whichever is nearer |
 | C in the bowl | the same; before the mouth it stands so that the whole ring and the lower 10 m of the south blade are seen |
 | Turning with reduced motion | the view stands still and only the look follows |
@@ -211,26 +211,25 @@ Straight, and at once (rim) → it needs a clear way, *also through ice* (4.1) �
 - There is no way round a thought: no place for C with light from A or B sees into the flower (4,205 m² tried); neither A nor B sees a globe that would wake all seven; the bowl's beam passes every such place by at least 5 m.
 - One turn of one mirror from the start solves nothing. Of 20,000 random settings with both things already standing somewhere in the bowl, none is solved.
 - Clever ways stay in and are welcome: A lights the globe directly; A → C → knob without B; the lamp carried to and fro.
-- Things can only be put down where he can walk, and he can walk from everywhere to everywhere. Put-down things glint when his lamp passes.
+- Things can only be put down where he can walk, and he can walk from everywhere to everywhere. Put-down things glint when his lamp passes. B and the globe, unlit, hold a star that is seen from afar (from 16 to 30 m on): a mirror turned away must be found again in the dark.
 
 **Time (estimate).** Moving alone is 52 s for the usual way. Skilled about 4.5 min with the last scene, somebody who does not usually play 10 to 12. That is the upper limit: **add nothing.** If tests are longer, let C stand free from the start (4.2 becomes a side find) before touching anything else.
 
 ## 6. Words
 
-### Mira: eight occasions, none while he is turning something, none about what to do
+### Mira: seven occasions, none while he is turning something, none about what to do
 
 | When, after it has been seen | Line |
 |---|---|
 | In the fall, below h 20 | 「……霜。何十億年も、ここで光を待ってたのかな。」 既存 |
 | His face stands in any mirror for 0.8 s; he can walk away | 「……あなた？」「ふふ。そんな顔、してたのね。」 既存 |
-| The first blade or tip has answered, 1 s later | 「いま……奥で、何か光った。」 案 |
 | The vein stands lit for 1 s | 「わ……足もとを、光が。」 案 |
 | The globe on his back is lit for the first time | 「ふふ。あなたが、明かりみたい。」 案 |
 | C lifted, his fingers in the print, 2 s later | 「……その手の、あと。」 案 |
 | First blade lit from inside, in the bowl | 「……きれい。ひとつ、起きた。」 案 |
 | The end | 「……ぜんぶ、ともった。」 案 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 既存 「この景色……前にも、見た。」 既存 |
 
-A line whose moment has passed is dropped. First Bolt is 「あなた」, never 「だれか」: the new opening of chapter 2 has told it by then. The camp, the scratches and the pocket get no line.
+A line whose moment has passed is dropped. First Bolt is 「あなた」, never 「だれか」: the new opening of chapter 2 has told it by then. The camp, the scratches and the pocket get no line. **When the first blade answers she says nothing**: a line there (「いま……奥で、何か光った。」) told him where to look before he had looked.
 
 ### Card
 

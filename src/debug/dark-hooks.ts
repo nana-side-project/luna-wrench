@@ -5,9 +5,10 @@ import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { OP, S } from '../game/state';
 import { setSun } from '../world/sky';
-import { PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
+import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
 import { DARK_TAU, anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
 import { U } from '../world/dark/shade';
+import { GLOW } from '../world/dark/things';
 import { registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
@@ -71,6 +72,8 @@ addHooks({
       light: { A: { ...dark.light.A }, B: { ...dark.light.B }, C: { ...dark.light.C }, G: { ...dark.light.G } }, on: l ? [...l.on] : [], blades: l ? Object.fromEntries(l.blades) : {}, all: !!l?.all, thaw: !!l?.thaw,
       legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
       free: dark.free, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
+      // metres of every blade that burn, as the ice itself is told
+      burns: BLADES.map((b, i) => (GLOW.value[i]!.x > 0.1 ? Math.max(0, ORIGIN.y + b.top - Math.max(GLOW.value[i]!.y, ORIGIN.y + DOWN)) : 0)),
     };
   },
   visitDo: (what: 'finale' | 'letGo' | 'lay') => void visit[what](),
