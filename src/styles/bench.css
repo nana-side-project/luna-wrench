@@ -70,10 +70,8 @@
 /* it has the picture to itself, but for the amounts, the way to the pause and her words; the stick stays: walking closes it */
 #stage.bench-open :is(.tbtns,.goal,.compass,.hint,.toast,.keys,.photo,.words,.sig,.clock,.lw-vol){visibility:hidden}
 #stage.bench-open #joy{opacity:.45}
-/* the first of a tool is made: only to be seen. The stick works, unseen: pushing it leaves */
-#stage.bench-film :is(.hud,.tbtns,.hint,.iron-line,#status,#joy){opacity:0!important;pointer-events:none!important;transition:opacity .25s ease-out}
-#stage.bench-film #joy{pointer-events:auto!important}
 #stage.bench-open #sub{bottom:max(8px,env(safe-area-inset-bottom,0px))}
+#stage:not(.barred) #sub{transition:bottom .35s ease} /* a line that stands while he goes there or leaves glides down and up */
 
 .bench-remind{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:14px;letter-spacing:.08em;color:rgba(236,232,223,.86);opacity:0;transition:opacity 1.2s ease;text-shadow:0 0 2px #05070d,0 0 4px #05070d,0 0 9px rgba(5,7,13,.8);pointer-events:none}
 .bench-remind.on{opacity:.9}

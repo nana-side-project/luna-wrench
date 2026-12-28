@@ -11,13 +11,14 @@ import { wear } from '../actors/bolt-gear';
 import { cue } from '../audio/sfx';
 import { cineShot, releaseCine } from '../camera/rig';
 import { cam } from '../camera/state';
-import { filmState, filming } from '../fx/bench-film';
-import { busy, cutFilm, filmNext, filmView, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
+import { filming } from '../fx/bench-film';
+import { busy, cutFilm, filmNext, filmView, raising, resetWork, rush, stepWork, workBench, workTool } from '../fx/bench-work';
 import { IN, joy, keys, standStill } from '../input/controls';
 import { camera } from '../render/renderer';
 import { backBenchPage, benchPageLeft, hideBenchPage, layBenchPage, showBenchPage, stepBenchPage } from '../ui/bench-menu';
 import { D } from '../ui/dom';
 import { renderGoal } from '../ui/hud';
+import { scenes } from '../ui/watch';
 import { OUT, benchAt, stepBenchFade } from '../world/bench';
 import { heightAt } from '../world/terrain';
 import { plating } from './plating';
@@ -94,7 +95,7 @@ function leave(): void {
   rush();
   bench.open = bench.page = false;
   bench.film = null;
-  D.stage.classList.remove('bench-open', 'bench-film');
+  D.stage.classList.remove('bench-open');
   walk.k = 1;
   if (OP.cineCam?.pos !== shown) return; // a scene has taken over
   // with his first tool on him he sees at once where to walk: outwards, along the dark sand behind the bench
@@ -124,7 +125,6 @@ function stepFilmView(): void {
   if (id === bench.film) return;
   const was = bench.film;
   bench.film = id;
-  D.stage.classList.toggle('bench-film', !!id);
   if (id) {
     if (was) toPlace(); // straight on to the next one
     hideBenchPage();
@@ -138,19 +138,13 @@ function stepFilmView(): void {
     look();
   }
 }
-/** A tap ends it and brings the page back; the first rake is left with the stick, like the bench. */
-function tapFilm(): void {
-  const f = filmState();
-  if (!f || f.id === 'width' || f.t < F.noBuy) return;
-  cutFilm();
-}
-function filmKeys(e: KeyboardEvent): void {
-  if (!bench.film || e.repeat) return;
-  if (e.key === ' ' && bench.film === 'width') closeBench();
-  else if ([' ', 'e', 'E', 'Enter'].includes(e.key)) tapFilm();
-  else if (e.key.toLowerCase() !== 'f') return; // through whose eyes one sees is not changed unseen
-  e.preventDefault();
-  e.stopImmediatePropagation();
+/** While he puts the bench together or makes the first of a tool the player only watches (ui/watch.ts). Whoever leaves finds it done: the page
+ * comes, or comes back; after the first rake he goes on, as when it is over. */
+const onlySeen = (): boolean => bench.open && (!!bench.film || raising());
+function leaveWork(): void {
+  if (bench.film === 'width') closeBench();
+  else if (bench.film) cutFilm();
+  else rush();
 }
 
 /* ---------- open and close ---------- */
@@ -188,7 +182,7 @@ export function stepBench(rdt: number): void {
   stepBenchFade(rdt, B.pos, bench.open);
   if (!bench.open) return;
   if (!pushing()) run.free = true;
-  else if (run.free && (bench.film || G.holdKind !== 'give')) return closeBench();
+  else if (run.free && !onlySeen() && G.holdKind !== 'give') return closeBench();
   if (S.phase !== 'play' || !canGather()) return closeBench();
   if (bench.page && leadStep() === 'comb' && !busy()) return closeBench(); // the first tool is on him: nothing more is sold yet
   stepWalk(rdt);
@@ -210,8 +204,7 @@ export function stepBench(rdt: number): void {
 export function initBench(): void {
   occupied.push(() => bench.open);
   standStill.push(() => bench.open);
-  window.addEventListener('keydown', filmKeys, true);
-  D.stage.addEventListener('click', () => bench.film && tapFilm());
+  scenes.push({ on: onlySeen, leave: leaveWork });
   onTools('set', () => {
     closeBench();
     resetWork(tools.up);

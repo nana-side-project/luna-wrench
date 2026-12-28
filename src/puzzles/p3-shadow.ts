@@ -30,6 +30,7 @@ import { D } from '../ui/dom';
 import { photo, resetPhotoState, setPhoto, showPhoto } from '../ui/cards';
 import { hideHint, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { miraLine, miraSay, sayRest } from '../ui/text';
+import { watching } from '../ui/watch';
 import { buildCore, homePart, lookThere, matchChime, partGlow, sayAgain } from './common';
 
 // lunar time of day: TAU 0..1 is one cycle (sky.ts sunAt). Holding "wait" runs it forward.
@@ -285,7 +286,7 @@ function update(rdt: number, now: number): void {
     c = Math.max(c, 0.85);
   }
   photo.clarity += (c - photo.clarity) * Math.min(1, rdt * 4);
-  if (S.phase !== 'play') return;
+  if (S.phase !== 'play' || watching()) return; // who only watches is told nothing
   const el = (performance.now() - S.t0) / 1000;
   if (!S.waited && !S.wHint && el - S.held > H.waitHint) {
     S.wHint = true;

@@ -1,6 +1,6 @@
 /* The player only watches (ui/watch.ts): the picture alone. Everything of the game steps back at once and comes back softly. */
 #stage .touch,#stage .hint{transition:opacity .7s ease}
-#stage.watch :is(.hud:not(:has(#photo.told)),.touch,.hint,.cue,#ghost,#skip){opacity:0!important;visibility:hidden;pointer-events:none!important;transition:opacity .25s ease-out,visibility 0s .25s}
+#stage.watch :is(.hud:not(:has(#photo.told)),.touch,.hint,.cue,#ghost,#skip,.bench-remind){opacity:0!important;visibility:hidden;pointer-events:none!important;transition:opacity .25s ease-out,visibility 0s .25s}
 #stage.watch :is(.hud,.touch) *{pointer-events:none!important}
 /* ... but the photo she sends at the end of the opening is a part of what she says */
 #stage .hud:has(#photo.told)>:not(#photo){opacity:0!important;visibility:hidden}

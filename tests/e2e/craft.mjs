@@ -1,5 +1,5 @@
-// The first of each tool is made as a scene at the workbench: what is seen meanwhile, that it can be left at any moment and
-// nothing is lost, and what comes after it. The clock is moved on by hand (clock.mjs), and only the pictures looked at are drawn.
+// The first of each tool is made as a scene at the workbench: what is seen meanwhile, that nothing but the word 「とばす」 ends it
+// (ui/watch.ts), that it can be left at any moment and nothing is lost, and what comes after it. The clock is moved on by hand (clock.mjs), and only the pictures looked at are drawn.
 // LW_URL=http://localhost:4173/ [LW_SHOTS=dir] [LW_W=844 LW_H=390] node tests/e2e/craft.mjs
 import { heldClock } from './clock.mjs';
 
@@ -55,6 +55,18 @@ async function atFirst(o) {
   await go(1.2);
 }
 const make = async (id) => { await L((id) => document.querySelector(`.bench-page [data-tool=${id}]`).click(), id); };
+/** The word that leaves, or null. */
+const word = () => L(() => { const e = document.querySelector('#leave'), r = e.getBoundingClientRect(); return e.hidden ? null : [r.x + r.width / 2, r.y + r.height / 2]; });
+const touches = () => L(() => document.querySelector('#stage').classList.contains('touchui'));
+const tap = async (x, y) => ((await touches()) ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+/** The first touch brings the word; then the tap on it. */
+async function leave() {
+  if (!(await word())) await tap(W / 2, H / 2);
+  await go(0.5);
+  const at = await word();
+  if (at) await tap(...at);
+  return at;
+}
 const OUT = Math.atan2(5.5, -6.1), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 // the first rake, on a phone
@@ -109,18 +121,26 @@ await page.keyboard.press('f');
 await go(0.1);
 check(!(await L(() => window.__lw.cam().fp)), 'the way of seeing is not changed behind the scene');
 
-// left with the stick at any moment
+// left with the word at any moment; with nothing else
 for (const [t, what] of [[0.8, 'at the first blow'], [4.2, 'while he holds it up'], [5.2, 'while it swings over his shoulder'], [6.2, 'on the way']]) {
   await atFirst();
   await make('width');
   await go(t);
   const was = await look();
-  await page.keyboard.down('s');
-  await go(0.07);
-  await page.keyboard.up('s');
-  await go(0.5);
+  for (const k of t === 0.8 ? ['s', 'e', ' ', 'f', 'Escape', 'r'] : ['s']) {
+    await page.keyboard.down(k);
+    await go(0.07);
+    await page.keyboard.up(k);
+  }
+  await tap(90, H - 90); // where the stick lies unseen
+  await tap(W - 94, H - 50);
+  await go(0.1);
+  check(!!(await look()).film && !(await L(() => window.__lw.cam().fp || window.__lw.S().menu)) && !!(await word()), `keys and taps end nothing ${what}: they bring the word`);
+  if (t === 0.8) await shot('word');
+  await leave();
+  await go(0.1);
   s = await look();
-  check(was.film && !s.film && !s.open && s.worn.width === 1 && s.body.includes('Rake') && s.lead === 'comb' && (await L(() => !document.querySelector('#stage').classList.contains('bench-film'))), `the stick leaves it ${what}, and the rake is on him`, { was, s });
+  check(was.film && !s.film && !s.open && s.worn.width === 1 && s.body.includes('Rake') && s.lead === 'comb' && !(await word()) && (await L(() => !document.querySelector('#stage').classList.contains('watch'))), `the word leaves it ${what}, and the rake is on him`, { was, s });
   if (t === 4.2) {
     // the page closed in the middle of it
     await atFirst();
@@ -171,22 +191,40 @@ let t = 0, page1 = true;
 for (; t < 4 && (t < 0.2 || (await L(() => !!document.querySelector('.bp-row .now') || window.__lw.tools().worn.basket < 2))); t += 0.1) (await go(0.1), page1 &&= (await look()).buttons.includes('bench-page on'));
 check(page1 && t < 1.6 && !(await look()).film, 'a further level: no scene, the page stays, it is on him within a second and a half', t);
 await go(1);
-// a tap or his key ends a scene, and the page comes back
-await L(() => { window.__lw.setTools({ basket: 0, throw: 0 }); window.__lw.toBench(); window.__lw.openBench(); });
+// the word ends a scene, and the page comes back; the presses that follow buy nothing
+await L(() => { window.__lw.setTools({ basket: 0, throw: 0, pull: 1 }); window.__lw.toBench(); window.__lw.openBench(); });
 await go(1.2);
 await make('basket');
 await go(1);
 await page.keyboard.press('e');
-await go(0.6);
+await go(0.2);
+check(!!(await look()).film && !!(await word()), 'E ends nothing: it brings the word');
+await go(0.4);
+await page.keyboard.press('Enter');
+await go(0.1);
 s = await look();
-check(!s.film && s.open && s.worn.basket === 1 && s.buttons.includes('bench-page on') && s.ship === (await look()).ship, 'E ends it, and the page is back', s);
+check(!s.film && s.open && s.worn.basket === 1 && s.buttons.includes('bench-page on') && s.focus === 'basket', 'Enter leaves, and the page is back, the keys on its card', s);
+for (let i = 0; i < 4; i++) (await page.keyboard.press('Enter'), await page.keyboard.press(' '), await go(0.15));
+check((await look()).lv.basket === 1 && (await look()).ship === s.ship, 'Enter and Space pressed on and on right after it buy nothing', await look());
 await go(0.6);
+await page.keyboard.press('Enter');
+await go(0.1);
+check((await look()).lv.basket === 2, 'a moment later Enter makes the next level', await look());
+await go(2);
 await make('throw');
 await go(1);
-await page.mouse.click(W / 3, H / 2);
-await go(0.6);
+const at = await leave();
+await go(0.1);
 s = await look();
-check(!s.film && s.open && s.worn.throw === 1, 'so does a tap', s);
+check(!s.film && s.open && s.worn.throw === 1, 'a click on the word does the same', s);
+const over = await L(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.className ?? '', at);
+for (let i = 0; i < 4; i++) (await tap(...at), await go(0.15));
+for (const id of ['throw', 'basket']) {
+  const c = await L((id) => { const r = document.querySelector(`.bench-page [data-tool=${id}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id);
+  await tap(...c);
+}
+check((await look()).open && (await look()).ship === s.ship && (await look()).lv.throw === 1, `clicks that follow at once buy nothing, hand nothing in and close nothing (under the word: 「${over}」)`, await look());
+await go(1.2);
 // two at once: one after the other
 await L(() => { window.__lw.setTools({ basket: 0, throw: 0 }); window.__lw.toBench(); window.__lw.openBench(); });
 await go(1.2);
@@ -204,15 +242,56 @@ check(between === 0, 'the page does not flash up between two scenes', between);
 await go(1);
 s = await look();
 check(s.worn.basket === 1 && s.worn.throw === 1 && s.open && !s.film, 'two bought at once come one after the other', s);
-// Escape closes the bench as well
-await L(() => { window.__lw.setTools({ basket: 0 }); window.__lw.toBench(); window.__lw.openBench(); });
-await go(1.2);
-await make('basket');
+// putting the bench together is only to be seen as well
+await begin();
+await L(() => window.__lw.toGather(1));
+await go(20, "window.__lw.line().mode === 'work'"); // the view on the tear is over
+await L(() => { const l = window.__lw; l.giveShip(12); l.toBench(); });
 await go(1);
-await page.keyboard.press('Escape');
-await go(0.6);
-s = await look();
-check(!s.film && !s.open && s.worn.basket === 1, 'Escape leaves the bench, and the basket is on him', s);
+if ((await look()).lead === 'raise') {
+  await L(() => window.__lw.raiseBench());
+  await go(0.6);
+  s = await look();
+  check(s.open && !s.buttons.length, 'he puts the bench together: nothing to press is seen', s);
+  await page.keyboard.press('s');
+  await go(0.2);
+  check((await look()).open && !!(await word()), 'the stick does not end it: the word comes');
+  await leave();
+  await go(1);
+  s = await look();
+  check(s.open && s.lead === 'open' && s.buttons.includes('bench-page on'), 'left, the bench stands and its page comes', s);
+} else check(false, 'the bench is still to be put together', await look());
+
+// puzzle 2: what she says, and the hint for whoever is lost, beside a scene
+await begin();
+await L(() => { const l = window.__lw; l.toGather(1); l.endLine(); });
+/** Time goes by for her words too: the page's timers are moved on with its pictures. */
+const flow = (s) => L(async (s) => { const F = window.__film, c = new MessageChannel(); F.timers = true; for (let i = 0; i < s * 10; i++) (F.step(100), await new Promise((r) => ((c.port1.onmessage = r), c.port2.postMessage(0)))); }, s);
+await flow(1);
+await L(() => { const l = window.__lw; l.fastText(false); l.setTools({ width: 1 }); l.giveShip(900); });
+const lit = () => L(() => { const seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }); return { hint: !document.querySelector('#hint').hidden && seen(document.querySelector('#hint')), jump: document.querySelector('#stage').classList.contains('jump-lit') && seen(document.querySelector('#tJump')), glow: getComputedStyle(document.querySelector('#tJump')).boxShadow !== 'none', sub: document.querySelector('#sub').textContent, lost: window.__lw.S().lost, lv: window.__lw.S().hintLv }; });
+let h, waited = 0;
+for (; waited < 60 && !(h = await lit()).lv; waited += 0.2) await flow(0.2);
+check(h.lv === 1 && waited > 15 && waited < 40, 'whoever stands about is told about jumping', { h, waited });
+for (let i = 0; i < 80 && !((h = await lit()).jump && h.hint); i++) await flow(0.2);
+check(h.hint && h.jump && h.glow, 'the line is there, and the light on the jump button of the changed buttons', h);
+await shot('jump-lit');
+await L(() => { window.__lw.toBench(); window.__lw.openBench(); });
+await flow(1.2);
+await L(() => window.__lw.sayNow('ミラの声が、まだ聞こえている。'));
+for (let i = 0; i < 30 && !(await lit()).sub; i++) await flow(0.1);
+await make('basket');
+await flow(0.3);
+const lost = (await lit()).lost, subs = [];
+for (let i = 0; i < 60 && (s = await look()).film; i++) {
+  h = await lit();
+  subs.push(h.sub);
+  if (i === 3) await shot('line');
+  if (h.hint || h.jump || h.lost > lost + 0.01 || s.buttons.length) check(false, 'a hint, a light or the lost player\'s clock in a scene', { h, lost, s });
+  await flow(0.1);
+}
+check(subs.length > 20 && subs.includes('ミラの声が、まだ聞こえている。'), 'no hint, no light and no clock in the scene, and her line is said to its end', subs);
+await flow(0.5);
 
 // with reduced motion: cuts instead of a moving view, the same end
 await atFirst({ reduced: true });

@@ -49,6 +49,8 @@ export const busy = (): boolean => queue.length > 0 || mood.proud > 0;
 const most = (id: ToolId): number => TOOLS[id].levels.length;
 const hang = (): void => hangSigns(worn, most);
 
+/** He is putting the bench together. */
+export const raising = (): boolean => queue[0]?.id === 'bench';
 /** He sets to work at the bench itself. */
 export function workBench(): void {
   queue.push({ id: 'bench', lv: 0, t: 0, fit: F.raise, end: F.raise + F.settle, hits: reduced() ? SHORT : RAISE, n: 0, done: false, film: false });

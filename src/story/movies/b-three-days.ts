@@ -193,11 +193,11 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     actor.look = { yaw: 0.4, pitch: 0.03 };
     cabinShot({ ...FACE, toPos: V(0.52, 1.5, 0.89), secs: 5, sway: () => ({ roll: -9, shake: 0 }) });
     veil(0, 0.5);
-    await q.hold(1500);
+    await q.hold(1300);
     actor.look = { yaw: 0.58, pitch: 0.27 };
-    await q.hold(1700);
-    veil(1, 0.5);
-    await q.hold(700);
+    await q.hold(1300);
+    veil(1, 0.4);
+    await q.hold(500);
   }
 }
 /** His hand: up to the grip, there it closes, and tighter while the lamps go out: he holds on until it is over. */
@@ -243,11 +243,11 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
     darkWord(SCREEN.join('　'));
     void readyMemoryAlone();
   }
-  await q.hold(1700);
+  await q.hold(1200);
   actor.look = { yaw: 0.9, pitch: -0.05 }; // to the screen, and back
   await q.say(LINES.near, { speed: 90 });
   actor.look = { yaw: 0.5, pitch: 0.02 };
-  await q.hold(700);
+  await q.hold(400);
 
   if (out) {
     // something small, outside: it is seen coming, and it touches
@@ -280,7 +280,7 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
     await q.hold(980);
   } else await q.hold(750);
   if (seen) cabinShot({ ...PORT, toPos: V(0.4, 1.6, -0.1), secs: 6 });
-  await q.hold(1500);
+  await q.hold(900);
   await q.say(LINES.hold, { speed: 80 });
   actor.lean = 0.07;
   actor.look = { yaw: 0.35, pitch: -0.12 };
@@ -288,7 +288,7 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
   darkWord(null);
   let over = false;
   await Promise.all([(async () => {
-    await q.hold(2000); // first his hand on the grip
+    await q.hold(1700); // first his hand on the grip
     await lampsOut(q, seen, out);
     await down(q, seen, plain);
     over = true;
@@ -316,11 +316,11 @@ async function body(q: SeqCtx): Promise<void> {
   moonShot(over, V(-4.6, g + 2.9, -0.4), over.clone().add(V(0.7, -0.15, -0.3)), 9);
   await q.hold(150);
   veil(0, 0.9);
-  await q.hold(1700);
+  await q.hold(1200);
   await q.say('……着陸、あまり上手じゃなかったわね。', { speed: 100 });
-  await q.hold(400);
-  veil(1, 0.35);
-  await q.hold(400);
+  await q.hold(300);
+  veil(1, 0.3);
+  await q.hold(320);
   lookUpAt(shipPoint(0.25, 5.3, 2.4)); // the antenna; then where it looks
   // from behind him, a little above: the ship, the antenna, and the Earth low over the rim
   const eye = V(4.2, heightAt(0, 0) + 2.7, 8.4);
@@ -338,7 +338,7 @@ async function body(q: SeqCtx): Promise<void> {
   await Promise.all([dish, (async () => {
     await q.hold(150);
     veil(0, 1.1);
-    await q.hold(2300);
+    await q.hold(1600);
     await q.say('帰り道、だったのね。……わたしたち。', { speed: 100 });
     lookUpAt(EARTH_DIR.clone().multiplyScalar(400));
     await q.hold(500);

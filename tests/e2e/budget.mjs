@@ -175,12 +175,12 @@ const PARTS = {
   },
   /** What the movies draw, on the Moon and in their sets, about every second; first each shot in space and of the landing at some moments, and the view over the plain. */
   async movies() {
-    for (const [name, ...at] of [['O1', 0.2, 2.6, 5], ['O2', 0, 3.5, 7], ['B0', 0, 2, 4], ['B2', 1, 2.2, 4.2], ['B5', 0.1, 1.2, 2.8, 4]]) for (const t of at) {
+    for (const [name, ...at] of [['O1', 0.2, 2.6, 5], ['O2', 0, 3.5, 7], ['B0', 0, 2, 3.2], ['B2', 1, 2.2, 3.8], ['B5', 0.1, 1.2, 2.8, 3.5]]) for (const t of at) {
       if (!(await page.evaluate(([n, t]) => window.__lw.spaceAt(n, t), [name, t]))) throw new Error('no space set');
       await frames(2);
       await measure(`in space, ${name} at ${t} s`);
     }
-    for (const [name, ...at] of [['L0', 0, 1.6, 3, 4.6], ['L1', 0, 2, 4], ['L2', 0, 2, 3.8], ['L3', 0.5, 1.7, 2.9], ['L4', 0.7, 1.8, 2.5], ['L5', 0.2, 1.5, 2.7, 3.2], ['L6', 0.2, 4]]) for (const t of at) {
+    for (const [name, ...at] of [['L0', 0, 1.6, 3, 4.6], ['L1', 0, 2, 4], ['L2', 0, 2, 3.8], ['L3', 0.5, 1.7, 2.9], ['L4', 0.7, 1.8, 2.5], ['L5', 0.2, 1.5, 2.7, 3.2], ['L6', 0.2, 3.1]]) for (const t of at) {
       if (!(await page.evaluate(([n, t]) => window.__lw.landingAt(n, t), [name, t]))) throw new Error('no landing');
       await frames(2);
       await measure(`the landing, ${name} at ${t} s`);

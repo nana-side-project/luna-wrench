@@ -24,6 +24,7 @@ import { D } from '../ui/dom';
 import { veilNow } from '../ui/movie-ui';
 import { hideHint, hideHintLater, renderGoal, showHint } from '../ui/hud';
 import { miraLine, sayRest } from '../ui/text';
+import { watching } from '../ui/watch';
 import { words } from '../ui/words';
 import { pdelay } from '../story/timing';
 import { buildAntenna, homePart, partGlow } from './common';
@@ -54,7 +55,7 @@ function update(rdt: number, now: number): void {
   if (!clear && !reduced()) rel += Math.sin(now / 110) * 6 + (Math.random() - 0.5) * 9;
   sig.clear = clear;
   sig.rel = rel;
-  if (S.phase !== 'play') return;
+  if (S.phase !== 'play' || watching()) return; // who only watches is told nothing
   if ((fly || sig.ball) && far && !S.heard) {
     S.heard = true;
     goingOn();

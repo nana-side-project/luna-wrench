@@ -22,9 +22,9 @@ export const NOSE: V3 = [0.93, 0.2, -0.3];
 export const SPACE_SHOTS = {
   O1: { secs: 5, pos: [3.4, 14.2, 29.4], look: [4.6, -1.5, 0], lookTo: [5.4, -1.5, 0], fov: 40, roll: -7, spin: -40, still: 1.2 },
   O2: { secs: 9, pos: [-6.2, 23, 32.5], look: [3.1, -3.4, 0], fov: 40, roll: 9, still: 1.4 },
-  B0: { secs: 4, pos: [-2, 6.9, 28.5], look: [8.4, 1.4, 0], fov: 40, roll: -5, spin: -40, still: 2 },
-  B2: { secs: 4.2, pos: [-3.6, 2, 11.2], look: [-2.6, -0.35, 0], fov: 40, roll: -4, spin: -222, still: 0.7 },
-  B5: { secs: 4, pos: [-5, 5, 23], look: [0.6, 0.2, 0], fov: 40, roll: 6, spin: -140, still: 3 },
+  B0: { secs: 3.2, pos: [-2, 6.9, 28.5], look: [8.4, 1.4, 0], fov: 40, roll: -5, spin: -40, still: 2 },
+  B2: { secs: 3.8, pos: [-3.6, 2, 11.2], look: [-2.6, -0.35, 0], fov: 40, roll: -4, spin: -222, still: 0.7 },
+  B5: { secs: 3.5, pos: [-5, 5, 23], look: [0.6, 0.2, 0], fov: 40, roll: 6, spin: -140, still: 3 },
 } as const satisfies Record<string, SpaceShot>;
 export type SpaceShotName = keyof typeof SPACE_SHOTS;
 

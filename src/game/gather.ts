@@ -9,6 +9,7 @@ import { B } from '../actors/bolt';
 import { setShadowReach } from '../render/renderer';
 import { D } from '../ui/dom';
 import { hideHint, hideHintLater, promptText, showHint, showWaitUI, shipMark, type Goal } from '../ui/hud';
+import { watching } from '../ui/watch';
 import { decodeCombed, decodeDug, digOut, dug, encodeCombed, encodeDug, resetDug } from '../world/iron-dug';
 import { IN } from '../input/controls';
 import { dropPlating, initPlating, plating, pourBegins, pourOver } from './plating';
@@ -87,7 +88,7 @@ export function scoopAt(x: number, z: number): number {
 export function stepGather(rdt: number): void {
   const open = isOccupied();
   // whoever has forgotten the bench: in play, near the ship, and never while he waits for the shadow
-  const counts = canGather() && !gathering() && S.phase === 'play' && !OP.cineCam && !S.waiting && !open && Math.hypot(B.pos.x, B.pos.z) < REMIND.near;
+  const counts = canGather() && !gathering() && S.phase === 'play' && !watching() && !OP.cineCam && !S.waiting && !open && Math.hypot(B.pos.x, B.pos.z) < REMIND.near;
   remind.on = stepReminder(reminder, rdt, counts, canMakeAny(), D.prompt.hidden && D.hint.hidden && !D.stage.classList.contains('sub-on'));
   if (!canGather() || S.phase !== 'play') return;
   const busy = open || absorbed.some((f) => f()) || pour.on || (G.holdKind === 'dig' && !!G.inter?.iron && !isFull());
@@ -96,6 +97,7 @@ export function stepGather(rdt: number): void {
     run.unsaved = 0;
     requestSave();
   }
+  if (!S.gather && !S.found && watching()) return void (S.t0 += rdt * 1000); // a scene to watch is no time of the puzzle's, however many there are
   if (S.gather || run.grace <= 0 || S.held >= GATHER.hintHold) return;
   const d = Math.min(rdt, GATHER.hintHold - S.held);
   S.held += d;

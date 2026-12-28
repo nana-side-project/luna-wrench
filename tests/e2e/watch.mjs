@@ -1,8 +1,8 @@
-// The player only watches (ui/watch.ts): in the movies, the repairs, the plates Bolt drives home, the test fire and what the opening
+// The player only watches (ui/watch.ts): in the movies, the repairs, the plates Bolt drives home, the workbench, the test fire and what the opening
 // shows from outside, nothing stands on the screen but the picture and the words that are said; the word that leaves comes with a
 // touch, and only a tap on it (or Enter) leaves; and a thumb that still lies on the screen when he has control again does nothing.
 // On a held clock (clock.mjs), a phone's screen and touches. LW_URL as in run-all; LW_ONLY: comma list of parts. LW_SHOTS=dir saves pictures.
-// LW_SIZE=667x375: another screen; LW_PC=1: a PC with keys (the parts opening, movies, repairs, keyboard, rests, tab); LW_REDUCED=1: with less movement.
+// LW_SIZE=667x375: another screen; LW_PC=1: a PC with keys (the parts opening, movies, repairs, bench, keyboard, rests, tab); LW_REDUCED=1: with less movement.
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const URL_ = process.env.LW_URL || 'http://localhost:4173/', ONLY = process.env.LW_ONLY?.split(','), SHOTS = process.env.LW_SHOTS;
@@ -240,6 +240,34 @@ const parts = {
     await g.touch('touchEnd');
     await g.step(0.1, 6);
     must((await at()).v < 0.3, 'lifted, he stops');
+    await g.close();
+  },
+  /** He puts the bench together, and makes the first of each tool: only to be seen (what comes after it, and how it is left: craft.mjs). */
+  async bench() {
+    const g = await open(save({ p: 2, gather: true, lined: 0, B: { x: 3, y: 0, z: -4 } }, { iron: { v: 1, given: 12, dug: 12 } }, ['ch1-A']));
+    await g.start();
+    await g.hold();
+    await g.step(0.1, 5);
+    await g.lw(() => (window.__lw.toBench(), 0));
+    await g.step(0.1, 3);
+    must(await g.lw(() => (window.__lw.raiseBench(), window.__lw.tools().open)), 'he sets to work at the bench');
+    const page = () => g.go((s) => !s.class.includes('watch') && s.on.some((x) => x.startsWith('bench-page') || x.startsWith('bp-')), 'its page');
+    await g.free((s) => !s.class.includes('watch'), 'he puts it together');
+    await page();
+    const make = async (id) => {
+      await g.lw((id) => (document.querySelector(`.bench-page [data-tool=${id}]`).click(), 0), id);
+      await g.go((s) => s.class.includes('watch'), id);
+      await g.free((s) => !s.class.includes('watch'), 'he makes ' + id, 0.1);
+    };
+    await make('width');
+    await g.lw(() => { const L = window.__lw; L.endLine(); });
+    await g.step(0.1, 10);
+    await g.lw(() => { const L = window.__lw; L.giveShip(4000); L.remindIn(1); L.toBench(); });
+    await g.step(0.1, 3);
+    await g.lw(() => (window.__lw.openBench(), 0));
+    await page();
+    await g.step(0.1, 8);
+    for (const id of ['basket', 'throw', 'pull']) (await make(id), await page(), await g.step(0.1, 5));
     await g.close();
   },
   async keyboard() {

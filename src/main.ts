@@ -56,7 +56,7 @@ import { stepSight } from './ui/sight';
 import { veilNow } from './ui/movie-ui';
 import { updateView } from './ui/view';
 import { initOverlays } from './ui/overlays';
-import { initWatch, stepWatch } from './ui/watch';
+import { initWatch, stepWatch, watching } from './ui/watch';
 import { knockRing } from './ui/knock';
 import { mline, speakLine } from './ui/text';
 import { sayLine, tickVoice, voice, voiceOut } from './ui/mira-voice';
@@ -110,7 +110,7 @@ function initFramework(): void {
   hintOut.glowAsk = glowAsk;
   hintOut.now = () => playNow() / 1000;
   // chapter 1's clock of a lost player: only while he can search and nothing else is going on
-  lostOut.free = () => S.phase === 'play' && !document.hidden && !OP.cineCam && !S.waiting && !G.holdKind && !pour.on && !isOccupied() && veilNow() < 0.1;
+  lostOut.free = () => S.phase === 'play' && !document.hidden && !watching() && !OP.cineCam && !S.waiting && !G.holdKind && !pour.on && !isOccupied() && veilNow() < 0.1;
   lostOut.speaking = () => mline.busy;
   lostOut.gathering = gatherHolds;
   lostOut.quiet = (short) => playNow() - mline.lastEnd > (short ? LOST.breathShort : LOST.breath) * 1000 && !hintLeaves();

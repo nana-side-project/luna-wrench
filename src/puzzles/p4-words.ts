@@ -20,6 +20,7 @@ import { D } from '../ui/dom';
 import { setWords } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { mayAnswer, miraLine, miraSay, sayRest } from '../ui/text';
+import { watching } from '../ui/watch';
 import { igniteCine } from '../story/test-fire';
 import { buildIgniter, glint, homePart, lightGlint, lookThere, matchChime, partGlow, sayAgain } from './common';
 
@@ -117,7 +118,7 @@ function update(rdt: number, now: number): void {
     }
     lightGlint(ignGlint, ignGlint.material.opacity - rdt * 2.2);
   }
-  if (S.phase !== 'play') return;
+  if (S.phase !== 'play' || watching()) return; // who only watches is told nothing
   const el = (performance.now() - S.t0) / 1000;
   if (!S.matched) {
     if (cold && hid && B.ground && Math.hypot(B.pos.x - Z4.x, B.pos.z - Z4.z) < Z4.r) {

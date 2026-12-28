@@ -13,7 +13,7 @@ import { standStill } from '../input/controls';
 import { glowGoal } from '../ui/hud';
 import { veil } from '../ui/movie-ui';
 import { lookAgain } from '../ui/sight';
-import { scenes } from '../ui/watch';
+import { scenes, watching } from '../ui/watch';
 import { firstLook } from '../world/iron-ahead';
 import { callOut } from '../world/mira-lights';
 import { tearSpeak } from '../world/ship-plates';
@@ -104,7 +104,7 @@ function setOff(): void {
 const WANTS: Record<LeadStep, string> = { dig: 'iron', bring: 'port', raise: 'bench', open: 'bench', comb: 'iron', seal: 'port' };
 /** While there is something to do. */
 function work(rdt: number): void {
-  if (plating.on) return; // he drives his plates home, and nothing else is wanted of him
+  if (watching()) return; // he drives his plates home or makes a tool, and nothing else is wanted of him
   const step = leadStep();
   if (!step) {
     if (pour.on) return;

@@ -91,8 +91,8 @@ export const LANDING_SHOTS = {
   },
   /** All is still. The dust comes down in its slow arcs. */
   L6: {
-    secs: 4.2, still: 3.2, open: 1.25, from: DOWN.blow + 1.2,
-    cam: [[0, -6.4, 3.4, -13.4, -1.6, 3.6, -0.4, 54, 0], [4.2, -7.6, 4.0, -14.2, -2.0, 3.4, -0.4, 54, 0]],
+    secs: 3.2, still: 2.8, open: 1.25, from: DOWN.blow + 1.2,
+    cam: [[0, -6.4, 3.4, -13.4, -1.6, 3.6, -0.4, 54, 0], [3.2, -7.6, 4.0, -14.2, -2.0, 3.4, -0.4, 54, 0]],
   },
 } as const satisfies Record<string, LandingShot>;
 export type LandingShotName = keyof typeof LANDING_SHOTS;

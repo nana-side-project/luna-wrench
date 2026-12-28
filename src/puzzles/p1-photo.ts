@@ -24,6 +24,7 @@ import { ghost, photo, resetPhotoState, setPhoto } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint } from '../ui/hud';
 import { shipView } from '../story/first-word';
 import { miraLine } from '../ui/text';
+import { watching } from '../ui/watch';
 import { buildPump, homePart, lookThere, matchChime, partGlow, sayAgain, tornPipe } from './common';
 
 export const pump = buildPump();
@@ -120,7 +121,7 @@ function update(rdt: number): void {
       c = Math.max(c, 0.88);
     }
     photo.clarity += (Math.min(0.97, c) - photo.clarity) * Math.min(1, rdt * 3);
-    if (S.phase !== 'play') return;
+    if (S.phase !== 'play' || watching()) return; // who only watches is told nothing
     if (Math.min(fb.off, fc.off) < P1.matchOff && B.ground) {
       photo.hold += rdt;
       if (photo.hold > P1.matchHold) onMatch(false);
