@@ -1,5 +1,5 @@
-// A film of the light travelling to the ice on the dark crater floor (docs/design/dark-floor.md): he turns the near mirror, the light
-// jumps to the far one; he turns that, and the way of the light is seen once more from the rim to the ice. The page's clock is moved on
+// A film of the last turn in the dark crater (docs/design/dark-crater.md): the globe stands in the ring, the small mirror looks at it;
+// he turns the lower mirror to the ice, and light stands in all seven blades. The page's clock is moved on
 // one picture at a time, as in film-mend.mjs; the sounds are rendered by the real audio code and laid under it.
 //   node tools/film-dark.mjs <out folder> [--name film-light] [--w 960] [--fps 30] [--gain dB]
 // LW_URL: a built game or the dev server; the sound needs LW_PORT (default 4611) free.
@@ -18,11 +18,10 @@ const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/o
 const page = await (await b.newContext({ viewport: { width: W, height: H }, reducedMotion: 'no-preference' })).newPage();
 page.on('pageerror', (e) => console.log('ERROR', e.stack || e.message));
 await page.addInitScript(heldClock);
-// the mirrors stand; he is at the near one
+// everything stands but the lower mirror; he is at it
 await page.addInitScript(() => {
-  const p = (state, data) => ({ state, flags: {}, hintStep: 0, hintClock: 0, time: 0, data });
-  const said = ['frost', 'floor', 'up', 'glint', 'plate0', 'plate1', 'plate2', 'down', 'fallen', 'raised', 'aim', 'how'];
-  localStorage.setItem('try-dark:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, tau: 0.73, fuel: 0, puzzles: { 'c2-reflectors': p('solved', { seen: true, plates: 3, up: true, said }), 'c2-mirrors': p('active', { near: -1.3, far: 2.4, linked: false }) }, abilities: {}, bolt: { x: -19.4, z: 263.6, face: -2.6 }, seen: [], stats: { times: {}, talks: 0, lastPlayed: 0 }, settings: { hintSpeed: 'off', muted: false, firstPerson: false, reducedMotion: false, camSpeed: 1 }, ext: {} }));
+  const data = { a: [204.228, -39.686], b: 130, c: [2, -23.55, 175.1], free: 1, g: [3.1, -33.5, 20], carried: null, seen: ['blade', 'vein', 'say:blade', 'say:vein', 'say:inner', 'say:frost', 'say:globe', 'say:face', 'how', 'down'], over: false };
+  localStorage.setItem('try-dark2:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, tau: 0.73, fuel: 0, puzzles: { 'c2-light': { state: 'active', flags: {}, hintStep: 0, hintClock: 0, time: 0, data } }, abilities: {}, bolt: { x: -37.5, z: 277.5, face: 1.6 }, seen: [], stats: { times: {}, talks: 0, lastPlayed: 0 }, settings: { hintSpeed: 'off', muted: false, firstPerson: false, reducedMotion: false, camSpeed: 1 }, ext: {} }));
   Object.defineProperty(AudioContext.prototype, 'outputLatency', { get: () => 0 });
 });
 await page.goto(URL + '?tier=phone&try=dark');
@@ -32,17 +31,18 @@ let shot = 0, film = 0;
 const rolls = [], frame = 1000 / fps;
 /** One picture on; kept if the film runs. */
 const step = async (keep) => {
-  const r = await page.evaluate(([ms, keep]) => {
+  const r = await page.evaluate(async ([ms, keep]) => {
     window.__film.blind = !keep;
     window.__film.step(ms);
+    for (let k = 0; k < 8; k++) await 0;
     const v = window.__lw.visit();
-    return { now: performance.now() / 1000, turn: v.turn, on: v.on, ice: v.ice, phase: window.__lw.S().phase, jpg: keep ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
+    return { now: performance.now() / 1000, az: v.light.B.az, great: v.great, phase: window.__lw.S().phase, jpg: keep ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
   }, [frame, keep]);
   if (keep) {
     fs.writeFileSync(path.join(dir, String(++shot).padStart(4, '0') + '.jpg'), Buffer.from(r.jpg.split(',')[1], 'base64'));
     if (!rolls.at(-1).from) rolls.at(-1).from = r.now;
     rolls.at(-1).to = r.now;
-    if (shot % 60 === 0) console.log((shot / fps).toFixed(1) + ' s', r.phase, r.ice.toFixed(1));
+    if (shot % 60 === 0) console.log((shot / fps).toFixed(1) + ' s', r.phase, r.great.toFixed(1));
   }
   return r;
 };
@@ -50,27 +50,15 @@ const on = async (secs, keep = true, stop) => { let r; for (let i = 0; i < secs 
 const press = async (k) => { await page.keyboard.down(k); await step(false); await page.keyboard.up(k); };
 /** A cut in the film: the sounds between do not count. */
 const roll = () => rolls.push({ at: shot / fps, from: 0, to: 0 });
-const apart = (a, to) => Math.abs(Math.atan2(Math.sin(a - to), Math.cos(a - to)));
+const apart = (a, to) => Math.abs(((a - to + 540) % 360) - 180);
 await on(3, false);
 await page.evaluate(() => window.__lw.sounds(true));
 await press('e');
 await on(1.4, false);
 roll();
-await on(0.7);
+await on(1);
 await page.keyboard.down('a');
-await on(6, true, (r) => apart(r.turn.near, 0) < 0.13);
-await page.keyboard.up('a');
-await on(4, true, (r) => r.on[2] === 1);
-await on(3.0);
-// to the far one
-await page.evaluate(() => window.__lw.darkAt(4.9, -10.9, 2.4, 2.4 + Math.PI));
-await on(1.5, false);
-await press('e');
-await on(1.4, false);
-roll();
-await on(0.6);
-await page.keyboard.down('a');
-await on(6, true, (r) => apart(r.turn.far, -Math.PI / 2) < 0.13);
+await on(6, true, (r) => apart(r.az, 103.39) < 1.3);
 await page.keyboard.up('a');
 await on(4, true, (r) => r.phase === 'cine');
 await on(80, true, (r) => r.phase === 'play');

@@ -1,6 +1,6 @@
 # くらやみの光, second version: the crater to build
 
-> Status: design, **nothing of it is built** (2026-12-28). Replaces `dark-floor.md`. The owner's page is `dark-crater-owner.md`.
+> Status: **playable from the rim to the end as a trial** (`?try=dark`, 2026-12-28); not built: the hand print (question open), a real chapter around it. Changed while building: blades 2 and 4 are 4.2 m, the crag of the ridge is 0.4 m higher, C rides at 1.75 m and G at 2.1 m; 置く goes 26 degrees to his right, so that he does not hide the thing, and slides within 1.2 m; his body does not stop the light of the glass his hand is on. Replaces `dark-floor.md`. The owner's page is `dark-crater-owner.md`.
 > The places, angles and ways were worked out by `node tools/dark-solve.mjs` (35 s, no browser; `map` draws the ground as text). Whoever moves a thing here moves it there first and runs it again.
 > Times for players are estimates on paper. Everything the player reads is Japanese; lines marked 案 are drafts, 既存 are in the trial already.
 

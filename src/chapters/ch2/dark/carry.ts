@@ -5,7 +5,7 @@ import { solveLight, type LightState } from '../../../world/dark/light';
 
 export type Load = 'c' | 'g';
 /** m before him, and degrees to his right, so that he does not hide it; m to a beam within which it slides into it; m to the next thing. */
-const PUT = { out: 1.25, aside: 26, slide: 0.9, apart: 1.35, steep: 0.35 } as const;
+const PUT = { out: 1.25, aside: 26, slide: 1.2, apart: 1.35, steep: 0.35 } as const;
 
 const FAR = { u: 1e4, v: 1e4 };
 /** The light as it runs without him and without what he carries. */

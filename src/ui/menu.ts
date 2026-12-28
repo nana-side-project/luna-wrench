@@ -77,11 +77,11 @@ export function initMenu(): void {
   <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b><button type="button" class="ch2-mbtn ch2-word-row" data-act="words" hidden></button><button type="button" class="ch2-mbtn ch2-mem-row" data-act="mem" hidden>思い出を見る</button></div>
   <div class="ch2-menu-rows">
     <div class="ch2-mrow"><span>ヒントの早さ</span>${seg('hint', [['soon', 'すぐ'], ['normal', 'ふつう'], ['off', 'なし']])}</div>
+    ${menuHooks.extra.map((x) => `<div class="ch2-mrow" data-extra="${x.key}" hidden><span>${x.name}</span>${seg(x.key, x.opts)}</div>`).join('')}
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
     ${volumeRowsHTML()}
     <div class="ch2-mrow"><span>画面を回す速さ</span>${seg('cam', CAM_SPEEDS.map((v, i) => [String(v), ['ゆっくり', 'ふつう', 'はやい'][i] || String(v)] as [string, string]))}</div>
     <div class="ch2-mrow ch2-view-row" hidden><span></span>${seg('view', [['off', ''], ['on', '']])}</div>
-    ${menuHooks.extra.map((x) => `<div class="ch2-mrow" data-extra="${x.key}" hidden><span>${x.name}</span>${seg(x.key, x.opts)}</div>`).join('')}
     <div class="ch2-mrow"><span>動きを減らす</span>${seg('rm', [['on', 'ON'], ['off', 'OFF']])}</div>
     <div class="ch2-mrow"><span>きろく</span><button type="button" class="ch2-mbtn" data-act="rec">見る</button></div>
   </div>

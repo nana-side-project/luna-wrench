@@ -98,7 +98,7 @@ const wayOf = (az: number, slope: number): P3 => {
 /** What he carries goes with him, and the light sees where he stands. */
 function follow(): void {
   const s = dark.light, p = him(), az = azOfFace(B.face);
-  s.him = dark.aside ? null : p;
+  s.him = dark.aside || dark.hand ? null : p; // with a hand on a glass he keeps out of its light
   s.C.on = dark.carried === 'c';
   s.G.on = dark.carried === 'g';
   if (s.C.on) (s.C.u = p.u), (s.C.v = p.v), (s.C.az = az);
@@ -107,7 +107,7 @@ function follow(): void {
 /** The light as it stands now; worked out only when something has moved. */
 export function solve(): Lit {
   follow();
-  const s = dark.light, p = him(), n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, p.u, p.v, p.h, +dark.aside].map(n).join() + dark.carried;
+  const s = dark.light, p = him(), n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, p.u, p.v, p.h, +(dark.aside || !!dark.hand)].map(n).join() + dark.carried;
   if (key !== last || !dark.lit) (last = key), (dark.lit = solveLight(s));
   return dark.lit;
 }
@@ -175,7 +175,7 @@ function build(): DarkSet {
     lookRound(s.G);
     U.uGlobe.value.set(w.x, w.y, w.z, k);
     U.uCage.value.set(((-g.cage.rotation.y / (2 * Math.PI)) % 1) + 1, lit.all ? 1 : 0);
-    g.halo.material.opacity = 0.75 * k;
+    g.halo.material.opacity = (lit.all ? 0.4 : 0.75) * k;
     g.halo.scale.setScalar(1.1 + 2.6 * k);
     ball.position.copy(g.root.position);
     ball.intensity = k * (dark.carried === 'g' ? 1.4 : lit.all ? 7 : 22);

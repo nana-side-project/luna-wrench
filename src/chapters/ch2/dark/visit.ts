@@ -217,12 +217,12 @@ function turn(rdt: number): void {
   view.look.lerp(aim, run.view < 0.05 ? 1 : 1 - Math.exp(-rdt * (rim ? 7 : 9)));
   setEye(view.from!.pos.clone().lerp(pos, e), view.from!.look.clone().lerp(view.look, e));
   // he stands behind the glass, out of both ways of the light, and goes round with it
-  const plate = darkSet().things[w].plate, n = V(0, 0, 1).applyQuaternion(plate.getWorldQuaternion(new THREE.Quaternion())), a = Math.atan2(-n.x, -n.z) + 0.35, now = toward(m, B.pos), go = now + Math.max(-0.7, Math.min(0.7, turnBy(a, now)));
-  walk(rdt, { x: m.x + Math.sin(go) * 1.35, z: m.z + Math.cos(go) * 1.35 }, faceOf(az), 4.5);
+  const plate = darkSet().things[w].plate, n = V(0, 0, 1).applyQuaternion(plate.getWorldQuaternion(new THREE.Quaternion())), a = Math.atan2(-n.x, -n.z) + 0.35, now = toward(m, B.pos), go = now + Math.max(-1, Math.min(1, turnBy(a, now)));
+  walk(rdt, { x: m.x + Math.sin(go) * 1.35, z: m.z + Math.cos(go) * 1.35 }, faceOf(az), 6, 6);
 }
 /** He goes there by himself, and stands turned to `face`. */
-function walk(rdt: number, to: P2, face: number, most: number): void {
-  const dx = to.x - B.pos.x, dz = to.z - B.pos.z, d = Math.hypot(dx, dz), v = Math.min(most, d * 3.5);
+function walk(rdt: number, to: P2, face: number, most: number, keen = 3.5): void {
+  const dx = to.x - B.pos.x, dz = to.z - B.pos.z, d = Math.hypot(dx, dz), v = Math.min(most, d * keen);
   if (d > 0.05) B.vel.set((dx / d) * v, 0, (dz / d) * v);
   B.face += turnBy(d > 0.6 ? Math.atan2(dx, dz) : face, B.face) * (1 - Math.exp(-rdt * 7));
 }
@@ -460,10 +460,10 @@ function marks(rdt: number): void {
 
 /* ---------- the end ---------- */
 /** All seven stand in the light. The picture was whole one frame after the last turn; this only gives it time, silence and a little company. */
-async function finale(): Promise<void> {
+async function finale(again = false): Promise<void> {
   if (run.busy) return;
   const l = dark.light, still = reduced();
-  const inside = heightHere() < -8, F = P.flower;
+  const inside = again || heightHere() < -8, F = P.flower;
   hideHint();
   run.hand = dark.hand = null;
   run.busy = true;
@@ -704,7 +704,11 @@ async function enter(first: boolean): Promise<void> {
   renderGoal();
   if (first) return arrive();
   // the page was closed between the light and its scene
-  if (!run.over && l.all) return finale();
+  if (!run.over && l.all) {
+    const F = P.flower;
+    travel(0, { pos: v3({ u: F.u + 1.2, v: F.v + 11.5, h: DOWN + 4.6 }), look: v3({ u: F.u, v: F.v, h: DOWN + 3 }) });
+    return finale(true);
+  }
 }
 /** The first picture: a mirror in the last sun, and under it a hole without a floor. It stands still for two seconds, then the stick is his. */
 async function arrive(): Promise<void> {

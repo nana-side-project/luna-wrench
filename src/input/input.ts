@@ -352,8 +352,11 @@ export function initInput(): void {
       IN.waitHeld = false;
     }),
   );
+  // what a chapter does with it comes at once, as with the other buttons: with a thumb on the stick a browser makes no click of a tap
+  let took = false;
+  D.tEye.addEventListener('pointerdown', () => void (took = actHooks.second()));
   D.tEye.addEventListener('click', () => {
-    if (actHooks.second()) return;
+    if (took) return void (took = false);
     cam.fp = !cam.fp;
     if (cam.fp) cam.fpPitch = 0.1;
   });

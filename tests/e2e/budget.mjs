@@ -230,20 +230,25 @@ const PARTS = {
   },
 };
 
-/** The dark crater floor of chapter 2, a set of its own (src/world/dark/). It must also stay under what chapter 1 costs at its busiest view (the parts above). */
-const DARK = { tris: 200000, calls: 60 };
+/** The dark crater of chapter 2, a set of its own (src/world/dark/). It must also stay under what chapter 1 costs at its busiest view (the parts above). */
+const DARK = { tris: 260000, calls: 95 };
 PARTS.dark = async () => {
   await page.evaluate(() => { window.__lw.maxStep = 0.1; });
-  const at = async (set, what) => {
-    await page.evaluate((s) => window.__lw.dark(s), set);
-    for (const [u, v] of [[0, 23.6], [-10, 13.4], [-18, 5], [-12, -4], [-4.6, -6.9], [3, 2], [8, -8], [15, 0]]) for (let i = 0; i < 6; i++) {
-      await page.evaluate(([u, v, a]) => window.__lw.darkAt(u, v, a, a + Math.PI), [u, v, (i / 6) * Math.PI * 2]);
+  // light: how the glasses stand, in degrees from north; u east, v north
+  const at = async (what, light, set, places) => {
+    await page.evaluate(([light, set]) => {
+      const d = window.__lw.dark(set);
+      for (const k in light) Object.assign(d.light[k], light[k]);
+      window.__lw.dark({});
+    }, [light, set]);
+    for (const [u, v] of places) for (let i = 0; i < 6; i++) {
+      await page.evaluate(([u, v, az]) => window.__lw.darkAt(u, v, az), [u, v, i * 60]);
       await frames(1);
       await measure(`${what}, at ${u}, ${v}, looking ${i * 60}`, DARK.calls);
     }
   };
-  await at({ on: [1, 1, 0], lampWant: 1, up: 0, won: 0, want: 0 }, 'in the dark');
-  await at({ on: [1, 1, 1], shown: [1, 1, 1], front: [1, 1, 1], burst: 100, up: 1, turn: { near: 0, far: -Math.PI / 2 }, ice: 40, won: 1, want: 1 }, 'light in the ice, sand in the beams');
+  await at('as he finds it', {}, { lampWant: 1, burst: 100 }, [[10.5, 46.7], [0, 20], [-8, 8], [-30, 0], [-21.5, -6.5], [12, -4], [33, -5], [-14, -28], [3, -22]]);
+  await at('all seven', { B: { az: 103.39 }, C: { u: 2, v: -23.55, az: 175.1, free: true }, G: { u: 3.1, v: -33.5, h: -10.7 } }, { lampWant: 1, free: 1, burst: 100, great: 20 }, [[-8, 8], [10, -4], [-14, -28], [3, -21], [3.6, -30], [16, -34]]);
   if (worst.tris > DARK.tris) { console.log('FAIL heavier than it was made to be:', worst.tris); process.exitCode = 1; }
 };
 
