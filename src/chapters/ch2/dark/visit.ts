@@ -24,7 +24,7 @@ import { setSun } from '../../../world/sky';
 import { heightAt } from '../../../world/terrain';
 import { apart as turnBy, toward } from '../../../world/dark/beams';
 import { START as LIGHT, at as spotAt, solveLight, targets, turned, turnedRim, type Lit } from '../../../world/dark/light';
-import { DOWN, ORIGIN, PLAN as P, RAD, apart, azOf, azOfFace, faceOf, flat, groundAt, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
+import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, apart, azOf, azOfFace, faceOf, flat, fromWorld, groundAt, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
 import { DARK_TAU, anew, dark, darkSet, enterDark, him, inDark, setBright, solve as solveNow } from '../../../world/dark/set';
 import { BEAMS, U } from '../../../world/dark/shade';
 import { noSand, stepSand, toss } from '../../../world/dark/sand';
@@ -137,7 +137,7 @@ const stick = (): { x: number; y: number } => {
   return { x: one(joy.x + k('d', 'arrowright') - k('a', 'arrowleft')), y: one(joy.y + k('w', 'arrowup') - k('s', 'arrowdown')) };
 };
 standStill.push(() => inDark() && (run.hand !== null || run.arm >= 0 || run.busy || dark.pull >= 0 || shot.path !== null));
-const view = { from: null as Eye | null, yaw: 0, look: V(0, 0, 0), pos: V(0, 0, 0), up: 0 };
+const view = { from: null as Eye | null, yaw: 0, look: V(0, 0, 0), pos: V(0, 0, 0), up: 0, back: 1 };
 const azHand = (w: Hand): number => (w === 'A' ? dark.light.A.az : w === 'B' ? dark.light.B.az : w === 'C' ? dark.light.C.az : dark.cage);
 function begin(w: Hand): void {
   run.hand = dark.hand = w;
@@ -149,6 +149,7 @@ function begin(w: Hand): void {
   view.yaw = azHand(w);
   view.look.copy(view.from.look);
   view.up = 0;
+  view.back = 1;
   if (!run.seen.how) showHint(touch.mode ? HOW.touch : w === 'A' ? HOW.keysRim : HOW.keys);
   cue('mirrorTick');
 }
@@ -167,6 +168,11 @@ function letGo(): void {
   if (w === 'B' && !dark.lit?.on.has('B') && !run.seen.lookUp) (run.seen.lookUp = true), (look.at = v3(P.A)), (look.left = 2.2);
 }
 const look = { at: null as THREE.Vector3 | null, left: 0 };
+/** Is this in the ground or in a rock? */
+const walled = (p: THREE.Vector3): boolean => {
+  const { u, v } = fromWorld(p.x, p.z), h = p.y - ORIGIN.y;
+  return heightAt(p.x, p.z) > p.y - 0.4 || ROCKS.some((r) => h < r.top + 0.3 && Math.hypot(u - r.u, v - r.v) < r.r + 0.4);
+};
 /** Where the light of this glass ends, or a place 14 m along it, whichever is nearer. */
 function patch(w: Hand, most: number): Point {
   const l = dark.lit?.legs.find((x) => x.self === w), m = middle(w), az = azHand(w), t = Math.min(most, l ? l.t : most), slope = l?.slope ?? 0;
@@ -204,7 +210,12 @@ function turn(rdt: number): void {
   const still = reduced(), e = still ? 1 : smooth(0, 1, run.view), to = v3(patch(w, w === 'A' ? 95 : 14));
   if (!still || run.view < 0.05) view.yaw += apart(az, view.yaw) * (still ? 1 : 1 - Math.exp(-rdt * 4));
   const dx = Math.sin(view.yaw * RAD), dz = -Math.cos(view.yaw * RAD), rim = w === 'A';
-  const pos = rim ? V(m.x - dx * 3.7 - dz * 1.3, m.y + 2.6, m.z - dz * 3.7 + dx * 1.3) : V(m.x - dx * 4.3 - dz * 1.5, m.y + 2.6, m.z - dz * 4.3 + dx * 1.5);
+  // with a wall behind his back it comes nearer, it does not climb the wall
+  let room = 1;
+  while (!rim && room > 0.45 && walled(V(m.x - (dx * 4.3 + dz * 1.5) * room, m.y + 2.4, m.z - (dz * 4.3 - dx * 1.5) * room))) room -= 0.05;
+  view.back += (room - view.back) * (run.view < 0.05 ? 1 : 1 - Math.exp(-rdt * 5));
+  const q = view.back;
+  const pos = rim ? V(m.x - dx * 3.7 - dz * 1.3, m.y + 2.6, m.z - dz * 3.7 + dx * 1.3) : V(m.x - (dx * 4.3 + dz * 1.5) * q, m.y + 2.6 + (1 - q) * 0.9, m.z - (dz * 4.3 - dx * 1.5) * q);
   // over what lies between the eye and the first metres of the way
   let up = 0;
   for (let k = 0.6; k < (rim ? 16 : 6); k += 0.8) {
@@ -213,18 +224,18 @@ function turn(rdt: number): void {
   }
   view.up += (Math.min(9, Math.max(up, heightAt(pos.x, pos.z) + 0.6 - pos.y, 0)) - view.up) * (1 - Math.exp(-rdt * 5));
   pos.y += view.up;
-  const aim = rim ? to : V(m.x + dx * 7, lerp(m.y - 0.5, to.y, 0.25), m.z + dz * 7);
+  const close = (1 - q) / 0.55, far = 7 - 4 * close, aim = rim ? to : V(m.x + dx * far, lerp(m.y - 0.5, to.y, 0.25) - 0.5 * close, m.z + dz * far);
   view.look.lerp(aim, run.view < 0.05 ? 1 : 1 - Math.exp(-rdt * (rim ? 7 : 9)));
   setEye(view.from!.pos.clone().lerp(pos, e), view.from!.look.clone().lerp(view.look, e));
   // he stands behind the glass, out of both ways of the light, and goes round with it
   const plate = darkSet().things[w].plate, n = V(0, 0, 1).applyQuaternion(plate.getWorldQuaternion(new THREE.Quaternion())), a = Math.atan2(-n.x, -n.z) + 0.35, now = toward(m, B.pos), go = now + Math.max(-1, Math.min(1, turnBy(a, now)));
-  walk(rdt, { x: m.x + Math.sin(go) * 1.35, z: m.z + Math.cos(go) * 1.35 }, faceOf(az), 6, 6);
+  walk(rdt, { x: m.x + Math.sin(go) * 1.35, z: m.z + Math.cos(go) * 1.35 }, faceOf(az), 6, 6, true); // he steps sideways, his eyes stay on where the light goes
 }
-/** He goes there by himself, and stands turned to `face`. */
-function walk(rdt: number, to: P2, face: number, most: number, keen = 3.5): void {
+/** He goes there by himself, and stands turned to `face`; `side`: turned so all the way. */
+function walk(rdt: number, to: P2, face: number, most: number, keen = 3.5, side = false): void {
   const dx = to.x - B.pos.x, dz = to.z - B.pos.z, d = Math.hypot(dx, dz), v = Math.min(most, d * keen);
   if (d > 0.05) B.vel.set((dx / d) * v, 0, (dz / d) * v);
-  B.face += turnBy(d > 0.6 ? Math.atan2(dx, dz) : face, B.face) * (1 - Math.exp(-rdt * 7));
+  B.face += turnBy(d > 0.6 && !side ? Math.atan2(dx, dz) : face, B.face) * (1 - Math.exp(-rdt * 7));
 }
 
 /* ---------- 持つ, 置く ---------- */

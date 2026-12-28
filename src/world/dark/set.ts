@@ -352,10 +352,21 @@ function build(): DarkSet {
       camera.updateMatrixWorld();
       const b = face(rdt), c = faceC(rdt);
       dark.sees = b || c;
+      peerOn(rdt);
     },
   };
 }
 
+/** He stands still before a glass and looks into it: the view comes to his shoulder, so that his face is seen too. A hand on the view, or a step, ends it. */
+const peer = { k: 0, on: false, still: 0, yaw: 0, off: false, at: V(0, 0, 0), n: V(0, 0, 1) };
+function peerOn(rdt: number): void {
+  peer.still = peer.on && B.moveAmt < 0.05 ? peer.still + rdt : 0;
+  if (!peer.still) peer.off = false;
+  if (peer.still <= 0.5) peer.yaw = cam.yaw;
+  else if (Math.abs(cam.yaw - peer.yaw) > 0.12) peer.off = true;
+  peer.k += ((peer.still > 0.5 && !peer.off ? 1 : 0) - peer.k) * Math.min(1, rdt * 2.2);
+  peer.on = false;
+}
 /** His face in a mirror: the same place seen from behind the glass, with only him in it. Drawn only while he stands before it; true while he can see himself. */
 function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: number) => boolean {
   const LAYER = 5, eye2 = new THREE.PerspectiveCamera(), n = V(0, 0, 1), at2 = V(0, 0, 0), p = V(0, 0, 0), dir = V(0, 0, 0), clear = new THREE.Color();
@@ -370,6 +381,11 @@ function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: 
     dir.set(B.pos.x, B.pos.y + 1.5, B.pos.z).sub(at2);
     const out = dir.dot(n), cam2 = p.copy(camera.position).sub(at2).dot(n), size = m.half;
     let on = false;
+    if (!dark.noFace && !dark.hand && !dark.carried && out > 0.8 && out < 2.8 && dir.lengthSq() - out * out < 0.7 && Math.sin(B.face) * n.x + Math.cos(B.face) * n.z < -0.75) {
+      peer.on = true;
+      peer.at.copy(at2);
+      peer.n.copy(n);
+    }
     if (!dark.noFace && !dark.hand && !dark.carried && out > 0.5 && out < 4 && cam2 > 0.4 && dir.length() < 4.2) {
       dir.addScaledVector(n, -2 * out); // his image, from the middle of the glass
       const t = cam2 / (cam2 + out);
@@ -488,6 +504,7 @@ function coldAt(x: number, z: number): number {
 const lean = { k: 0 };
 /** Going down, the view looks out over the floor to where he will come to stand; with something on his back it stands a little higher. */
 function ahead(at2: THREE.Vector3): void {
+  if (peer.k > 0.002) at2.lerp(tmp.copy(peer.at).setY(peer.at.y - 0.45), peer.k);
   lean.k += ((dark.down ? 1 : 0) - lean.k) * 0.06;
   if (lean.k < 0.01) return;
   const w = dark.down === 'slide' ? P.slide : P.chute, a = w.pts[0]!, b = w.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -507,6 +524,7 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
     want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.4);
     return;
   }
+  if (peer.k > 0.002) want.lerp(tmp.set(B.pos.x + peer.n.x * 2 + peer.n.z * 1.4, B.pos.y + 1.7, B.pos.z + peer.n.z * 2 - peer.n.x * 1.4), peer.k);
   // a rock between him and the eye: before it, a little higher
   let free = 1;
   for (let k = 0.2; k < 1.08 && free === 1; k += 0.05) {
