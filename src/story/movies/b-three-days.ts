@@ -15,6 +15,7 @@ import { BRAKE, SPACE_SHOTS, STONE } from '../../config/space';
 import { spaceHole, spaceReady, spaceShot, space } from '../../world/space';
 import { cabin, cabinNode, cabinShot, exposeCabin, lightLamps, memoryUnit, shakeCabin, showProps, spin, swingCharm, write } from '../../world/cabin';
 import { landingReady, landingShot, leaveLanding } from '../../world/landing';
+import { leaveMemoryAlone, readyMemoryAlone, showMemoryAlone } from '../../world/memory-alone';
 import { FAILS } from '../../world/memory-unit';
 import { turnDish } from '../../world/dish';
 import { EARTH_DIR } from '../../world/layout';
@@ -165,13 +166,17 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     exposeCabin(2.6, 0);
     actor.mood = 'worry';
     cabinShot({ ...UNIT, toPos: V(0.76, 1.57, 0.41), secs: 3, sway: struck });
-    if (on) cue('touchDown', { level: 0.5 });
-    FAILS.forEach((at, i) => at < 9 && cue('cellOut', { at, hz: CELL_NOTES[i % CELL_NOTES.length], level: 1 - at * 0.15 }));
-    await q.hold(UNIT_MS);
+  } else {
+    showMemoryAlone(FAR, struck); // without the cabin it is seen by itself
+    veil(0, 0);
   }
+  if (on) cue('touchDown', { level: 0.5 });
+  FAILS.forEach((at, i) => at < 9 && cue('cellOut', { at, hz: CELL_NOTES[i % CELL_NOTES.length], level: 1 - at * 0.15 }));
+  await q.hold(UNIT_MS);
   veil(1, 0.12);
   endLampChord(0.6);
   await q.hold(700);
+  if (!seen) leaveMemoryAlone();
   if (on) {
     veil(0, 0.5);
     landingShot('L6', FAR);
@@ -234,7 +239,10 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
     cabinShot({ ...BACK, toPos: V(0.88, 1.45, 1.02), secs: 11 });
     await q.hold(250);
     veil(0, out ? 0.8 : 1.5);
-  } else darkWord(SCREEN.join('　'));
+  } else {
+    darkWord(SCREEN.join('　'));
+    void readyMemoryAlone();
+  }
   await q.hold(1700);
   actor.look = { yaw: 0.9, pitch: -0.05 }; // to the screen, and back
   await q.say(LINES.near, { speed: 90 });

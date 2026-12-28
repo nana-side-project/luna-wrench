@@ -52,7 +52,7 @@ const next = async (ready = true) => {
 const inPlay = (p) => until((p) => window.__lw.S().phase === 'play' && window.__lw.S().p === p && !window.__lw.movie().id, p, `play at puzzle ${p}`);
 
 /** Every shot from outside the ship that comes by, in order. */
-const watchSpace = () => lw(() => { const seen = (window.__shots = []); clearInterval(window.__shotT); window.__shotT = setInterval(() => { const m = window.__lw.movie(), n = m.space ?? m.plain; if (n && n !== seen.at(-1)) seen.push(n); }, 20); });
+const watchSpace = () => lw(() => { const seen = (window.__shots = []); clearInterval(window.__shotT); window.__shotT = setInterval(() => { const m = window.__lw.movie(), n = m.space ?? m.plain ?? m.unit; if (n && n !== seen.at(-1)) seen.push(n); }, 20); });
 const parts = {
   async play() {
     await from(1, true);
@@ -322,7 +322,7 @@ const parts = {
     await watchSpace();
     await until(() => document.querySelector('.mv-word')?.classList.contains('on'), null, 'the words of movie B in the dark');
     await inGather(page, 3);
-    must((await lw(() => window.__shots.join())) === 'B0,B2,B5,L1,L2,L3,L4,L5,L6', 'without the cabin movie B still shows what happened outside');
+    must((await lw(() => window.__shots.join())) === 'B0,B2,B5,L1,L2,L3,L4,L5,unit,L6', 'without the cabin movie B still shows what happened outside, and the memory unit break');
     await page.unroute('**/cabin-*.glb');
   },
 };

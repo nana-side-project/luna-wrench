@@ -20,6 +20,7 @@ import { bars, clearMovieUi, tickMovieUi, veil } from '../../ui/movie-ui';
 import { clearSub, mline } from '../../ui/text';
 import { D } from '../../ui/dom';
 import { leaveCabin } from '../../world/cabin';
+import { leaveMemoryAlone } from '../../world/memory-alone';
 import { leaveLanding, tickLanding } from '../../world/landing';
 import { leaveSpace, tickSpace } from '../../world/space';
 import { nameShown, showName } from '../../world/ship-name';
@@ -93,6 +94,7 @@ async function play(m: Movie, again: boolean): Promise<void> {
   leaveCabin();
   leaveSpace();
   leaveLanding();
+  leaveMemoryAlone();
   returnBolt();
   gaze.at = null;
   cast.stage = null;

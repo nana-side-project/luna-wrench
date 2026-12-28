@@ -7,6 +7,7 @@ import { camera as moonCamera } from '../render/renderer';
 import { stage } from '../render/stage';
 import { canSkip, seen, seqState, started } from '../story/sequencer';
 import { MOVIES, recall } from '../story/movies';
+import { memoryAloneNow } from '../world/memory-alone';
 import { cabin, cabinShot, cabinState, memoryFails } from '../world/cabin';
 import { landingNow } from '../world/landing';
 import { spaceNow } from '../world/space';
@@ -20,7 +21,7 @@ import { addHooks } from './hooks';
 addHooks({
   memory: memoryFails,
   movie: () => ({
-    id: seqState.id, t: seqState.id ? (playNow() - seqState.t0) / 1000 : 0, movie: seqState.movie, canSkip: canSkip(), pack: packPhase('cabin'), cabin: stage.now === cabin, space: spaceNow().shot, plain: landingNow().shot, veil: veilNow(), name: { on: nameShown(), clean: cleanShare() }, carries: !!B.carryMesh?.m.visible,
+    id: seqState.id, t: seqState.id ? (playNow() - seqState.t0) / 1000 : 0, movie: seqState.movie, canSkip: canSkip(), pack: packPhase('cabin'), cabin: stage.now === cabin, space: spaceNow().shot, plain: landingNow().shot, unit: memoryAloneNow() ? 'unit' : null, veil: veilNow(), name: { on: nameShown(), clean: cleanShare() }, carries: !!B.carryMesh?.m.visible,
     hand: reached('L'), ...cabinState(), camera: (stage.now?.camera ?? moonCamera).position.toArray(),
     seen: [...seen], started: [...started], all: MOVIES.map((m) => m.id),
   }),
