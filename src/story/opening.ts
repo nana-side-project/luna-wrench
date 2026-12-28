@@ -274,7 +274,7 @@ export async function runOpening(): Promise<void> {
     cue('photo');
     await step(opWait(O.photoDelay));
     D.stage.classList.remove('op');
-    D.photo.classList.add('told'); // she sends it, so it is seen while the rest of the screen still waits (styles/watch.css)
+    D.stage.classList.add('photo-told'); // she sends it, so it is seen while the rest of the screen still waits (styles/watch.css)
     showPhoto(true);
     await step(opWait(O.afterPhoto));
     await step(say('……ポンプ……ココ……ドコ？', 150, 700));
@@ -304,8 +304,8 @@ export function finishOpening(skipped: boolean): void {
   }
   S.opened = true;
   D.stage.classList.remove('op');
-  if (D.photo.classList.contains('told')) {
-    D.photo.classList.remove('told');
+  if (D.stage.classList.contains('photo-told')) {
+    D.stage.classList.remove('photo-told');
     D.stage.classList.add('told-over');
     setTimeout(() => D.stage.classList.remove('told-over'), 1300);
   }

@@ -242,7 +242,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     pr.hidden = false;
     ring.hidden = !holdKind;
     if (holdKind) ring.style.setProperty('--p', Math.min(100, holdP * 100) + '%');
-  } else pr.hidden = true;
+  } else if (!pr.hidden) pr.hidden = true;
 }
 
 /* ---------- compass ---------- */

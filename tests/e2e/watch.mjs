@@ -157,7 +157,7 @@ const parts = {
     await g.faded();
     for (let i = 0, s; (s = await g.step(0.2)).phase === 'op'; i++) {
       const extra = s.on.filter((x) => !['photo', 'photoC', 'pTitle', 'pnoise'].includes(x) && !/ in (photo|pmeta)/.test(x));
-      if (!told && (await g.lw(() => !!document.querySelector('.told')))) (await g.faded(), (told = (await g.step(0.05)).on.includes('photo')), await g.shot('photo'));
+      if (!told && (await g.lw(() => !!document.querySelector('.photo-told')))) (await g.faded(), (told = (await g.step(0.05)).on.includes('photo')), await g.shot('photo'));
       if (extra.length || i > 400) (await g.shot('fail'), fail('after the whacks: ' + say(s)));
     }
     must(told, 'the ship wakes, the Earth, the title: nothing on the screen, but at last the photo she sends');

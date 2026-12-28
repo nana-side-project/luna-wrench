@@ -62,12 +62,14 @@ export function heat(c: Craft, at: readonly number[], t: number): number {
 }
 
 const mix = (a: P3, b: P3, k: number): P3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+/** How far such a move has come when, without movement, the view is cut instead: earlier he would not be in the next picture yet, later not in this one. */
+const CUT: Partial<Record<Deed, number>> = { lift: 0.3, hang: 0.7, turn: 0.7, walk: 0.6 };
 /** Where it is seen from. still: no movement of the view, only cuts. */
 export function viewAt(c: Craft, at: readonly number[], t: number, still: boolean): Shot {
   let v = c.view;
-  c.steps.forEach(({ cam }, i) => {
+  c.steps.forEach(({ cam, do: deed }, i) => {
     if (!cam || t <= at[i]!) return;
-    const k = still ? 1 : smooth(0, 1, (t - at[i]!) / cam.secs);
+    const k = still ? +(t >= at[i]! + (CUT[deed] ?? 0) * cam.secs) : smooth(0, 1, (t - at[i]!) / cam.secs);
     v = { eye: mix(v.eye, cam.eye, k), look: mix(v.look, cam.look, k) };
   });
   return v;
