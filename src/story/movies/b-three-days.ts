@@ -348,4 +348,4 @@ async function body(q: SeqCtx): Promise<void> {
   await q.hold(850);
 }
 
-export const threeDays: Movie = { id: 'ch1-B', after: 2, title: 'あと3日', recap: '地球まであと3日で、落ちた', body };
+export const threeDays: Movie = { id: 'ch1-B', after: 2, title: 'あと3日', recap: '地球まであと3日で、不時着した', body };
