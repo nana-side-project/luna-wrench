@@ -193,7 +193,7 @@ function build(): DarkSet {
       const silver = !sunlit && k > 0.01 ? (flat(s.G, P.flower) < 6 ? k * 1.1 : 0) : 0, share = lit.blades.get(i) ?? 0, on = Math.max(share > 0 ? 0.35 + 0.65 * Math.sqrt(share) : 0, silver);
       blade[i] = Math.max(on, blade[i]! * Math.exp(-rdt / 0.09));
       const direct = share > 0 && !sunlit;
-      if (on > 0) glow[i]!.set(blade[i]!, direct && share < 0.93 ? b.top + 0.4 - (P.flower.top[i]! - 0.1) * share : -1e3);
+      if (on > 0) glow[i]!.set(blade[i]! * (direct && share < 0.93 ? 0.42 : 1), direct && share < 0.93 ? ORIGIN.y + b.top + 0.4 - (P.flower.top[i]! - 0.1) * share : -1e3);
       else glow[i]!.x = blade[i]!;
       const h = Math.min(b.top, DOWN + 5), kk = blade[i]! * (share > 0 && direct && share < 0.4 ? share : 1);
       (sum += kk), (cu += b.m.u * kk), (cv += b.m.v * kk), (ch += (share < 0.4 && direct && i === 3 ? b.top - 2 : (h + DOWN) / 2) * kk);

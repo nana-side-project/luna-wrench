@@ -131,6 +131,8 @@ export function targets(from: Point, s: LightState, self: Thing | 'A'): { az: nu
   };
   for (const x of answering(s)) if (x.name !== self && !(self === 'A' && x.name === 'T')) put(x, x.r + 0.3);
   for (const b of BLADES) if (inner(b, from)) put({ ...b.m, h: Math.max(DOWN + 1.3, P.flower.top[b.i]! > 10 && from.h > -5 ? b.top - 2.2 : DOWN + 1.3) }, 0.6);
+  // from the rim the light also goes up and down: a tall blade then answers along all of its height that can be seen
+  if (self === 'A') for (const b of BLADES) if (P.flower.top[b.i]! > 10 && inner(b, from)) for (const low of [5, 8, 11, 14]) put({ ...b.m, h: b.top - low }, 0.6);
   return out;
 }
 /** On the floor only left and right are his; the height finds itself: to whatever can answer within 5 degrees, else level. */
@@ -199,8 +201,10 @@ export function solveLight(s: LightState): Lit {
  * On the rim the light is 60 m long and a degree is a metre: there it is slower, begins gently (`start` of its speed, all of it after
  * `full` s), and its light finds the middle of a thing from as far away as the spot of sun already touches it.
  */
-export const HAND = { most: 60, power: 1.6, slow: 3, ease: 1.5, still: 0.12, rim: { most: [24, 18], power: 1.25, slow: 5, ease: 3.2, start: 0.3, full: 0.8, up: 12, down: -72 } } as const;
+export const HAND = { most: 60, power: 1.6, slow: 3, ease: 1.5, still: 0.12, rim: { most: [24, 18], power: 1.1, slow: 6, ease: 4.6, start: 0.45, full: 0.7, up: 12, down: -72 } } as const;
 const push = (x: number, power: number = HAND.power): number => (Math.abs(x) < HAND.still ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)) ** power);
+/** A thumb never pushes quite sideways: what leans only a little the other way is not meant. */
+const mostly = (a: number, b: number): number => { const m = Math.abs(a), n = Math.abs(b) * 0.35; return m <= n ? 0 : (Math.sign(a) * (m - n)) / (1 - 0.35 * Math.min(1, Math.abs(b) / m)); };
 /** How fast a hand that has pushed for so long goes, 0..1. */
 export const gentle = (pushed: number): number => HAND.rim.start + (1 - HAND.rim.start) * Math.min(1, pushed / HAND.rim.full);
 /** One frame of turning. stick: + to the right, as he looks along the light. */
@@ -219,7 +223,7 @@ export function turnedRim(a: LightState['A'], x: number, y: number, secs: number
     const p = apart(t.az, a.az) * Math.cos(el * RAD), q = Math.atan(t.slope) / RAD - el, d = Math.hypot(p, q);
     if (d < off) (off = d), (da = apart(t.az, a.az)), (de = q);
   }
-  const vx = push(x, R.power), vy = push(y, R.power), slow = gentle(pushed) * (0.4 + 0.6 * Math.min(1, off / R.slow)), ease = !vx && !vy && off < R.ease ? 1 - Math.exp(-secs * 3) : 0;
+  const vx = push(mostly(x, y), R.power), vy = push(mostly(y, x), R.power), slow = gentle(pushed) * (0.5 + 0.5 * Math.min(1, off / R.slow)), ease = !vx && !vy && off < R.ease ? 1 - Math.exp(-secs * 3) : 0;
   const az = a.az + (vx * R.most[0] * slow * secs) / Math.max(0.35, Math.cos(el * RAD)) + da * ease, to = Math.max(R.down, Math.min(R.up, el + vy * R.most[1] * slow * secs + de * ease));
   return { az: (az + 360) % 360, slope: Math.tan(to * RAD) };
 }
