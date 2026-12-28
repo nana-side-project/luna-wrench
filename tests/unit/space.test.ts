@@ -1,6 +1,6 @@
 // The space set of the movies: the map of its Moon, and the numbers of its shots.
 import { describe, expect, it } from 'vitest';
-import { SPACE_SHOTS, STONE, fallFrom, type SpaceShot } from '../../src/config/space';
+import { BRAKE, SPACE_SHOTS, STONE, type SpaceShot } from '../../src/config/space';
 import { moonMap } from '../../src/world/moon-map';
 
 const run = (n: number, enoughAfter = Infinity): { map: Uint8Array; slices: number } => {
@@ -35,10 +35,13 @@ describe('the shots in space', () => {
   it('have a still that lies within them', () => {
     for (const [n, s] of Object.entries(SPACE_SHOTS) as [string, SpaceShot][]) expect(s.still >= 0 && s.still <= s.secs, n).toBe(true);
   });
-  it('the stone touches in the middle of its shot; the last shot of the memory ends where the fall ends', () => {
+  it('the stone touches in the middle of its shot; the breaths of gas come one after another and leave her standing still', () => {
     expect(STONE.touch).toBeLessThan(STONE.still);
     expect(STONE.still).toBeLessThan(SPACE_SHOTS.B2.secs);
     expect(SPACE_SHOTS.B2.still).toBeLessThan(STONE.touch);
-    expect(fallFrom + SPACE_SHOTS.B7.secs).toBe(SPACE_SHOTS.O2.secs);
+    BRAKE.at.forEach((t, i) => i && expect(t).toBeGreaterThan(BRAKE.at[i - 1]! + BRAKE.secs));
+    expect(BRAKE.at.at(-1)! + BRAKE.secs).toBeLessThan(SPACE_SHOTS.B5.secs);
+    expect(BRAKE.off.reduce((a, b) => a + b, 0)).toBe(BRAKE.turn);
+    expect(BRAKE.off.slice(0, 3).reduce((a, b) => a + b, 0)).toBeGreaterThan(BRAKE.turn); // a little too much, and the last puts it right
   });
 });

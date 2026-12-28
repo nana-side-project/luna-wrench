@@ -20,6 +20,8 @@ import { bars, clearMovieUi, tickMovieUi, veil } from '../../ui/movie-ui';
 import { clearSub, mline } from '../../ui/text';
 import { D } from '../../ui/dom';
 import { leaveCabin } from '../../world/cabin';
+import { leaveMemoryAlone } from '../../world/memory-alone';
+import { leaveLanding, tickLanding } from '../../world/landing';
 import { leaveSpace, tickSpace } from '../../world/space';
 import { nameShown, showName } from '../../world/ship-name';
 import { resetWindows } from '../../world/mira-lights';
@@ -91,6 +93,8 @@ async function play(m: Movie, again: boolean): Promise<void> {
   stage.now = null;
   leaveCabin();
   leaveSpace();
+  leaveLanding();
+  leaveMemoryAlone();
   returnBolt();
   gaze.at = null;
   cast.stage = null;
@@ -145,7 +149,9 @@ export function updateMovies(rdt: number): void {
   const reward = S.phase === 'reward';
   if (!seqState.id) tickPacks(rdt, S.opened && S.phase === 'play', reward || (B.moveAmt < 0.05 && B.ground), reward);
   // the space set is needed right after the first tap: it is made ready behind the start screen, and what is left of it in quiet moments
-  tickSpace(!stage.now && !seqState.id && (S.phase === 'cold' || reward || (S.phase === 'play' && B.moveAmt < 0.05 && B.ground)));
+  const calm = !stage.now && !seqState.id && (S.phase === 'cold' || reward || (S.phase === 'play' && B.moveAmt < 0.05 && B.ground));
+  tickSpace(calm);
+  tickLanding(calm);
   tickMovieUi(rdt);
   stepWipe(rdt);
   if (seqState.id !== lowerLetters.id) nameFollows();

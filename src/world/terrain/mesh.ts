@@ -170,6 +170,8 @@ export function groundAt(x: number, z: number): number {
 
 /** The rendered plain (for tests and the debug hooks). */
 export let plain: ClipField | null = null;
+/** A movie's camera: the finest ground lies here meanwhile, wherever he stands. */
+export const groundFocus = { at: null as { x: number; z: number } | null };
 
 /**
  * Build the ground and add it to the scene. `follow` is the point (world x, z; Bolt's position, read live) the finest
@@ -243,7 +245,8 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
     if (!cam.isPerspectiveCamera) return;
     readView(cam);
     let x = view.x + view.dx * 7, z = view.z + view.dz * 7;
-    if (follow && (follow.x - view.x) ** 2 + (follow.z - view.z) ** 2 < 24 * 24) {
+    if (groundFocus.at) ({ x, z } = groundFocus.at);
+    else if (follow && (follow.x - view.x) ** 2 + (follow.z - view.z) ** 2 < 24 * 24) {
       x = follow.x;
       z = follow.z;
     }

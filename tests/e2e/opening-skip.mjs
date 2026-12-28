@@ -34,7 +34,7 @@ try {
   });
   const EARLY = [
     ['at once', () => true], ['the lit ship', () => window.__lw.spaceNow().shot === 'O1' && window.__lw.movie().veil < 0.2], ['the dark ship', () => window.__lw.spaceNow().shot === 'O2' && document.querySelector('#sub').textContent.length > 3],
-    ['the count', () => /3、2/.test(document.querySelector('#sub').textContent)], ['his eyes', () => !document.querySelector('#cue').hidden],
+    ['the plain', () => window.__lw.landingNow().shot === 'L0'], ['the count', () => /3、2/.test(document.querySelector('#sub').textContent)], ['his eyes', () => !document.querySelector('#cue').hidden],
     ['the closer look', () => window.__lw.bolt().fov < 45], ['the way up', () => window.__lw.op().pull], ['over the plain', () => window.__lw.op().cineCam], ['the way down', () => window.__lw.op().canMove],
   ];
   if (FROM === 0) {
@@ -46,13 +46,13 @@ try {
     const making = await page.evaluate(() => (document.querySelector('#start').click(), window.__lw.spaceNow().state));
     await page.waitForTimeout(150);
     await page.evaluate(() => { document.querySelector('#skip').click(); document.querySelector('#againOp').click(); document.querySelector('#start').click(); });
-    // ... and somebody looks away in each of the two shots: the picture waits, and the alarm does not speak to nobody
-    for (const shot of ['O1', 'O2']) {
-      await until((s) => window.__lw.spaceNow().shot === s && window.__lw.movie().veil < 0.7, shot, shot);
-      const veil = await page.evaluate(() => (window.__away(true), window.__lw.movie().veil));
+    // ... and somebody looks away in each of the shots: the picture waits, and the alarm does not speak to nobody
+    for (const shot of ['O1', 'O2', 'L0']) {
+      await until((s) => (window.__lw.spaceNow().shot ?? window.__lw.landingNow().shot) === s && window.__lw.movie().veil < 0.7, shot, shot);
+      const [veil, said0] = await page.evaluate(() => (window.__away(true), [window.__lw.movie().veil, window.__said.length]));
       await page.waitForTimeout(8000);
-      const s = await page.evaluate(() => { const r = { shot: window.__lw.spaceNow().shot, veil: window.__lw.movie().veil, said: window.__said.length }; window.__away(false); return r; });
-      const ok = s.shot === shot && s.veil === veil && s.said === 0;
+      const s = await page.evaluate(() => { const r = { shot: window.__lw.spaceNow().shot ?? window.__lw.landingNow().shot, veil: window.__lw.movie().veil, said: window.__said.length }; window.__away(false); return r; });
+      const ok = s.shot === shot && s.veil === veil && s.said === (shot === 'L0' ? said0 : 0);
       if (!ok) fails.push('away in ' + shot);
       log(ok ? '  ok:' : '  FAILED:', 'looked away for 8 s in ' + shot, ok ? '' : JSON.stringify(s));
     }
@@ -72,8 +72,8 @@ try {
     await page.evaluate(() => document.querySelector('#skip').click());
     await until(() => window.__lw.S().phase === 'play', null, 'play');
     await page.waitForTimeout(1200);
-    const s = await page.evaluate(() => ({ shot: window.__lw.spaceNow().shot, veil: window.__lw.movie().veil, lids: document.querySelector('#lids').className, cine: !!window.__lw.op().cineCam, pull: !!window.__lw.op().pull, sub: document.querySelector('#sub').textContent, fp: window.__lw.bolt().fp, fov: window.__lw.bolt().fov, phase: window.__lw.S().phase }));
-    const ok = !s.shot && s.veil === 0 && /open/.test(s.lids) && !s.cine && !s.pull && !s.sub && !s.fp && Math.abs(s.fov - 55) < 6 && s.phase === 'play';
+    const s = await page.evaluate(() => ({ shot: window.__lw.spaceNow().shot ?? window.__lw.landingNow().shot, unseen: window.__lw.plainState().unseen, veil: window.__lw.movie().veil, lids: document.querySelector('#lids').className, cine: !!window.__lw.op().cineCam, pull: !!window.__lw.op().pull, sub: document.querySelector('#sub').textContent, fp: window.__lw.bolt().fp, fov: window.__lw.bolt().fov, phase: window.__lw.S().phase }));
+    const ok = !s.shot && !s.unseen && s.veil === 0 && /open/.test(s.lids) && !s.cine && !s.pull && !s.sub && !s.fp && Math.abs(s.fov - 55) < 6 && s.phase === 'play';
     if (!ok) fails.push(name);
     log(ok ? '  ok:' : '  FAILED:', 'skipped at: ' + name, ok ? '' : JSON.stringify(s));
   }

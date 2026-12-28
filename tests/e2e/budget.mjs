@@ -161,13 +161,19 @@ const PARTS = {
       await until(() => window.__lw.bonds().ears.up === 0, 'it is gone');
     }
   },
-  /** What the movies draw, on the Moon and in their sets, about every second; first each shot in space at three moments, and the view over the plain. */
+  /** What the movies draw, on the Moon and in their sets, about every second; first each shot in space and of the landing at some moments, and the view over the plain. */
   async movies() {
-    for (const [name, ...at] of [['O1', 0.2, 2.6, 5], ['O2', 0, 3.5, 7], ['B0', 0, 2, 4], ['B2', 1, 2.2, 4.2], ['B5', 0.1, 1.2, 2.2], ['B7', 0, 1, 2]]) for (const t of at) {
+    for (const [name, ...at] of [['O1', 0.2, 2.6, 5], ['O2', 0, 3.5, 7], ['B0', 0, 2, 4], ['B2', 1, 2.2, 4.2], ['B5', 0.1, 1.2, 2.8, 4]]) for (const t of at) {
       if (!(await page.evaluate(([n, t]) => window.__lw.spaceAt(n, t), [name, t]))) throw new Error('no space set');
       await frames(2);
       await measure(`in space, ${name} at ${t} s`);
     }
+    for (const [name, ...at] of [['L0', 0, 1.6, 3, 4.6], ['L1', 0, 2, 4], ['L2', 0, 2, 3.8], ['L3', 0.5, 1.7, 2.9], ['L4', 0.7, 1.8, 2.5], ['L5', 0.2, 1.5, 2.7, 3.2], ['L6', 0.2, 4]]) for (const t of at) {
+      if (!(await page.evaluate(([n, t]) => window.__lw.landingAt(n, t), [name, t]))) throw new Error('no landing');
+      await frames(2);
+      await measure(`the landing, ${name} at ${t} s`);
+    }
+    await page.evaluate(() => window.__lw.landingAt());
     await page.evaluate(() => { const L = window.__lw; L.spaceAt(); L.teleport(11.6, -43.5); L.cam({ free: { pos: [10.4, 15, -61.5], look: [7.3, -3, -19.8] } }); }); // world/config: OPENING.overview, from where he wakes
     await frames(4);
     await measure('over the plain, in the opening');
@@ -181,7 +187,7 @@ const PARTS = {
       for (;;) {
         const m = await page.evaluate(() => window.__lw.movie());
         if (m.id !== id) break;
-        await measure(`movie ${id}, ${m.t.toFixed(0)} s, ${m.cabin ? 'in the cabin' : m.space ? 'in space, ' + m.space : 'the Moon'}`);
+        await measure(`movie ${id}, ${m.t.toFixed(0)} s, ${m.cabin ? 'in the cabin' : m.space ? 'in space, ' + m.space : m.plain ? 'the landing, ' + m.plain : 'the Moon'}`);
         await frames(4);
       }
       await until(() => window.__lw.S().phase === 'play', 'back in play');

@@ -217,7 +217,8 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #sub.late[data-tag]:not(:empty)::before{animation:latePort .4s step-end}
 @keyframes latePort{from{background-size:0 0,14px 12px}to{background-size:10px 10px,14px 12px}}
 /* the ship's own alarm: grey, mechanical, nobody's voice yet */
-#sub[data-who="ship"]{color:#AEB4C0;font-family:var(--f-mono);text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95)}
+#sub[data-who="ship"]:not(:empty){background:rgba(6,7,11,.62);box-shadow:0 0 12px 4px rgba(6,7,11,.62)} /* over the lit plain too */
+#sub[data-who="ship"]{color:#C6CBD5;font-family:var(--f-mono);text-shadow:0 0 2px rgba(8,10,18,.95),0 1px 3px rgba(8,10,18,.95)}
 /* touch: only the free space between the joystick and the buttons */
 #stage.touchui #sub{left:calc(max(20px,env(safe-area-inset-left,0px)) + 128px);right:calc(max(20px,env(safe-area-inset-right,0px)) + 146px);width:fit-content;max-width:none;margin-inline:auto;transform:none}
 #stage.touchui #sub:not(:empty){padding:5px 10px}

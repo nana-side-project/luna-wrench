@@ -220,6 +220,8 @@ First tap about 15.5 s (now 10.3). Not shown in the opening: Earth, stone, hole,
 
 **A, about 14 s:** A0 1.8 s the present last shot with three windows, slow push, dark. A1, A2 as now. A3 2.0 s same frame, six windows. Then the line's dark.
 
+**Since 2026-12-27 `../landing.md` replaced O2, O3 and B5 to B7 below; it is built.**
+
 **B, about 45 s** (amber 0.3 outside, 0.72 in the cabin)
 
 | # | s | Shot |

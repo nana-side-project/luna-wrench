@@ -11,7 +11,7 @@ import { shipPose } from '../world/ship-pose';
 import type { ShipStage } from '../config/ship';
 import { mend, mending } from '../story/mending';
 import { aimLamp } from '../world/lamp';
-import { setSun, sunState } from '../world/sky';
+import { gameTau, setSun } from '../world/sky';
 import { camera, setShadowReach } from '../render/renderer';
 import { resetHoles, resetPrints } from '../fx/ground-marks';
 import { B, boltHooks, carryAnchor } from '../actors/bolt';
@@ -151,7 +151,7 @@ function ch1Snapshot(): SaveData {
     carry: S.carry && !(mending.on && S.phase === 'cine'), // the press has decided it: the part is on her
     B: { x: at.x, y: at.y, z: at.z },
     el: ch1Elapsed(),
-    tau: sunState.tau,
+    tau: gameTau(),
     rw: (S.phase === 'reward' || S.phase === 'cine') && !S.done,
     extra: curPuzzle().save?.(),
   };
@@ -198,7 +198,7 @@ function registerSaves(): void {
     },
   });
   registerSave('tau', {
-    save: () => (seqState.id && seqState.again ? undefined : sunState.tau),
+    save: () => (seqState.id && seqState.again ? undefined : gameTau()),
     load: (v) => setSun(v), // applySave() runs only when a later chapter resumes (chapter 1 has its snapshot)
   });
   registerSave('bolt', {

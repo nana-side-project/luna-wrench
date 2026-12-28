@@ -45,7 +45,7 @@ export const COMB_FRAGMENT = `
       vec2 kE = vec2(${(1 / COMB_SIDE).toFixed(8)}, 0.);
       vec2 k0 = texture2D(uComb, kUv + kE.xy).rg, k1 = texture2D(uComb, kUv - kE.xy).rg, k2 = texture2D(uComb, kUv + kE.yx).rg, k3 = texture2D(uComb, kUv - kE.yx).rg;
       // averaged, and frayed by the soil's own grain: no edge of a pull is a ruled line
-      kC = smoothstep(.12, .72, (kT.r * 2. + k0.r + k1.r + k2.r + k3.r) / 6. + (dF.z - .5) * .34 + (dM.z - .5) * .22) * uLanded * kNear;
+      kC = smoothstep(.12, .72, (kT.r * 2. + k0.r + k1.r + k2.r + k3.r) / 6. + (dF.z - .5) * .34 + (dM.z - .5) * .22) * uLanded * uTouched * kNear;
       // the furrows run across the slope of the place beside the rake's middle; where two pulls meet that slope is broken, and there are none
       vec2 kG = vec2(k0.g - k1.g, k2.g - k3.g), kB = vec2(k0.g + k1.g, k2.g + k3.g) - 2. * kT.g;
       float kL = length(kG) / ${SPAN.toFixed(5)}, kOne = smoothstep(.40, .85, kL) * (1. - smoothstep(1.3, 1.9, kL)) * (1. - smoothstep(.18, .5, (abs(kB.x) + abs(kB.y)) / ${SPAN.toFixed(5)}));

@@ -349,6 +349,22 @@ const CUES = {
   lampOn: { level: 0.032, wet: 'mid', must: true, make: (r, hz) => into(1.8, (d) => (mode(d, 0, hz, 0.4, 0.8, 0.045), mode(d, 0, hz * 2, 0.22, 0.16, 0.04), puff(d, 0, r, 200, 600, 0.09, 0.04, 0.12, 0.25))) },
   /** Something small touches the hull from outside; the room rings a little after it. */
   hullKnock: { level: 0.078, wet: 'mid', must: true, make: (r) => into(1.6, (d) => (wood(d, 0, note('A4'), 1, r, 0.05), gourd(d, 0.004, note('D4'), 0.7, r, 0.09), mode(d, 0.01, note('D3'), 0.4, 0.4, 0.012), mode(d, 0.01, note('E5') * 0.997, 0.2, 0.08, 0.01))) },
+  /** A breath of gas that pushes the ship, heard through her hull. */
+  gas: { level: 0.03, wet: 'near', must: true, n: 3, vary: 60, make: (r) => into(1.1, (d) => (puff(d, 0, r, 170, 640 * jit(r, 0.15), 0.05, 0.22, 0.2, 1), mode(d, 0, note('A3'), 0.08, 0.12, 0.02))) },
+  /** Her feet touch the ground: round and dull, and the hull answers low. */
+  touchDown: { level: 0.12, wet: 'mid', must: true, make: (r) => into(1.6, (d) => (gourd(d, 0, note('D3'), 1, r, 0.16), mode(d, 0, note('D3') / 2, 0.35, 0.8, 0.012), dustPuff(d, 0.01, r, 0.8, 340, 0.12), wood(d, 0.09, note('A3'), 0.3, r, 0.09))) },
+  /** The far bank catches her: one deep soft blow; then something in her gives, and she is still. */
+  blow: { level: 0.2, wet: 'far', must: true, make: (r) => into(3.2, (d) => {
+    mode(d, 0, note('D3') / 2, 0.8, 1, 0.014);
+    gourd(d, 0, note('D3'), 0.7, r, 0.2);
+    puff(d, 0, r, 90, 380, 0.012, 0.06, 0.35, 0.7);
+    wood(d, 0.16, note('F#3'), 0.28, r, 0.12);
+    wood(d, 0.37, note('E3'), 0.2, r, 0.14);
+    mode(d, 0.4, note('A3') / 2, 0.6, 0.2, 0.05);
+    puff(d, 0.3, r, 140, 520, 0.2, 0.3, 0.5, 0.1);
+  }) },
+  /** One light of the memory unit fails: a small glassy note that stumbles and is gone. */
+  cellOut: { level: 0.03, wet: 'mid', must: true, make: (r, hz) => into(0.6, (d) => (puff(d, 0, r, 300, 1000, 0.004, 0, 0.006, 0.25), drop(d, 0.01, hz, 0.8, 0.04), drop(d, 0.085, hz * 0.995, 0.5, 0.05), mode(d, 0.085, hz / 2, 0.16, 0.2, 0.01))) },
   /** A buckle opens in the dark. */
   buckle: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.4, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.02), wood(d, 0.055, note('B5'), 0.9, r, 0.018), mode(d, 0.055, note('B5') * 1.004, 0.1, 0.1, 0.006))) },
 
@@ -549,6 +565,9 @@ function stage(s: Shot): void {
 const lastPick = new Map<string, number>();
 /** Told of every named sound, also of those nobody hears (the debug hooks write them down). */
 export const onCue: ((name: CueName, o: CueOpts) => void)[] = [];
+/** The same for the sounds that last, and for the voices: the function's name and what it was called with. */
+export const onLong: ((name: string, args: readonly unknown[]) => void)[] = [];
+const told = (name: string, ...args: unknown[]): void => onLong.forEach((f) => f(name, args));
 /** Play a named sound. */
 export function cue(name: CueName, o: CueOpts = {}): void {
   for (const f of onCue) f(name, o);
@@ -638,6 +657,7 @@ export const voiceSounding = (): boolean => !!audio.ctx && audio.ctx.currentTime
  * syllable itself falls at 。 and rises at ？; without it a small tail does.
  */
 export function blip(ch: string, mlv: number, who: VoiceName = 'mira', next = ''): void {
+  told('blip', ch, mlv, who, next);
   const ctx = live();
   if (!ctx) return;
   const V = VOICES[who], p = lines[who], now = ctx.currentTime, L = who === 'mira' ? Math.max(0, Math.min(3, Math.floor(mlv))) : 3;
@@ -706,6 +726,7 @@ function hold(ctx: BaseAudioContext, key: string, make: Make, wet: Wet, lowpass 
 let rumbling: Held | null = null;
 /** The ground comes nearer: grows over dur seconds until impact() cuts it. */
 export function rumble(dur: number): void {
+  told('rumble', dur);
   const ctx = live(true);
   if (!ctx) return;
   rumbling?.end(0.25);
@@ -716,6 +737,47 @@ export function rumble(dur: number): void {
   g.exponentialRampToValueAtTime(0.2, t + dur);
   rumbling.tone!.setValueAtTime(260, t);
   rumbling.tone!.linearRampToValueAtTime(520, t + dur);
+}
+/** Her engine from within and through the soil: a low rumble that follows its strength, [second, 0..1] after another, over a low D that is felt more than heard. `level`: how near. */
+export function burning(rows: readonly (readonly number[])[], level = 1): void {
+  told('burning', rows, level);
+  const ctx = live(true);
+  if (!ctx || !rows.length) return;
+  const h = hold(ctx, 'bed', bed, 'near', 120), t = ctx.currentTime + 0.02, g = h.gain.gain, f = h.tone!, end = rows[rows.length - 1]![0]!;
+  const o = ctx.createOscillator(), v = ctx.createGain();
+  o.frequency.value = note('D3') / 2;
+  g.setValueAtTime(0, t);
+  v.gain.setValueAtTime(0, t);
+  f.setValueAtTime(120, t);
+  for (const [at, k] of rows as readonly [number, number][]) {
+    const when = t + at + 0.03;
+    g.linearRampToValueAtTime(0.15 * level * k, when);
+    v.gain.linearRampToValueAtTime(0.055 * level * k, when);
+    f.linearRampToValueAtTime(120 + 210 * k, when);
+  }
+  g.linearRampToValueAtTime(0, t + end + 0.15);
+  v.gain.linearRampToValueAtTime(0, t + end + 0.15);
+  h.src.stop(t + end + 0.4);
+  stage(h);
+  fifth.push(v.gain);
+  o.connect(v).connect(lane(ctx, 'world', 'near'));
+  o.onended = () => v.disconnect();
+  o.start(t);
+  o.stop(t + end + 0.4);
+}
+/** She drags over the soil for `secs`: a low grinding that trembles and gets slower. */
+export function dragging(secs: number): void {
+  told('dragging', secs);
+  const ctx = live(true);
+  if (!ctx) return;
+  const h = hold(ctx, 'bed', bed, 'near', 420), t = ctx.currentTime, g = h.gain.gain, r = mulberry32(17);
+  g.setValueAtTime(0, t);
+  for (let at = 0.05; at < secs; at += 0.07 + 0.06 * r()) g.linearRampToValueAtTime((0.05 + 0.06 * r()) * (1 - 0.45 * (at / secs)), t + at);
+  g.linearRampToValueAtTime(0, t + secs + 0.12);
+  h.tone!.setValueAtTime(440, t);
+  h.tone!.linearRampToValueAtTime(230, t + secs);
+  h.src.stop(t + secs + 0.3);
+  stage(h);
 }
 /** Stop what a scene left sounding (the opening was skipped, the game starts anew). */
 export function hush(): void {
@@ -775,6 +837,7 @@ export function lampChord(secs: number, voices = LAMP_VOICES.length): void {
   const ctx = live(true);
   if (!ctx) return;
   endLampChord(0.3);
+  told('lampChord', secs, voices);
   const t = ctx.currentTime, to = lane(ctx, 'world', 'mid');
   chord = LAMP_VOICES.slice(0, voices).map((n, i) => {
     const o = ctx.createOscillator(), g = ctx.createGain(), hz = note(n);
@@ -790,6 +853,7 @@ export function lampChord(secs: number, voices = LAMP_VOICES.length): void {
 }
 /** Lamps went out: only the `left` lowest voices stay. */
 export function lampChordLeft(left: number, fade = 0.7): void {
+  told('lampChordLeft', left, fade);
   const t = audio.ctx?.currentTime ?? 0;
   for (const { o, g } of chord.splice(Math.max(0, left))) {
     g.gain.cancelScheduledValues(t);

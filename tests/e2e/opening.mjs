@@ -103,7 +103,7 @@ const installRecorder = () =>
       const lw = window.__lw, O = lw.op(), S = lw.S(), b = lw.bolt();
       if (O.canMove) window.__shotAt = 0; // the view over the plain, before he can move, is a shot too: Mira's is the first after the walk
       if (O.cineCam && !window.__shotAt) window.__shotAt = now;
-      const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel, cine: !!O.cineCam, shot: lw.spaceNow?.().shot, near: b.fov < 45 });
+      const s = JSON.stringify({ phase: S.phase, fp: b.fp, tween: !!O.tween, pull: !!O.pull, canMove: O.canMove, lock: O.lock, act: O.actLabel, cine: !!O.cineCam, shot: lw.spaceNow?.().shot ?? lw.landingNow?.().shot, near: b.fov < 45 });
       if (s !== prev) add('state', (prev = s));
       requestAnimationFrame(poll);
     };
@@ -142,13 +142,14 @@ try {
   log('pressed E');
   if (!REF) {
     const shots = await page.evaluate(() => window.__tl.filter((e) => e.k === 'state').map((e) => JSON.parse(e.v).shot).filter((s, i, a) => s !== a[i - 1]));
-    check(shots.filter(Boolean).join() === 'O1,O2' && !shots.at(-1), `the ship is seen lit, then dark and falling, and is gone before the crash (${shots.join()})`);
+    check(shots.filter(Boolean).join() === 'O1,O2,L0' && !shots.at(-1), `the ship is seen lit, then dark and tumbling, then coming down over the plain, and is gone before the crash (${shots.join()})`);
     // this test taps the moment the page is there, so the set is finished behind a black picture (SPACE_READY.late at most);
-    // from the first picture it is 13.4 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
+    // from the first picture it is 15.5 s by the clock to the first press, and up to a frame more for each of 30 letters and waits
+    // (the count over the plain keeps the picture's clock, however slow the frames)
     const t = await page.evaluate((t) => {
       const lit = window.__tl.find((e) => e.k === 'state' && JSON.parse(e.v).shot).t, cue = window.__tl.find((e) => e.k === '#cue' && e.v.startsWith('shown')).t;
       return { black: (lit - t) / 1000, cue: (cue - lit) / 1000, frame: (performance.now() - window.__tl[0].t) / window.__frames.n / 1000 };
-    }, tStart), most = 15 + 30 * t.frame;
+    }, tStart), most = 17 + 30 * t.frame;
     log(`black for ${t.black.toFixed(1)} s, then ${t.cue.toFixed(1)} s to the first press (at most ${most.toFixed(1)} s at ${(1 / t.frame).toFixed(1)} fps)`);
     if (!RM) check(t.cue < most && t.black < 10, 'not too long before the first press');
   }
