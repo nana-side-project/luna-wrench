@@ -81,7 +81,7 @@ Frame **D(u, v)**: metres east and north; h = height over the upper floor.
 | Way | | |
 |---|---|---|
 | **Leap or slide** down the dust chute | (7.5, 45.4) to (1, 25), 12 m wide | about 6.5 s. Leap anywhere on the lip; where the wall is steep he goes down on both feet, dust gold, then blue. Forward speed is held at 6 m/s so that he always lands north of the frost with the black tip before him. No stumble |
-| On foot, both ways | (13, 47.5) – (33, 26) – (37, 8) | from B up to A about 11 s |
+| On foot, both ways | (13, 47.5) – (33, 26) – (37, 8) | from B up to A about 11 s. Its dust is paler than the crags beside it: who leaps down with the light elsewhere has to find the way up again |
 | **Slide** (one way) | (−34, −7) to (−21, −27.5) | one tongue of smooth black ice, 3 s, from the camp into the bowl. From below his boots slip after a few steps and carry him back: seen and heard, no wall of air. It must never look like stairs |
 | **Cleft**, both ways | (33, −5) – (39, −15) – (31, −28), 4 m wide | 26 m, one bend that stops all light. Hoar lies thick along its floor, so that both mouths show as a pale way in the dark |
 
