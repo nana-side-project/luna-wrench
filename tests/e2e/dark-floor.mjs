@@ -140,9 +140,23 @@ async function play(by) {
   ok(s.lamp === 0 && sum(s) === 'BG blades ' && s.goal.t === '凍ったクレーター' && !s.goal.p, 'he stands on the rim, the lamp out; the light goes down to the mirror and on to the camp, whole; the card names no thing to do');
   await shot('the-rim');
   ok(s.deed.do === 'turn' && s.deed.w === 'A', 'the mirror up here can be turned from the first second');
+  await step(10); // the very first moment after the start takes no press yet
   await press('act');
   await step(30);
   await shot('the-rim-mirror');
+  // flung round, the glass takes him between itself and the lip: he once slid off there with his hand on it, and hung for good
+  const was = way(s = await step()), stuck = [];
+  for (const u of [10.8, 11.3, 12, 12.8, 13.3]) {
+    await page.evaluate((u) => void window.__lw.darkAt(u, 45.25), u);
+    s = await step(20);
+    if (s.hand !== 'A' || s.deed?.do !== 'leave' || s.down) { stuck.push(u); break; }
+  }
+  ok(!stuck.length, `between the glass and the lip he keeps his feet, and 「はなれる」 is there${stuck.length ? ' (not at ' + stuck + ')' : ''}`);
+  await press('act');
+  s = await step(30);
+  ok(!s.hand && !s.down && s.deed?.w === 'A', 'and he lets go of it, and stands where he stood');
+  await press('act');
+  s = await aim(was);
   await stick(-1, 0);
   let blade = false;
   for (let i = 0; i < 40; i++) { s = await step(1); blade ||= '3' in s.blades; }

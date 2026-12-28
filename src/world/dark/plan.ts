@@ -261,6 +261,11 @@ export function keepFeet(u: number, v: number, down: Down | null = null): Pair {
   const [a, b] = [P.slide.pts[0]!, P.slide.pts[1]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = (FOOT.most - q.t) / l; // no farther up, straight back
   return [u + (b[0] - a[0]) * k, v + (b[1] - a[1]) * k];
 }
+/** Going round a glass he turns he does not step over the lip of the dust: neither then, nor when he lets go of it. */
+export function keepByGlass(u: number, v: number): Pair {
+  const b = P.rimBand, [a, c] = keepFeet(u, v);
+  return c < b.v0 && c > b.v0 - 3 && a > b.u0 - 1 && a < b.u1 + 1 && groundAt(a, b.v0) > 30 ? [a, b.v0] : [a, c];
+}
 /** He is at the foot of it. */
 export const isDown = (u: number, v: number, by: Down): boolean => (by === 'chute' ? alongWay(P.chute, u, v).t > 21 || v < 25 : alongWay(P.slide, u, v).t > 23.4);
 /** May he stand here (no rock, no blade, no mirror in the way)? */

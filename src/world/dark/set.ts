@@ -19,7 +19,7 @@ import { contacts } from '../terrain/mesh-material';
 import { sunAt } from '../sky';
 import { normalOf } from './beams';
 import { START, at, march, solveLight, type Lit, type LightState } from './light';
-import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, isDown, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
+import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, isDown, keepByGlass, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
 import { darkMaterial, groundGeometry } from './ground';
 import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
 import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
@@ -469,6 +469,12 @@ function putSolids(): void {
 /** Down the dust or the smooth ice, on both feet: how fast. In the air over the dust he is held to a speed that lets him land where he sees something. */
 const SPEED = { dust: [3.4, 5.6], leap: 6, ice: [6, 8.6], slip: 11 } as const;
 function carryDown(x: number, z: number, ground: boolean, mx: number, mz: number): { vx: number; vz: number } | null {
+  // a hand on a glass or on the globe: he stands by it, whatever is behind his heels. Taken for a step over the lip, nothing would let go of the glass again
+  if (dark.hand) {
+    dark.down = null;
+    dark.slip = false;
+    return null;
+  }
   const { u, v } = fromWorld(x, z);
   if (dark.down && isDown(u, v, dark.down) && (ground || dark.down === 'slide')) dark.down = null;
   dark.down ??= goesDown(u, v);
@@ -502,7 +508,7 @@ export function enterDark(): DarkSet {
     },
     ground: worldGround,
     keep: (x, z) => {
-      const { u, v } = fromWorld(x, z), [a, b] = keepFeet(u, v, dark.down), dx = a - u, dz = v - b, d = Math.hypot(dx, dz);
+      const { u, v } = fromWorld(x, z), [a, b] = dark.hand ? keepByGlass(u, v) : keepFeet(u, v, dark.down), dx = a - u, dz = v - b, d = Math.hypot(dx, dz);
       // along a wall he goes on along it, and the view with him: held against it he would look at nothing but dark rock
       if (d > 1e-3 && !dark.hand) {
         const into = (B.vel.x * dx + B.vel.z * dz) / d;

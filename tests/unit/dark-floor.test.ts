@@ -7,7 +7,7 @@ import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/
 import { clockOf, isBlow, prepare, secsOf, viewAt } from '../../src/story/mend-score';
 import { normalOf } from '../../src/world/dark/beams';
 import { HAND, START, at, solveLight, targets, turned, turnedRim, type LightState } from '../../src/world/dark/light';
-import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepFeet, keepIn, slips, stand, toWorld, type Spot } from '../../src/world/dark/plan';
+import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepByGlass, keepFeet, keepIn, slips, stand, toWorld, type Spot } from '../../src/world/dark/plan';
 import { heightAt } from '../../src/world/terrain';
 
 const put = (o: Partial<{ A: LightState['A']; B: number; C: Spot & { az?: number }; G: Spot; him: Spot }>): LightState => {
@@ -56,6 +56,12 @@ describe('the ground', () => {
   it('knows where he has come down', () => {
     expect(isDown(F.u, F.v, 'slide')).toBe(true);
     expect(goesDown(0, 10)).toBeNull();
+    // with a hand on the glass of the rim no step round it is one over the lip, nor is the first one after he lets go
+    for (let a = 0; a < 360; a += 5) {
+      const [u, v] = keepByGlass(P.A.u + 1.35 * Math.sin(a * RAD), P.A.v + 1.35 * Math.cos(a * RAD));
+      expect(goesDown(u, v)).toBeNull();
+    }
+    expect(goesDown(12, P.rimBand.v0 - 0.4)).toBe('chute');
   });
 });
 

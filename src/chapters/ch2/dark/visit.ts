@@ -162,6 +162,7 @@ function letGo(): void {
   const w = run.hand;
   if (!w) return;
   run.hand = dark.hand = null;
+  B.vel.set(0, 0, 0); // the step he was taking round the glass does not carry him on, over the lip
   hideHint();
   requestSave();
   if (w !== 'G') {
@@ -295,8 +296,9 @@ function atHand(): Hand | null {
   return best;
 }
 function deed(): Deed {
-  if (S.phase !== 'play' || seqState.id || run.busy || dark.down || !inDark() || dark.pull >= 0 || shot.path) return null;
-  if (run.hand) return { do: 'leave' };
+  if (S.phase !== 'play' || seqState.id || run.busy || !inDark()) return null;
+  if (run.hand) return { do: 'leave' }; // always, whatever else is the matter with him
+  if (dark.down || dark.pull >= 0 || shot.path) return null;
   if (!B.ground) return null;
   const w = atHand();
   if (dark.carried) return { do: 'lay', w: w ?? undefined };
