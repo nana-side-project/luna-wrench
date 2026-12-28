@@ -58,6 +58,8 @@ export interface BoltInput {
   carry: boolean;
   reveal: boolean; // a part is floating up out of the hole
   look: { yaw: number; pitch: number } | null; // where to look (model space), or null for his own idea
+  /** his head alone turns there while he goes on with what he does; k 0..1 */
+  glance?: { yaw: number; pitch: number; k: number } | null;
   blink: boolean;
   /** seconds since a scoop of sand came up: he throws it over his shoulder; or null */
   heave: number | null;
@@ -632,6 +634,7 @@ export class BoltAnim {
       }
       if (sit > 0.5) pitch -= 0.16;
     }
+    if (i.glance) (yaw = lerp(yaw, i.glance.yaw, i.glance.k)), (pitch = lerp(pitch, i.glance.pitch, i.glance.k));
     yaw += clamp(this.lean.yaw * 1.6, -0.4, 0.4);
     if (i.dig) pitch = 0.38;
     if (i.reveal) pitch = -0.22;

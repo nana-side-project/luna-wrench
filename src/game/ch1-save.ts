@@ -11,7 +11,7 @@ const LAST = 4;
 const PHASES: readonly Phase[] = ['cold', 'op', 'play', 'cine', 'reward', 'end'];
 const num = (v: unknown, or = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);
 const pos = (v: unknown): number => Math.max(0, num(v));
-const FLAGS = ['opened', 'matched', 'found', 'carry', 'done', 'fHint', 'metRocket', 'heard', 'echoHint', 'waited', 'wHint', 'gather'] as const;
+const FLAGS = ['opened', 'matched', 'found', 'carry', 'done', 'fHint', 'metRocket', 'heard', 'echoHint', 'waited', 'wHint', 'gather', 'oldWay'] as const;
 
 export function mendCh1(d: SaveData): SaveData {
   const s: SaveData = { ...d };

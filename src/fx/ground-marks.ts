@@ -14,7 +14,7 @@ const m4 = new THREE.Matrix4(), qSlope = new THREE.Quaternion(), qYaw = new THRE
 const at = new THREE.Vector3(), nrm = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
 
 /** The soil's colour at a place, as SOIL_GLSL makes it. */
-function soilTint(x: number, z: number): THREE.Color {
+export function soilTint(x: number, z: number): THREE.Color {
   const [r, g, b] = albedo(x, z), l = (0.3 * r + 0.55 * g + 0.15 * b) * 0.78;
   return tint.setRGB(l + 0.22 * r, l + 0.22 * g, l + 0.22 * b);
 }
@@ -70,7 +70,7 @@ export function tintUnder(x: number, z: number, hx: number, hz: number, half: nu
   }
 }
 /** Marks cast nothing, so they read the sun's shadow where they lie, as the soil does: no gap, no speckle at its edge. */
-const flatShadow = (sh: THREE.WebGLProgramParametersWithUniforms): void => {
+export const flatShadow = (sh: THREE.WebGLProgramParametersWithUniforms): void => {
   sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias', '0.'));
 };
 function marks(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh {
@@ -85,21 +85,28 @@ function marks(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE
 
 /* ---------- footprints ---------- */
 const FP_N = FX.footprints;
-/** A tread pressed into the dust, with a low bank round it: colour + alpha, and the normals of the same relief. */
-function treadMaps(): { map: THREE.DataTexture; normalMap: THREE.DataTexture } {
-  const W = 64, H = 96, h = new Float32Array(W * H), col = new Uint8Array(W * H * 4), nor = new Uint8Array(W * H * 4);
-  const wrap = (x: number, y: number): number => h[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))]!;
+export const TREAD = { w: 64, h: 96 } as const;
+/** One texel of a relief pressed into the dust: its height, how light it is, how much of it there is. */
+export type Relief = (x: number, y: number) => readonly [h: number, shade: number, alpha: number];
+/** A tread pressed into the dust, with a low bank round it. */
+export const treadRelief: Relief = (x, y) => {
+  const { w: W, h: H } = TREAD, u = (x + 0.5) / W - 0.5, v = (y + 0.5) / H - 0.5, k = noise2(x * 0.16, y * 0.16) - 0.5, crumb = noise2(x * 0.45 + 40, y * 0.45);
+  // distance outside a rounded rectangle, in shares of the width
+  const qx = Math.abs(u) - 0.13 + k * 0.05, qy = Math.abs(v) * 1.5 - 0.36 + k * 0.07, d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(0, Math.max(qx, qy)) - 0.16;
+  const sole = 1 - smooth(-0.05, 0.02, d), bank = Math.exp(-Math.pow((d - 0.06) / 0.05, 2));
+  const bars = smooth(-0.6, 0.7, Math.sin((v + Math.abs(u) * 0.3) * 36)) * (0.35 + 0.65 * crumb); // tread bars, half crumbled
+  return [-sole * (1 - 0.32 * bars) + (0.3 + 0.35 * crumb) * bank, 1 - 0.24 * sole * (1 - 0.5 * bars) + 0.05 * bank, clamp01(Math.max(sole, bank * 0.8)) * (1 - smooth(0.04, 0.2, d))];
+};
+/** The two pictures of a relief: colour + alpha, and its normals. tiled: it goes on over its lower and upper edge. */
+export function reliefMaps(W: number, H: number, of: Relief, tiled = false): { map: THREE.DataTexture; normalMap: THREE.DataTexture } {
+  const h = new Float32Array(W * H), col = new Uint8Array(W * H * 4), nor = new Uint8Array(W * H * 4);
+  const wrap = (x: number, y: number): number => h[(tiled ? (y + H) % H : Math.min(H - 1, Math.max(0, y))) * W + Math.min(W - 1, Math.max(0, x))]!;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      const u = (x + 0.5) / W - 0.5, v = (y + 0.5) / H - 0.5, k = noise2(x * 0.16, y * 0.16) - 0.5, crumb = noise2(x * 0.45 + 40, y * 0.45);
-      // distance outside a rounded rectangle, in shares of the width
-      const qx = Math.abs(u) - 0.13 + k * 0.05, qy = Math.abs(v) * 1.5 - 0.36 + k * 0.07, d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(0, Math.max(qx, qy)) - 0.16;
-      const sole = 1 - smooth(-0.05, 0.02, d), bank = Math.exp(-Math.pow((d - 0.06) / 0.05, 2));
-      const bars = smooth(-0.6, 0.7, Math.sin((v + Math.abs(u) * 0.3) * 36)) * (0.35 + 0.65 * crumb); // tread bars, half crumbled
-      h[y * W + x] = -sole * (1 - 0.32 * bars) + (0.3 + 0.35 * crumb) * bank;
-      const shade = 1 - 0.24 * sole * (1 - 0.5 * bars) + 0.05 * bank;
+      const [up, shade, alpha] = of(x, y);
+      h[y * W + x] = up;
       col.fill(Math.min(255, 240 * shade), (y * W + x) * 4, (y * W + x) * 4 + 3);
-      col[(y * W + x) * 4 + 3] = 255 * clamp01(Math.max(sole, bank * 0.8)) * (1 - smooth(0.04, 0.2, d));
+      col[(y * W + x) * 4 + 3] = 255 * alpha;
     }
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -112,12 +119,13 @@ function treadMaps(): { map: THREE.DataTexture; normalMap: THREE.DataTexture } {
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;
     t.anisotropy = tier.anisotropy;
+    if (tiled) t.wrapT = THREE.RepeatWrapping;
     t.needsUpdate = true;
     return t;
   };
   return { map: tex(col), normalMap: tex(nor) };
 }
-const printMat = new THREE.MeshStandardMaterial({ ...treadMaps(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+const printMat = new THREE.MeshStandardMaterial({ ...reliefMaps(TREAD.w, TREAD.h, treadRelief), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
 printMat.onBeforeCompile = (sh) => {
   flatShadow(sh);
   // The map holds only how dark the tread is. That is mostly the sun's doing: in shadow a print may be at most a little
@@ -139,6 +147,15 @@ export function addPrint(x: number, z: number, yaw: number): void {
   prints.count = Math.min(FP_N, prints.count + 1);
 }
 
+/** The soil is blown clean within r of the ship: no print is left there but under his own feet. */
+export function blowPrints(r: number, x: number, z: number): void {
+  const m = prints.instanceMatrix.array;
+  for (let i = 0; i < prints.count; i++) {
+    const px = m[i * 16 + 12]!, pz = m[i * 16 + 14]!;
+    if (px * px + pz * pz < r * r && (px - x) ** 2 + (pz - z) ** 2 > 0.36) for (let k = 0; k < 12; k++) m[i * 16 + k] = 0;
+  }
+  prints.instanceMatrix.needsUpdate = true;
+}
 export function resetPrints(): void {
   prints.count = 0;
   printI = 0;

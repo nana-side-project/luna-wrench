@@ -1,12 +1,13 @@
 // The game's flow: chapter 1's puzzle registry and current part, the goal text, installing a part, the reward
 // screen and its continue button, the end card (or, when a chapter 2 is registered, the hand-off to it), restarting,
 // and continuing a saved game (save v2: chapter 1 from its own snapshot, later chapters through game/chapters.ts).
-import { CARDS_CH2, GATHER, SAVE_V2 } from '../config/tuning';
+import { CARDS_CH2, GATHER, OLD_TRACKS, SAVE_V2 } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { rad } from '../core/math';
 import { heightAt } from '../world/terrain';
 import { RABBIT, SKIP_START, azOf } from '../world/layout';
 import { applyPower, resetIgnite, setRepaired } from '../world/rocket';
+import { sweepTracks } from '../world/old-tracks';
 import { shipPose } from '../world/ship-pose';
 import type { ShipStage } from '../config/ship';
 import { mend, mending } from '../story/mending';
@@ -508,6 +509,7 @@ export function resetGame(withOpening: boolean): void {
   D.sig.hidden = true;
   resetPrints();
   resetHoles();
+  sweepTracks(0);
   G.farDigs = G.nothings = 0;
   ghost.op = 0;
   B.vel.set(0, 0, 0);
@@ -561,6 +563,7 @@ export function restoreGame(raw: SaveData): void {
   resetState(stateOf(data));
   setRepaired(fitted(data)); // rw: installed, reward not yet dismissed
   shipPose(fitted(data) as ShipStage);
+  sweepTracks(fitted(data) >= PUZZLES.length ? OLD_TRACKS.swept : 0); // the last part in is the engine lit
   dishFollows();
   if (data.B) B.pos.set(data.B.x, data.B.y, data.B.z);
   if (['reward', 'op', 'cold', 'cine'].includes(S.phase)) S.phase = S.done ? 'end' : 'play';
@@ -658,6 +661,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   S.p = PUZZLES.length;
   setRepaired(PUZZLES.length);
   shipPose(PUZZLES.length as ShipStage);
+  sweepTracks(OLD_TRACKS.swept);
   dishFollows();
   S.phase = 'cine';
   if (s.ch1) {

@@ -23,6 +23,7 @@ import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
 import { dust, sparks, stepPool } from './fx/particles';
 import { stepFilings, stirIron } from './fx/filings';
 import { updateGlow } from './fx/flare';
+import { stepOldWay } from './story/old-way-glance';
 import { updateFire } from './fx/fire';
 import { updateFrost } from './fx/frost';
 import { B, animateBolt, boltHooks } from './actors/bolt';
@@ -279,6 +280,7 @@ if (!renderer) {
     stepWatch(rdt);
     updateIgnite(rdt);
     updateFire(rdt);
+    stepOldWay(rdt);
     stepPool(dust, dt, false);
     stepPool(sparks, dt, true);
     stepFilings(dt);

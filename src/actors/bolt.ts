@@ -298,11 +298,13 @@ export const boltHooks = {
   onStep: (_x: number, _z: number, _yaw: number, _side: number): void => {},
 };
 
+/** His head alone turns to a point for a moment, walking or not: nothing else of him, and no light of his eyes. k 0..1. */
+export const glance = { at: V(0, 0, 0), k: 0 };
 /** A scene has him look at a point of the world (null: his own ideas). */
 export const gaze = { at: null as THREE.Vector3 | null };
 
 const tmpV = V(0, 0, 0), tmpW = V(0, 0, 0), DOWN = V(0, -1, 0);
-const look = { yaw: 0, pitch: 0 };
+const look = { yaw: 0, pitch: 0 }, aside = { yaw: 0, pitch: 0, k: 0 };
 const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
   dig: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false, pack: 0, haul: 0, work: null, proud: false,
@@ -472,6 +474,13 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.carry = carriesInArms();
   I.reveal = !!c && !S.carry;
   I.look = listens || B.proud || t % 7 > 4.5 ? look : null;
+  if (glance.k > 0) {
+    const gx = glance.at.x - B.pos.x, gz = glance.at.z - B.pos.z;
+    aside.yaw = Math.max(-1.25, Math.min(1.25, Math.atan2(gx * Math.cos(B.face) - gz * Math.sin(B.face), gx * Math.sin(B.face) + gz * Math.cos(B.face))));
+    aside.pitch = Math.max(-0.3, Math.min(0.45, -Math.atan2(glance.at.y - B.pos.y - 1.6, Math.hypot(gx, gz))));
+    aside.k = glance.k;
+  }
+  I.glance = glance.k > 0 ? aside : null;
   I.heave = B.heaveT;
   I.throw = B.throwT;
   I.give = holdKind === 'give';

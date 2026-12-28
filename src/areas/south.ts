@@ -389,6 +389,17 @@ const loop = (c: GP, r: number, turns: number, n: number, a0: number): GP[] =>
     return { x: c.x + r * Math.sin(a), z: c.z - r * Math.cos(a) };
   });
 
+/**
+ * What chapter 1 shows of his first journey (docs/design/second-waking.md): out from her south foot past the crater there, over the front
+ * ridge, and on to where TRACKS begins; the way back runs beside it. And his last steps, from the ship to where he lay down.
+ * Smoothed, and set with prints, in world/old-way.ts.
+ */
+export const PLAIN_OUT: readonly GP[] = [
+  Wp(2.5, -9), Wp(1.7, -19), Wp(1.5, -30), Wp(1.1, -38), Wp(1.7, -49), Wp(1, -57), Wp(-2.7, -66), Wp(-6.4, -76), Wp(-6.8, -88), Wp(-7.2, -95), Wp(-6.6, -104), Wp(-3.8, -111), Wp(1, -113.2),
+  Wp(5, -114.8), Wp(7.3, -117), Wp(7.6, -120), Wp(5.8, -123), Wp(2.4, -125), Wp(-1.6, -126.2), Wp(-5.4, -128), Wp(-7.4, -130),
+];
+export const TO_REST: readonly GP[] = [Wp(2.2, 4.2), Wp(3.5, 13), Wp(5.8, 21.7), Wp(7.5, 27), Wp(9, 34), Wp(11.35, 42.6)];
+
 const OUT_PTS: GP[] = [
   Wp(-8, -132), Wp(-11, -141), Wp(-14, -150), Wp(-20, -160), Wp(-27, -165), Wp(-34, -170), Wp(-36, -176), Wp(-34, -184),
   Wp(-31, -192), // the groove's north edge: the prints stop

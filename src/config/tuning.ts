@@ -457,6 +457,15 @@ export const OPENING = {
   reducedMotionWait: 400, // with reduced motion every wait is at most this
 } as const;
 
+/* ---------- what he left before the beginning (world/old-tracks.ts, story/old-way-glance.ts) ---------- */
+export const OLD_TRACKS = {
+  swept: 26, // m round the ship that the test fire blows clean ...
+  sweep: 2.4, // ... in so many seconds
+  near: 5, // m: he looks after the way south when he first comes so near to it ...
+  glance: 1.2, // s: ... for so long, with his head alone
+  ahead: 14, // m further along it
+} as const;
+
 /* ---------- the test fire (story/test-fire.ts) ---------- */
 export const TEST_FIRE = { standOff: 10, camAngle: -28, camDist: 17, before: 700, count: 900, burn: 4700, sputter: 1300, after: 600, roar: 4.6 } as const;
 

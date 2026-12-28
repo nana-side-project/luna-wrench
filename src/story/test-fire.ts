@@ -1,6 +1,6 @@
 // The test fire after the igniter is installed: Bolt steps back, Mira counts down, the engine burns, the ground
 // shakes, and Bolt hops for joy. It stands still while the page is hidden. The player watches, and may leave it (ui/watch.ts). Ends with S.phase = 'reward' (the caller shows the reward).
-import { TEST_FIRE as T } from '../config/tuning';
+import { OLD_TRACKS, TEST_FIRE as T } from '../config/tuning';
 import { RM } from '../core/env';
 import { rad } from '../core/math';
 import { V } from '../core/three-helpers';
@@ -8,6 +8,8 @@ import { cueMusic, hushMusic } from '../audio/music';
 import { countdown, cue, hush, roar } from '../audio/sfx';
 import { azOf } from '../world/layout';
 import { heightAt } from '../world/terrain';
+import { blowPrints } from '../fx/ground-marks';
+import { sweepTracks } from '../world/old-tracks';
 import { ignite, resetIgnite } from '../world/rocket';
 import { setDust } from '../world/ship-pose';
 import { B } from '../actors/bolt';
@@ -36,6 +38,8 @@ export async function igniteCine(): Promise<void> {
     hushMusic();
     resetIgnite();
     setDust(0);
+    sweepTracks(OLD_TRACKS.swept);
+    blowPrints(OLD_TRACKS.swept, B.pos.x, B.pos.z);
     D.flash.style.opacity = '0';
     B.tilt = 0;
   }

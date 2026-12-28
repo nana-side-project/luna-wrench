@@ -111,6 +111,8 @@ function shadowHolds(x: number, z: number, s: number): boolean {
   for (let d = 0.8; d < 14; d *= 1.5) if (f.levelAt(x + ux * d, z + uz * d) >= 0 && top - fall * d - f.surface(x + ux * d, z + uz * d) > s * 1.5 + 0.12) return false;
   return true;
 }
+/** Every stone of the plain but the gravel: where it lies and its half-size (0: left out). */
+export let stones: readonly { x: number; z: number; s: number }[] = [];
 const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rockSrc, name).geometry;
 
 {
@@ -156,6 +158,7 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
     data.set([gy, r.s, 0.9 + 0.16 * h(6), shadowAmt(r.x, r.z)], i * 4);
     list.push(r);
   });
+  stones = list;
   // full: near ones; far: simplified; quiet: simplified, out of the sun's shadow box or too small to matter in it
   const full: RockSet[] = [], far: RockSet[] = [], quiet: RockSet[] = [];
   for (let k = 0; k < SHAPES; k++) {
