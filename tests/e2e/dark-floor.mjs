@@ -13,12 +13,14 @@ const URL = process.env.LW_URL || 'http://localhost:4173/', shots = process.argv
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const A = { u: 12, v: 46 }, B = { u: -6, v: 6 }, M = { u: 15, v: 1 }, FLOWER = { u: 3, v: -35 }, POCKET = { u: -22, v: -8.5 };
 const azOf = (a, b) => (Math.atan2(b.u - a.u, b.v - a.v) / RAD + 360) % 360, apart = (a, b) => ((a - b + 540) % 360) - 180;
+// LW_VIEW=667x375: the size of the screen; LW_REDUCED=1: he has asked for less movement
+const [WIDE, HIGH] = (process.env.LW_VIEW || '844x390').split('x').map(Number), motion = process.env.LW_REDUCED ? 'reduce' : 'no-preference';
 const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 
 const last = {};
 async function play(by) {
-  const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, reducedMotion: 'no-preference' });
+  const ctx = await b.newContext({ viewport: { width: WIDE, height: HIGH }, hasTouch: true, reducedMotion: motion });
   await ctx.addInitScript(heldClock);
   // what the first trial left behind on his phone
   await ctx.addInitScript(() => { if (!localStorage.getItem('try-dark:lw-save-v2')) localStorage.setItem('try-dark:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, puzzles: { 'c2-mirrors': { state: 'solved', data: { near: 0, far: -1.57, linked: true } } }, bolt: { x: -20, z: 262, face: 0 } })); });

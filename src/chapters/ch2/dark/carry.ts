@@ -1,7 +1,7 @@
 // 持つ and 置く in the dark crater: one thing at a time on his back, the small mirror or the white globe, and where it comes to stand.
 // Pure sums on the plan; visit.ts does it.
-import { PLAN as P, RAD, alongWay, apart, azOf, flat, groundAt, stand, type Spot } from '../../../world/dark/plan';
-import { solveLight, type LightState } from '../../../world/dark/light';
+import { BLADES, PLAN as P, RAD, alongWay, apart, azOf, flat, groundAt, stand, type Point, type Spot } from '../../../world/dark/plan';
+import { march, solveLight, type LightState } from '../../../world/dark/light';
 
 export type Load = 'c' | 'g';
 /** m before him, and degrees to his right, so that he does not hide it; m to a beam within which it slides into it; m to the next thing. */
@@ -69,7 +69,17 @@ export function globeAt(s: LightState): Spot {
   }
   return { u: s.G.u, v: s.G.v };
 }
-/** For the last scene: where he stands between the globe and the mouth of the ring, out of the light that comes in. */
+/** What of his shadow falls on the wall, from the tip of his left elbow to the hand he lifts: m to his right, m over the ground; and where each comes to lie. */
+const FIGURE: readonly (readonly [number, number])[] = [[-0.55, 0.9], [-0.4, 1.7], [0, 2], [0.45, 1.7], [0.6, 2], [0.75, 2.2]];
+function shadowOf(g: Point, him: Spot): Point[] {
+  const a = azOf(g, him) * RAD, r = flat(g, him), h = groundAt(him.u, him.v), out: Point[] = [];
+  for (const [x, y] of FIGURE) {
+    const at = Math.atan2(x, r), hit = march(g, a / RAD + at / RAD, (h + y - g.h) / Math.hypot(r, x), { max: 60 });
+    if (hit.at && hit.on !== 'blade' && hit.on !== 'snow' && hit.on !== 'sky') out.push(hit.at);
+  }
+  return out;
+}
+/** For the last scene: where he stands between the globe and the mouth of the ring, out of the light that comes in, with all of his shadow on the wall. */
 export function besideGlobe(s: LightState): Spot {
   const g = s.G, c = s.C, into = azOf(g, c);
   let best: Spot = { u: g.u + 1, v: g.v + 2.6 }, k = -1e3;
@@ -78,8 +88,32 @@ export function besideGlobe(s: LightState): Spot {
       const p = { u: g.u + Math.sin(a * RAD) * r, v: g.v + Math.cos(a * RAD) * r }, off = Math.abs(apart(a, into)) * RAD * r;
       if (off < 0.85 || !stand(p.u, p.v, 0.3)) continue;
       if (!solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all) continue;
-      const v = -Math.abs(r - 3.6) - Math.abs(a) / 12; // well away from the globe: his shadow on the wall is then a figure, not a cloud
+      // well away from the globe: his shadow on the wall is then a figure, not a cloud; and none of it on the ice beside the mouth
+      const v = shadowOf(g, p).length * 1.5 - Math.abs(r - 3.6) - Math.abs(a) / 12;
       if (v > k) (k = v), (best = p);
     }
   return best;
+}
+/** From where the last scene looks past the globe and past him at his shadow, inside the ring: m behind the globe, m aside, m up; and the middle of the shadow. */
+export function shadowView(s: LightState, him: Spot): { eye: Point; at: Point } {
+  const g = s.G, a = azOf(g, him) * RAD, bu = -Math.sin(a), bv = -Math.cos(a), marks = shadowOf(g, him), floor = groundAt(g.u, g.v);
+  const far = { u: him.u - bu * 14, v: him.v - bv * 14, h: floor + 3.6 };
+  if (marks.length) for (const x of ['u', 'v', 'h'] as const) far[x] = marks.reduce((n, m) => n + m[x], 0) / marks.length;
+  let best: Point = { u: g.u + bv * 0.9, v: g.v - bu * 0.9, h: floor + 2.9 }, k = -1e3;
+  for (let back = 0.4; back < 4.7; back += 0.6)
+    for (let aside = -2.4; aside <= 2.41; aside += 0.3) {
+      const p = { u: g.u + bu * back + bv * aside, v: g.v + bv * back - bu * aside, h: floor + 2.9 };
+      if (flat(p, P.flower) > 3.7 || flat(p, him) < 3 || Math.abs(aside) < 0.6) continue;
+      const seen = marks.filter((m) => { const d = flat(p, m); return march(p, azOf(p, m), (m.h - p.h) / d, { max: d - 1.2, step: 0.4 }).on === 'sky'; }).length;
+      const clear = Math.min(9, Math.abs(apart(azOf(p, him), azOf(p, far)))), v = seen * 2 + clear * 0.35 + back * 0.5 - Math.abs(aside) * 0.3;
+      if (v > k) (k = v), (best = p);
+    }
+  return { eye: best, at: far };
+}
+/** m from a place to the nearest blade. */
+export function clearOfIce(p: Spot): number {
+  return Math.min(...BLADES.map((b) => {
+    const du = b.b.u - b.a.u, dv = b.b.v - b.a.v, t = Math.max(0, Math.min(1, ((p.u - b.a.u) * du + (p.v - b.a.v) * dv) / (du * du + dv * dv)));
+    return Math.hypot(p.u - b.a.u - du * t, p.v - b.a.v - dv * t);
+  }));
 }

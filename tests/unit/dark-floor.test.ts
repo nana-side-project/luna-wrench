@@ -1,7 +1,7 @@
 // The dark crater in numbers: its ground, the light that goes through it at the speed of light, and what his hands do with it.
 // Whether the crater as a whole keeps its promises (one way or five to each step, no light where none may be) is tools/dark-solve.mjs.
 import { describe, expect, it } from 'vitest';
-import { besideGlobe, firstWay, fits, putAt } from '../../src/chapters/ch2/dark/carry';
+import { besideGlobe, clearOfIce, firstWay, fits, putAt, shadowView } from '../../src/chapters/ch2/dark/carry';
 import { RAISE, raiseSite } from '../../src/chapters/ch2/dark/raise-score';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/lines';
 import { clockOf, isBlow, prepare, secsOf, viewAt } from '../../src/story/mend-score';
@@ -224,4 +224,44 @@ it('nothing written names the next thing to do; only the third answer to whoever
   const free = JSON.stringify([SAY, GOAL, ...Object.values(HINTS).map((h) => h.slice(0, 2))]);
   expect(free).not.toMatch(/ください|しよう|してみて|まわして|向けて|[0-9０-９]\s*[/／]/);
   expect(BLADES).toHaveLength(7);
+});
+
+describe('the hard places (tried by somebody who wants to break it)', () => {
+  const load = (w: 'c' | 'g', p: Spot): LightState => {
+    const s = put({ B: azOf(P.B, P.M), him: p });
+    s.C.free = true;
+    Object.assign(w === 'c' ? s.C : s.G, { ...p, on: true });
+    return s;
+  };
+  it('puts everything down near him, where it can stand and be taken again, and never on the smooth ice', () => {
+    for (const [u, v] of [[33.5, 17], [32.9, 18.7], [35, 14], [25, 35], [-34, -8.8], [-31, -8.5], [-21.5, -28], [-20.5, -26.5], [-22, -7.2], [36, -10], [3, -30.4], [3, -38], [9.5, 45.4], [-1, -9]] as const) {
+      const [x, y] = keepIn(u, v), him = { u: x, v: y };
+      for (const w of ['c', 'g'] as const) for (const az of [0, 90, 180, 270]) {
+        const s = load(w, him), to = putAt(him, az, s, w), t = `${w} from ${u}, ${v} to ${az}`;
+        expect(stand(to.u, to.v, 0.45), t).toBe(true);
+        expect(flat(to, him), t).toBeLessThan(4.6);
+        expect(Math.abs(groundAt(to.u, to.v) - groundAt(x, y)), t).toBeLessThan(3.2);
+        for (let k = 3; k < 24; k++) expect(Math.hypot(to.u - (-34 + (13 * k) / 24.3), to.v - (-7 - (20.5 * k) / 24.3)), t).toBeGreaterThan(1.3);
+      }
+    }
+  });
+  it('a place at the foot of a wall is still one after a save has rounded it', () => {
+    for (let a = 0; a < 360; a += 3) {
+      const [u, v] = keepIn(P.bowl.u + 60 * Math.sin(a * RAD), P.bowl.v + 60 * Math.cos(a * RAD)), r = (x: number): number => Math.round(x * 1000) / 1000, [x, y] = keepIn(r(u), r(v));
+      expect(Math.hypot(x - u, y - v)).toBeLessThan(0.05);
+      expect(stand(x, y, -9)).toBe(true);
+    }
+  });
+  it('in the last scene all of his shadow falls on the wall, and is seen from inside the ring', () => {
+    const c = bowl(23);
+    for (const g of [[3.1, -34.5], [3, -33.4], [4.4, -35], [1.6, -33.6], [2.2, -36]] as const) {
+      const G = { u: g[0], v: g[1] }, s = put({ B: azOf(P.B, P.M), C: { ...c, az: azOf(c, G) }, G });
+      if (!solveLight(s).all) continue;
+      const him = besideGlobe(s), v = shadowView(s, him);
+      expect(solveLight({ ...s, him: { ...him, h: groundAt(him.u, him.v) } }).all).toBe(true);
+      expect(flat(v.eye, F)).toBeLessThan(3.8);
+      expect(clearOfIce(v.eye)).toBeGreaterThan(0.8);
+      expect(v.at.v).toBeGreaterThan(-20);
+    }
+  });
 });

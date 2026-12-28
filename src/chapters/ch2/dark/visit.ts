@@ -20,6 +20,7 @@ import { runSequence, seqState, type SeqCtx } from '../../../story/sequencer';
 import { hideHint, renderGoal, setAction, showHint, type ActionLabel, type Goal } from '../../../ui/hud';
 import { menuHooks } from '../../../ui/menu';
 import { clearVoice, sayLine, voice } from '../../../ui/mira-voice';
+import { clearSub } from '../../../ui/text';
 import { setSun } from '../../../world/sky';
 import { heightAt } from '../../../world/terrain';
 import { apart as turnBy, toward } from '../../../world/dark/beams';
@@ -28,7 +29,7 @@ import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, apart, azOf, azOfFace, faceOf, fla
 import { DARK_TAU, anew, dark, darkSet, enterDark, him, inDark, setBright, solve as solveNow } from '../../../world/dark/set';
 import { BEAMS, U } from '../../../world/dark/shade';
 import { noSand, stepSand, toss } from '../../../world/dark/sand';
-import { besideGlobe, firstWay, globeAt, putAt } from './carry';
+import { besideGlobe, clearOfIce, firstWay, globeAt, putAt, shadowView } from './carry';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from './lines';
 
 export const KEY = 'c2-light';
@@ -488,6 +489,7 @@ async function finale(again = false): Promise<void> {
   dark.great = 0;
   dark.noFace = dark.aside = true;
   clearVoice();
+  clearSub(); // also what she was just saying: everything is silent now
   hushMusic(0.05);
   craterTone(0, 0.1);
   const hold = here(), side = { p: besideGlobe(l) as Spot };
@@ -523,13 +525,14 @@ async function finale(again = false): Promise<void> {
     cue('lampClick');
     await q.hold(500);
     // back and up, inside the ring, until he stands before the lamp and his shadow behind him on the wall
-    const s = side.p, out = azOf(l.G, s) * RAD, bu = -Math.sin(out), bv = -Math.cos(out), cu = l.G.u - F.u, cv = l.G.v - F.v, along = cu * bu + cv * bv, room = Math.min(4.6, -along + Math.sqrt(Math.max(0.1, along * along - cu * cu - cv * cv + 3.8 * 3.8)));
-    const far = v3({ u: s.u - bu * 14, v: s.v - bv * 14, h: DOWN + 3.6 });
-    // round him and round the globe, never over them: at(m behind the globe, m aside of the line, m up)
-    const at = (back: number, aside: number, h: number): THREE.Vector3 => v3({ u: l.G.u + bu * back + bv * aside, v: l.G.v + bv * back - bu * aside, h: DOWN + h });
+    const s = side.p, out = azOf(l.G, s) * RAD, bu = -Math.sin(out), bv = -Math.cos(out), see = shadowView(l, s), far = v3(see.at), eye2 = v3(see.eye);
+    // round him and round the globe, never over them: m behind the globe, m aside of the line, m up
+    const at = (back: number, aside: number, h: number): Point => ({ u: l.G.u + bu * back + bv * aside, v: l.G.v + bv * back - bu * aside, h: DOWN + h });
     const ball = v3({ ...l.G, h: DOWN + 1.6 }), he = v3({ ...s, h: DOWN + 1.8 }), away = flat(l.G, s);
-    const round: Eye[] = [{ pos: at(-away + 0.4, 1.75, 2.3), look: ball }, { pos: at(-0.4, 2.9, 2.3), look: ball }, { pos: at(room * 0.75, 2.2, 2.4), look: he }];
-    const eye2 = v3({ u: l.G.u + bu * room + bv * 0.9, v: l.G.v + bv * room - bu * 0.9, h: DOWN + 2.9 });
+    // on the side where he will be looked at from, unless the ice stands there: then on the other one, and across behind the globe
+    const behind = (see.eye.u - l.G.u) * bu + (see.eye.v - l.G.v) * bv, k = (see.eye.u - l.G.u) * bv - (see.eye.v - l.G.v) * bu < 0 ? -1 : 1, first = (w: number): Point => at(-away + 0.4, 1.75 * w, 2.3), way = clearOfIce(first(k)) > 0.7 || clearOfIce(first(k)) > clearOfIce(first(-k)) ? k : -k;
+    const round: Eye[] = [{ pos: v3(first(way)), look: ball }, { pos: v3(at(-0.4, 2.9 * way, 2.3)), look: ball }];
+    round.push({ pos: v3(way === k ? at(Math.max(0.8, behind * 0.75), 2.2 * k, 2.4) : at(2.4, 0.6 * way, 2.6)), look: he });
     if (!inside) {
       const over = v3({ u: -2, v: -6, h: 9 }), mid = v3({ u: -1, v: -20, h: 1 });
       if (still) travel(0, { pos: eye2, look: far });
@@ -544,13 +547,13 @@ async function finale(again = false): Promise<void> {
       }
     } else if (!still) travel(9.5, here(), ...round, { pos: eye2, look: far });
     await q.hold(1700);
-    // he notices the shadow
-    scene.to = null;
+    // he notices the shadow, as soon as he has come to where he stands
     scene.face = Math.atan2(far.x - B.pos.x, far.z - B.pos.z);
     look.at = far.clone().setY(far.y + 2);
     look.left = 9;
     // the view has come to rest on it before he lifts the hand
     await q.hold(still ? 1200 : 3600);
+    if (scene.to) B.pos.copy(v3({ ...s, h: groundAt(s.u, s.v) })), (scene.to = null);
     hail = 0;
     await q.hold(2000);
     await q.say(SAY.end[0]);
@@ -617,9 +620,12 @@ function update(rdt: number): void {
   scene.step?.(rdt);
   if (scene.to) {
     walk(rdt, world(scene.to), toward(B.pos, v3(dark.light.G)), 2.4);
-    // round the globe, if it stands in his way
-    const g = world(dark.light.G), dx = B.pos.x - g.x, dz = B.pos.z - g.z, d = Math.hypot(dx, dz) || 1, near = smooth(1.5, 0.9, d) * 2.2, side = Math.sign(B.vel.x * dz - B.vel.z * dx) || 1;
-    if (B.vel.x * dx + B.vel.z * dz < 0) (B.vel.x += (dz / d) * side * near), (B.vel.z -= (dx / d) * side * near);
+    // round the globe and the small mirror, if they stand in his way
+    for (const o of [dark.light.G, dark.light.C]) {
+      const g = world(o), dx = B.pos.x - g.x, dz = B.pos.z - g.z, d = Math.hypot(dx, dz) || 1, near = smooth(1.7, 1, d) * 2.4, side = Math.sign(B.vel.x * dz - B.vel.z * dx) || 1;
+      if (B.vel.x * dx + B.vel.z * dz < 0) (B.vel.x += (dz / d) * side * near), (B.vel.z -= (dx / d) * side * near);
+    }
+    if (scene.face !== null && flat(him(), scene.to) < 0.3) scene.to = null;
   }
   else if (scene.face !== null) (B.face += turnBy(scene.face, B.face) * (1 - Math.exp(-rdt * 3))), B.vel.set(0, 0, 0);
   if (look.at) {
