@@ -16,6 +16,8 @@ const CASES = [
   ['gathering before puzzle 2, iron in the ship', v2(snap({ p: 2, gather: true }), had({ given: 60, ship: 60, back: 8 })), { p: 2, gather: true, lined: 0, step: 'raise', plates: 1 }],
   ['gathering before puzzle 2, with a tool', v2(snap({ p: 2, gather: true }), had({ given: 60, ship: 48 }, { width: 1 })), { p: 2, gather: false, lined: 2, step: null, plates: 5 }],
   ['inside puzzle 2', v2(snap({ p: 2, heard: true })), { p: 2, carry: false, old: 1, lined: 2, plates: 4 }],
+  ["inside puzzle 2, told of the echo by the old count of Mira's hints", v2(snap({ p: 2, hintLv: 2 })), { p: 2, hintLv: 0 }],
+  ['inside puzzle 2, told of the rille by the old count', v2(snap({ p: 2, heard: true, hintLv: 4 })), { p: 2, hintLv: 5 }],
   ['inside puzzle 3', v2(snap({ p: 3, tau: 0.2 })), { p: 3, carry: false, old: 2, lined: 2, plates: 4 }],
   ['inside puzzle 4', v2(snap({ p: 4, tau: 0.54 })), { p: 4, carry: false, old: 3, lined: 2 }],
   ['puzzle 4, the igniter in his arms', v2(snap({ p: 4, matched: true, found: true, carry: true, tau: 0.54 })), { p: 4, carry: true, old: 3, lined: 2 }],
@@ -42,7 +44,7 @@ for (const [name, store, want] of CASES) {
     const f = await page.evaluate(() => window.__lw.frames);
     await page.waitForFunction((x) => window.__lw.frames >= x && window.__lw.S().opened && !['cold', 'op'].includes(window.__lw.S().phase), f + 3, { timeout: 90000 });
     if (want.reward) await page.waitForFunction(() => !document.querySelector('#reward').hidden, null, { timeout: 60000 });
-    got = await page.evaluate(() => { const s = window.__lw.S(); const l = window.__lw.line(); return { p: s.p, carry: s.carry, gather: s.gather, lined: s.lined, step: l.step, plates: l.asked, seen: [...l.bits.toString(2)].filter((c) => c === '1').length, ship: window.__lw.gather().ship, clock: !document.querySelector('#clock').hidden, words: !document.querySelector('#words').hidden, old: window.__lw.gather().old, reward: !document.querySelector('#reward').hidden, parts: window.__lw.shipPose().parts }; });
+    got = await page.evaluate(() => { const s = window.__lw.S(); const l = window.__lw.line(); return { p: s.p, hintLv: s.hintLv, carry: s.carry, gather: s.gather, lined: s.lined, step: l.step, plates: l.asked, seen: [...l.bits.toString(2)].filter((c) => c === '1').length, ship: window.__lw.gather().ship, clock: !document.querySelector('#clock').hidden, words: !document.querySelector('#words').hidden, old: window.__lw.gather().old, reward: !document.querySelector('#reward').hidden, parts: window.__lw.shipPose().parts }; });
     for (const k in want) if (got[k] !== want[k]) throw new Error(`${k} is ${got[k]}, not ${want[k]}`);
     if (got.seen !== got.plates) throw new Error(`${got.plates} plates by the rules, ${got.seen} on her`);
     // she stands or lies as the parts on her say: stood up with the first, wings back with the second, head up with the third, folded and clean with the fourth

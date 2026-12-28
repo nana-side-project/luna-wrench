@@ -9,7 +9,7 @@ import { P3 } from './p3-shadow';
 /** hintLv of the lamp's hint, and of the last one; `to`: what they are about. */
 const LATE: Readonly<Record<number, { lamp: number; last: number; to: GP }>> = {
   1: { lamp: 3, last: 4, to: RABBIT },
-  2: { lamp: 5, last: 5, to: T2 },
+  2: { lamp: 6, last: 6, to: T2 },
   3: { lamp: 3, last: 3, to: P3 },
   4: { lamp: 4, last: 4, to: P4 },
 };

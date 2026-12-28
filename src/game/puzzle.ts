@@ -102,7 +102,8 @@ export interface Puzzle extends PuzzleExtras {
   start(how?: StartHow): void;
   update(rdt: number, now: number): void;
   /** Mira's answer when Bolt talks to her at the rocket */
-  talk(): void;
+  /** He asks her. false: what she said was no help, and the clock of a lost player goes on (game/lost.ts). */
+  talk(): void | false;
   /** goal while the part is neither found nor carried */
   goal(): Goal;
   reward: Reward;

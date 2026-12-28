@@ -2,7 +2,7 @@
 // a save), and runs the prototype's frame() in the same order. window.__lw exposes the prototype's debug hooks.
 // Chapter 2's framework is wired here too: save v2, the pause menu, the hint director, Mira's voice queue, the
 // widget slot, the checklist and the cinematic sequencer (each runs only where it applies; chapter 1 is unchanged).
-import { ASK_NEAR_ROCKET, MIRA_LIGHT, MOVE, RENDER } from './config/tuning';
+import { ASK_NEAR_ROCKET, LOST, MIRA_LIGHT, MOVE, RENDER } from './config/tuning';
 import { audioInit, cue, onAudioStart } from './audio/sfx';
 import { setMixerPaused } from './audio/mixer';
 import { followBolt, ironSound, stepSound } from './audio/follow';
@@ -32,13 +32,14 @@ import { cam } from './camera/state';
 import { applyTurnSpeed, updateCamera } from './camera/rig';
 import { G, OP, S, SETTINGS, isPaused, playNow, reduced, sig } from './game/state';
 import { PUZZLES, continueGame, hintTarget, initFlow, startPuzzle, talkCount, updatePuzzle } from './game/flow';
-import { gatherText, gathering, stepGather } from './game/gather';
+import { gatherHolds, gatherText, gathering, isOccupied, stepGather } from './game/gather';
+import { lostOut } from './game/lost';
 import { initBench, stepBench } from './game/bench';
 import { initRake, stepRake } from './game/raking';
 import { canThrow, initThrow, stepThrow } from './game/throwing';
 import { drawRemind } from './ui/bench-remind';
 import { updateTouchButtons } from './ui/touch-buttons';
-import { iron } from './game/iron';
+import { iron, pour } from './game/iron';
 import { talkHooks, updateInteract } from './game/interact';
 import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, saveCur, setSafePredicate, tickSave, type SaveLive } from './game/save';
 import { abilities, activePuzzles, chapterRecords, currentChapter, inLaterChapter, tickChapter } from './game/chapters';
@@ -49,9 +50,10 @@ import { goLandscape, initInput, menuAllowed, releaseHeld, renderMute } from './
 import { D } from './ui/dom';
 import { drawRobotView } from './ui/robot-view';
 import { drawGhost, drawPhotoCard, drawSig, initCards, photo, refreshNoise } from './ui/cards';
-import { TALK, action, glowAsk, glowGoal, initCompass, renderGoal, showAsk, showHint, stepHint, updateCompass, updateHud } from './ui/hud';
+import { TALK, action, glowAsk, glowGoal, hintLeaves, initCompass, renderGoal, showAsk, showHint, stepHint, updateCompass, updateHud } from './ui/hud';
 import { placeHeadWords } from './ui/overhead';
 import { stepSight } from './ui/sight';
+import { veilNow } from './ui/movie-ui';
 import { updateView } from './ui/view';
 import { initOverlays } from './ui/overlays';
 import { initWatch, stepWatch } from './ui/watch';
@@ -107,6 +109,11 @@ function initFramework(): void {
   hintOut.bolt = () => ({ x: B.pos.x, z: B.pos.z, face: B.face });
   hintOut.glowAsk = glowAsk;
   hintOut.now = () => playNow() / 1000;
+  // chapter 1's clock of a lost player: only while he can search and nothing else is going on
+  lostOut.free = () => S.phase === 'play' && !document.hidden && !OP.cineCam && !S.waiting && !G.holdKind && !pour.on && !isOccupied() && veilNow() < 0.1;
+  lostOut.speaking = () => mline.busy;
+  lostOut.gathering = gatherHolds;
+  lostOut.quiet = (short) => playNow() - mline.lastEnd > (short ? LOST.breathShort : LOST.breath) * 1000 && !hintLeaves();
   hintCfg.target = hintTarget;
   hintCfg.fallback = () => currentChapter()?.hint?.() ?? null;
   hintCfg.hasFallback = () => !!currentChapter()?.hint;

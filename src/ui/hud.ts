@@ -28,8 +28,10 @@ export function toast(text: string, kind?: string, ms?: number): void {
 }
 
 /* ---------- hint, cue ---------- */
-export function showHint(h: string): void {
+/** jump: it is about jumping, and as long as it stands a soft light lies on 「ジャンプ」 (main.css). */
+export function showHint(h: string, jump = false): void {
   const el = D.hint;
+  D.stage.classList.toggle('jump-lit', jump);
   if (el.dataset.h !== h) {
     el.innerHTML = h;
     el.dataset.h = h;
@@ -39,6 +41,7 @@ export function showHint(h: string): void {
 export function hideHint(): void {
   D.hint.hidden = true;
   D.hint.dataset.h = '';
+  D.stage.classList.remove('jump-lit');
 }
 /** On a phone there is no room for hint and prompt beside a subtitle: they are out of sight while a line stands (main.css). */
 export const hintWaits = (): boolean => getComputedStyle(D.hint).visibility === 'hidden';
@@ -51,6 +54,8 @@ export function hideHintLater(ms: number): void {
   leaving.h = D.hint.dataset.h || '';
   leaving.left = Math.max(ms, readMs((D.hint.textContent || '').length)) / 1000;
 }
+/** One stands there that will leave by itself: it is still being read. */
+export const hintLeaves = (): boolean => !D.hint.hidden && !!leaving.h && D.hint.dataset.h === leaving.h;
 /** Once a frame (not while the game is paused). */
 export function stepHint(rdt: number): void {
   if (!leaving.h) return;
