@@ -38,22 +38,25 @@ try {
   const L = () => page.evaluate(() => window.__lw.line());
   const goal = () => page.evaluate(() => [document.querySelector('#goalT').textContent, document.querySelector('#goalLead').hidden ? '' : document.querySelector('#goalLead').textContent]);
   // it begins calmly, in the dark and then with a look at the tear
+  const hear = () => page.evaluate(() => { window.__said = ''; const s = document.querySelector('#sub'); new MutationObserver(() => { if (s.textContent.length > 3) window.__said += s.textContent + '|'; }).observe(s, { childList: true, characterData: true, subtree: true }); });
+  await hear();
   await page.evaluate(() => { window.__lw.maxStep = 0.02; window.__lw.toGather(1); });
   await frames(3);
   must((await L()).mode === 'dark' && (await L()).calls.call === 0 && Number(await page.evaluate(() => document.querySelector('.mv-veil').style.opacity)) === 1, 'it is dark after the movie');
   await page.evaluate(() => { window.__lw.maxStep = 0.25; });
   await until(() => window.__lw.line().mode === 'view' && (window.__lw.maxStep = 0.02), 'the view on the tear');
   await frames(2);
-  must((await L()).calls.call === 1, 'the ship is asked to speak out of the tear');
-  must((await g()).calm && (await page.evaluate(() => document.querySelector('#stage').matches('.watch.scene') && !['#goal', '#tAct', '#joy', '#prompt'].some((q) => document.querySelector(q).checkVisibility({ visibilityProperty: true })) && !window.__lw.sight().length && !!window.__lw.op().cineCam)), 'nothing is said, framed or offered meanwhile');
+  must((await L()).calls.call === 0 && (await page.evaluate(() => window.__said.includes('……コエ……ガ……ザザッ……'))), 'she begins to speak');
+  must((await g()).calm && (await page.evaluate(() => document.querySelector('#stage').matches('.watch.scene') && !['#goal', '#tAct', '#joy', '#prompt'].some((q) => document.querySelector(q).checkVisibility({ visibilityProperty: true })) && !window.__lw.sight().length && !!window.__lw.op().cineCam)), 'nothing is framed or offered meanwhile');
   await page.screenshot({ path: OUT + '/tear.png' });
   await page.evaluate(() => { window.__lw.maxStep = 0.25; });
-  await until(() => window.__lw.line().t > 0.5 || window.__lw.line().mode === 'work', 'light');
+  await until(() => window.__lw.line().calls.call === 1, 'the spark');
+  must((await L()).mode === 'view' && (await L()).t < 3, 'and the tear sparks and cuts her off');
   await leaveScene(page, () => window.__lw.line().mode === 'work');
   const early = (await L()).t;
   await frames(2);
   must((await goal()).join() === '船の穴を、鉄でふさぐ,黒い砂を掘る' && (await line()) === null, 'then one line says what to do, and there are no amounts yet');
-  must((await L()).step === 'dig' && early < 3, 'the word that leaves ended the view');
+  must((await L()).step === 'dig' && early < 4.6, 'the word that leaves ended the view');
   await until(() => !window.__lw.op().cineCam && !window.__lw.op().release && window.__lw.sight().some((m) => m.id === 'iron' && m.text === '鉄' && m.box), 'his sight names the dark sand');
   must(true, 'a circle and one word: 鉄');
   await page.evaluate(() => window.__lw.teleport(0, 4.4));
@@ -191,7 +194,7 @@ try {
   await page.evaluate(() => window.__lw.teleport(0, 5));
   await until(() => window.__lw.gather().inter === 'give', 'hand in');
   // from here on: after his last blow on the plates she speaks sooner than a slow machine has taken its pictures
-  await page.evaluate(() => { window.__said = ''; const s = document.querySelector('#sub'); new MutationObserver(() => { if (s.textContent.length > 3) window.__said += s.textContent + '|'; }).observe(s, { childList: true, characterData: true, subtree: true }); });
+  await hear();
   await page.keyboard.down('e');
   await until(() => window.__lw.line().mode === 'end' && window.__lw.line().t > 0.2 && (window.__lw.maxStep = 0.02), 'the tear is closed');
   const end = await g(), l = await L();
@@ -205,6 +208,7 @@ try {
   must((await L()).settled === l.settled && (await L()).asked === 5, 'the plates that still fly are left alone, and the next is asked for');
   await until(() => !document.querySelector('#sig').hidden && window.__lw.line().mode === 'off' && !window.__lw.op().cineCam, 'the signal of puzzle 2, and the view behind him');
   await until(() => window.__said.includes('アンテナ'), 'she speaks');
+  must(await page.evaluate(() => window.__said.indexOf('……コエ……デタ。……アリガト。') >= 0 && window.__said.indexOf('デタ') < window.__said.indexOf('アンテナ')), 'first she thanks him: her voice is back');
   must((await goal()).join() === '通信アンテナを探す,' && !(await page.evaluate(() => document.querySelector('#tThrow').hidden && document.querySelector('#kThrow').hidden)), 'puzzle 2 has begun by itself, she speaks, and he can throw');
   must(await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage['lw-save-v2']).ch1.lined === 1; }), 'and so it is saved');
   await frames(3);

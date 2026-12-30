@@ -209,7 +209,7 @@ try {
 
   // Mira's longest lines of chapter 1, with the band and the name tag, on two phone sizes; and how long they stay
   if (!REF) {
-    const lines = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。'];
+    const lines = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', '着陸の前に、上から見えたの。うさぎ岩の、長いほうの耳の影の先に、落ちていくのが。'];
     const around = ['#joy', '#tEye', '#tJump', '#tAct', '#photo', '#mute', '#goal', '#status'];
     const quiet = () => until(() => !document.querySelector('#sub').dataset.who, null, 'the line has gone', 60000);
     const say = async (text) => {

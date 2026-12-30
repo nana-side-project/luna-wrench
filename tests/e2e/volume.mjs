@@ -163,7 +163,7 @@ async function pc() {
   await P.ctx.close();
 }
 
-const LONG = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', '次の部品は、ナビコア。帰り道を覚えている部品よ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。', 'うさぎ岩の、長いほうの耳の影の先に落ちていくのを。']; // the last: a line of three rows is cut in two (ui/text.ts)
+const LONG = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', 'ナビコアを探しましょう。あれがあれば、帰還軌道を計算できるの。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。', 'うさぎ岩の、長いほうの耳の影の先に、落ちていくのが。']; // the last: a line of three rows is cut in two (ui/text.ts)
 async function phone() {
   const P = await open({ width: 844, height: 390 }, true);
   const { page, box } = P;

@@ -262,7 +262,7 @@ try {
     await until(() => window.__lw.sig().clear, null, 'clear signal near the antenna');
     await digUp();
     await install();
-    await rewardContinue('不時着の理由が分かった');
+    await rewardContinue('ミラの言葉がもどった');
     await inGather(page, 3); // by itself
     if (await page.isHidden('#clock')) throw new Error('lunar clock not shown in puzzle 3');
   });

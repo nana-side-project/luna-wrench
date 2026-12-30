@@ -243,7 +243,7 @@ async function render(name) {
   } else if (name === 'radio') {
     // the same lines beside the ship, out on the plain (the small speaker, with its click) and at the edge of the reach
     let t = 2;
-    for (const [lv, text, speed] of [[0, '……ウサギ……ミミ……', 140], [2, '落ちる前に、上から見たの。', 60], [3, '寒い……足元も、きらきらしてる。', 60]])
+    for (const [lv, text, speed] of [[0, '……ウサギ……ミミ……', 140], [2, '着陸の前に、上から見えたの。', 60], [3, '寒い……足元も、きらきらしてる。', 60]])
       for (const place of ['near', 'far', 'edge']) {
         on(t, () => ((speech.place = place), place === 'near' || sfx.radioClick()), `${place}, voice ${lv}`);
         t = say(t + 0.02, text, speed, lv) + 2.5;
@@ -267,8 +267,8 @@ async function render(name) {
     for (let i = 0; i < 11; i++) on(t + 0.6 + i * 0.5, () => (sfx.lampChordLeft(11 - i), i > 6 && sfx.cue('gas')), i % 5 ? '' : `B: ${11 - i} lamps left`);
     t += 6.6;
     // she brings the ship down (config/landing.ts)
-    on(t, () => sfx.burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.6, 0.7], [4.7, 0]], 0.55), 'B: she catches the ship');
-    t = say(t + 0.7, 'だいじょうぶ。……ちゃんと、降ろすから。', 85, 3);
+    on(t, () => sfx.burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.95, 0.7], [5.05, 0]], 0.55), 'B: she catches the ship');
+    t = say(t + 0.7, 'だいじょうぶ。……ちゃんと、着陸してみせるから。', 85, 3);
     for (const n of ['L1', 'L2', 'L3']) {
       const s = LD[n], at = t;
       on(at, () => sfx.burning(s.burn), `B: ${n}`);
@@ -302,7 +302,7 @@ async function render(name) {
     end += 3;
   } else {
     let t = install(1, 4) + F.before / 1000;
-    for (const l of ['イグナイター、接続。', '……点火テスト、いくよ。']) t = say(t, l, 60, 3);
+    for (const l of ['イグナイター、接続確認。', '……点火シーケンス、開始。']) t = say(t, l, 60, 3);
     on(t, () => music.cueMusic('fire'), 'countdown');
     for (let i = 0; i < 3; i++) on(t + (i * F.count) / 1000, () => sfx.countdown(i === 2));
     t += (3 * F.count) / 1000;
@@ -310,7 +310,7 @@ async function render(name) {
     t += (F.burn + F.sputter) / 1000;
     on(t, () => sfx.cue('joy'), 'joy');
     for (const l of ['……動いた。', '動いたよ、ボルト！']) t = say(t, l, 60, 3);
-    reward(t + F.after / 1000, ['エンジンが、目を覚ました。', 'ボルト。わたし、まだ全部は思い出せない。', 'でも……あなたと一緒なら、きっと帰れる。'], 60, 3);
+    reward(t + F.after / 1000, ['ボルト。わたし、まだ全部は思い出せない。', 'でも……あなたと一緒なら、きっと帰れる。'], 60, 3);
     end += 20;
   }
 

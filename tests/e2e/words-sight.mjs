@@ -119,7 +119,7 @@ try {
   check(got.length === 1, 'once the part is found, what waited about the search is not said: ' + got.map((l) => l.text).join(' '));
 
   // ---------- 「ミラのことば」 ----------
-  await P.lw((l) => window.__lw.sayAll(l), ['落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。', '次の部品は、ナビコア。帰り道を覚えている部品よ。']);
+  await P.lw((l) => window.__lw.sayAll(l), ['着陸の前に、上から見えたの。うさぎ岩の、長いほうの耳の影の先に、落ちていくのが。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。', 'ナビコアを探しましょう。あれがあれば、帰還軌道を計算できるの。']);
   await quiet(P);
   await P.page.setViewportSize(SMALL);
   await P.frames(2);
@@ -127,7 +127,7 @@ try {
   check((await P.page.textContent('[data-act=words]')) === 'ロケットのことば', 'before she has said her name the button reads 「ロケットのことば」');
   await P.page.tap('[data-act=words]');
   const list = await P.lw(() => [...document.querySelectorAll('.ch2-menu-words li')].map((l) => l.textContent));
-  check(list[0].startsWith('次の部品は') && list[1].startsWith('あのとき') && list.includes(A) && new Set(list).size === list.length, `newest first, each once: ${list.length} lines`);
+  check(list[0].startsWith('ナビコアを探し') && list[1].startsWith('あのとき') && list.includes(A) && new Set(list).size === list.length, `newest first, each once: ${list.length} lines`);
   const fit = await P.lw(() => {
     const r = document.querySelector('.ch2-menu-panel').getBoundingClientRect(), back = document.querySelector('.ch2-menu-words button').getBoundingClientRect(), li = document.querySelector('.ch2-menu-words li');
     return { in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && back.bottom <= r.bottom + 1, px: parseFloat(getComputedStyle(li).fontSize) };
@@ -302,12 +302,12 @@ if (!(await seen(20000))) {
   check(true, 'and when he stands it comes round');
   // the first words of a puzzle, left in the middle
   await P.lw(() => window.__lw.startP4());
-  await P.until(() => window.__lw.words()[0]?.startsWith('最後の部品は'), null, 'her first line of puzzle 4', 60000);
+  await P.until(() => window.__lw.words()[0]?.startsWith('『うちへ』'), null, 'her first line of puzzle 4', 60000);
   await P.page.reload({ waitUntil: 'load' });
   await P.until(() => window.__lw && window.__lw.frames > 1, null, 'the game again');
   await P.lw(() => document.querySelector('#continue').click());
-  await P.until(() => window.__lw.words()[0]?.startsWith('すごく寒くて') && window.__lw.words()[1]?.startsWith('どこに置いたか'), null, 'the rest of her first words', 120000);
-  check((await P.lw(() => window.__lw.words().filter((l) => l.startsWith('最後の部品は')).length)) === 1, 'a game left during her first words: she says the rest, and nothing twice');
+  await P.until(() => window.__lw.words()[0]?.startsWith('すごく寒くて') && window.__lw.words()[1]?.startsWith('どこにあるのか'), null, 'the rest of her first words', 120000);
+  check((await P.lw(() => window.__lw.words().filter((l) => l.startsWith('『うちへ』')).length)) === 1, 'a game left during her first words: she says the rest, and nothing twice');
   await P.ctx.close();
 
   // ---------- puzzle 1, and the words above his head, in a PC window and on a phone ----------

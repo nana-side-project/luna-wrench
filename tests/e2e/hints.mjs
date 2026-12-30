@@ -65,7 +65,7 @@ const shot = async (n) => {
 const stand = (x, z) => L(([x, z]) => window.__lw.teleport(x, z), [x, z]);
 const words = (out) => out.map((o) => o[1]), hers = (out) => out.filter((o) => !o[1].startsWith('#'));
 const lost = () => L(() => window.__lw.lost());
-const JUMP = '……ジャンプ……ヨク……キコエル……', ECHO = '……オト……ハネカエッテル……', AGAIN = '……トンデ……ムキ……タシカメテ……', NORTH = '……キタ……ノ……ホウ……', RILLE = '……キタ……ノ……ミゾ……', LAMP = '……ライト……ミテ……', CALLS = '……アンテナ……ヨンデル……';
+const JUMP = '……ジャンプ……ヨク……キコエル……', ECHO = '……オト……ハネカエッテル……', AGAIN = '……トンデ……ムキ……タシカメテ……', NORTH = '……キタ……ノ……ホウ……', RILLE = '……キタ……ノ……ミゾ……', LAMP = '……ライト……ミテ……', CALLS = '……アンテナ……ヨンデル……', MENDED = '……コエ……デタ。……アリガト。';
 /** Puzzle 2 anew, away from the ship and from the rabbit rock; her first call is over, and the clock stands at 0. */
 const anew = async () => {
   await L(() => window.__lw.startP2());
@@ -80,16 +80,25 @@ const begin = async () => {
   await L(() => document.querySelector('#skip').click());
   await at(() => window.__lw.S().phase === 'play', null, 'puzzle 1');
 };
+/** Through the first iron, once her line at the tear has gone: no player is through it while that stands there. */
+const throughIron = async () => {
+  await L(() => window.__lw.toGather(1));
+  await at(() => window.__lw.words()[0]?.includes('ザザッ') && !document.querySelector('#sub').dataset.who, null, 'her line at the tear');
+  await askNext(page, 2);
+};
 const hop = async () => { await L(() => window.__lw.hop()); await pass(4, 50); };
 
 try {
   let ctx = await open(true);
   await begin();
-  await L(() => window.__lw.toGather(1));
-  await askNext(page, 2);
+  await throughIron();
   await stand(30, 10);
   log('phone: a newcomer who never jumps');
   let out = await pass(330), said = hers(out);
+  check(said[0][1] === MENDED, 'out of the first iron: first that her voice is back', said[0]);
+  said = said.slice(1);
+  const follow = out.find((o) => o[1].includes('信号の来る方へ'));
+  check(follow && follow[0] - said[0][0] >= 1.4 && follow[0] - said[0][0] < 2.5, 'then who calls, and with it the line on the screen', follow);
   const first = said.find((o) => o[1] === JUMP), plain = out.find((o) => o[1].includes('「ジャンプ」ボタン'));
   check(said[0][1] === CALLS && said[1] === first && first[0] >= 20 && first[0] <= 30, `that jumping helps, 20 to 30 s after puzzle 2 has begun (${first?.[0]} s)`, said);
   check(plain && plain[0] >= first[0] && plain[0] - first[0] < 1, 'with a plain line that names the button', plain);
@@ -246,8 +255,7 @@ try {
 
   ctx = await open(false);
   await begin();
-  await L(() => window.__lw.toGather(1));
-  await askNext(page, 2);
+  await throughIron();
   await stand(30, 10);
   log('PC');
   out = await pass(24);

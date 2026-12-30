@@ -110,7 +110,7 @@ const parts = {
     must((await page.textContent('#leave')).startsWith('とばす'), 'it brings 「とばす」');
     await leaveScene(page, () => !window.__lw.movie().id);
     await inGather(page, 3);
-    must((await page.textContent('.goal .recap')) === '地球まであと3日で、不時着した', 'one line over the goal tells what was skipped');
+    must((await page.textContent('.goal .recap')) === '地球まであと3日。石が当たって、不時着した', 'one line over the goal tells what was skipped');
     must(await page.isVisible('.goal .recap'), 'and it can be seen, on a low screen too');
     const m = await movie();
     must(m.seen.includes('ch1-B') && !m.cabin && (await page.isHidden('#leave')), 'nothing of the movie is left');
@@ -196,7 +196,7 @@ const parts = {
     await until(() => window.__lw.movie().id === 'ch1-C' && window.__lw.movie().name.clean > 0.02, null, 'he wipes');
     await leaveScene(page, () => !window.__lw.movie().id);
     await inGather(page, 4);
-    must((await page.textContent('.goal .recap')) === 'だれかが、船の名前を書きかえていた', 'one line over the goal tells what was skipped');
+    must((await page.textContent('.goal .recap')) === '船の名前は『うちへ』。だれかが書きかえていた', 'one line over the goal tells what was skipped');
     await page.setViewportSize({ width: 844, height: 390 });
     must(await lw(() => {
       const st = document.querySelector('#stage'), had = st.classList.contains('touchui'), r = document.createRange();
