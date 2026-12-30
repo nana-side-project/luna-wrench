@@ -24,7 +24,7 @@ await page.addInitScript((end) => {
   if (!end) return;
   // light stands in the bowl, the small mirror looks into the ring; he has the globe, and stands before its mouth
   const data = { a: [204.228, -39.686], b: 103.39, c: [2, -23.55, 174.3], free: 1, g: [2.4, -27.7, 20], carried: null, seen: ['blade', 'vein', 'inner', 'lamp', 'say:vein', 'say:inner', 'say:frost', 'say:globe', 'say:face', 'how', 'down'], over: false };
-  localStorage.setItem('try-dark2:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, tau: 0.73, fuel: 0, puzzles: { 'c2-light': { state: 'active', flags: {}, hintStep: 0, hintClock: 0, time: 0, data } }, abilities: {}, bolt: { x: -31 + 2.4, z: 285.2 + 26.5, face: 0.2 }, seen: [], stats: { times: {}, talks: 0, lastPlayed: 0 }, settings: { hintSpeed: 'off', muted: false, firstPerson: false, reducedMotion: false, camSpeed: 1 }, ext: {} }));
+  localStorage.setItem('try-dark3:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, tau: 0.73, fuel: 0, puzzles: { 'c2-light': { state: 'active', flags: {}, hintStep: 0, hintClock: 0, time: 0, data } }, abilities: {}, bolt: { x: -31 + 2.4, z: 285.2 + 26.5, face: 0.2 }, seen: [], stats: { times: {}, talks: 0, lastPlayed: 0 }, settings: { hintSpeed: 'off', muted: false, firstPerson: false, reducedMotion: false, camSpeed: 1 }, ext: {} }));
 }, SCENE === 'end');
 await page.goto(URL + '?tier=phone&try=dark');
 await page.waitForFunction(() => window.__lw?.frames > 1, null, { timeout: 240000, polling: 100 });

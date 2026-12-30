@@ -1,6 +1,6 @@
 # くらやみの光, second version: the crater to build
 
-> Status: **playable from the rim to the end as a trial** (`?try=dark`, 2026-12-28); not built: the hand print (question open), a real chapter around it. Changed while building: blades 2 and 4 are 4.2 m, the crag of the ridge is 0.4 m higher, C rides at 1.75 m and G at 2.1 m; 置く goes 26 degrees to his right, so that he does not hide the thing, and slides within 2 m, also a step up or down the beam when he is in the way himself; his body does not stop the light of the glass his hand is on. Replaces `dark-floor.md`. The owner's page is `dark-crater-owner.md`.
+> Status: **playable from the rim to the end as a trial** (`?try=dark`, 2026-12-28); not built: a real chapter around it. **Changed on 2026-12-30 after the owner had played it (section 0.1): the way to the first three thoughts is new, and he no longer shakes at a mirror by a wall.** Changed while building: blades 2 and 4 are 4.2 m, the crag of the ridge is 0.4 m higher, C rides at 1.75 m and G at 2.1 m; 置く goes 26 degrees to his right, so that he does not hide the thing, and slides within 2 m, also a step up or down the beam when he is in the way himself; his body does not stop the light of the glass his hand is on. Replaces `dark-floor.md`. The owner's page is `dark-crater-owner.md`.
 > The places, angles and ways were worked out by `node tools/dark-solve.mjs` (35 s, no browser; `map` draws the ground as text). Whoever moves a thing here moves it there first and runs it again.
 > Times for players are estimates on paper. Everything the player reads is Japanese; lines marked 案 are drafts, 既存 are in the trial already.
 
@@ -16,7 +16,19 @@ Rules for every later decision:
 4. **The code knows no puzzles.** It follows light. The only thing it asks is whether all seven blades are lit.
 5. Darkness is quiet, never a threat. No failure, no timer, nothing lost for good.
 
-**In one paragraph.** From the rim he sweeps a spot of sun over a black hole, and one tall blade of ice answers from its far end. He leaps down. A mirror there sends its light to a small white globe far off; turn it and the globe goes out. The black tip behind a ridge burns for a blink, too high to help; then a line of light runs through the *inside* of the ice floor and under the ridge. With the globe he makes light where no light gets in, and gets a mirror he can carry. He carries it through the beam behind the ridge, wakes one blade of a ring of seven, and only ever one. A light in the middle wakes them all.
+### 0.1 What he said after playing it, and what changed
+
+He could not solve it and asked what counts as done (「どうなれば達成なんだっけ？」). His words, and the answer to each:
+
+| He said | Why it was so | Now |
+|---|---|---|
+| From the rim he did not know what to point the mirror at. The far crystal should not be reachable at first; in the near part one should see 「あそこに当てればいいんだな」, and from there notice that it has to be carried on to the far crystal | From the rim the light already lay on B, and swept away from it the far ice burned: the first answer was the wrong one, and nothing led on from it | A meets **nothing** of the far half (a tall crag, the *horn*, stands before the far blade). The light starts on bare dust, 8.8 m beside **one glint**: B. A plain push to the side finds it in seconds; it flares like a small sun and its light runs on, against the ridge **beside the gap**. The far tip answers only from B, 18° on |
+| He stuck at melting with the white ball. The mirror should be free from the start, or a little buried so that one sees that light would melt it | The mirror was in a pit no beam reached, and only the globe could free it: a second-order thought, before the first-order one | C stands in sight of B, its lower part in a **heap of snow**, glass and rim out of it. Any light on it shrinks the heap before his eyes. The globe is not needed for it, though it works too |
+| By a wall his body trembled while he turned a mirror | His wish to stand behind the glass was a speed, the wall took it away again, 45 times a second; and he and the eye were drawn one frame behind the glass | Section 3.1 |
+
+**What counts as done** is now on the card, in his own words' place: once the far tip has answered, 「あの氷を、根もとまで光らせたい」; once one blade has woken from inside, 「七枚の氷、ぜんぶに光を」 (both 案). What the ice wants, never how. (The second line of the card used to be hidden on a phone held sideways: he could not have read it. It now stands in `lead`, which a phone shows, and the card glows once when it changes.)
+
+**In one paragraph.** From the rim he moves a spot of sun over a black hole, on to the one thing that glints there, and a great mirror flares. He leaps down. It turns: the black tip behind a ridge burns for a blink, too high to help; a heap of snow with a mirror in it glitters and shrinks; a line of light runs through the *inside* of the ice floor and under the ridge. So he has a mirror he can carry. He carries it through the beam behind the ridge, wakes one blade of a ring of seven, and only ever one. A light in the middle wakes them all.
 
 ## 1. The place
 
@@ -42,19 +54,18 @@ Frame **D(u, v)**: metres east and north; h = height over the upper floor.
 
 ```
  v
-+46               chute  |  A (12,46) h38      rim h36, evening sun; start (10.5,46.5)
++46               chute  |  A (12,46) h38      rim h36, evening sun; start (10.5,46.7)
                     \    |        \
 +29                  \  dust       \  way up and down on foot, NE wall (47 m)
 +25                   (1,25)        \
  +8                                  foot (37,8)
  +6          B (-6,6)                                     ~ frost begins ~
- +1                             [hood]
-             UPPER FLOOR h0     M knob (15,1)
- -2  G globe (-34,-2)                \
- -5           [shade]                 \ clear vein        cleft (33,-5)
- -7  slide  [camp rock]                \                    \
- -8.5 (-34,-7)  C pocket (-22,-8.5)     \                    \
--10  ######## RIDGE h6 ###[dip h3.2]#####\##################(39,-15)#
+ +1   [slab]          * light of A at the start (1.6,1.6)
+             UPPER FLOOR h0  [hood]
+ -2  G globe (-34,-2)     M clear ice (4,-4)
+ -4.5    C in snow (-19.5,-4.5)   \ clear vein            cleft (33,-5)
+ -7  slide  [camp rock]            \                        \
+-10  ######## RIDGE h6 ###[dip h3.2]##[HORN h22]############(39,-15)#
 -14  ####\####################################\##############/######
 -22       \                     beam           T (25,-22.5) /
 -24.5      \  [end rock] <============ zone for C =====    /
@@ -66,15 +77,15 @@ Frame **D(u, v)**: metres east and north; h = height over the upper floor.
 | Thing | D(u, v), h of its middle | Form | Turning, carrying |
 |---|---|---|---|
 | **A** rim mirror | (12, 46), 38 | the present rim mirror, standing and mended | left/right **and** up/down, no end stops except its own frame (−72° to +12°) |
-| **B** | (−6, 6), 1.6 | 1.4 m on a post, the present near mirror | 360°; too heavy to carry (foot sunk in the ice: seen, not said) |
-| **G** white globe | (−34, −2), 1.3 | milk-glass cover of a ship's work light, 0.7 m, in a light cage on three legs | carried; 360°: the bars of its cage throw long shadows that wheel round him |
-| **C** | (−22, −8.5), 1.3, starts looking to azimuth 20° | 1.0 m, on a folding foot | 360° **at once**; carried only after the frost has left its foot |
-| **M** knob | (15, 1), 0.7 | clear ice, 1.6 m wide, the one smooth thing on a frosted floor | the ground's own, not movable |
+| **B** | (−6, 6), 1.6, starts looking to azimuth 186° | 1.8 m on a post, the largest thing down there | 360°; too heavy to carry (foot sunk in the ice: seen, not said) |
+| **G** old lamp | (−34, −2), 1.3 | milk-glass cover of a ship's work light, 0.7 m, iron caps over and under it, a thread of gold in its middle that glints in his lamp; a light cage on three legs. (Without caps and thread it read as 「白い玉」) | carried; 360°: the bars of its cage throw long shadows that wheel round him |
+| **C** old mirror | (−19.5, −4.5), 1.3, starts looking to azimuth 280° | 1.0 m, on a folding foot, in a heap of snow 1.0 m high and 2.3 m wide, leaning a little | 360° **at once**; carried only when the snow has gone |
+| **M** | (4, −4), 0.7 | broken plates of clear ice, 1.3 m high, one broad face to B, faintly blue in themselves | the ground's own, not movable |
 | **T** tooth | (25, −22.5), −10.7 | the other end of the vein: a clean broken face in the bowl wall, looks west | the ground's own |
-| **Vein** | M to T, 25.5 m | clear ice; the first 12 m lie open in the upper floor, the rest under the ridge | |
+| **Vein** | M to T, 28 m | clear ice; the first 12 m lie open in the upper floor, the rest under the ridge | |
 | **Flower** | middle (3, −35), ground −12 | seven blades, each 3 m wide, on a ring of radius 5, at 40, 87, 133, 180, 227, 273, 320° from north; 4.5 to 5 m high, **the south one 24 m** (tip at h +12, the size of an eight-storey house). Outside a dull snow crust, **inside clear ice**. Between them grown-up old snow 2.5 m high. One mouth, to the north, 4 m wide | |
-| **Ridge** | v −10 to −14, all across | 6 m, cannot be climbed (jump 2.25 m) or walked round; one dip, h 3.2, u −5 to 1 | |
-| Rocks (r, height) | hood (14.6, 4.6) 2, 4 m · shade (−18.2, −4.8) 2.4, 5.5 m · camp rock (−26, −6.5) 2.2, 5 m · end (−17, −24.5) 2.6, 5.5 m | hood keeps A's light off the knob; shade and camp rock make the pocket; end stops the beam | |
+| **Ridge** | v −10 to −14, all across | 6 m, cannot be climbed (jump 2.25 m) or walked round; one dip, h 3.2, u −5 to 1. East of it the **horn**, one crag 22 m high at u 4 to 10: it stands between A and the far blade, and off every line from B through the gap | |
+| Rocks (r, height) | hood (4.6, −0.2) 2, 4 m · slab (−16, 1.1) 1.15, 7 m · camp rock (−26, −6.5) 2.2, 5 m · end (−17, −24.5) 2.6, 5.5 m | hood keeps A's light off the clear ice; the slab keeps it off C, so that the first melting is done from B; end stops the beam | |
 
 ### 1.3 Ways
 
@@ -118,7 +129,25 @@ One stick and the big button, one second button, jump.
 - **Height finds itself** on the floor: the mirror tips softly to whatever can answer in that direction (within 5°), else it lies level.
 - **持つ.** One thing at a time, upright in the basket. Speed × 0.8, normal jump.
 - **置く.** 1.2 m before him on any walkable ground, one 「トン」 with the wrench on the foot. Then he is *already turning it* if it is the mirror: putting down and trying are one gesture. A thing put down within 2 m of a beam slides its middle into the beam; if he stands in the light himself, it always does. The beam is as broad as it looks: light that lies half on a clear blade wakes it. If the spot is too steep or too close to another thing, it takes the nearest good place on his own level (on a steep way a steep one, and only from the dust of the chute down to its foot); never on the smooth ice or where one comes off it, for whoever slides down has no hand free. The button is never dead.
-- While C's foot is frozen, 持つ makes him pull: it rocks, frost trickles, it stays (1.2 s, as often as one likes). The glass turns all the while.
+- While C stands in the snow, 持つ makes him pull: it rocks, powder slides down, it stays (1.2 s, as often as one likes). The glass turns all the while.
+
+### 3.1 Where he stands while he turns (`stance.ts`)
+
+When his hand goes to a glass, the ring round it is tried once: 72 directions, for each how far from the glass there is ground to stand on (not a wall, not the smooth ice, not the lip, not into another thing). What moves is an **angle on that ring**, critically damped, never faster than 2.2 m/s: towards the place behind the glass; if that is not free, to the nearest free one out of both ways of the light, round by the side that is open; if there is none, he **rests** and only the glass turns. The mirror itself always turns freely.
+
+All of it (glass, light, body, eye) is worked out in one step before the picture (`Place.hand`, asked first by `moveBolt`). The eye follows with 0.16 s and never faster than 7 m/s.
+
+Measured in the page on the drawn body, stick held over for 480 frames of 8 to 34 ms, more than once round:
+
+| | Steps against the last one, before → now | His fastest step | The eye's fastest |
+|---|---|---|---|
+| C under the ridge (−22, −8.5) and (−12, −8.4) | 155 to 169 → 2 to 3 | 5.2 to 6.6 → 2.1 m/s | 25 to 78 → 6.7 m/s |
+| C at the camp rock | 92 to 161 → 2 | 5.2 to 6.4 → 2.1 | 36 to 42 → 6.6 |
+| C at the bowl's wall | 1 to 110 → 2 | 5.2 to 5.5 → 2.1 | 23 to 27 → 6.6 |
+| C at the slide, by a blade | 0 to 2 → 0 to 3 | 5.3 to 6.4 → 1.1 to 2.1 | 17 to 24 → 4.9 to 5.5 |
+| C in the open, B, A | 0 to 1 → 0 to 3 | 3.4 to 5.2 → 1.1 to 2.1 | 6 to 17 → 1.7 to 4.9 |
+
+What is left are real changes of side, once or twice in a whole turn. At G he stood still before and does now.
 
 ### Camera
 
@@ -134,51 +163,49 @@ Nothing ever takes the view to a new object. Only the last scene moves it.
 
 ## 4. The puzzles
 
-### 4.0 On the rim: the spot of sun (a toy, 20 to 60 s)
+### 4.0 On the rim: あそこに当てればいい (10 to 40 s)
 
-**Sees first:** one mirror in the evening sun; under it a hole without a bottom; in it a bright mirror and, far off, a small white light. **Can try:** 回す. The spot jumps wherever he wants, at once, 40 to 90 m away.
+**Sees first:** one mirror in the evening sun; under it a hole without a bottom; in the hole one glint, that winks now and then, and beside it, on bare dust, the spot of his light. **Can try:** 回す.
 
 | The spot on | Shows |
 |---|---|
-| B, turned away | the bright mirror goes out, *and the small white light with it* |
-| the far end | **one tall blade of ice burns through its whole body**, six others stand black against it. (85 % of its height can be reached, and no other blade: solver 2) |
+| B | the glint becomes a small sun; its light runs on, clearly seen from above, and stands against the ridge right beside a gap |
 | the floor | frost sparkles, and a dark shining trace is left |
-| the globe | it is a lamp there too, without B |
-| walls, ridge | how big it all is; glimpses, never the whole |
+| the old lamp | it shines there without B too (a toy) |
+| walls, ridge | how big it all is |
+| the far ice, the clear ice, C | **never**: 74,905 settings tried by the solver. From up here (eye over h 20 to 34) the ice and the pale way are also drawn almost dark, and only B glints |
 
-**What he says to himself:** 「あの氷、光る！」 The wish is his, in the first half minute. The first time the blade has answered, the card gets its second line 「あの氷が、光るところ」(案). Nothing else happens. He leaps when he likes.
-
-*Left turned away?* Then B is dark below, and the reason stands in sight: A's spot. If he lets go of a dark B, Bolt looks up at the rim once. The way up is 11 s. No automatic return.
+**What he says to himself:** 「あそこか。……お、先へ行った」 He leaps when he likes. If he leaves B dark, Bolt looks up at the rim once when he lets go of it; the way up is 11 s.
 
 ### 4.1 Over the ridge, or … (needed: gives the bowl its light)
 
-**Sees first:** B, with his own face in it; behind it the ridge, and over the ridge the black tip against the stars. **Can try:** B, all the way round.
+**Sees first:** B, its light on the rock beside the gap, and in the gap a black tip against the stars. **Can try:** B, all the way round.
 
-| Direction (solver 3) | Shows | Use |
+| Direction (solver) | Shows | Use |
 |---|---|---|
-| 254° as found | the white globe | a lamp far away; the camp |
-| 200 to 250° | rocks blaze and throw shadows 60 m long over the west wall | shows the pocket's black hole between two lit rocks |
-| 168° | through the dip: the ridge blazes, **the tip burns, with a straight shadow edge under it**, one clear note | the wish again, and honestly why it fails: too high |
-| **103°, window 5.5°** | **a line of light stands inside the floor, 12 m, and goes under the ridge; behind the ridge something shines** | the way |
-| the rest | patch on 36 m of wall | size |
+| 186° as found | the rock beside the gap | so near that he pushes it over |
+| **about 168°, 15° to the left** | **the tip burns, 5.6 m of it, with a straight shadow edge under it**, one clear note | the wish, and honestly why it fails: too high. The card: 「あの氷を、根もとまで光らせたい」 |
+| **135°, 47° to the left, window 8.5°** | **a line of light stands inside the floor and goes under the ridge; the cracks light up to his feet** | the way |
+| **232°, 44° to the right, window 5°** | the heap of snow glitters and shrinks; the glass in it throws the light on to the old lamp, which shines **to all sides** | 4.2, and the lamp is seen to be a lamp before he needs one |
+| 258°, 67° to the right | the old lamp by itself | the same |
 
-Turning from the globe southward he meets the tip first, the knob second. With the stick held over, the knob is lit for 0.4 s as he passes: long enough to see, too short to have it. **He has to go back to it. That is the thought:** 「中を、通った！」
-
-**Chance:** a hand that stops anywhere hits the knob in 1.5 % of cases, and then has only made light, nothing is finished.
+**The thought:** 「中を、通った！」 He sees it in passing and has to go back to it.
 **Reward:** the bowl, seen for the first time with a line of light across it and the whole flower black beside it.
 
-### 4.2 A light to be stood up (needed: frees the mirror that can be carried)
+### 4.2 A mirror in the snow (needed: a mirror he can carry)
 
-**Sees first:** the globe, a lamp without a flame, beside a place in the frost where somebody has rested. And between two boulders a pocket so dark that his lamp only makes something square glint in it: a mirror. It turns. Its foot does not come out of the frost.
+**Sees first:** from B a white heap with something square in it that catches a star; near by: a mirror, leaning, in old snow. **Can try:** 回す (it turns), 持つ (it rocks, powder slides down, 4 % of the snow is gone; so whoever only pulls gets it out as well).
 
-**Can try:** pull; lamp (glitter, too weak); B (hits the rocks to the left and right; the pocket stays black, no mirror can shine in: solver 4); lift the globe and walk. The globe, lit by the beam he walks along, looks into the pocket by itself for 9.7 m: shadows swing, frost smokes for a moment.
+Light melts the snow **while he looks**: it sinks, glitters, throws up grains, the floor round it turns dark and wet; at the end the mirror comes upright with a click. It adds up and never grows back.
 
-**What he says:** 「あ、これ、明かりになるんだ。……ここに立てればいい」 Light goes straight; a lamp looks round the corner.
-**Solutions:** about 80 m² of ground where the globe sees both B and the pocket (window for B's hand 1.8 to 5.4° there); about the same with light straight from A; or walk to and fro in the beam, since the warmth adds up. 17 m² look into the pocket but get no light: honest wrong places.
-**Changes:** 3 s of light, the frost goes from the foot, C can be carried. In the frost of its frame is a hand print. When Bolt lifts it, his fingers go exactly into it. 2 s of nothing.
-**Gives for later:** the globe is now *his* tool, a minute old when he needs it again.
+| Light | Until it is free |
+|---|---|
+| straight on it from B | 2.4 s |
+| from the lit lamp within 12 m | 3 s |
+| his own head lamp, within 5.5 m | 27 s (it shows, and it is no dead end) |
 
-*If B has been turned to the knob before*, the globe is dark when he comes. Then he has to want both: a place for the lamp, and light for it. Harder and better; nothing is lost.
+**What he says:** 「お、とけてる」 No thought of the second order is asked here any more.
+**Then the print.** On the back of its right upright, in the frost: three broad finger marks. When he takes hold, his own three fingers lie in them exactly. 2 s after the first 持つ she says 「……その手の、あと。」 and nobody says whose.
 
 ### 4.3 The mirror into the light (needed)
 
@@ -193,27 +220,28 @@ Turning from the globe southward he meets the tip first, the knob second. With t
 **Sees:** one blade lit, six black. He turns: the next one wakes, the last goes out, each with its own note. From one place 2 to 4 of them can be found, from all places all seven, **never two at once** (solver 5).
 **Belief that is overturned:** "I have to find the right one."
 **Can try:** the globe in the beam *before* the mouth: up to five blades wake, two stay black. So near, and a clear picture of why: the light has to come from inside. The globe between the blades before any sun is there: his lamp alone makes all seven glow silver.
+**What he has seen by then:** the lamp shining to all sides, by itself, when C first caught the light (4.1).
 **What he says:** 「まんなかに、立てるんだ」
 **Solutions:** 86 m² of places for the globe, everywhere inside the ring and up to 1.5 m before the mouth; window for the last turn 2.8 to 6.0°. Or: point C through the mouth first and **walk in with the globe on his back**: 6.5 m before the middle, in the middle of a step, everything is light.
 
 ### 4.5 Building on one another
 
-Straight, and at once (rim) → it needs a clear way, *also through ice* (4.1) → a lamp looks where a beam cannot (4.2) → a mirror can go to the light (4.3) → a lamp *where the beams failed* (4.4). No key opens a later door; each thought is used again.
+Light goes on from what it meets (rim) → it needs a clear way, *also through ice* (4.1) → light melts snow (4.2) → a mirror can go to the light (4.3) → a lamp shines to all sides, *where one beam failed* (4.4). No key opens a later door; each thought is used again.
 
 ## 5. Order, freedom, no dead ends
 
 | | Needs first |
 |---|---|
 | Rim toy, B, knob, taking the globe, turning C where it stands, slide, cleft, bowl, looking at the flower | nothing |
-| Carrying C | light from the globe on its foot (**the only fixed "first this" in the crater**) |
+| Carrying C | the snow gone from it: any light, or a little patience (**the only fixed "first this" in the crater**) |
 | The end | light in the bowl + C + globe, in **any of the six orders** (all six run through the solver) |
 
 - There is no way round a thought: no place for C with light from A or B sees into the flower (4,205 m² tried); neither A nor B sees a globe that would wake all seven; the bowl's beam passes every such place by at least 5 m.
 - One turn of one mirror from the start solves nothing. Of 20,000 random settings with both things already standing somewhere in the bowl, none is solved.
-- Clever ways stay in and are welcome: A lights the globe directly; A → C → knob without B; the lamp carried to and fro.
+- Clever ways stay in and are welcome: A lights the old lamp directly; A → C (once carried) → clear ice without B; the lamp carried to and fro.
 - Things can only be put down where he can walk, and he can walk from everywhere to everywhere. Put-down things glint when his lamp passes. B and the globe, unlit, hold a star that is seen from afar (from 16 to 30 m on): a mirror turned away must be found again in the dark.
 
-**Time (estimate).** Moving alone is 52 s for the usual way. Skilled about 4.5 min with the last scene, somebody who does not usually play 10 to 12. That is the upper limit: **add nothing.** If tests are longer, let C stand free from the start (4.2 becomes a side find) before touching anything else.
+**Time (estimate).** Moving alone is 52 s for the usual way. Skilled about 4.5 min with the last scene, somebody who does not usually play 10 to 12. That is the upper limit: **add nothing.** If tests are longer, let C stand free from the start before touching anything else.
 
 ## 6. Words
 
@@ -229,14 +257,15 @@ Straight, and at once (rim) → it needs a clear way, *also through ice* (4.1) �
 | First blade lit from inside, in the bowl | 「……きれい。ひとつ、起きた。」 案 |
 | The end | 「……ぜんぶ、ともった。」 案 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 既存 「この景色……前にも、見た。」 既存 |
 
-A line whose moment has passed is dropped. First Bolt is 「あなた」, never 「だれか」: the new opening of chapter 2 has told it by then. The camp, the scratches and the pocket get no line. **When the first blade answers she says nothing**: a line there (「いま……奥で、何か光った。」) told him where to look before he had looked.
+A line whose moment has passed is dropped. First Bolt is 「あなた」, never 「だれか」: the new opening of chapter 2 has told it by then. The camp, the scratches and the snow get no line. **When the first blade answers she says nothing**: a line there (「いま……奥で、何か光った。」) told him where to look before he had looked.
 
 ### Card
 
 | | Title | Second line |
 |---|---|---|
 | From the start | 「凍ったクレーター」 | none |
-| After a blade or the tip has answered | 〃 | 「あの氷が、光るところ」 案 |
+| After the tip or a blade has answered | 〃 | 「あの氷を、根もとまで光らせたい」 案 |
+| After a blade has woken from inside, in the bowl | 〃 | 「七枚の氷、ぜんぶに光を」 案 |
 | After the end (trial only) | 「氷に、光がともった」 案 | 「試遊はここまで。このまま歩けます」 |
 
 First 回す: 「スティックで、光が動く」 案 (keys: 「<kbd>A</kbd><kbd>D</kbd>で、光が動く」), gone after the first movement. The strip under the sky shows directions only, no marks.
@@ -247,19 +276,19 @@ The clock counts seconds without a **new** sight (a thing lit for the first time
 
 | After | |
 |---|---|
-| 75 s | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. No words |
-| 120 s | 「ミラに聞く」 appears faintly, as it is. She stays silent |
+| 75 s | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words |
+| 120 s | 「ミラに聞く」 comes up softly **right over his thumb's buttons** (he never found it in the card). She stays silent |
 | 165 s | One line about light, never about a thing: 「光って、まっすぐしか行けないのね。」 案 (once in the whole crater) |
 
 When he asks (also from the pause menu, always), by the first of these that is still unseen:
 
 | Unseen | 1st: what she sees | 2nd: what light does | 3rd: plainly |
 |---|---|---|---|
-| B dark, A elsewhere | 「下の鏡、まっくらね。」 | 「上から来てた光、いまはどこかな。」 | 「縁の鏡で、下の鏡をもう一度照らしてみて。」 |
-| the vein | 「上からだと、届くのは先っぽだけ。」 | 「この床の氷、ずっと奥まで続いてる。」 | 「明るい鏡から、すべすべの氷のこぶへ。光は、氷の中も通るの。」 |
-| C freed | 「あのくぼみ、どこからも光が入らないのね。」 | 「白い玉は、まわりじゅうを照らしてた。」 | 「白い玉を、くぼみの見える所に立てて、そこへ鏡の光を。」 |
+| B dark, A elsewhere | 「まっくらな底で、何か光ったね。」 | 「鏡って、光が来ると、きらっとするの。」 | 「縁の鏡の光を、底で光っている所へ。」 |
+| the vein | 「届くのは、先っぽだけ。」 | 「この床の氷、ずっと奥まで続いてる。」 | 「下の鏡から、すきとおった氷へ。光は、氷の中も通るの。」 |
+| C freed | 「雪の中に、鏡が埋まってる。」 | 「光が当たった霜は、すぐに消えてた。」 | 「下の鏡の光を、雪に埋もれた鏡へ。」 |
 | C in the beam | 「光が、氷の前を通りすぎてる。」 | 「鏡を持って光をくぐると、ほら、とんでいく。」 | 「持てる鏡を、下の光の中に置いて、氷の輪の口へ。」 |
-| the ring | 「ひとつ起きると、ひとつ眠っちゃう。」 | 「みんな、内がわを向いてるのね。」 | 「白い玉を、輪のまんなかに。そこへ光を。」 |
+| the ring | 「ひとつ起きると、ひとつ眠っちゃう。」 | 「あの丸いランプは、まわりじゅうを照らすのね。」 | 「丸いランプを、輪のまんなかに。そこへ光を。」 |
 
 All 案. The third is a full answer on purpose: whoever asks three times wants to go to sleep. It also shows the present soft pin for 6 s. Hint setting 早め halves the times; なし leaves only the pause menu.
 
@@ -298,13 +327,13 @@ Hold to skip, as now. Reduced motion: the camera stays, exposure opens over 0.6 
 ## 8. Story in the place: two marks, no more
 
 - **The camp** beside the globe: a hollow in the frost the shape of somebody who sat there, and five long scratches and one short on the boulder: five and a half days (`second-waking.md`). No line.
-- **The hand print** on C. The print asks the same question as the footprints at the chapter's start, once more, with a hand.
+- **The hand print** on C (built; 4.2). It is the print of a hand like his: three broad fingers. The print asks the same question as the footprints at the chapter's start, once more, with a hand.
 
-First Bolt set up a light that needs no battery, because every minute of lamp cost him the way home. The globe is the cover of a work light from the ship. He left it lit for whoever would come next. The mirror he meant to carry down stayed in its pocket; the frost of the light's own warmth has grown round its foot. The ice box stays out of the trial; its place in the chapter would be the mouth of the flower.
+First Bolt set up a light that needs no battery, because every minute of lamp cost him the way home. The globe is the cover of a work light from the ship. He left it lit for whoever would come next. The mirror he meant to carry down stayed where he set it; the snow of all that time has grown up round it. The ice box stays out of the trial; its place in the chapter would be the mouth of the flower.
 
 ## 9. Saves
 
-One puzzle, key **`c2-light`**, instead of `c2-reflectors` and `c2-mirrors`. The trial saves under a new prefix `try-dark2:` so that half-played old ones do no harm.
+One puzzle, key **`c2-light`**, instead of `c2-reflectors` and `c2-mirrors`. The trial saves under a prefix of its own, `try-dark3:` since the places changed, so that half-played old ones (`try-dark:`, `try-dark2:`) do no harm and stay as they are.
 
 ```
 { a: [az, el], b: az,
@@ -391,10 +420,10 @@ Base (aha), the rim toy and the bold way down (place), "the code knows no puzzle
 
 ## 14. Doubts
 
-1. **The globe at the flower** is still the hardest thought for somebody who took it nowhere near. The pocket should cure it; only step 2 can show it. The way back for it is the longest fetch in the crater: 13 s there, 9 s back.
+1. **The globe at the flower** is still the hardest thought for somebody who took it nowhere near. Since 2026-12-30 he only *sees* it shine to all sides when C is lit, he does not use it before: easier up to there, but this one step may have become harder. Only a player can show it. The way back for it is the longest fetch in the crater: 13 s there, 9 s back.
 2. **The vein is found by sweeping,** understood by returning. 0.4 s may be too short on a phone. First remedy: slower near the knob *and everything else*.
 3. **A left turned away** costs a climb of 11 s. If two of three fall into it, let the leap start only from the chute's lip, where B's dark is seen, not a return by magic.
-4. **Four thoughts in one evening** may be too much for a sleepy player. Everything is saved at every moment; the first thing to cut is the frozen foot.
+4. **Four thoughts in one evening** may be too much for a sleepy player. Everything is saved at every moment; the first thing to cut is the snow.
 5. **Dark on a phone by day** is unknown. Hence step 1.
 6. **The solver's ground is simple shapes**, its beams are thin lines with a margin, and it knows neither relief nor camera. Its angles are before any help for thumbs. The numbers must be taken again from `plan.ts` once it exists.
 7. **The last picture is new work** (table of directions, seven blades, exposure) and may cost more on a phone than planned.

@@ -15,8 +15,8 @@ export interface LightState {
   him?: Point | null;
 }
 export const START = (): LightState => ({
-  A: { az: azOf(P.A, P.B), slope: (P.B.h - P.A.h) / flat(P.A, P.B) },
-  B: { az: azOf(P.B, P.G) },
+  A: { az: azOf(P.A, P.sunAt), slope: -P.A.h / flat(P.A, P.sunAt) },
+  B: { az: P.B.az },
   C: { u: P.C.u, v: P.C.v, az: P.C.az, free: false },
   G: { u: P.G.u, v: P.G.v, h: P.G.h },
 });
@@ -191,7 +191,7 @@ export function solveLight(s: LightState): Lit {
     az = hit.on === 'B' ? s.B.az : s.C.az;
     slope = tilt(from, az, s, hit.on);
   }
-  lit.thaw = lit.on.has('G') && glows(s.G, s.C);
+  lit.thaw = lit.on.has('C') || (lit.on.has('G') && glows(s.G, s.C));
   lit.all = [...lit.blades.values()].filter((k) => k >= 0.15).length === BLADES.length;
   return lit;
 }

@@ -14,6 +14,8 @@ export interface Place {
    * (mx, mz) is where he would like to go. While he only flies over it, it holds how fast he flies. Asked in every step, with whether he stands.
    */
   carry?(x: number, z: number, ground: boolean, mx: number, mz: number): { vx: number; vz: number } | null;
+  /** he has his hand on something here: the place itself moves him in this step (B.pos, B.vel, B.face), and nothing else does. True if it did. */
+  hand?(dt: number): boolean;
   /** 0..1: how fast he can go with what he has on his back */
   load?(): number;
   /** the height the camera returns to as he walks (rad), and how far over his chest it looks (m) */

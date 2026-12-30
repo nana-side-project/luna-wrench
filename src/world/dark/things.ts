@@ -202,8 +202,11 @@ function globe(iron: THREE.Material): Lantern {
     fragmentShader: `varying vec3 vP, vN; ${LIGHT_GLSL}
       void main(){
         vec3 n = normalize(vN), e = normalize(cameraPosition - vP); float f = max(dot(n, e), 0.), d = length(cameraPosition - vP);
-        vec3 milk = vec3(.62, .66, .74), c = milk * (uStar * (2.2 + 3. * max(n.y, 0.)) + vec3(1., .8, .58) * lampAt(vP, n) * 1.1 + uGold * (backAt(vP, n) + spillAt(vP)) + iceAt(vP, n));
-        c += uGlobe.w * mix(vec3(1.1, .74, .42), vec3(2.6, 2.15, 1.6), pow(f, .8)); // lit, all of it shines, its middle most
+        vec3 milk = vec3(.30, .32, .38), c = milk * (.5 + .9 * pow(1. - f, 2.)) * (uStar * (2.2 + 3. * max(n.y, 0.)) + vec3(1., .8, .58) * lampAt(vP, n) * .34 + uGold * (backAt(vP, n) + spillAt(vP)) + iceAt(vP, n));
+        // a thread of old gold in its middle: a lamp, not a ball. It glints in his light, and drowns in its own
+        { vec3 w = -e, o = cameraPosition - uGlobe.xyz; float b = dot(w.xz, w.xz), t = -dot(o.xz, w.xz) / max(b, .001), y = o.y + w.y * t;
+          float off = length(o.xz + w.xz * t) - .012 * sin(y * 95.); c += vec3(1., .62, .26) * smoothstep(.024, .006, abs(off)) * smoothstep(.17, .13, abs(y)) * (uStar * 16. + lampAt(vP, n) * 2.6 + uGlobe.w * 2.); }
+        c += uGlobe.w * mix(vec3(1.1, .74, .42), mix(vec3(1.7, .92, .36), vec3(2.6, 2.15, 1.6), smoothstep(.1, .6, uGlobe.w)), pow(f, .8)); // lit, all of it shines, its middle most
         gl_FragColor = vec4(mix(c, uDeep, 1. - exp(-d * .004)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -211,7 +214,8 @@ function globe(iron: THREE.Material): Lantern {
   }));
   const parts: THREE.BufferGeometry[] = [new THREE.TorusGeometry(R * 0.55, 0.018, 6, 20).rotateX(Math.PI / 2).translate(0, R * 0.95, 0), new THREE.TorusGeometry(R * 0.55, 0.022, 6, 20).rotateX(Math.PI / 2).translate(0, -R * 0.95, 0), new THREE.TorusGeometry(R * 1.12, 0.014, 6, 28).rotateX(Math.PI / 2)];
   for (let i = 0; i < 6; i++) parts.push(new THREE.TorusGeometry(R * 1.12, 0.014, 5, 12, 2.1).rotateZ(-1.05).rotateY((i / 6) * 2 * Math.PI));
-  parts.push(new THREE.TorusGeometry(0.09, 0.016, 6, 14).translate(0, R * 0.95 + 0.1, 0)); // the handle
+  for (const up of [0, 1]) parts.push(new THREE.SphereGeometry(R * 0.95, 18, 5, 0, 2 * Math.PI, 0, 0.86).rotateX(up * Math.PI), new THREE.CylinderGeometry(R * 0.28, R * 0.42, 0.09, 12).translate(0, (up ? -1 : 1) * (R * 0.95 + 0.01), 0)); // iron over and under it, as on every lamp
+  parts.push(new THREE.TorusGeometry(0.09, 0.016, 6, 14).translate(0, R * 0.95 + 0.12, 0)); // the handle
   cage.add(new THREE.Mesh(mergeGeometries(parts), iron));
   const leg: THREE.BufferGeometry[] = [], down = P.G.h - R;
   for (let i = 0; i < 3; i++) {
@@ -249,12 +253,21 @@ function flower(): THREE.Object3D[] {
       out.push(prism(h, w, b.i, row === 0 ? 1 : row === 1 ? 0.72 : 0.12, stood(onGround(u, v, -0.25), new THREE.Vector3(s * lean + c * (0.07 * k), 1, -c * lean + s * (0.07 * k))), Math.min(1, h / all)));
     }
   }
-  // the two ends of the clear vein: a smooth knob in the floor, and a broken face in the side of the bowl
-  const knob = new THREE.SphereGeometry(P.M.r, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(1, 0.92, 1).toNonIndexed(), kp = knob.getAttribute('position'), ka = new Float32Array(kp.count * 3);
-  for (let i = 0; i < kp.count; i++) ka.set([7, 1, 0.35 + 0.65 * Math.max(0, kp.getY(i) / P.M.r)], i * 3);
-  knob.deleteAttribute('uv');
-  knob.setAttribute('aIce', new THREE.BufferAttribute(ka, 3));
-  out.push(knob.applyMatrix4(new THREE.Matrix4().setPosition(W3({ ...P.M, h: P.M.h - 0.42 }))));
+  // the two ends of the clear vein: broken plates of the same clear ice that stand out of the floor, one broad face to the great mirror,
+  // and a broken face in the side of the bowl
+  const face = azOf(P.M, P.B) * RAD, fx = Math.sin(face), fz = -Math.cos(face), M0 = W3({ ...P.M, h: 0 });
+  for (const [aside, off, wide, high, thick, lean, turn] of [[0, 0.05, 0.92, 1.3, 0.34, 0.24, 0], [-0.78, -0.12, 0.5, 0.78, 0.26, 0.34, 0.5], [0.74, -0.2, 0.44, 0.95, 0.24, 0.16, -0.42], [0.2, 0.5, 0.5, 0.34, 0.3, 0.5, 0.2], [-0.15, -0.5, 0.6, 0.62, 0.34, -0.1, 0.1]] as const) {
+    const g = new THREE.CylinderGeometry(wide * 0.62, wide, high, 5, 2).toNonIndexed().scale(1, 1, thick / wide).translate(0, high / 2 - 0.12, 0), p = g.getAttribute('position'), a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, p.getY(i) + (p.getY(i) > high * 0.6 ? 0.42 * p.getX(i) * (aside < 0 ? -1 : 1) : 0)); // broken off aslant
+      a.set([7, 1, 0.35 + 0.65 * Math.max(0, Math.min(1, p.getY(i) / 1.2))], i * 3);
+    }
+    g.deleteAttribute('uv');
+    g.setAttribute('aIce', new THREE.BufferAttribute(a, 3));
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-lean, Math.atan2(fx, fz) + turn, 0, 'YXZ')).setPosition(M0.x + fx * off - fz * aside, M0.y, M0.z + fz * off + fx * aside));
+    g.computeVertexNormals();
+    out.push(g);
+  }
   const to = azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] }) * RAD, way = new THREE.Vector3(Math.sin(to), 0, -Math.cos(to)), T = W3(P.T);
   for (let i = 0; i < 7; i++) {
     const a = (i / 6) * 2 * Math.PI, d = i === 6 ? 0 : 0.52, q = new THREE.Quaternion().setFromUnitVectors(Y, way), at = T.clone().addScaledVector(way, i === 6 ? -3.4 : -3.6 - 0.5 * r()).add(new THREE.Vector3(-way.z * Math.cos(a) * d, Math.sin(a) * d, way.x * Math.cos(a) * d));
@@ -308,14 +321,66 @@ function frost(): THREE.InstancedMesh {
   o.count = n;
   return o;
 }
-/** The frost that holds the foot of the small mirror; it sinks away in the light (set.ts scales it). */
-function grip(): THREE.Mesh {
-  const r = mulberry32(12), g: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 26; i++) {
-    const a = r() * 6.283, k = 0.12 + 0.36 * r(), lean = 0.5 * r();
-    g.push(prism(0.16 + 0.34 * r() * (1.2 - k), 0.03 + 0.035 * r(), 8, 0.6, stood(new THREE.Vector3(Math.sin(a) * k, -0.05, Math.cos(a) * k), new THREE.Vector3(Math.sin(a) * lean, 1, Math.cos(a) * lean))));
+/** The snow the old mirror stands in: one heap over its post and the lowest part of its glass. It sinks away while light lies on it (set.ts scales it). */
+export const HEAP = { wide: 1.15, high: 0.98 } as const;
+function heap(): THREE.Mesh {
+  const A = 30, R = 9, pos: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= R; j++)
+    for (let i = 0; i < A; i++) {
+      const a = (i / A) * 2 * Math.PI, x = j / R, r = HEAP.wide * x * (1 + 0.10 * Math.sin(a * 2 + 0.7) + 0.06 * Math.sin(a * 5 + 2)), lump = 0.055 * Math.sin(a * 3 + x * 7) + 0.04 * Math.sin(a * 7 - x * 9 + 1);
+      pos.push(Math.sin(a) * r, HEAP.high * (1 - x * x) ** 1.35 * (1 + 0.12 * Math.sin(a + 0.4) * x) + lump * Math.sin(Math.PI * x) - 0.05 * x, Math.cos(a) * r);
+      if (j < R) { const n = j * A + i, m = j * A + ((i + 1) % A); idx.push(n, n + A, m, m, n + A, m + A); }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, darkMaterial('snow'));
+}
+/**
+ * The print of a hand in the frost on the old mirror: where somebody once took hold of its right upright, three broad fingers side by
+ * side, and the dark iron shows. Nobody says whose it was; when he takes hold there, his own lie in it exactly. y: its middle in the
+ * plate, m. The fingers are as wide, as long and as far apart as his (art/blender/game_bolt.py: fingers).
+ */
+export const PRINT = { y: -0.08, finger: 0.04, long: 0.125, step: 0.046 } as const;
+function print(S: number): THREE.Mesh {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, r = mulberry32(31), WIDE = 0.3, HIGH = 0.86, W = 180, H = 516, k = W / WIDE;
+  c.width = W;
+  c.height = H;
+  // frost: it has grown in from the upright, thick there, and ends in feathers
+  for (let i = 0; i < 5200; i++) {
+    const y = r() * H, end = (0.34 + 0.20 * Math.sin(y * 0.021 + 1) + 0.12 * Math.sin(y * 0.067) + 0.08 * Math.sin(y * 0.19)) * Math.min(1, Math.min(y, H - y) / 70), x = r() ** 1.3 * end * 1.5;
+    g.fillStyle = `rgba(${196 + 40 * r()},${212 + 30 * r()},252,${(0.10 + 0.34 * r()) * Math.max(0, 1 - x / (end * 1.5 + 0.01)) ** 0.6})`;
+    g.save();
+    g.translate(W - x * W, y);
+    g.rotate((r() - 0.5) * 1.2);
+    g.fillRect(-3 - 7 * r(), -0.8, 6 + 12 * r(), 1.2 + 1.4 * r());
+    g.restore();
   }
-  return new THREE.Mesh(mergeGeometries(g), iceMaterial());
+  // the marks: the frost is gone there, and the iron under it is dark from the hand
+  g.filter = 'blur(1px)';
+  for (const how of ['destination-out', 'source-over'] as const) for (const n of [-1, 0, 1]) {
+    g.globalCompositeOperation = how;
+    g.fillStyle = how === 'source-over' ? 'rgba(14,16,26,.86)' : '#000';
+    g.beginPath();
+    g.roundRect(W - (PRINT.long + 0.02) * k, H / 2 + (n * PRINT.step - PRINT.finger / 2) * k + 1.5, (PRINT.long + 0.06) * k, PRINT.finger * k - 3, 9);
+    g.fill();
+  }
+  const map = new THREE.CanvasTexture(c), o = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { ...U, uMap: { value: map } },
+    vertexShader: 'varying vec3 vP, vN; varying vec2 vQ; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vQ = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP, vN; varying vec2 vQ; uniform sampler2D uMap; ${LIGHT_GLSL}
+      void main(){
+        vec4 t = texture2D(uMap, vQ); vec3 n = normalize(vN);
+        vec3 c = t.rgb * t.rgb * (uStar * 5.5 + vec3(1., .84, .66) * min(lampAt(vP, n), 1.1) * .62 + uGold * (backAt(vP, n) + spillAt(vP)) + iceAt(vP, n) + globeOn(vP, n));
+        gl_FragColor = vec4(c, t.a * .95);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  o.rotation.y = Math.PI; // seen from behind the glass
+  o.position.set(-S - 0.055 + WIDE / 2, PRINT.y, -0.0575);
+  return o;
 }
 /** 0..6 the blades, 7 the ends of the vein, 8 other ice. x: how much light runs through it, y: from which height up (world). */
 export const GLOW = { value: Array.from({ length: 9 }, () => new THREE.Vector2(0, -1e3)) };
@@ -332,14 +397,16 @@ function iceMaterial(small = false): THREE.ShaderMaterial {
         vec3 n = normalize(vN), e = normalize(cameraPosition - vP); if (dot(n, e) < 0.) n = -n;
         float rim = pow(clamp(1. - dot(n, e), 0., 1.), 2.2), d = length(cameraPosition - vP), clear = vI.y, high = clamp(vI.z, 0., 1.);
         vec4 t = texture2D(uTile, vec2(dot(vP.xz, vec2(.31, .22)), vP.y * .10)); float crack = t.a;
-        vec3 star = uStar * vec3(.9, 1.02, 1.15), lamp = vec3(1., .84, .64) * lampAt(vP, n);
+        ${small ? '' : 'float plate = step(6.5, vI.x) * step(vI.x, 7.5); if (plate > 0.) { vec4 w = texture2D(uTile, vec2(vP.x + vP.z, vP.y * 1.3) * .21); n = normalize(n + (w.rgb - .5) * .9); crack = max(crack, w.a); clear = 1.; }'}
+        vec3 star = uStar * vec3(.9, 1.02, 1.15) * (1. - .8 * uAbove), lamp = vec3(1., .84, .64) * lampAt(vP, n);
         float beam = beamsAt(vP, n), back = backAt(vP, n) + spillAt(vP);
         // unlit it is black glass before the stars: a dark body with a thin bright edge
         vec3 body = mix(vec3(.16, .19, .27), vec3(.05, .09, .19), clear);
         vec3 c = body * star * (2.2 + 5. * max(n.y, 0.)) + star * rim * (${small ? '1.6' : '3.4'} + 2. * high);
         c += vec3(.60, .72, .85) * (lamp * (.30 + .8 * rim) + uGold * (beam * 3. + back) * (.5 + .5 * rim)) + crack * .10 * (star * 5. + lamp);
         c += vec3(.62, .74, .95) * iceAt(vP, ${small ? 'vec3(0., 1., 0.)' : 'n'}) * ${small ? '.55' : '.07'} + globeOn(vP, n) * ${small ? '.6' : '.10'};
-        ${small ? '' : `// lit from within: gold at its heart, blue at its edges, white where the ice has old cracks; a straight edge where the light does not come down
+        ${small ? '' : `c = mix(c, c * vec3(.42, .62, .95), plate) + plate * uStar * vec3(.5, 1.5, 3.2) * (.35 + rim) * high * (1. - uAbove); // the clear ice of the floor holds a little of the deep
+        // lit from within: gold at its heart, blue at its edges, white where the ice has old cracks; a straight edge where the light does not come down
         float on = vG.x * smoothstep(vG.y - .12, vG.y + .12, vP.y);
         float heart = pow(clamp(dot(n, e), 0., 1.), 1.4), through = .30 + .70 * clear;
         float deep = smoothstep(.15, .85, texture2D(uTile, vec2(dot(vP.xz, vec2(.17, .13)) + .4, vP.y * .035)).b), low = exp(-max(0., vP.y - ${(ORIGIN.y + DOWN).toFixed(1)}) * .11);
@@ -360,7 +427,7 @@ export interface Things {
   B: Mirror;
   C: Mirror;
   G: Lantern;
-  grip: THREE.Mesh;
+  heap: THREE.Mesh;
 }
 export function darkThings(): Things {
   const group = new THREE.Group(), iron = ironMaterial('#7d808a', 0.35);
@@ -370,8 +437,9 @@ export function darkThings(): Things {
     group.add(o.root);
     return o;
   };
-  const A = make(P.A, 0.7), B = make(P.B, 0.7), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = grip();
+  const A = make(P.A, 0.7), B = make(P.B, P.B.r), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = heap();
   hold.position.copy(onGround(P.C.u, P.C.v));
+  C.plate.add(print(P.C.r));
   group.add(C.root, G.root, hold, ...rocks(), ...flower(), frost());
-  return { group, A, B, C, G, grip: hold };
+  return { group, A, B, C, G, heap: hold };
 }

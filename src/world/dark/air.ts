@@ -53,7 +53,7 @@ function shafts(): THREE.InstancedMesh {
   const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1).translate(0, 0, 0.5);
   g.deleteAttribute('uv');
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { ...U, uShown: air.shown, uAside: air.him },
     vertexShader: `uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI;
       ${LIGHT_GLSL}
@@ -66,11 +66,14 @@ function shafts(): THREE.InstancedMesh {
     fragmentShader: `uniform vec3 uAside; uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI; ${LIGHT_GLSL}
       void main(){
         int i = int(vI + .5); vec3 w = uWay[i].xyz, s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w), v = normalize(vP - cameraPosition), o = cameraPosition - uFrom[i].xyz;
+        // seen from outside, its near sides carry it (its far ones may lie in a rock); with the eye in it or right at it these are cut away, and the far ones do
+        float deep0 = dot(o, w); bool at = max(abs(dot(o, s)), abs(dot(o, u))) < 1.5 && deep0 > -.5 && deep0 < uWay[i].w + .5; if (gl_FrontFacing != at) discard;
         vec2 p = vec2(dot(o, s), dot(o, u)), k = vec2(dot(v, s), dot(v, u)); float h = .78;
         vec2 k2 = sign(k) * max(abs(k), 1e-4) + step(abs(k), vec2(0.)) * 1e-4, a = (-h - p) / k2, b = (h - p) / k2, lo = min(a, b), hi = max(a, b);
-        float t0 = max(max(lo.x, lo.y), 0.), t1 = min(hi.x, hi.y); if (t1 <= t0) discard;
-        float mid = (t0 + t1) * .5; vec3 c = o + v * mid; float along = dot(c, w), full = uWay[i].w;
-        if (along < 0. || along > full) discard;
+        // its two ends cut the way as its sides do: asked only of the middle, they stood in the picture as a hard edge
+        float full = uWay[i].w, go = dot(v, w); go = (go < 0. ? -1. : 1.) * max(abs(go), 1e-4); float e0 = -dot(o, w) / go, e1 = (full - dot(o, w)) / go;
+        float t0 = max(max(max(lo.x, lo.y), min(e0, e1)), 0.), t1 = min(min(hi.x, hi.y), max(e0, e1)); if (t1 <= t0) discard;
+        float mid = (t0 + t1) * .5; vec3 c = o + v * mid; float along = dot(c, w);
         vec2 q = vec2(dot(c, s), dot(c, u)) / h; float thick = min(t1 - t0, 2.6), core = max(1. - q.x * q.x, 0.) * max(1. - q.y * q.y, 0.) * 1.25;
         float n = texture2D(uTile, vec2(along * .021 - uT * .006, dot(c, u) * .09 + vI * .3)).b, n2 = texture2D(uTile, vec2(along * .043 + uT * .004, dot(c, s) * .12 + .5)).b;
         float soft = smoothstep(0., .5, along) * smoothstep(0., .8, full - along + .4) * smoothstep(.8, 6.5, mid);

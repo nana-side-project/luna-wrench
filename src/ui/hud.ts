@@ -116,6 +116,12 @@ export const glowGoal = (): void => glowOnce(D.goal);
 export function showAsk(shown: boolean): void {
   if (D.ask.hidden === shown) D.ask.hidden = !shown;
 }
+/** In a place where nobody looks at the card, it stands by his thumb instead (and goes back into the card). */
+export function askNear(near: boolean): void {
+  D.ask.classList.toggle('ch2-near', near);
+  const home = near ? document.querySelector('.hud') : document.querySelector('#goal');
+  if (home && D.ask.parentElement !== home) home.append(D.ask);
+}
 export const glowAsk = (): void => glowOnce(D.ask);
 
 /* ---------- action labels (chapter2.md 1, promise 9) ---------- */

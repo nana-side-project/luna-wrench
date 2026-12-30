@@ -24,7 +24,7 @@ import { darkMaterial, groundGeometry } from './ground';
 import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
 import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
 import { darkSky } from './sky';
-import { GLOW, darkThings, type Mirror } from './things';
+import { GLOW, HEAP, darkThings, type Mirror } from './things';
 import { air, darkAir } from './air';
 
 const P = PLAN;
@@ -39,12 +39,16 @@ export const dark = {
   lit: null as Lit | null,
   /** the way the globe's cage is turned (degrees) */
   cage: 20,
-  /** 0..1: how much of the frost is gone that holds the foot of C */
+  /** 0..1: how much of the snow is gone in which C stands */
   free: 0,
+  /** 0..1: light lies on that snow right now, and how strongly */
+  warm: 0,
   /** on his back */
   carried: null as 'c' | 'g' | null,
   /** the mirror a hand is on: its light shows more clearly */
   hand: null as 'A' | 'B' | 'C' | 'G' | null,
+  /** what a hand on a glass does in every step, before anything is drawn (chapters/ch2/dark/visit.ts); true: he is moved by it */
+  work: null as ((dt: number) => boolean) | null,
   /** s that thrown sand or the dust of his boots still flies in the beams */
   burst: 0,
   /** the great light: s since all seven stood lit in the last scene (-1: not yet) */
@@ -82,11 +86,14 @@ export function setBright(k: 0 | 1 | 2): void {
 const eye = { k: 1 };
 
 export interface DarkSet extends Stage {
+  glasses(rdt: number): void;
   things: ReturnType<typeof darkThings>;
   air: ReturnType<typeof darkAir>;
 }
 let set: DarkSet | null = null;
 export const darkSet = (): DarkSet => (set ??= build());
+/** The glasses turned at once, before he and the eye go after them. */
+export const poseGlasses = (rdt: number): void => darkSet().glasses(rdt);
 export const inDark = (): boolean => stage.now !== null && stage.now === set;
 /** Bolt in the plan. */
 export const him = (): Point => ({ ...fromWorld(B.pos.x, B.pos.z), h: B.pos.y - ORIGIN.y });
@@ -139,8 +146,11 @@ function build(): DarkSet {
   const lens = glowSprite('#ffdcae', 0.55, 0.9);
   scene.add(lens);
   // glass in the dark still holds a star: from afar what stood in the light can be found again without it
-  const star = [glowSprite('#bcd0ff', 1, 0), glowSprite('#bcd0ff', 1, 0)];
+  const star = [glowSprite('#bcd0ff', 1, 0), glowSprite('#bcd0ff', 1, 0), glowSprite('#bcd0ff', 1, 0)];
   scene.add(...star);
+  // the snow round C while light lies on it: it glitters
+  const melt = Array.from({ length: 5 }, () => ({ s: glowSprite('#ffe6c0', 0.3, 0), t: 1 }));
+  scene.add(...melt.map((m) => m.s));
 
   const look: Look = { exposure: 1.12, amber: 0, bloom: 0.42, bloomThreshold: 0.85 };
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -150,14 +160,16 @@ function build(): DarkSet {
   const glow = GLOW.value, blade = BLADES.map(() => 0);
   let vein = 0;
 
-  function light(rdt: number): void {
+  let posed = false;
+  /** The glasses as they stand to the light. Once a frame: before he moves, while his hand is on one of them. */
+  function glasses(rdt: number): void {
     const s = dark.light, lit = solve(), legs = lit.legs, from: Partial<Record<string, P3>> = {}, into: Partial<Record<string, P3>> = {};
     for (const l of legs) (from[l.self] = wayOf(l.az, l.slope)), (into[l.on] = wayOf(l.az, l.slope));
     // ---- the glasses
     turnTo(things.A, normalOf(toSun, wayOf(s.A.az, s.A.slope)));
     things.A.lit.value = 1;
     const soft = 1 - Math.exp(-rdt * 14);
-    turnTo(things.B, into.B ? normalOf(into.B, from.B ?? wayOf(s.B.az, 0)) : wayOf(s.B.az, 0), into.B ? 1 : soft);
+    turnTo(things.B, into.B ? normalOf(into.B, from.B ?? wayOf(s.B.az, 0)) : wayOf(s.B.az, 0), into.B && dark.hand !== 'B' ? 1 : soft);
     things.B.lit.value = lit.on.has('B') ? 1 : 0;
     const c = things.C, onBack = dark.carried === 'c', sC = Math.sin(B.face), cC = Math.cos(B.face), rock = dark.pull >= 0 ? Math.sin(dark.pull * 11) * 0.13 * Math.exp(-dark.pull * 2) : 0;
     if (onBack) c.root.position.set(B.pos.x - sC * 0.46, B.pos.y + P.C.carried - P.C.h, B.pos.z - cC * 0.46);
@@ -165,18 +177,38 @@ function build(): DarkSet {
       const w = toWorld(at(s.C, groundAt(s.C.u, s.C.v)));
       c.root.position.set(w.x, w.y, w.z);
     }
-    c.root.rotation.set(rock, 0, rock * 0.7);
-    turnTo(c, onBack ? { x: -sC, y: 0.1, z: -cC } : into.C ? normalOf(into.C, from.C ?? wayOf(s.C.az, 0)) : wayOf(s.C.az, 0), onBack || (into.C && dark.hand === 'C') ? 1 : soft);
+    // the snow has pressed it a little aside; as it goes, the mirror comes upright. Held in it, it stands as the light of B will find it
+    const lean = 0.12 * (1 - smooth(0.75, 1, dark.free));
+    c.root.rotation.set(rock + lean * 0.5, 0, rock * 0.7 + lean);
+    turnTo(c, onBack ? { x: -sC, y: 0.1, z: -cC } : into.C ? normalOf(into.C, from.C ?? wayOf(s.C.az, 0)) : dark.free < 1 ? normalOf(wayOf(azOf(P.B, s.C), 0), wayOf(s.C.az, 0)) : wayOf(s.C.az, 0), onBack ? 1 : soft);
     c.lit.value = lit.on.has('C') ? 1 : 0;
-    things.grip.visible = dark.free < 1;
-    things.grip.scale.setScalar(1 - 0.55 * dark.free).setY(Math.max(0.02, 1 - dark.free));
+  }
+  function light(rdt: number): void {
+    const s = dark.light, lit = solve(), legs = lit.legs;
+    if (!posed) glasses(rdt);
+    posed = false;
+    const left = 1 - dark.free;
+    things.heap.visible = left > 0.004;
+    things.heap.scale.set(0.42 + 0.58 * left ** 0.7, Math.max(0.03, left), 0.42 + 0.58 * left ** 0.7);
+    if (dark.warm > 0) lift(things.heap.position.x, things.heap.position.z, 0.9 + 1.1 * dark.free, rdt * (0.4 + 2 * dark.warm));
+    for (const m of melt) {
+      m.t += rdt / 0.45;
+      if (m.t >= 1 && dark.warm > 0 && Math.random() < rdt * (5 + 30 * dark.warm)) {
+        const a = Math.random() * 6.283, x = Math.sqrt(Math.random()) * 0.9, k = things.heap.scale;
+        m.t = 0;
+        m.s.position.copy(things.heap.position).add(tmp.set(Math.sin(a) * x * HEAP.wide * k.x, HEAP.high * (1 - x * x) ** 1.35 * k.y + 0.05, Math.cos(a) * x * HEAP.wide * k.z));
+      }
+      m.s.visible = m.t < 1;
+      m.s.material.opacity = Math.sin(Math.PI * Math.min(1, m.t)) * (0.35 + 0.6 * dark.warm);
+      m.s.scale.setScalar(0.16 + 0.24 * dark.warm);
+    }
     // ---- the globe: a lamp to all sides. His own lamp on it is light too, a little
     const g = things.G, w = toWorld(s.G), sunlit = lit.on.has('G');
     g.root.position.set(w.x, w.y, w.z);
-    g.cage.rotation.y = faceOf(onBack || dark.carried !== 'g' ? dark.cage : azOfFace(B.face));
+    g.cage.rotation.y = faceOf(dark.carried !== 'g' ? dark.cage : azOfFace(B.face));
     g.legs.visible = dark.carried !== 'g';
     tmp.set(w.x, w.y, w.z).sub(lampAt);
-    const far = tmp.length(), lamplit = dark.lamp * (dark.carried === 'g' ? 0.05 : 0.09 * smooth(0.86, 0.97, tmp.normalize().dot(lampDir)) * (1 - smooth(9, 15, far)));
+    const far = tmp.length(), lamplit = dark.lamp * (dark.carried === 'g' ? 0.05 : 0.15 * smooth(0.86, 0.97, tmp.normalize().dot(lampDir)) * (1 - smooth(9, 15, far)));
     const k = sunlit ? 1 : lamplit;
     if (k > 0.001) lookRound(s.G, sunlit ? 0.04 : 0.3); // a glimmer throws no shadow anybody could measure
     U.uGlobe.value.set(w.x, w.y, w.z, k);
@@ -229,7 +261,7 @@ function build(): DarkSet {
       f.set(p.x + d.x * 0.12, p.y + d.y * 0.12, p.z + d.z * 0.12, 1);
       w2.set(d.x, d.y, d.z, long - 0.12 + (l.on === 'blade' ? 0.4 : 0));
       // a breath of frost hangs in it; more while a hand is on its glass, all along it at once
-      const s2 = (l.self === 'A' ? 0.20 : 0.15) + (dark.hand === l.self ? 0.32 : 0) + (l.self === 'A' ? 0.25 : 1.1) * flying;
+      const s2 = (l.self === 'A' ? 0.20 : 0.15 + (l.self === 'B' ? 0.3 * U.uAbove.value : 0)) + (dark.hand === l.self ? 0.32 : 0) + (l.self === 'A' ? 0.25 : 1.1) * flying;
       // a way that was not there stands whole in its first picture
       if (!air.shown.value[i]) air.shown.value[i] = s2;
       air.shown.value[i]! += (s2 - air.shown.value[i]!) * (1 - Math.exp(-rdt * (s2 > air.shown.value[i]! ? 9 : 1.6)));
@@ -282,17 +314,20 @@ function build(): DarkSet {
 
   /** Only from far off, and only where no light is: near by one sees the thing itself. */
   function stars(): void {
-    ([[things.B.plate, lit0('B')], [things.G.root, lit0('G')]] as const).forEach(([o, on], i) => {
-      const s = star[i]!;
+    const above = U.uAbove.value;
+    ([[things.B.plate, lit0('B')], [things.G.root, lit0('G')], [things.C.plate, lit0('C')]] as const).forEach(([o, on], i) => {
+      const s = star[i]!, wink = Math.max(0, Math.sin(clock * (i === 2 ? 0.9 : 1.3) + i)) ** 6;
       o.getWorldPosition(s.position);
       const d = camera.position.distanceTo(s.position);
       s.position.addScaledVector(tmp.copy(camera.position).sub(s.position).normalize(), 1.6); // before the glass, not in it
-      s.material.opacity = (on ? 0 : 0.8) * smooth(16, 30, d) * (0.8 + 0.2 * Math.sin(clock * 1.7 + i * 2));
-      s.scale.setScalar(0.5 + 0.03 * d);
+      // seen from the rim there is one glint down there, that of the great mirror, and with light on it it is a small sun
+      s.material.opacity = i === 0 ? (on ? above * 0.9 : smooth(16, 30, d) * (0.7 + 0.3 * wink)) : on ? 0 : (1 - above) * (i === 2 ? smooth(7, 13, d) * (0.15 + 0.6 * wink) * (dark.carried === 'c' ? 0 : 1) : 0.8 * smooth(16, 30, d) * (0.8 + 0.2 * wink));
+      s.material.color.set(i || !on ? '#bcd0ff' : '#ffd9a0');
+      s.scale.setScalar(i ? 0.5 + 0.03 * d : on ? 1 + 0.16 * d * above : (0.5 + 0.03 * d) * (1 + above * (0.9 + 0.8 * wink)));
       s.visible = s.material.opacity > 0.004 && !(i === 1 && dark.carried === 'g');
     });
   }
-  const lit0 = (t: 'B' | 'G'): boolean => !!dark.lit?.on.has(t);
+  const lit0 = (t: 'B' | 'C' | 'G'): boolean => !!dark.lit?.on.has(t);
 
   function lamp(rdt: number): void {
     dark.lamp += Math.max(-rdt / 0.6, Math.min(rdt / 0.35, dark.lampWant - dark.lamp));
@@ -362,9 +397,11 @@ function build(): DarkSet {
 
   return {
     scene, camera, look, things, air: a,
+    glasses: (rdt) => { glasses(rdt); posed = true; },
     update(rdt) {
       clock += rdt;
       U.uT.value = clock;
+      U.uAbove.value = smooth(20, 34, camera.position.y - ORIGIN.y);
       scene.environment = plain.environment;
       if (dark.pull >= 0 && (dark.pull += rdt) > 1.4) dark.pull = -1;
       lamp(rdt);
@@ -517,6 +554,7 @@ export function enterDark(): DarkSet {
       return { x: ORIGIN.x + a, z: ORIGIN.z - b };
     },
     carry: carryDown,
+    hand: (dt) => dark.work?.(dt) ?? false,
     load: () => (dark.carried ? P.load : 1),
     pitch: 0.13,
     lookAbove: 1.45,

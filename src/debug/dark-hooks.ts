@@ -17,11 +17,11 @@ import { CH, puzzleState } from '../game/chapters';
 import { emptySave, useStorage } from '../game/save';
 import { addHooks } from './hooks';
 
-/** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. The first trial kept its own under `try-dark:`; the two know nothing of each other. */
+/** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. The first trial kept its own under `try-dark:`, the second, with its things in other places, under `try-dark2:`; none knows of the others. */
 const asked = (): boolean =>
   typeof location !== 'undefined' && (new URLSearchParams(location.search).get('try') === 'dark' || document.documentElement.dataset.try === 'dark');
 if (asked()) {
-  const own = (k: string): string => 'try-dark2:' + k;
+  const own = (k: string): string => 'try-dark3:' + k;
   try {
     const l = localStorage;
     useStorage({ getItem: (k) => l.getItem(own(k)), setItem: (k, v) => l.setItem(own(k), v), removeItem: (k) => l.removeItem(own(k)) });
@@ -74,7 +74,7 @@ addHooks({
       legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
       // how clearly every way of the light shows in the air
       airs: [...air.shown.value],
-      free: dark.free, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
+      free: dark.free, warm: dark.warm, palm: B.palm.k, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
       // metres of every blade that burn, as the ice itself is told
       burns: BLADES.map((b, i) => (GLOW.value[i]!.x > 0.1 ? Math.max(0, ORIGIN.y + b.top - Math.max(GLOW.value[i]!.y, ORIGIN.y + DOWN)) : 0)),
     };

@@ -161,7 +161,7 @@ vec4 big, fine;
         float hoar = 0., tread = 0.;
         ${rock ? '' : `// cold air has always run down through the cleft: hoar lies thick along its floor, a pale way in the dark, in and out
         { float w = 9.; ${P.cleft.pts.slice(1).map((q, i) => { const p = P.cleft.pts[i]!; return `{ vec2 a = vec2(${f(ORIGIN.x + p[0])}, ${f(ORIGIN.z - p[1])}), d = vec2(${f(q[0] - p[0])}, ${f(p[1] - q[1])}); w = min(w, length(vP.xz - a - d * clamp(dot(vP.xz - a, d) / dot(d, d), ${i ? '0.' : '-.35'}, ${i ? '1.25' : '1.'}))); }`; }).join(' ')}
-          hoar = smoothstep(2.1, .9, w + (big.b - .5) * 1.6) * smoothstep(.55, .85, n.y) * step(vLit.z, .3); frost = max(frost, hoar * (.75 + .25 * h)); }`}
+          hoar = smoothstep(2.1, .9, w + (big.b - .5) * 1.6) * smoothstep(.55, .85, n.y) * step(vLit.z, .3) * (1. - .85 * uAbove); frost = max(frost, hoar * (.75 + .25 * h)); }`}
         // black ice between it: old, clear, with a net of white cracks deep in it
         float pool = ${rock ? '0.' : 'smoothstep(.50, .40, big.b + .10 * fine.b - .10 * cold) * flat_ * uMood.y * (1. - vLit.x) * step(vLit.z, .03) * south; pool = max(pool, rubbed * flat_ * step(vLit.z, .03) * .92)'};
         ${rock ? '' : `// the slope one can walk is soft dust that has come down between the crags, paler than they are

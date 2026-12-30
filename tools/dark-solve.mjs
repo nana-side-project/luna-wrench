@@ -58,57 +58,69 @@ function report() {
   const s0 = START(), first = solveLight(s0);
   const with_ = (f) => { const s = START(); f(s); return s; };
 
+  const toB = { az: azOf(P.A, P.B), slope: (P.B.h - P.A.h) / flat(P.A, P.B) }, angle = (a, b) => hyp((a.az - b.az) * Math.cos(Math.atan(b.slope)), (Math.atan(a.slope) - Math.atan(b.slope)) / RAD);
+  const sunB = (f = () => {}) => with_((s) => { s.A = { ...toB }; f(s); });
+
   head('1  As he finds it');
-  say(first.on.has('B') && first.on.has('G') && first.blades.size === 0, 'sun -> A -> B -> white globe, nothing else', [...first.on].join(' '));
-  say(!first.thaw, 'the globe in its first place does not free mirror C');
+  say(first.on.size === 0 && first.blades.size === 0, 'nothing below has light: the spot lies on the ground', first.legs.map((l) => `${l.on} ${n1(l.at.u)},${n1(l.at.v)}`).join(' '));
+  const off0 = angle(s0.A, toB), spot0 = first.legs[0].at;
+  say(off0 > L.HAND.rim.slow + 1 && off0 < 12, 'A is turned a little away from B: past the pull of the hand, near enough to be seen in one picture', `${n1(off0)} deg, the spot ${n1(flat(spot0, P.B))} m from B; ${n1(off0 / (L.HAND.rim.most[1] * 0.6))} s of the stick`);
+  const wake = solveLight(sunB());
+  say(wake.on.has('B') && wake.on.size === 1 && !wake.blades.size && !wake.thaw && wake.legs[1].on === 'wall' && Math.abs(apart(wake.legs[1].az, azOf(P.B, blades[3].m))) < 20, 'A on B: B lights, and its own light dies on the rock of the ridge, right beside the gap with the tip in it', wake.legs.map((l) => `${l.on} ${n1(l.t)} m`).join(' -> '));
 
   head('2  The rim: mirror A as a searchlight');
   const aTo = (q) => ({ az: azOf(P.A, q), slope: (q.h - P.A.h) / flat(P.A, q) });
   const lightA = (az, slope) => march(P.A, az, slope, answering(s0));
   for (const [n, q] of [['B', P.B], ['the globe at the camp', P.G]]) say(lightA(...Object.values(aTo(q))).on === (n === 'B' ? 'B' : 'G'), `A reaches ${n}`);
-  for (const [n, q] of [['the clear knob M', P.M], ['mirror C in its pocket', P.C]]) say(!['M', 'C'].includes(lightA(...Object.values(aTo(q))).on), `A cannot reach ${n}`, 'stopped by ' + lightA(...Object.values(aTo(q))).on);
-  const kinds = {}, bladesA = new Set();
-  let total = 0;
-  for (let az = 120; az <= 250; az += 1) for (let el = -75; el <= 15; el += 1) { const h = lightA(az, Math.tan(el * RAD)); total++; const k = h.on === 'blade' ? (h.inner ? 'blade' : 'crust') : h.on; kinds[k] = (kinds[k] ?? 0) + 1; if (k === 'blade') bladesA.add(h.blade); }
-  say(bladesA.size === 1 && bladesA.has(3), 'from the rim exactly one blade answers, the tall south one', `${kinds.blade} of ${total} settings, ${n1(100 * reachOf(P.A, blades[3]))} % of its height`);
+  for (const [n, q] of [['the clear knob M', P.M], ['mirror C in its snow', P.C]]) say(!['M', 'C'].includes(lightA(...Object.values(aTo(q))).on), `A cannot reach ${n}`, 'stopped by ' + lightA(...Object.values(aTo(q))).on);
+  const kinds = {};
+  let total = 0, floorS = 0;
+  for (let az = 120; az <= 262; az += 0.4) for (let el = L.HAND.rim.down; el <= L.HAND.rim.up; el += 0.4) { const h = lightA(az, Math.tan(el * RAD)); total++; const k = h.on === 'blade' ? (h.inner ? 'blade' : 'crust') : h.on; kinds[k] = (kinds[k] ?? 0) + 1; if (h.on === 'ground' && h.at.v < -14) floorS++; }
+  console.log('      what A meets: ' + JSON.stringify(kinds));
+  say(!kinds.blade && !kinds.crust && !kinds.snow && !kinds.T && !kinds.C && !kinds.M, 'from the rim nothing of the far half answers: no blade, no crust, no tooth', `${total} settings; bare floor of the bowl seen through the gap in ${n1((100 * floorS) / total)} %`);
+  // and he himself, up there, sees nothing of the ring: his own eye, and the eye of the view while he turns A
+  const tall = blades[3], seenM = (p) => { let k = 0; for (let h = 1; h < 24; h++) if (sees(p, { ...tall.m, h: DOWN + h }, 0.5)) k++; return k; };
+  const eyeA = (az) => { const dx = Math.sin(az * RAD), dv = Math.cos(az * RAD); return { u: P.A.u - dx * 2.7 + dv * 1.5, v: P.A.v - dv * 2.7 - dx * 1.5, h: P.A.h + 4.6 }; };
+  const up = [{ ...P.start, h: 38.4 }, ...[185, 195, 204, 215].map(eyeA), ...[185, 195, 204, 215].map((a) => { const e = eyeA(a), f = eyeA(a); return { u: 2 * P.A.u - f.u, v: e.v, h: e.h }; })].map(seenM);
+  say(Math.max(...up) === 0, 'nor is the tall blade to be seen from where he turns A', up.join(' ') + ' m of 24');
   const bw = windowOf((a) => lightA(a, aTo(P.B).slope).on === 'B');
-  console.log(`      window for A -> B: ${n1(bw.best)} deg (at ${n1(flat(P.A, P.B))} m on the map)`);
+  say(bw.best > 2.5, 'window for A -> B', `${n1(bw.best)} deg (at ${n1(flat(P.A, P.B))} m on the map)`);
 
   head('3  Mirror B, all the way round');
-  const seen = [], lightB = (a) => solveLight(with_((s) => (s.B.az = a)));
+  const seen = [], lightB = (a) => solveLight(sunB((s) => (s.B.az = (a + 360) % 360)));
   const names = {};
-  for (let a = 0; a < 360; a += 0.5) { const l = lightB(a), leg = l.legs[1] ?? l.legs[0], n = leg.on === 'blade' ? 'the tip of the south blade' : leg.on; if (seen.at(-1) !== n) seen.push(n); (names[n] ??= []).push(a); }
-  console.log('      clockwise from north: ' + seen.join(' | '));
-  const vein = windowOf((a) => lightB(a).on.has('M')), moon = windowOf((a) => lightB(a).on.has('G')), tip = windowOf((a) => lightB(a).legs[1].blade === 3);
-  say(vein.best > 2.5, 'window for the knob', `${n1(vein.best)} deg; a hand that stops anywhere hits it with ${n1((100 * vein.all) / 360)} %`);
-  say(moon.best > 2, 'window for the globe at the camp', `${n1(moon.best)} deg, ${n1((100 * moon.all) / 360)} %`);
-  say(tip.best > 2, 'window for the black tip', `${n1(tip.best)} deg; ${n1(100 * reachOf(P.B, blades[3]))} % of its height`);
-  say(names['the tip of the south blade'][0] > 100 && Math.min(...names.M) < Math.min(...names['the tip of the south blade']), 'turning from the globe over the south, he meets the tip before the knob', `globe ${azOf(P.B, P.G).toFixed(0)}, tip ${azOf(P.B, F).toFixed(0)}, knob ${azOf(P.B, P.M).toFixed(0)}`);
+  for (let a = 0; a < 360; a += 0.5) { const l = lightB(a), leg = l.legs[1], n = leg.on === 'blade' ? 'the tip of the south blade' : leg.on; (names[n] ??= []).push(a); }
+  const walkB = (dir) => { const out = []; for (let k = 0; k < 360; k += 0.5) { const n = lightB(P.B.az + dir * k).legs[1], w = n.on === 'blade' ? 'TIP' : n.on; if ('GCMT'.includes(w) || w === 'TIP') if (out.at(-1)?.[0] !== w) out.push([w, k]); } return out; };
+  const L1 = walkB(-1), R1 = walkB(1), show = (o) => o.map(([w, k]) => `${w} after ${k}`).join(', ');
+  say(L1.slice(0, 2).map((x) => x[0]).join() === 'TIP,M' && L1[1][1] < 60, 'turned to the left, over the gap, he meets the tip and then the clear ice, near each other', show(L1));
+  say(R1.slice(0, 2).map((x) => x[0]).join() === 'C,G' && R1[0][1] < 60, 'turned to the right, the old mirror in its snow and then the globe', show(R1));
+  const vein = windowOf((a) => lightB(a).legs[1].on === 'M'), moon = windowOf((a) => lightB(a).legs[1].on === 'G'), cee = windowOf((a) => lightB(a).legs[1].on === 'C'), tip = windowOf((a) => lightB(a).legs[1].blade === 3);
+  say(vein.best > 2.5, 'window for the knob', `${n1(vein.best)} deg`);
+  say(moon.best > 2, 'window for the globe at the camp', `${n1(moon.best)} deg`);
+  say(cee.best > 4, 'window for mirror C in its snow', `${n1(cee.best)} deg at ${n1(flat(P.B, P.C))} m`);
+  say(tip.best > 4, 'window for the black tip', `${n1(tip.best)} deg; ${n1(100 * reachOf(P.B, tall))} % of its height`);
+  say(reachOf(P.B, tall) < 0.4, 'only the tip: the gap cuts the light off with a straight edge');
+  const eyeB = { u: P.B.u, v: P.B.v + 3.5, h: 3.4 };
+  say(seenM(eyeB) >= 5, 'beside B he sees the black tip in the gap', `${seenM(eyeB)} m of 24`);
   const v0 = lightB(azOf(P.B, P.M));
   console.log(`      of the clear vein ${n1((flat(P.M, P.T) * (P.M.v - P.ridge.v0)) / (P.M.v - P.T.v))} m of ${n1(flat(P.M, P.T))} m lie open in the upper floor`);
   say(v0.legs.at(-1).on === 'end' && v0.blades.size === 0, 'light in the knob crosses the bowl to the boulder and touches no blade', v0.legs.map((l) => l.on).join(' -> '));
-  const push = (deg) => deg / (60 * 0.25);
-  console.log(`      with the stick held over, the slow zone gives ${push(vein.best).toFixed(2)} s on the knob, ${push(tip.best).toFixed(2)} s on the tip`);
-  const other = cells((p) => p.v > -9 && p.v < 26).filter((p) => { const c = at(p); return march(c, azOf(c, P.M), (P.M.h - c.h) / Math.max(1, flat(c, P.M)), [{ name: 'M', ...P.M }], 60).on === 'M'; });
-  console.log(`      the knob can also be reached by way of mirror C from ${other.length} m2 of the upper floor`);
 
-  head('4  A light to be stood up: freeing mirror C');
+  head('4  Mirror C under its snow');
+  let worstA = 0;
+  for (let k = -3; k <= 3; k++) for (let q = -2; q <= 3; q++) { const c = { u: P.C.u + k * 0.25, v: P.C.v, h: P.C.h + q * 0.3 }; if (lightA(...Object.values(aTo(c))).on === 'C') worstA++; }
+  say(worstA === 0, 'no light from the rim falls on any part of C', '42 rays');
+  say(!first.thaw && !wake.thaw, 'it is still in its snow when he comes, and when B first lights');
+  say(lightB(azOf(P.B, P.C)).thaw, 'the light of B itself frees it: no globe is needed');
+  say(flat(P.G, P.C) > P.glow, 'the globe in its first place is too far off to free it unseen', n1(flat(P.G, P.C)) + ' m');
+  const cl = lightB(azOf(P.B, P.C)), away = cl.legs.at(-1);
+  say(away.self === 'C' && away.on === 'G', 'C, as it lies there, throws that light on at once to the globe: a mirror hands light on, a globe shines all round, both seen before he needs them', `${away.on} ${n1(away.t)} m on, at ${n1(away.at.u)},${n1(away.at.v)}`);
   const viaB = cells((p) => p.v > -10 && glows({ ...p, h: 1.3 }) && sees(P.B, at(p, 1.3), 0.5)), viaA = cells((p) => p.v > -10 && glows({ ...p, h: 1.3 }) && sees(P.A, at(p, 1.3), 0.5));
-  say(viaB.length > 60, 'places where the globe has light from B and looks into the pocket', `${viaB.length} m2, ${box(viaB)}`);
-  say(viaA.length > 30, '... with light straight from A instead', `${viaA.length} m2`);
-  let along = 0;
-  const len0 = flat(P.B, P.G);
-  for (let t = 1; t < len0; t += 0.1) { const p = { u: P.B.u + ((P.G.u - P.B.u) * t) / len0, v: P.B.v + ((P.G.v - P.B.v) * t) / len0, h: P.G.carried }; if (glows(p)) along += 0.1; }
-  say(along > 5, 'carried along the light he finds, the globe looks into the pocket by itself for', `${n1(along)} m (${n1(along / (P.run * P.load))} s of running)`);
-  const bg = viaB.map((p) => windowOf((a) => lightTo(p, a), 0.2).best);
-  function lightTo(p, a) { const g = { name: 'G', ...at(p, 1.3), r: P.G.r }; return march(P.B, a, (g.h - P.B.h) / flat(P.B, g), [g]).on === 'G'; }
-  say(Math.min(...bg) > 1.7, 'window for turning B to it', `${n1(Math.min(...bg))} to ${n1(Math.max(...bg))} deg`);
-  say(!sees(P.B, { ...P.C, h: 1.3 }, 0.5) && !sees(P.A, { ...P.C, h: 1.3 }, 0.5), 'no mirror can shine into the pocket itself');
-  const alone = cells((p) => p.v > -10 && glows({ ...p, h: 1.3 }));
-  console.log(`      ${alone.length} m2 look into the pocket at all; ${alone.length - new Set([...viaA, ...viaB].map((p) => p.u + ',' + p.v)).size} of them have no light from A or B`);
+  console.log(`      a lit globe frees it too, from ${viaB.length} m2 with B's light, ${viaA.length} m2 with A's`);
+  for (const [n, o, r, need] of [['B', P.B, 1.55, 24], ['C', P.C, 1.35, 24], ['globe', P.G, 1.35, 24]]) { let k = 0; for (let i = 0; i < 24; i++) if (stand(o.u + r * Math.sin(i * 15 * RAD), o.v + r * Math.cos(i * 15 * RAD), 0.3)) k++; say(k >= need, `he can go all the way round ${n} while he turns it: no wall in his way`, `${k} of 24`); }
 
   head('5  Carrying the mirror into the light, in the bowl');
-  const withC = (p, az, g) => with_((s) => { s.B.az = azOf(P.B, P.M); s.C = { u: p.u, v: p.v, az, free: true }; if (g) s.G = { ...g, h: ground(g.u, g.v) + 1.3 }; else s.G = { u: -34, v: 2, h: 1.3 }; });
+  const withC = (p, az, g) => sunB((s) => { s.B.az = azOf(P.B, P.M); s.C = { u: p.u, v: p.v, az, free: true }; if (g) s.G = { ...g, h: ground(g.u, g.v) + 1.3 }; else s.G = { u: -34, v: 2, h: 1.3 }; });
   const E = { u: P.rocks.end[0], v: P.rocks.end[1] }, len = flat(P.T, E) - P.rocks.end[2], spots = [];
   for (let t = 1; t < len; t += 0.5) spots.push({ u: P.T.u + ((E.u - P.T.u) * t) / flat(P.T, E), v: P.T.v + ((E.v - P.T.v) * t) / flat(P.T, E) });
   const good = spots.filter((p) => sees(at(p), FC, 0.4));
@@ -153,29 +165,37 @@ function report() {
   head('8  Any order');
   const deeds = { vein: (s) => (s.B.az = azOf(P.B, P.M)), mirror: (s) => { const p = good[good.length >> 1]; s.C = { ...p, az: azOf(p, FC), free: true }; }, globe: (s) => (s.G = { ...FC }) };
   const orders = [['vein', 'mirror', 'globe'], ['vein', 'globe', 'mirror'], ['mirror', 'vein', 'globe'], ['mirror', 'globe', 'vein'], ['globe', 'vein', 'mirror'], ['globe', 'mirror', 'vein']];
-  say(orders.every((o) => { const s = START(); return o.every((d, i) => { deeds[d](s); return solveLight(s).all === (i === 2); }); }), 'all six orders of vein, mirror and globe end in light, and only with the third');
-  console.log('      (mirror C must have been freed before: the one fixed "first this, then that" of the crater)');
+  say(orders.every((o) => { const s = sunB(); return o.every((d, i) => { deeds[d](s); return solveLight(s).all === (i === 2); }); }), 'all six orders of vein, mirror and globe end in light, and only with the third');
+  console.log('      (before that: light on B, and light once on C)');
 
   head('9  Blind luck');
   let hits = 0, N = 20000, seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, low = cells((p) => p.v < -14 && ground(p.u, p.v) < -11);
-  for (let i = 0; i < N; i++) { const s = START(); s.B.az = rnd() * 360; const p = low[Math.floor(rnd() * low.length)], g = low[Math.floor(rnd() * low.length)]; s.C = { ...p, az: rnd() * 360, free: true }; s.G = { ...g, h: DOWN + 1.3 }; if (solveLight(s).all) hits++; }
+  for (let i = 0; i < N; i++) { const s = sunB(); s.B.az = rnd() * 360; const p = low[Math.floor(rnd() * low.length)], g = low[Math.floor(rnd() * low.length)]; s.C = { ...p, az: rnd() * 360, free: true }; s.G = { ...g, h: DOWN + 1.3 }; if (solveLight(s).all) hits++; }
   say(hits / N < 0.001, 'everything put down and turned at random in the right places', `${hits} of ${N} are solved`);
   let turns = 0;
-  for (let a = 0; a < 360; a += 1) if (solveLight(with_((s) => (s.B.az = a))).all || solveLight(with_((s) => (s.C.az = a))).all || solveLight(with_((s) => (s.B.az = a))).thaw) turns++;
-  say(turns === 0, 'one turn of one mirror from the start solves', turns ? turns + ' settings' : 'nothing: neither the end nor the pocket');
+  for (let a = 0; a < 360; a += 1) for (const c of [P.C.az, a]) if (solveLight(sunB((s) => { s.B.az = a; s.C.az = c; })).all || solveLight(sunB((s) => { s.B.az = azOf(P.B, P.C); s.C.az = a; })).all) turns++;
+  say(turns === 0, 'one turn of any mirror where it stands solves', turns ? turns + ' settings' : 'nothing');
+  // the globe anywhere in the bowl, C left behind: every place that has light
+  let gMost = 0, gLit = 0;
+  for (const p of low) { const g = { ...at(p) }; for (const from of [0, 1]) { const l = solveLight(sunB((s) => { s.G = { ...g }; s.B.az = from ? azOf(P.B, p) : azOf(P.B, P.M); if (from === 1) s.A = aTo(g); })); if (l.on.has('G')) gLit++, (gMost = Math.max(gMost, l.blades.size)); } }
+  say(gMost < 7, 'the globe alone, anywhere in the bowl, by the vein or straight from the rim, wakes at most', `${gMost} blades (${gLit} lit places)`);
+  // C anywhere it can be carried, by light from A or B, no vein: how many blades
+  let cMost = 0; const cBl = new Set();
+  for (const p of everywhere) { const c = at(p); if (!sees(P.A, c, 0.6) && !sees(P.B, c, 0.6)) continue; for (const b of blades) if (inner(b, c) && sees(c, { ...b.m, h: Math.max(DOWN + 1.3, b.top - 2) }, 0.6)) cBl.add(b.i); }
+  console.log(`      with C carried about and no light in the vein he can wake: blade ${[...cBl].join(', ') || 'none'} (one at a time)`);
 
   head('10  Ways');
-  const places = { 'A rim': { u: 10.5, v: 46.5 }, 'B': { u: -6, v: 4.6 }, 'camp': { u: -33, v: -1 }, 'pocket': { u: -22, v: -7 }, 'knob': { u: 13.4, v: 0 }, 'bowl light': { u: 4, v: -22 }, 'flower': { u: 3, v: -35 } };
+  const places = { 'A rim': { u: 10.5, v: 46.5 }, 'B': { u: -6, v: 4.6 }, 'camp': { u: -27, v: 0.5 }, 'mirror C': { u: -17.5, v: -2 }, 'knob': { u: 13.4, v: 0 }, 'bowl light': { u: 4, v: -22 }, 'flower': { u: 3, v: -35 } };
   const rows = Object.entries(places), secs = rows.map(([, p]) => secsFrom(p));
   console.log('      seconds of running'.padEnd(26) + rows.map(([n]) => n.padStart(11)).join(''));
   rows.forEach(([n], i) => console.log(('      from ' + n).padEnd(26) + rows.map(([, q]) => n1(secs[i][nearest(q)]).padStart(11)).join('')));
   const worst = Math.max(...secs.flatMap((T) => rows.map(([, q]) => T[nearest(q)])));
-  say(worst < 20, 'the longest way between any two of them', n1(worst) + ' s');
-  const load = secsFrom(places.camp, P.run * P.load)[nearest(places.flower)], load2 = secsFrom(places.pocket, P.run * P.load)[nearest(places['bowl light'])];
-  say(load < 20 && load2 < 20, 'with a load on his back', `camp -> flower ${n1(load)} s, pocket -> bowl light ${n1(load2)} s`);
+  say(worst < 15.5, 'the longest way between any two of them', n1(worst) + ' s');
+  const load = secsFrom(places.camp, P.run * P.load)[nearest(places.flower)], load2 = secsFrom(places['mirror C'], P.run * P.load)[nearest(places['bowl light'])];
+  say(load < 20 && load2 < 20, 'with a load on his back', `camp -> flower ${n1(load)} s, mirror C -> bowl light ${n1(load2)} s`);
   const go = (path) => path.reduce((sum, [a, b, full]) => sum + secs[rows.findIndex(([n]) => n === a)][nearest(places[b])] / (full ? P.load : 1), 0);
-  console.log(`      the usual way: A, B, camp, with the globe to the pocket, B again (knob), pocket, with C to the bowl, back for the globe, with it into the flower: ${n1(go([['A rim', 'B'], ['B', 'camp'], ['camp', 'pocket', 1], ['pocket', 'B'], ['B', 'pocket'], ['pocket', 'bowl light', 1], ['bowl light', 'pocket'], ['pocket', 'flower', 1]]))} s of moving`);
+  console.log(`      the usual way: A, B (tip, then knob), mirror C, with it to the bowl, back for the globe, with it into the flower: ${n1(go([['A rim', 'B'], ['B', 'mirror C'], ['mirror C', 'bowl light', 1], ['bowl light', 'camp'], ['camp', 'flower', 1]]))} s of moving`);
   const lost = cells(() => true).filter((p) => secs[0][nearest(p)] > 1e8), stuck = [places.camp, places.flower, { u: -20, v: -28 }, { u: 36, v: -20 }].filter((p) => secsFrom(p)[nearest(places['A rim'])] > 1e8);
   say(lost.length === 0 && stuck.length === 0, 'everywhere he can put a thing down he can come, and from everywhere he can go back up', `${lost.length} m2 out of reach`);
 
@@ -191,14 +211,13 @@ function report() {
   console.log('      southernmost places with a little sun: ' + first_);
   say(line >= 0, 'no sun ever, on any day, south of v =', `${line} (${ice.length} of ${spotsD.length} places tried): here the frost begins`);
   const day = (p) => { for (let az = 95; az <= 265; az += 2) { const el = Math.atan(Math.tan(40 * RAD) * Math.cos((az - 180) * RAD)) / RAD; if (el > 0 && sunFree(p, az, el)) return true; } return false; };
-  say(![P.G, P.C, P.M, FC, { u: P.G.u - 1, v: P.G.v + 1.5 }].some(day), 'camp, pocket, knob and flower never have sun, each tried by itself');
+  say(![P.G, P.C, P.M, FC, { u: P.G.u - 1, v: P.G.v + 1.5 }].some(day), 'camp, mirror C, knob and flower never have sun, each tried by itself');
   say(!spotsD.some((p) => sunFree(p, 254, 16)), 'at the hour of the visit no floor has sun');
   say(march(P.A, 254, Math.tan(16 * RAD), [], 400).on === 'sky', 'mirror A has it');
 
   head('12  What the eye finds');
-  const tipTop = { ...blades[3].m, h: blades[3].top - 0.3 };
-  for (const [n, p] of [['the foot of the slide in the dust', { u: 1, v: 24, h: 4 }], ['beside B', { u: -6, v: 9.5, h: 3.4 }], ['the middle of the floor', { u: 4, v: 14, h: 3.4 }], ['the camp', { u: -36, v: 1, h: 3.4 }]]) console.log(`      the black tip over the ridge, from ${n}: ${sees(p, tipTop, 0.4) ? 'seen' : 'not seen'}`);
-  say(sees({ u: 1, v: 24, h: 4 }, tipTop, 0.4), 'the tip stands before him when he lands');
+  for (const [n, p] of [['falling, 12 m up', { u: 3.5, v: 33, h: 14 }], ['the foot of the slide in the dust', { u: 1, v: 24, h: 3.4 }], ['on the way to B', { u: -4, v: 15, h: 3.4 }], ['beside B', eyeB], ['mirror C', { u: -17.5, v: -2, h: 3.4 }]]) console.log(`      the black tip in the gap, from ${n}: ${seenM(p)} m of 24`);
+  for (const [n, p] of [['the foot of the slide', { u: 1, v: 24, h: 3.4 }], ['beside B', eyeB]]) for (const [m, q] of [['B', P.B], ['C', { ...P.C, h: 1.5 }], ['globe', P.G], ['knob', P.M]]) if (!(n === 'beside B' && m === 'B')) { const f = sees(p, q, 0.7); if (n === 'beside B') say(f, `from ${n} he sees ${m}`); else console.log(`      from ${n}: ${m} ${f ? 'seen' : 'hidden'}`); }
 
   console.log(`\n${bad ? bad + ' things do not hold' : 'everything holds'}`);
   process.exitCode = bad ? 1 : 0;

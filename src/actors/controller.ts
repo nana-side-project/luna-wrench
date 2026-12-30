@@ -20,6 +20,13 @@ import { B } from './bolt';
 
 export function moveBolt(dt: number): void {
   if (B.mend) return; // story/mending.ts has him
+  if (place.now?.hand?.(dt)) {
+    B.moveAmt = Math.min(1, Math.hypot(B.vel.x, B.vel.z) / MOVE.run);
+    B.pos.y = heightAt(B.pos.x, B.pos.z);
+    B.slide = IN.jumpQueued = false;
+    IN.jumpBuf = 0;
+    return;
+  }
   let ix = 0, iy = 0;
   const holdKind = G.holdKind;
   const ctl = S.phase === 'play' || (S.phase === 'op' && OP.canMove);

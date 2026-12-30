@@ -2,6 +2,7 @@
 // Whether the crater as a whole keeps its promises (one way or five to each step, no light where none may be) is tools/dark-solve.mjs.
 import { describe, expect, it } from 'vitest';
 import { besideGlobe, clearOfIce, firstWay, fits, putAt, shadowView } from '../../src/chapters/ch2/dark/carry';
+import { STANCE, placeOf, ringOf, stanceAt, stepStance } from '../../src/chapters/ch2/dark/stance';
 import { RAISE, raiseSite } from '../../src/chapters/ch2/dark/raise-score';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/lines';
 import { clockOf, isBlow, prepare, secsOf, viewAt } from '../../src/story/mend-score';
@@ -12,14 +13,14 @@ import { heightAt } from '../../src/world/terrain';
 
 const put = (o: Partial<{ A: LightState['A']; B: number; C: Spot & { az?: number }; G: Spot; him: Spot }>): LightState => {
   const s = START();
-  if (o.A) s.A = o.A;
+  s.A = o.A ?? { az: azOf(P.A, P.B), slope: (P.B.h - P.A.h) / flat(P.A, P.B) };
   if (o.B !== undefined) s.B.az = o.B;
   if (o.C) Object.assign(s.C, o.C, { free: true });
   if (o.G) Object.assign(s.G, at(o.G));
   if (o.him) s.him = { ...o.him, h: groundAt(o.him.u, o.him.v) };
   return s;
 };
-const toB = START().A, F = P.flower, TOOTH = azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] });
+const toB = put({}).A, F = P.flower, TOOTH = azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] });
 /** the level light of the ice tooth in the bowl, m from its mouth */
 const bowl = (t: number): Spot => ({ u: P.T.u + Math.sin(TOOTH * RAD) * t, v: P.T.v + Math.cos(TOOTH * RAD) * t });
 /** where a mirror in it can see the globe through the mouth of the ring */
@@ -76,11 +77,20 @@ describe('the smooth ice from below', () => {
 });
 
 describe('the light', () => {
-  it('stands whole at once: he comes, and the globe in the camp is already lit from far above', () => {
-    const l = solveLight(START());
-    expect(l.legs.map((x) => `${x.self}>${x.on}`)).toEqual(['A>B', 'B>G']);
-    expect(l.blades.size).toBe(0);
-    expect(l.legs[0]!.t).toBeCloseTo(flat(P.A, P.B), -0.5);
+  it('lies on the dust a few metres beside the great mirror when he comes; on the mirror it goes on at once', () => {
+    const l = solveLight(START()), s = put({}), lit = solveLight(s);
+    expect(l.legs.map((x) => `${x.self}>${x.on}`)).toEqual(['A>ground']);
+    expect(flat(l.legs[0]!.at!, P.B)).toBeGreaterThan(6);
+    expect(flat(l.legs[0]!.at!, P.B)).toBeLessThan(11);
+    expect(lit.legs.map((x) => `${x.self}>${x.on}`)).toEqual(['A>B', 'B>wall']);
+    expect(lit.blades.size).toBe(0);
+    expect(lit.legs[0]!.t).toBeCloseTo(flat(P.A, P.B), -0.5);
+  });
+  it('from the rim reaches the near half alone, wherever the mirror up there is turned: no ice, no knob, not the mirror in the snow', () => {
+    for (let az = 100; az < 300; az += 2.1) for (let e = HAND.rim.down; e <= HAND.rim.up; e += 1.7) {
+      const h = solveLight({ ...START(), A: { az, slope: Math.tan(e * RAD) } }).legs[0]!;
+      expect(['blade', 'M', 'T', 'C'], `${az}, ${e}`).not.toContain(h.on);
+    }
   });
   it('is one light: turned away above, everything below is dark in the same moment', () => {
     const l = solveLight(put({ A: { az: toB.az + 9, slope: toB.slope }, B: azOf(P.B, P.M) }));
@@ -117,16 +127,63 @@ describe('the light', () => {
     expect(n.size).toBeGreaterThan(1);
   });
   it('stops at him, and goes on when he steps out of it', () => {
-    const one = START(), l = solveLight(one).legs[1]!, him = { u: P.B.u + Math.sin(l.az * RAD) * 5, v: P.B.v + Math.cos(l.az * RAD) * 5 };
+    const one = put({ B: azOf(P.B, P.G) }), l = solveLight(one).legs[1]!, him = { u: P.B.u + Math.sin(l.az * RAD) * 5, v: P.B.v + Math.cos(l.az * RAD) * 5 };
     expect(solveLight({ ...one, him: { ...him, h: 0 } }).legs.at(-1)!.on).toBe('him');
     expect(solveLight({ ...one, him: { u: him.u + 1.5, v: him.v + 1.5, h: 0 } }).on.has('G')).toBe(true);
   });
-  it('thaws the frozen foot from more places than one, and only where it can look into the hollow', () => {
-    let n = 0;
-    for (let u = -34; u < -14; u += 1.5) for (let v = -10; v < 12; v += 1.5) if (stand(u, v) && solveLight(put({ G: { u, v }, B: azOf(P.B, { u, v }) })).thaw) n++;
-    expect(n).toBeGreaterThan(3);
-    expect(solveLight(START()).thaw).toBe(false);
+  it('warms the mirror in the snow: light straight on it, and the lit globe that looks at it; nothing else', () => {
+    expect(solveLight(put({ B: azOf(P.B, P.C) })).thaw).toBe(true);
+    expect(solveLight(put({ B: azOf(P.B, { u: -22, v: 2 }), G: { u: -22, v: 2 } })).thaw).toBe(true);
+    for (const s of [START(), put({}), put({ B: azOf(P.B, P.M) }), put({ B: azOf(P.B, P.C) + 12 })]) expect(solveLight(s).thaw).toBe(false);
   });
+});
+
+describe('where he stands with his hand on a glass', () => {
+  /** Turned round twice with frames of 8 to 34 ms: how he moves. */
+  const FRAMES = [16, 8, 17, 34, 16, 11, 25, 8, 33, 16, 16, 9, 28, 17, 12, 34, 8, 22];
+  const run = (m: Spot, from: Spot, ok: (u: number, v: number) => boolean, dir: number, light: (az: number) => number[] = () => []): { fast: number; back: number; bad: number; way: number } => {
+    const ring = ringOf(m, 1.12, 0.96, ok), s = stanceAt(m, from, ring)!, o = { fast: 0, back: 0, bad: 0, way: 0 };
+    let p = placeOf(m, s), was: number[] | null = null, az = azOf(from, m);
+    for (let i = 0; i < 900; i++) {
+      const dt = FRAMES[(i * 7 + (i >> 3)) % FRAMES.length]! / 1000;
+      az = (az + dir * 45 * dt + 360) % 360;
+      stepStance(s, (az + 180) % 360, light(az), dt);
+      const q = placeOf(m, s), d = [q.u - p.u, q.v - p.v], l = Math.hypot(d[0]!, d[1]!);
+      o.fast = Math.max(o.fast, l / dt);
+      o.way += l;
+      if (!ok(q.u, q.v) && !ok(m.u + (q.u - m.u) * 1.04, m.v + (q.v - m.v) * 1.04) && !ok(m.u + (q.u - m.u) * 0.96, m.v + (q.v - m.v) * 0.96)) o.bad++;
+      if (l > 0.002) {
+        if (was && was[0]! * d[0]! + was[1]! * d[1]! < 0) o.back++;
+        was = d;
+      }
+      p = q;
+    }
+    return o;
+  };
+  it('goes round in the open, softly, and never faster than a walk', () => {
+    for (const dir of [1, -1]) {
+      const o = run({ u: 0, v: 10 }, { u: 0, v: 11.2 }, () => true, dir);
+      expect(o.bad).toBe(0);
+      expect(o.back).toBeLessThan(2); // once at most, when he sets off
+      expect(o.fast).toBeLessThan(STANCE.most * 1.1);
+      expect(o.way).toBeGreaterThan(8);
+    }
+  });
+  it('beside a wall goes only where there is ground, rests where there is no better place, and never trembles', () => {
+    for (const w of [0.2, 0.5, 0.8]) for (let side = 0; side < 360; side += 45) for (const dir of [1, -1]) {
+      const m = { u: 0, v: 0 }, n = [Math.sin(side * RAD), Math.cos(side * RAD)], ok = (u: number, v: number): boolean => u * n[0]! + v * n[1]! < w;
+      const o = run(m, { u: -n[0]! * 1.1, v: -n[1]! * 1.1 }, ok, dir);
+      expect(o.bad, `${w} ${side} ${dir}`).toBe(0);
+      expect(o.back, `${w} ${side} ${dir}`).toBeLessThan(6); // twice round: a few times he changes his way, 45 times a second is the trembling
+      expect(o.fast).toBeLessThan(STANCE.most * 1.25);
+    }
+  });
+  it('steps out of the light, where there is room to', () => {
+    const ring = ringOf({ u: 0, v: 0 }, 1.12, 0.96, (u) => u < 0.5), s = stanceAt({ u: 0, v: 0 }, { u: -1, v: 0 }, ring)!;
+    for (let i = 0; i < 200; i++) stepStance(s, 90, [270, 200], 1 / 60); // behind it is the wall; light from the west and the south-south-west
+    for (const l of [270, 200]) expect(Math.abs(apart(s.a, l))).toBeGreaterThan(STANCE.light - 6);
+  });
+  it('has nowhere to go on a ring without ground', () => expect(stanceAt({ u: 0, v: 0 }, { u: 1, v: 0 }, ringOf({ u: 0, v: 0 }, 1.1, 1, () => false))).toBeNull());
 });
 
 describe('a hand on a mirror', () => {
@@ -151,7 +208,7 @@ describe('a hand on a mirror', () => {
   });
   it('up on the rim a small push and one back is no harm: the light comes to rest on the lower mirror again', () => {
     for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0.6, -0.6]] as const) for (const secs of [0.3, 0.5, 0.8]) {
-      const s = START(), near = targets(P.A, s, 'A');
+      const s = put({}), near = targets(P.A, s, 'A');
       let a = s.A;
       for (const dir of [1, -1]) for (let t = 0; t < secs; t += 1 / 60) a = turnedRim(a, x * dir, y * dir, 1 / 60, near, t);
       for (let t = 0; t < 1.5; t += 1 / 60) a = turnedRim(a, 0, 0, 1 / 60, near);

@@ -18,25 +18,27 @@ export interface Way {
 export const PLAN = {
   floor: { u: 0, v: -11, a: 44, b: 40 }, wallDeg: 65,
   bowl: { u: 3, v: -33.5, a: 30, b: 16.5, h: -12, sideDeg: 80 },
-  ridge: { v0: -10, v1: -14, top: 6, face: 1.5, dip: { u: -2, half: 3, top: 3.2 } },
+  ridge: { v0: -10, v1: -14, top: 6, face: 1.5, dip: { u: -2, half: 3, top: 3.2 }, horn: { u: 7.2, half: 3, top: 22, fall: 8 } },
   /** rim over the upper floor: the world height of the rim of chapter2.md (the floor lies 21 m deeper), in the south-east up to 4 m more */
   rimAz: [0, 30, 50, 75, 100, 125, 150, 180, 210, 235, 255, 280, 310, 340],
   rimH: [36, 37, 39, 45, 53, 65, 69, 69, 68, 61, 53, 45, 39, 36],
   rimBand: { u0: 3, u1: 13.5, v0: 45.6, v1: 49.8, h: 36 },
   /** the mended mirror on the rim, in the evening sun */
   A: { u: 12, v: 46, h: 38, r: 0.9 },
-  /** the bright mirror on the upper floor */
-  B: { u: -6, v: 6, h: 1.6, r: 0.7 },
-  /** the frozen mirror: only its foot is in the ice */
-  C: { u: -22, v: -8.5, h: 1.3, r: 0.5, az: 20, carried: 1.75 },
+  /** where its light stands when he comes: on the dust a little east of B */
+  sunAt: { u: 1.6, v: 1.6 },
+  /** the great mirror on the upper floor. As it was left it sends light against the ridge, right beside the gap */
+  B: { u: -6, v: 6, h: 1.6, r: 0.9, az: 186 },
+  /** the old mirror, half sunk in snow; its glass and rim stand out of it */
+  C: { u: -19.5, v: -4.5, h: 1.3, r: 0.5, az: 280, carried: 1.75 },
   /** the white globe at the old camp; on his back it rides over his head */
   G: { u: -34, v: -2, h: 1.3, r: 0.35, carried: 2.1 },
   /** the clear knob in the floor, and the other end of its vein */
-  M: { u: 15, v: 1, h: 0.7, r: 0.8 },
+  M: { u: 4, v: -4, h: 0.7, r: 0.8 },
   T: { u: 25, v: -22.5, h: -10.7 },
   flower: { u: 3, v: -35, r: 5, wide: 3, az: [40, 87, 133, 180, 227, 273, 320], top: [4.5, 5, 4.2, 24, 4.2, 5, 4.5], snow: 2.5 },
   /** u, v, radius, height over its foot */
-  rocks: { hood: [14.6, 4.6, 2, 4], shade: [-18.2, -4.8, 2.4, 5.5], camp: [-26, -6.5, 2.2, 5], end: [-17, -24.5, 2.6, 5.5] } as Record<'hood' | 'shade' | 'camp' | 'end', readonly [number, number, number, number]>,
+  rocks: { hood: [4.6, -0.2, 2, 4], shade: [-16, 1.1, 1.15, 7], camp: [-26, -6.5, 2.2, 5], end: [-17, -24.5, 2.6, 5.5] } as Record<'hood' | 'shade' | 'camp' | 'end', readonly [number, number, number, number]>,
   /** ways cut into the rock: points with heights, half width. Slide and chute lead only down. */
   slide: { pts: [[-34, -7, 0], [-21, -27.5, -12]], half: 2.5 } as Way,
   cleft: { pts: [[33, -5, 0], [39, -15, -4.5], [31, -28, -12]], half: 2 } as Way,
@@ -45,7 +47,7 @@ export const PLAN = {
   /** m/s he runs, the share of it with a load, m the globe's warmth and its light on ice reach, half of a beam */
   run: 7.8, load: 0.8, glow: 12, glowIce: 25, beam: 0.35,
   /** where the visit begins */
-  start: { u: 10.5, v: 46.7, az: 200 },
+  start: { u: 10.5, v: 46.7, az: 186 },
   /** no sun ever falls south of this: here frost and black ice begin (the solver tries it) */
   frost: 0,
 };
@@ -116,13 +118,15 @@ function shape(u: number, v: number): number {
   const r = P.ridge, out = outside(P.floor, u, v), rise = clamp((r.v0 + 0.4 - back - v) / r.face, 0, 1);
   let h: number;
   const off = Math.abs(u - r.dip.u) - r.dip.half, side = clamp((off + 0.2) / 0.9, 0, 1), crag = clamp((off - 0.4) / 3, 0, 1) * (0.55 * Math.sin(u * 0.37 + 0.8) + 0.45 * Math.sin(u * 0.97 + v * 0.8) + 0.3 * Math.sin(u * 2.3 - v * 1.1) + 1.7);
-  const top = v > r.v1 - 2 ? r.dip.top + (r.top + crag - r.dip.top) * side : r.top + crag;
+  // the horn: one tall crag of the ridge, east of the gap. It stands between the mirror on the rim and the tall blade
+  const horn = r.horn.top - r.horn.fall * Math.max(0, Math.abs(u - r.horn.u) - r.horn.half) + 0.9 * (crag - 1.7), old = v > r.v1 - 2 ? r.dip.top + (r.top + crag - r.dip.top) * side : r.top + crag;
+  const top = Math.max(old, horn), steep = SIDE * (1 + 1.4 * clamp((horn - 8) / 6, 0, 1));
   if (out > 0) {
     const rim = rimAt(azOf(P.floor, { u, v })), wall = out * WALL, beyond = Math.max(0, out - rim / WALL - 7);
     h = Math.min(rim, wall + rise * r.top) - beyond * 0.13 + (beyond > 0 ? 6 * swell(u * 0.12, v * 0.12) : 0);
   } else {
     const at = Math.atan2(u - P.bowl.u, v - P.bowl.v), k = outside(P.bowl, u, v) - 0.45 * (1 + Math.sin(at * 9 + 2 * Math.sin(at * 4))) - 0.2 * (1 + Math.sin(at * 23));
-    h = k <= 0 ? DOWN : v > r.v0 + 0.4 ? 0 : Math.min(rise * top, DOWN + k * SIDE);
+    h = k <= 0 ? DOWN : v > r.v0 + 0.4 ? 0 : Math.min(rise * top, DOWN + k * steep);
   }
   for (const w of [P.slide, P.cleft, P.up, P.chute]) {
     if (w === P.chute && v >= P.rimBand.v0) continue;

@@ -80,6 +80,8 @@ export interface BoltInput {
   slide?: boolean;
   /** 0..1: his right hand is lifted, high beside his head */
   hail?: number;
+  /** his right hand lies on something: the wrist, how the hand is turned (model space), and 0..1 how much it does */
+  palm?: { p: Vector3; q: Quaternion; k: number } | null;
   /** he mends the ship (actors/bolt-mend.ts); or null */
   mend?: Mending | null;
 }
@@ -786,6 +788,17 @@ export class BoltAnim {
         const { over: e, across: f } = thrown(this.threw);
         if (n === 1) this.armTo(a, s, w.throw, lerp(lerp(0.92, 0.44, e), 0.02, f), lerp(lerp(1.56, 1.74, e), 0.86, f), lerp(-0.2, 0.52, e), lerp(0.95, 0.3, e), lerp(-2.5, -1.2, e) + 0.9 * f, 0, 0, 0.05 + 0.14 * e * (1 - f), lerp(0.75, 0.05, e));
         else this.armTo(a, s, w.throw * (1 - w.wrench) * 0.85, lerp(0.42, 0.62, e), lerp(1.06, 0.72, e), lerp(0.5, -0.12, e), 0.35, lerp(-1.2, 0.2, e), 0, 0.2, 0, 1);
+      }
+      // his hand on a glass: the wrist slides out only as far as it must
+      if (n === 1 && i.palm && i.palm.k > 0.001) {
+        const k = i.palm.k;
+        a.t.lerp(i.palm.p, k);
+        a.q.slerp(i.palm.q, k);
+        a.hinge.lerp(v2.set(0.75, 0, 0.6).applyQuaternion(this.bodyQ), k);
+        this.onBody(s * ARM_X, SHOULDER_Y, 0, v3);
+        a.free *= 1 - k;
+        a.tele = lerp(a.tele, clamp(v3.distanceTo(a.t) - (UPPER + FORE) * 0.95, 0, TELE_MAX), k);
+        a.curl = lerp(a.curl, 0.8, k);
       }
       // he brings the part to its place with both hands
       if (set > 0) {

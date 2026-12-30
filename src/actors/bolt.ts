@@ -258,6 +258,8 @@ export interface BoltState {
   /** he goes down a slope on both feet; and 0..1: he lifts his right hand */
   slide: boolean;
   hail: number;
+  /** his right hand lies on something: the wrist and how the hand is turned (world), 0..1 how much */
+  palm: { p: THREE.Vector3; q: THREE.Quaternion; k: number };
   mend: Mending | null; // he mends the ship: story/mending.ts moves him, not the player
   hang: THREE.Quaternion | null; // ... and hangs on her hull: his whole turn
 }
@@ -290,6 +292,7 @@ export const B: BoltState = {
   proud: false,
   slide: false,
   hail: 0,
+  palm: { p: new THREE.Vector3(), q: new THREE.Quaternion(), k: 0 },
   mend: null,
   hang: null,
 };
@@ -425,6 +428,7 @@ function listening(hold: typeof G.holdKind): boolean {
   return speech.who !== 'ship' && speech.who !== 'yui' && B.ground && B.moveAmt < 0.05 && B.lie < 0.01 && !hold && !S.carry && G.waitK < 0.05 && Math.hypot(B.pos.x, B.pos.z) > 3;
 }
 
+const palmIn = { p: new THREE.Vector3(), q: new THREE.Quaternion(), k: 0 }, palmQ = new THREE.Quaternion();
 /** Per-frame animation. dt = physics step (max 0.05 s), t = game time, rdt = real elapsed time. */
 export function animateBolt(dt: number, t: number, rdt: number): void {
   const R = bolt, A = R.anim, holdKind = G.holdKind;
@@ -487,6 +491,13 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.proud = B.proud;
   I.slide = B.slide;
   I.hail = B.hail;
+  if (B.palm.k > 0.001) {
+    const back = palmQ.copy(boltRoot.quaternion).invert();
+    palmIn.p.copy(B.palm.p).sub(boltRoot.position).applyQuaternion(back);
+    palmIn.q.copy(back).multiply(B.palm.q);
+    palmIn.k = B.palm.k;
+    I.palm = palmIn;
+  } else I.palm = null;
   I.mend = B.mend;
   I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;

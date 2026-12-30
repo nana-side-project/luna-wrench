@@ -22,6 +22,8 @@ const v3 = (n: number): THREE.Vector3[] => Array.from({ length: n }, () => new T
 export const U = {
   uTile: { value: null as THREE.Texture | null },
   uT: { value: 0 },
+  /** 0..1: seen from up on the rim. The far ice and the ways do not show from there yet: what glints is the mirror below */
+  uAbove: { value: 0 },
   /** starlight: colour and strength */
   uStar: { value: new THREE.Color(...STAR) },
   /** the deep colour that far things sink into */
@@ -125,7 +127,7 @@ export function groundTile(size = 256): THREE.DataTexture {
 
 /** Uniforms and functions for a fragment shader. p: a point, n: its normal, both in the world. */
 export const LIGHT_GLSL = `
-  uniform sampler2D uTile, uHorizon; uniform float uT, uLamp, uWon, uIceK, uHail, uSpill[${BEAMS}]; uniform vec2 uCage; uniform vec3 uStar, uDeep, uEarth, uSun, uSunDir, uLampAt, uLampDir, uGold, uMood;
+  uniform sampler2D uTile, uHorizon; uniform float uT, uAbove, uLamp, uWon, uIceK, uHail, uSpill[${BEAMS}]; uniform vec2 uCage; uniform vec3 uStar, uDeep, uEarth, uSun, uSunDir, uLampAt, uLampDir, uGold, uMood;
   uniform vec4 uFrom[${BEAMS}], uWay[${BEAMS}], uPool[${POOLS}], uBall[${BALLS}], uFoot[3], uIce, uGlobe, uHim;
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   // how much of a light at q a ball lets past to p, with a soft edge
