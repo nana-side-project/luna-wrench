@@ -14,6 +14,11 @@ export function keepWord(text: string): void {
 }
 /** Newest first. */
 export const words = (): string[] => [...said].reverse();
+/**
+ * Of the lines she says in a row as something begins, those she still has to say in a game that goes on. Once she has said the
+ * last one she has said them all, also in a save from when the others had other words.
+ */
+export const stillToSay = (lines: readonly string[]): string[] => (said.includes(lines.at(-1)!) ? [] : lines.filter((l) => !said.includes(l)));
 export function clearWords(): void {
   said = [];
 }

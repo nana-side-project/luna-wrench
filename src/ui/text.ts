@@ -14,7 +14,7 @@ import { D } from './dom';
 import { talkPrompt } from './hud';
 import { LineQueue, beatMs, readMs, type LinePlace, type Waiting } from './line-queue';
 import { crackleView, voice, type VoiceLine } from './mira-voice';
-import { keepWord, words } from './words';
+import { keepWord, stillToSay } from './words';
 
 /** Reward screen skip: a tap or key while its message types shows it all at once. */
 export const rwState = { skip: false, t0: 0 };
@@ -283,7 +283,7 @@ export const miraSay = (lines: string[], speed?: number, o: LineOpts = {}): Prom
 
 /** A game that goes on: of these lines, those she had not said yet when it was left (「ミラのことば」 knows). */
 export function sayRest(lines: string[], speed?: number): void {
-  const said = words(), rest = lines.filter((l) => !said.includes(l));
+  const rest = stillToSay(lines);
   if (rest.length) void miraSay(rest, speed);
 }
 
