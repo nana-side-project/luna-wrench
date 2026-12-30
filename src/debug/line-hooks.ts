@@ -39,7 +39,7 @@ addHooks({
       if (iron.given - iron.toolAt < LINE.seal) give(LINE.seal - (iron.given - iron.toolAt));
     }
     while (S.gather || line.mode !== 'off') {
-      line.t = Math.max(line.t, LINE.end.most); // no view is waited for
+      line.t = Math.max(line.t, LINE.look, LINE.end.most); // no view is waited for
       await new Promise((ok) => requestAnimationFrame(ok));
     }
     B.vel.set(0, 0, 0);
