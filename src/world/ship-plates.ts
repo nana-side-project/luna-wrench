@@ -188,7 +188,7 @@ function seatsItself(n: number): void {
 /** t: seconds into the attempt to speak; soft: how strongly; rise: how much its light stays up; light: what it shows now. */
 const tear = { t: 9, soft: 0, rise: 0, light: 0 }, SPARKS = [0.45, 0.62, 0.95, 1.2];
 /**
- * The torn line in hole 0. call: her windows swell as if to speak, sparks jump, the nearest three stutter, no word comes.
+ * The torn line in hole 0. call: her windows swell as if to speak, sparks jump, the nearest three stutter: her voice breaks off (game/line.ts).
  * again: the same, softly. rise: its light grows, for whoever does not know what to do. Nothing happens once the tear is closed.
  */
 export function tearSpeak(how: 'call' | 'again' | 'rise'): void {

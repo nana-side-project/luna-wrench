@@ -166,14 +166,14 @@ const calls = { n: 0 };
  * answer is heard. The call waits until the dark the movie closed into has gone. Resolves when she has called
  * (false: the game has gone somewhere else meanwhile).
  */
-async function callFirst(): Promise<boolean> {
+async function callFirst(n: number): Promise<boolean> {
   const to = { yaw: -rad(330), pitch: 0.18 }, C = P2.call, t0 = performance.now(), from = B.pos.clone(), still = reduced();
   Object.assign(cam, to);
   if (!still) {
     cam.yaw = Math.atan2(B.pos.x, B.pos.z) + C.aside;
     cam.pitch = C.pitch;
   }
-  const n = ++calls.n, here = (): boolean => n === calls.n && S.p === 2 && S.phase === 'play';
+  const here = (): boolean => n === calls.n && S.p === 2 && S.phase === 'play';
   while (here() && veilNow() > C.clear) await pdelay(TEXT.busyPoll);
   if (!here()) return false;
   callOut();
@@ -184,8 +184,10 @@ async function callFirst(): Promise<boolean> {
   return true;
 }
 
+/** Out of the first iron: the tear is closed, and her voice is back. */
+const MENDED = '……コエ……デタ。……アリガト。';
 /** What she says as the search begins, and the line that comes with it. */
-const CALLS = '……アンテナ……ヨンデル……', FOLLOW = 'ボルトのアンテナが、部品の信号を拾っている。信号の来る方へ行ってみよう';
+const CALLS = '……アンテナ……ヨンデル……', FOLLOW = 'アンテナの信号が、ボルトに届いている。信号の来る方へ行ってみよう';
 function start({ fromLine = false }: StartHow = {}): void {
   Object.assign(S, { p: 2, found: false, carry: false, matched: true, hintLv: 0, heard: false, echoHint: false, talkN: 0, t0: performance.now() });
   G.mlv = 1;
@@ -198,16 +200,18 @@ function start({ fromLine = false }: StartHow = {}): void {
   cam.dist = 8;
   renderGoal();
   D.canvas.focus();
-  const H = HINTS.p2;
+  const H = HINTS.p2, n = ++calls.n;
   // out of the first iron (game/line.ts) her windows have risen already, and it turns the view
-  void (fromLine ? Promise.resolve(true) : callFirst()).then((called) => {
+  void (fromLine ? Promise.resolve(true) : callFirst(n)).then(async (called) => {
     if (!called) return;
-    void pdelay(H.introDelay, H.introDelay).then(() => void miraLine(CALLS, 130));
-    void pdelay(H.introHintDelay, H.introHintDelay).then(() => {
-      if (S.p !== 2 || S.heard || S.echoHint || S.found) return;
-      showHint(FOLLOW);
-      hideHintLater(H.introHintMs);
-    });
+    await pdelay(H.introDelay, H.introDelay);
+    const thanks = fromLine ? miraLine(MENDED, 130) : null;
+    void miraLine(CALLS, 130);
+    await thanks; // the line on the screen belongs to the call, not to her thanks
+    await pdelay(H.introHintDelay, H.introHintDelay);
+    if (n !== calls.n || S.p !== 2 || S.heard || S.echoHint || S.found) return;
+    showHint(FOLLOW);
+    hideHintLater(H.introHintMs);
   });
 }
 
@@ -224,10 +228,10 @@ export const p2: Puzzle = {
   },
   goal: () => ({ t: '通信アンテナを探す', p: S.heard ? '跳んで、信号の来る方向を確かめよう' : '信号の来る方へ行って、掘ってみよう' }),
   reward: {
-    lines: ['……思い出した。隕石が当たって、不時着したの。', '記憶装置が損傷を受けて、うまく思い出せないの。', 'ずっと一人にして、ごめんね、ボルト。'],
+    lines: ['ずっと一人にして、ごめんね、ボルト。', '記憶装置が損傷を受けて、うまく思い出せないの。', '……でも、少しだけ、思い出した。'],
     speed: 62,
-    title: '不時着の理由が分かった',
-    up: 'ミラの言葉　3語 → 文',
+    title: 'ミラの言葉がもどった',
+    up: '通信アンテナが直った',
     next: '続ける',
   },
   onFound() {

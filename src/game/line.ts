@@ -13,12 +13,13 @@ import { standStill } from '../input/controls';
 import { glowGoal } from '../ui/hud';
 import { veil } from '../ui/movie-ui';
 import { lookAgain } from '../ui/sight';
+import { miraLine, sayRest } from '../ui/text';
 import { scenes, watching } from '../ui/watch';
 import { firstLook } from '../world/iron-ahead';
 import { callOut } from '../world/mira-lights';
 import { tearSpeak } from '../world/ship-plates';
 import { heightAt } from '../world/terrain';
-import { gather, gathering, isOccupied, leadStep } from './gather';
+import { gather, gatherText, gathering, isOccupied, leadStep } from './gather';
 import { iron, onIron, pour } from './iron';
 import { plating, tearView } from './plating';
 import { requestSave } from './save';
@@ -29,9 +30,9 @@ import { tools } from './tools';
 /**
  * mode: dark (he is put before the tear), view (on the tear), work (the steps), end (the view on it once more). t: s in this
  * mode; seen: the view on the tear stands; over: the player has left it;
- * again, stuck: s since the ship tried to speak, and since something went on; calls: what the tear was asked to do so far.
+ * cut: s until the tear cuts her voice off (0: it has); again, stuck: s since the ship tried to speak, and since something went on; calls: what the tear was asked to do so far.
  */
-export const line = { mode: 'off' as 'off' | 'dark' | 'view' | 'work' | 'end', t: 0, seen: false, over: false, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false };
+export const line = { mode: 'off' as 'off' | 'dark' | 'view' | 'work' | 'end', t: 0, seen: false, over: false, cut: 0, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false };
 /** The tear is closed: puzzle 2 begins (flow.ts). */
 export const lineHooks = { done: (): void => {} };
 const shot = { pos: V(0, 0, 0), look: V(0, 0, 0) };
@@ -41,6 +42,12 @@ let mark = '', last = '';
 function speak(how: 'call' | 'again' | 'rise'): void {
   line.calls[how]++;
   tearSpeak(how);
+}
+/** Her voice, until the tear cuts it off. */
+function tryToSpeak(): void {
+  line.cut = LINE.spark;
+  if (line.mode === 'view') void miraLine(gatherText.torn);
+  else sayRest([gatherText.torn]); // a game that goes on: only if it was left before she had said it
 }
 function go(mode: typeof line.mode): void {
   Object.assign(line, { mode, t: 0, over: false });
@@ -77,7 +84,7 @@ export function startLine(): void {
 export function resumeLine(): void {
   resetLine();
   go('work');
-  speak('call');
+  tryToSpeak();
 }
 /** Another game, another save, or a leap in the story. */
 export function resetLine(): void {
@@ -85,7 +92,7 @@ export function resetLine(): void {
   if (line.mode === 'dark') veil(0, 0);
   if (line.mode === 'dark' || line.mode === 'view') endCalm();
   go('off');
-  Object.assign(line, { seen: false, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false });
+  Object.assign(line, { seen: false, cut: 0, again: 0, stuck: 0, calls: { call: 0, again: 0, rise: 0 }, begun: false, swelled: false });
   mark = last = '';
 }
 function endCalm(): void {
@@ -158,13 +165,17 @@ export function stepLine(rdt: number): void {
   if (line.mode === 'off' || S.phase !== 'play') return;
   if (line.mode === 'end' ? S.p !== 2 : !gathering()) return resetLine();
   line.t += rdt;
+  if (line.cut > 0 && (line.cut -= rdt) <= 0) {
+    line.cut = 0;
+    speak('call');
+  }
   if (line.mode === 'end') finish();
   else if (line.mode === 'work') work(rdt);
   else if (line.mode === 'dark') {
     if (line.t < LINE.dark) return;
     go('view');
     veil(0, LINE.light);
-    speak('call');
+    tryToSpeak();
   } else if (line.t >= LINE.look || line.over) setOff();
 }
 export function initLine(): void {

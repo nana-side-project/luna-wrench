@@ -42,6 +42,7 @@ export function registerGatherText(): void {
     tools: { width: '熊手', basket: 'かご', throw: '投げる', pull: '引きよせ', legs: 'あし', teeth: '歯', aim: 'ねらい', auto: 'じどう渡し' },
     shelf: '船が直ると、作業台に棚が1つ増える',
     lead: { dig: '黒い砂を掘る', bring: 'ロケットへ、砂をわたす', raise: '作業台をつくる', open: '作業台で、道具をつくる', comb: '黒い砂の上を歩く', seal: 'ロケットへ、砂をわたす' },
+    torn: '……コエ……ガ……ザザッ……',
     throwButton: '投げる',
     ball: '投げた砂',
     ballHint: '玉にさわると、また投げられる',

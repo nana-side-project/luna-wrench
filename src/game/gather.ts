@@ -30,6 +30,8 @@ export const gatherText = { goal: { t: '', p: '' } as Goal, dig: '', digButton: 
   tools: {} as Record<ToolId, string>, shelf: '',
   /** the one line under the goal in the first iron, by step */
   lead: { dig: '', bring: '', raise: '', open: '', comb: '', seal: '' } as Record<LeadStep, string>,
+  /** what she says as the tear cuts her voice off (game/line.ts) */
+  torn: '',
   /** the button that throws, and the row of the view in the pause menu with its two choices */
   throwButton: '',
   /** the circle on a ball that lies about, the one line about the first that came down short, and what stands beside the amount of one thrown into the middle */

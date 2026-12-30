@@ -6,7 +6,8 @@ export const LINE = {
   /** where he stands when it begins [x, z]: before the tear, bench and dark sand beside him */
   start: [7.6, -3.9],
   dark: 0.6, light: 0.9, // the picture stays dark, and comes back
-  look: 3, // the view on the tear at the beginning, unless the player leaves it
+  look: 4.6, // the view on the tear at the beginning, unless the player leaves it
+  spark: 1.35, // s after she begins to speak: the torn line sparks (0.45 s later) into the last sound of her voice
   back: 900, // ms from there to the camera behind him
   /** the view on the tear: m from the ship to him and so much farther, never nearer than least; rad beside him, and beside the tear at most; m over the ground; how far down from the tear towards the ground it looks (0..1) */
   view: { back: 6.2, least: 12.5, side: 0.2, aside: 0.5, over: 1.3, down: 0.36 },

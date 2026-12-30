@@ -162,7 +162,7 @@ export function tauToMoment(): number {
 }
 
 /** What she says as the search begins. */
-const OPENING = ['次の部品は、ナビコア。帰り道を覚えている部品よ。', '落ちる前に、上から見たの。うさぎ岩の、長いほうの耳の影の先に落ちていくのを。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'];
+const OPENING = ['……地球に帰れば、思い出せる気がする。', 'ナビコアを探しましょう。あれがあれば、帰還軌道を計算できるの。', '着陸の前に、上から見えたの。うさぎ岩の、長いほうの耳の影の先に、落ちていくのが。', 'あのとき、影はまっすぐ地球を指してた。今は……向きが違う。'];
 function start(): void {
   Object.assign(S, { p: 3, found: false, carry: false, matched: false, hintLv: 0, talkN: 0, waited: false, wHint: false, waiting: false, t0: performance.now() });
   G.mlv = 2;
@@ -332,10 +332,10 @@ export const p3: Puzzle = {
   goal: () =>
     S.matched ? { t: 'ナビコアを掘り出す', p: '影の先の、返事をしている場所を掘ろう' } : { t: 'ミラの記憶の影を探す', p: S.waited ? '影が地球を指したら、手をはなそう' : 'うさぎ岩の影が、記憶と同じになるのはいつ？' },
   reward: {
-    lines: ['ナビコア……これで、帰り道がわかる。', 'ねえ、ボルト。地球に帰ったら、最初に何を見たい？', 'わたしはね……あなたと見る、朝日がいい。'],
+    lines: ['帰還軌道、計算できた。……これが、わたしたちの帰り道。', 'ねえ、ボルト。地球に帰ったら、最初に何を見たい？', 'わたしはね……あなたと見る、朝日がいい。'],
     speed: 62,
     title: '帰り道が分かった',
-    up: 'ミラの言葉　文 → 会話　／　ナビゲーションが直った',
+    up: 'ナビコアが直った',
     next: '続ける',
   },
   onFound() {

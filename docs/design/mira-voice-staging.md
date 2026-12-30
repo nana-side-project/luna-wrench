@@ -164,7 +164,7 @@ In `src/audio/sfx.ts`, pick the voice lane by `speech.far`:
 | `index.html`, `#photo` aria-label | ミラの記憶の写真。… | ロケットの記憶の写真。… (puzzle 3 sets it back to ミラ) |
 | `src/ui/hud.ts` (prompt) and `src/game/interact.ts` (button), while not yet named | ミラの声を聞く / ミラの声 | ロケットの声を聞く / ロケットの声 |
 | `src/actors/controller.ts`, while not yet named | …ミラとの通信が届かない | …ロケットとの通信が届かない |
-| `src/puzzles/p3-shadow.ts`, first line | 最後の部品は、ナビコア。 | 次の部品は、ナビコア。 |
+| `src/puzzles/p3-shadow.ts`, first line | 最後の部品は、ナビコア。 | 次の部品は、ナビコア。 (since 2026-12-30 her first words here are others: `story.md` 8) |
 
 The hint in `p1-photo.ts` is removed by a text match on 「重なって」, which still matches. Check that 「ロケットの声」 fits the phone's action button.
 

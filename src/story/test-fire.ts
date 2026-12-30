@@ -65,7 +65,7 @@ async function fire(left: () => boolean): Promise<void> {
   OP.cineCam = { pos: V(Math.sin(ca) * T.camDist, r0 + 3.2, Math.cos(ca) * T.camDist), look: V(0, r0 + 3.9, 0) }; // her tip is in the picture: there the dust begins to fall; the workbench stands beside her fire, not before it
   await seenDelay(T.before);
   if (left()) return;
-  await miraSay(['イグナイター、接続。', '……点火テスト、いくよ。'], 60, { beat: true });
+  await miraSay(['イグナイター、接続確認。', '……点火シーケンス、開始。'], 60, { beat: true });
   await seenDelay(0); // her lines may have run out behind another app: the countdown waits until it is seen
   if (left()) return;
   cueMusic('fire'); // the low strings under the countdown; the motif opens with the flame and comes home with the hop

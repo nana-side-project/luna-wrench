@@ -165,7 +165,7 @@ Decide `lined` in `restoreGame()` after `applyParts` (`mendCh1()` knows neither 
 - The faint 「作業台で強化する」 counted only between puzzles. New: it counts in play within 25 m of the ship when something can be made; 90 s, then 180 s; not in movies, pause or while waiting in puzzle 3.
 - Later tools keep their order: after the antenna, after the core.
 
-Texts: `gatherText.goal.t` 船の穴を、鉄でふさぐ, `lead.bring` ロケットへ、砂をわたす, new `lead.comb` 黒い砂の上を歩く, `lead.seal` = bring. p1 reward `up`: `ミラの言葉　1語 → 3語　／　船に電気がもどった`.
+Texts: `gatherText.goal.t` 船の穴を、鉄でふさぐ, `lead.bring` ロケットへ、砂をわたす, new `lead.comb` 黒い砂の上を歩く, `lead.seal` = bring. p1 reward `up`: `船に電気がもどった`.
 
 ## 4. Iron and the puzzles
 

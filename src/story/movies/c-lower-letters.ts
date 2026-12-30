@@ -217,4 +217,4 @@ export function wipeName(): void {
   for (const p of Object.values(WIPES)) wipeAlong(p);
 }
 
-export const lowerLetters: Movie = { id: 'ch1-C', after: 3, title: '下の字', recap: 'だれかが、船の名前を書きかえていた', body: body0 };
+export const lowerLetters: Movie = { id: 'ch1-C', after: 3, title: '下の字', recap: '船の名前は『うちへ』。だれかが書きかえていた', body: body0 };

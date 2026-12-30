@@ -31,7 +31,7 @@ const ALL = Array.from({ length: 12 }, (_, i) => i);
 /** The order in which they go out: his own last. */
 const OUT = [9, 6, 11, 8, 1, 5, 10, 7, 0, 2, 3, BOLT_PANE];
 const SCREEN = ['地球まで', 'あと3日'] as const;
-const LINES = { near: 'ボルト。あと3日で、ユイに会えるね。', hold: 'ボルト。つかまって。', calm: 'だいじょうぶ。……ちゃんと、降ろすから。' } as const;
+const LINES = { near: 'ボルト。あと3日で、ユイに会えるね。', hold: 'ボルト。つかまって。', calm: 'だいじょうぶ。……ちゃんと、着陸してみせるから。' } as const;
 const BACK = { pos: V(0.92, 1.46, 1.1), at: V(0.6, 1.33, -0.5), fov: 62 } as const;
 const PORT = { pos: V(0.42, 1.6, -0.16), at: V(0.06, 1.68, 1.45), fov: 38 } as const;
 /** The grip over his berth, seen from him. */
@@ -112,11 +112,11 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     cabin.look.amber = FAR; // from here on her amber lamps and the blue of the memory unit are told apart
     lightLamps([BOLT_PANE], 0);
     exposeCabin(2.3, 0);
-    cabinShot({ ...HELD, toPos: V(0.81, 1.04, 0.92), secs: 5, sway: caught });
+    cabinShot({ ...HELD, toPos: V(0.81, 1.04, 0.92), secs: 5.5, sway: caught });
   } else veil(1, 0.2);
   cue('gas', { at: 0.4, level: 1.2 });
   cue('gas', { at: 0.95, level: 0.8 });
-  burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.6, 0.7], [4.7, 0]], 0.55);
+  burning([[0, 0], [1.6, 0], [1.75, 0.8], [2.6, 0.7], [3.4, 0.9], [4.95, 0.7], [5.05, 0]], 0.55);
   await q.hold(700);
   if (seen) {
     exposeCabin(3.1, 0.12); // the power goes through her: his lamp flares, and settles
@@ -348,4 +348,4 @@ async function body(q: SeqCtx): Promise<void> {
   await q.hold(850);
 }
 
-export const threeDays: Movie = { id: 'ch1-B', after: 2, title: 'あと3日', recap: '地球まであと3日で、不時着した', body };
+export const threeDays: Movie = { id: 'ch1-B', after: 2, title: 'あと3日', recap: '地球まであと3日。石が当たって、不時着した', body };

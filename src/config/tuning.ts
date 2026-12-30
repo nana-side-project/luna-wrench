@@ -343,10 +343,11 @@ export const TOAST = { defaultMs: 2600 } as const;
 /** Hint ladders: seconds into a puzzle before each hint. */
 export const HINTS = {
   p1: { pulse: 45, rabbitEars: 100, lamp: 160, west: 215, afterMatch: 50, pulseSecs: 2.8, talkPulse: 2.2, digNearPulse: 1.8, ghostHintEff: 22, hintMs: 6500 },
+  // introDelay: ms until her first words; introHintDelay: from there (puzzle 2: from her call) to the line on the screen
   // puzzle 2 counts on the clock of the lost player: s of free search from the one before (or from a step forward) to each
-  p2: { jump: 21, echo: 35, again: 35, way: 35, rille: 35, lamp: 38, near: 30, flewLately: 25, lineMs: 9000, echoRadius: 15, jumpHintMs: 5200, introDelay: 400, introHintDelay: 2000, introHintMs: 6000 },
-  p3: { waitHint: 20, pulse: 70, shadowTurns: 125, lamp: 180, afterMatch: 50, pulseSecs: 2.2, introDelay: 700, matchLineDelay: 500 },
-  p4: { compare: 15, cold: 60, wall: 120, lamp: 180, afterMatch: 40, compareMs: 7000, zoneRepeatMs: 15000, warmRepeatMs: 25000, introDelay: 700 },
+  p2: { jump: 21, echo: 35, again: 35, way: 35, rille: 35, lamp: 38, near: 30, flewLately: 25, lineMs: 9000, echoRadius: 15, jumpHintMs: 5200, introDelay: 400, introHintDelay: 1600, introHintMs: 6000 },
+  p3: { waitHint: 20, pulse: 70, shadowTurns: 125, lamp: 180, afterMatch: 50, pulseSecs: 2.2, introDelay: 1500, matchLineDelay: 500 },
+  p4: { compare: 15, cold: 60, wall: 120, lamp: 180, afterMatch: 40, compareMs: 7000, zoneRepeatMs: 15000, warmRepeatMs: 25000, introDelay: 1500 },
 } as const;
 /** The clock of a player who is lost (game/lost.ts): s, m. */
 export const LOST = {

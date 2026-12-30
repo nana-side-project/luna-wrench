@@ -22,6 +22,7 @@ import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from
 import { mayAnswer, miraLine, miraSay, sayRest } from '../ui/text';
 import { watching } from '../ui/watch';
 import { igniteCine } from '../story/test-fire';
+import { wrongShadow } from './p4-wrong';
 import { buildIgniter, glint, homePart, lightGlint, lookThere, matchChime, partGlow, sayAgain } from './common';
 
 /** Earth sits 10 deg up straight along ED2, so the wall hides it in a strip behind it, as far as its top still covers 10 deg. */
@@ -45,8 +46,7 @@ function lookAway(): void {
   if (notice.at === sparkAt) notice.at = null;
 }
 /** What she says as the search begins. */
-const OPENING = ['最後の部品は、イグナイター。エンジンに火をつける部品よ。', 'どこに置いたか……景色は思い出せないの。覚えてるのは、感じたことだけ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。'];
-const WRONG = ['寒い……足元も、きらきらしてる。でも、地球が見えるわ。ここじゃない。', 'ここも寒いね。……でも、地球がこっちを見てる。違うみたい。'];
+const OPENING = ['『うちへ』。……帰りましょう、ボルト。', '部品は、あとひとつ。エンジンに火をつける、イグナイターよ。', 'どこにあるのか……景色は、思い出せないの。覚えてるのは、感じたことだけ。', 'すごく寒くて、足元がきらきらしてた。それから……地球が、見えなかった。'];
 
 function start(): void {
   Object.assign(S, { p: 4, found: false, carry: false, matched: false, waiting: false, hintLv: 0, talkN: 0, t0: performance.now() });
@@ -59,6 +59,7 @@ function start(): void {
   lightGlint(ignGlint, 0);
   setShadowReach(false);
   st.zoneSaid = {};
+  wrongShadow.n = 0;
   st.warmSaid = 0;
   st.lastZone = -1;
   [D.w1, D.w2, D.w3].forEach((q) => q.classList.remove('on'));
@@ -135,7 +136,7 @@ function update(rdt: number, now: number): void {
       if (zi >= 0 && zi !== 4 && now - (st.zoneSaid[zi] || -1e9) > H.zoneRepeatMs) {
         if (mayAnswer()) {
           st.zoneSaid[zi] = now;
-          void miraLine(WRONG[Object.keys(st.zoneSaid).length % 2], 60, { now: true });
+          void miraLine(wrongShadow.next(), 60, { now: true });
           st.lastZone = zi;
         }
       } else st.lastZone = zi;
@@ -185,10 +186,10 @@ export const p4: Puzzle = {
   },
   goal: () => (S.matched ? { t: 'イグナイターを掘り出す', p: 'カチカチ鳴る、火花の場所を掘ろう' } : { t: 'ミラの言葉の場所を探す', p: '寒くて、きらきらして、地球が見えない場所' }),
   reward: {
-    lines: ['エンジンが、目を覚ました。', 'ボルト。わたし、まだ全部は思い出せない。', 'でも……あなたと一緒なら、きっと帰れる。'],
+    lines: ['ボルト。わたし、まだ全部は思い出せない。', 'でも……あなたと一緒なら、きっと帰れる。'],
     speed: 62,
     title: 'エンジンに火が入った',
-    up: 'ミラの言葉　会話 → 想い　／　試し点火に成功',
+    up: '4つの部品がそろった',
     next: '続ける',
   },
   onFound() {

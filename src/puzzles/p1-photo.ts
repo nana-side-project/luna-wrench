@@ -228,7 +228,7 @@ export const p1: Puzzle = {
     void miraLine(line);
   },
   goal: () => (S.matched ? { t: '燃料ポンプを掘り出す', p: '黒い跡から出ている管を掘ろう' } : { t: 'ロケットの記憶の場所へ', p: '写真と同じ景色を探して、掘ってみよう' }),
-  reward: { lines: ['……ミ……ラ。', 'ワタシ……ミラ。'], speed: 140, tag: 'ROCKET', tagAfter: 2, view: shipBehind, title: 'ミラが自分の名前を思い出した', up: 'ミラの言葉　1語 → 3語　／　船に電気がもどった', next: '続ける' },
+  reward: { lines: ['……ミ……ラ。', 'ワタシ……ミラ。'], speed: 140, tag: 'ROCKET', tagAfter: 2, view: shipBehind, title: 'ミラが自分の名前を思い出した', up: '船に電気がもどった', next: '続ける' },
   onFound() {
     if (!S.matched) onMatch(true);
   },
