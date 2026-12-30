@@ -88,25 +88,21 @@ if (SCENE === 'end') {
   roll();
   await on(8, true, (r) => r.phase === 'play' && r.deed);
   await on(1.6);
-  // ---- the rim: the spot of sun goes where he likes
+  // ---- the rim: the spot of sun goes over the dark, and finds the one thing that glints there
   await press('e');
-  await on(2);
-  await to(190, -47, 6);
-  await on(0.3);
-  await to(214, -30, 7);
-  await on(0.8);
-  await to(228, -44, 6);
-  await on(1);
-  await to(185.97, -20.6, 9, null, 0.4);
-  await on(4);
-  await to(172, -24, 5);
-  await on(1.2);
+  await on(1.4);
+  await to(190, -45, 3);
+  await on(0.4);
+  await to(197, -34, 4);
+  await on(0.4);
+  await to(204.228, -39.686, 6, (r) => r.on.includes('B'), 0.4);
+  await on(3.4);
   await press('e');
   // ---- the leap
   await page.evaluate(() => { const l = window.__lw.dark().light; l.A = { az: 204.228, slope: Math.tan((-39.686 * Math.PI) / 180) }; window.__lw.darkAt(8.6, 47.6, 205); window.__lw.cam({ yaw: (-205 * Math.PI) / 180, pitch: 0.2 }); });
   await on(1.2, false);
   roll();
-  await on(0.5);
+  await on(0.3);
   await page.keyboard.down('w');
   await on(0.35);
   await page.keyboard.down(' ');
@@ -114,21 +110,18 @@ if (SCENE === 'end') {
   await page.keyboard.up(' ');
   await on(12, true, (r) => !r.down && r.him.v < 25.5);
   // ---- the floor: he runs to the mirror
-  await on(3.4);
+  await on(2.2);
   await page.keyboard.up('w');
-  await on(1.6);
-  await page.evaluate(() => { window.__lw.darkAt(-5.2, 7.9, 235); });
+  await on(0.8);
+  await page.evaluate(() => { window.__lw.darkAt(-5.6, 7.9, 190); });
   await on(1, false);
   await press('e');
   await on(1.3, false);
   roll();
-  await on(1);
-  await hold(['a'], 1.5);
   await on(1.4);
-  await hold(['d'], 4, (r) => Math.abs(((r.az - 330 + 540) % 360) - 180) < 4);
-  await on(1.4);
-  await hold(['a'], 4, (r) => r.on.includes('G'));
-  await on(4.5);
+  // ---- to the left: a black tip behind the ridge burns
+  await hold(['a'], 4, (r) => r.blades[3]);
+  await on(5.5);
 }
 const all = await page.evaluate(() => window.__lw.sounds(false));
 await b.close();
