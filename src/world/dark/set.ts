@@ -19,7 +19,7 @@ import { contacts } from '../terrain/mesh-material';
 import { sunAt } from '../sky';
 import { normalOf } from './beams';
 import { START, at, march, solveLight, type Lit, type LightState } from './light';
-import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, isDown, keepByGlass, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
+import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, inIce, isDown, keepByGlass, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
 import { darkMaterial, groundGeometry } from './ground';
 import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
 import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
@@ -609,11 +609,11 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
     return;
   }
   if (peer.k > 0.002) want.lerp(tmp.set(B.pos.x + peer.n.x * 2 + peer.n.z * 1.4, B.pos.y + 1.7, B.pos.z + peer.n.z * 2 - peer.n.x * 1.4), peer.k);
-  // a rock between him and the eye: before it, a little higher
+  // a rock or the ice of the ring between him and the eye: before it, a little higher
   let free = 1;
   for (let k = 0.2; k < 1.08 && free === 1; k += 0.05) {
     const p = fromWorld(lerp(at2.x, want.x, k), lerp(at2.z, want.z, k)), h = lerp(at2.y, want.y, k) - ORIGIN.y;
-    if (ROCKS.some((r) => h < r.top + 0.3 && h > r.foot - 1 && Math.hypot(p.u - r.u, p.v - r.v) < r.r + 0.35)) free = Math.max(0.28, k - 0.1);
+    if (inIce(p.u, p.v, h) || ROCKS.some((r) => h < r.top + 0.3 && h > r.foot - 1 && Math.hypot(p.u - r.u, p.v - r.v) < r.r + 0.35)) free = Math.max(0.28, k - 0.1);
   }
   for (let k = free; k > 0.27; k -= 0.06) {
     const x = lerp(at2.x, want.x, k), z = lerp(at2.z, want.z, k);

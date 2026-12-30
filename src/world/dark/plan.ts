@@ -38,7 +38,7 @@ export const PLAN = {
   T: { u: 25, v: -22.5, h: -10.7 },
   flower: { u: 3, v: -35, r: 5, wide: 3, az: [40, 87, 133, 180, 227, 273, 320], top: [4.5, 5, 4.2, 24, 4.2, 5, 4.5], snow: 2.5 },
   /** u, v, radius, height over its foot */
-  rocks: { hood: [4.6, -0.2, 2, 4], shade: [-16, 1.1, 1.15, 7], camp: [-26, -6.5, 2.2, 5], end: [-17, -24.5, 2.6, 5.5] } as Record<'hood' | 'shade' | 'camp' | 'end', readonly [number, number, number, number]>,
+  rocks: { hood: [4.6, -0.2, 2, 4], shade: [-16, 1.1, 1.15, 7], camp: [-25.5, -7.2, 2.2, 5], end: [-17, -24.5, 2.6, 5.5] } as Record<'hood' | 'shade' | 'camp' | 'end', readonly [number, number, number, number]>,
   /** ways cut into the rock: points with heights, half width. Slide and chute lead only down. */
   slide: { pts: [[-34, -7, 0], [-21, -27.5, -12]], half: 2.5 } as Way,
   cleft: { pts: [[33, -5, 0], [39, -15, -4.5], [31, -28, -12]], half: 2 } as Way,
@@ -188,6 +188,17 @@ export function inSnow(u: number, v: number): boolean {
   if (r < F.r + 0.25 || r > F.r + 1.5) return false;
   const a = apart(azOf(F, { u, v }), 0);
   return a < MOUTH[0] || a > MOUTH[1];
+}
+
+/** Is this place inside the ice or the old snow of the flower, or so near that the eye would look through it? */
+export function inIce(u: number, v: number, h: number, off = 0.45): boolean {
+  if (Math.abs(Math.hypot(u - F.u, v - F.v) - F.r) > 2.4 || h > DOWN + 24.5) return false;
+  if (h < DOWN + F.snow + 0.4 && inSnow(u, v)) return true;
+  return BLADES.some((b) => {
+    if (h > b.top + 0.2) return false;
+    const x = b.b.u - b.a.u, y = b.b.v - b.a.v, t = clamp(((u - b.a.u) * x + (v - b.a.v) * y) / (x * x + y * y), 0, 1);
+    return Math.hypot(u - b.a.u - x * t, v - b.a.v - y * t) < off;
+  });
 }
 
 /* ---------- where he may walk ---------- */

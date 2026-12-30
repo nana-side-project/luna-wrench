@@ -213,6 +213,8 @@ async function play(by) {
   s = await aim(168);
   ok('3' in s.blades && s.blades[3] < 0.5 && s.burns[3] > 0.5, `the tip burns while light lies on it: ${s.burns[3].toFixed(1)} m of it`);
   ok((await cardLine()) === 'あの氷を、根もとまで光らせたい', 'the card says what that ice wants, not how');
+  const top = await page.evaluate(() => { const c = window.__lw.darkSet().camera, p = c.position.clone().set(-28, -34 + 12.2, 285.2 + 39.7).project(c); return { y: ((1 - p.y) / 2) * innerHeight, sky: document.querySelector('#goal').getBoundingClientRect().top + 46 }; });
+  ok(top.y > top.sky && top.y < HIGH * 0.5, `and it stands free in the picture, below the strip of the sky (${top.y.toFixed(0)} of ${HIGH})`);
   await shot('the-tip-answers');
   s = await aim(azOf(B, M));
   ok(s.on.includes('M') && s.legs.at(-1).self === 'T', 'the light goes into the ice at the knob, and out of it below in the bowl');
@@ -293,14 +295,24 @@ async function play(by) {
   await go(-14.5, -3);
   await go(OLD.u + 0.9, OLD.v + 1.2, 0.35);
   s = await face(azOf((await step()).him, OLD));
-  await press('act');
-  s = await step(60);
-  ok(s.hand === 'C', 'it can be turned');
-  await shot('his-hand');
-  await press('act');
-  await step(10);
-  await press('two');
-  s = await step(12);
+  if (by === 'keys') { // lifted without being turned: first he steps behind it and his hand lies in the print
+    await press('two');
+    s = await until((s) => s.palm > 0.9, 'his hand on it', 4, 1);
+    ok(s.carried === null && s.grab >= 0, 'he steps behind it, and his hand lies on it');
+    await shot('his-hand');
+    s = await until((s) => s.sub.includes('手の'), 'her line', 3, 1);
+    ok(s.carried === null, 'she speaks while it lies there');
+    s = await until((s) => s.carried, 'he takes it', 4);
+  } else {
+    await press('act');
+    s = await step(60);
+    ok(s.hand === 'C', 'it can be turned');
+    await shot('his-hand');
+    await press('act');
+    await step(10);
+    await press('two');
+    s = await step(12);
+  }
   ok(s.carried === 'c', 'he takes it');
   s = await until((s) => s.sub.includes('手の'), 'her line', 8);
   ok(s.sub === '……その手の、あと。' || '……その手の、あと。'.startsWith(s.sub), 'she says that, and no more');
@@ -348,6 +360,19 @@ async function play(by) {
   s = await until((s) => s.sub.includes('ひとつ'), 'her line', 8);
   ok((await cardLine()) === '七枚の氷、ぜんぶに光を', 'and the card says how many want light');
   await step(20);
+  // ---------- inside the ring he looks round: ice and snow never stand between him and the eye
+  const eyes = await page.evaluate(async () => {
+    const out = [], was = window.__lw.visit().him;
+    for (let az = 0; az < 360; az += 45) {
+      window.__lw.darkAt(3, -35.5, az);
+      for (let i = 0; i < 20; i++) { window.__film.blind = true; window.__film.step(50); for (let k = 0; k < 8; k++) await 0; }
+      const c = window.__lw.darkSet().camera.position, u = c.x + 31, v = 285.2 - c.z, r = Math.hypot(u - 3, v + 35), a = Math.abs((Math.atan2(u - 3, v + 35) * 180) / Math.PI);
+      if (r > 5.2 && a > 30) out.push(`${az}: ${r.toFixed(1)}`);
+    }
+    window.__lw.darkAt(was.u, was.v, 90);
+    return out;
+  });
+  ok(!eyes.length, 'inside the ring the eye stays inside, whichever way he looks ' + eyes.join(' '));
   // ---------- up the cleft, for the globe
   await go(16, -25, 1);
   await go(31, -27, 1.5);

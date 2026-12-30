@@ -25,7 +25,7 @@ import { setSun } from '../../../world/sky';
 import { heightAt } from '../../../world/terrain';
 import { apart as turnBy, toward } from '../../../world/dark/beams';
 import { START as LIGHT, at as spotAt, solveLight, targets, turned, turnedRim, type Lit } from '../../../world/dark/light';
-import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, apart, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, keepByGlass, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
+import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, apart, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, inIce, keepByGlass, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
 import { DARK_TAU, anew, dark, darkSet, enterDark, him, inDark, poseGlasses, setBright, solve as solveNow } from '../../../world/dark/set';
 import { BEAMS, U } from '../../../world/dark/shade';
 import { PRINT } from '../../../world/dark/things';
@@ -38,8 +38,8 @@ import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from './lines';
 export const KEY = 'c2-light';
 type Hand = 'A' | 'B' | 'C' | 'G';
 type Row = keyof typeof HINTS;
-/** m from which a thing can be reached. */
-const REACH = 2.9, ALL = { hold: 0.35 } as const;
+/** m from which a thing can be reached; the great mirror is broad, and he looks close to it sooner. */
+const REACH = 2.9, reachTo = (w: Hand): number => (w === 'B' ? 3.6 : REACH), ALL = { hold: 0.35 } as const;
 /** s without a new sight: the world gives a sign, she can be asked, she says one thing about light. */
 const LOST = [75, 120, 165] as const;
 
@@ -60,8 +60,8 @@ const run = {
   face: 0, vein: 0, all: 0,
   /** a throw: s since his arm went back */
   arm: -1, ran: 0,
-  /** s his hand has lain on the small mirror before he lifts it (-1: no) */
-  grab: -1,
+  /** s his hand has lain on the small mirror before he lifts it (-1: no), how long it is to lie there, s since he reached for it */
+  grab: -1, rest: 0.35, reach: 0,
   busy: false, over: false,
   pin: null as { at: Point; left: number } | null,
   /** a grain of light that runs down the south blade, or a glint on something: where from, where to */
@@ -187,6 +187,7 @@ function begin(w: Hand): void {
 function letGo(): void {
   const w = run.hand;
   if (!w) return;
+  if (w === 'C' && palmOn('C') > 0.5) print(0.7); // the hand goes, and the print of one is left there to be seen
   run.hand = dark.hand = by.at = null;
   B.vel.set(0, 0, 0); // the step he was taking round the glass does not carry him on, over the lip
   hideHint();
@@ -200,10 +201,10 @@ function letGo(): void {
   if (w === 'B' && !dark.lit?.on.has('B') && !run.seen.lookUp) (run.seen.lookUp = true), (look.at = v3(P.A)), (look.left = 2.2);
 }
 const look = { at: null as THREE.Vector3 | null, left: 0 };
-/** Is this in the ground or in a rock? */
+/** Is this in the ground, in a rock or in the ice of the ring? */
 const walled = (p: THREE.Vector3): boolean => {
   const { u, v } = fromWorld(p.x, p.z), h = p.y - ORIGIN.y;
-  return heightAt(p.x, p.z) > p.y - 0.4 || ROCKS.some((r) => h < r.top + 0.3 && Math.hypot(u - r.u, v - r.v) < r.r + 0.4);
+  return heightAt(p.x, p.z) > p.y - 0.4 || inIce(u, v, h) || ROCKS.some((r) => h < r.top + 0.3 && Math.hypot(u - r.u, v - r.v) < r.r + 0.4);
 };
 /** Where the light of this glass ends, or a place 14 m along it, whichever is nearer. */
 function patch(w: Hand, most: number): Point {
@@ -216,6 +217,7 @@ function patch(w: Hand, most: number): Point {
  */
 function turn(dt: number): boolean {
   const w = run.hand;
+  if (!w && run.grab >= 0 && run.rest > 1 && by.at && S.phase === 'play') return goRound('C', v3(middle('C')), dark.light.C.az, dt), true;
   if (!w || S.phase !== 'play' || seqState.id || run.busy) return false;
   const s = stick(), was = azHand(w), pushed = Math.hypot(s.x, w === 'A' ? s.y : 0) > 0.2, l = dark.light, near = targets(middle(w), l, w);
   let moved: number;
@@ -267,6 +269,13 @@ function turn(dt: number): boolean {
   view.up += (Math.min(9, Math.max(up, heightAt(pos.x, pos.z) + 0.6 - pos.y, 0)) - view.up) * (first ? 1 : 1 - Math.exp(-dt * 5));
   pos.y += view.up;
   const close = (1 - q) / 0.55, far = 7 - 4 * close, aim = rim ? to : V(m.x + dx * far, lerp(m.y - 0.5, to.y, 0.25) - 0.5 * close, m.z + dz * far);
+  // light that ends far off and high up, on the black tip over the ridge, is what he turns for: it stands well below the edge of the picture
+  const end = rim ? null : dark.lit?.legs.find((x) => x.self === w);
+  if (end && end.t > 25) {
+    const o = v3(patch(w, 99)), d = Math.hypot(o.x - pos.x, o.z - pos.z), high = end.on === 'blade' ? 2.5 : 0;
+    const most = Math.min(-0.1, Math.atan2(o.y + high - pos.y, d) - 0.26), a = Math.hypot(aim.x - pos.x, aim.z - pos.z);
+    aim.y = Math.max(aim.y, pos.y + Math.tan(most) * a);
+  }
   // no step of it comes through to the eye: not a wall that begins, not a patch that leaps from a rock to the far wall
   if (first) view.pos.set(pos.toArray()), view.look.set(aim.toArray()), view.vPos.fill(0), view.vLook.fill(0);
   follow(view.pos, view.vPos, pos.toArray(), 0.16, 7, dt);
@@ -347,10 +356,14 @@ function take(w: 'C' | 'G'): void {
     return;
   }
   // first his hand lies on it, for a moment, then it goes on his back
-  if (w === 'C' && run.grab < 0 && palmOn('C') > 0.5) return void (run.grab = 0);
+  if (w === 'C' && run.grab < 0) {
+    // the first time he steps behind it, and long enough to see how it fits
+    const first = !run.seen['say:hand'];
+    if (first) standBy('C');
+    if (first ? by.at : palmOn('C') > 0.5) return Object.assign(run, { grab: 0, rest: first ? 1.6 : 0.35, reach: 0 }), undefined;
+  }
   run.grab = -1;
-  // she has seen where his hand lay. Not whose it was; and nobody else says more
-  if (w === 'C') say('hand', SAY.hand, () => true, 2);
+  if (w === 'C') print(2);
   dark.carried = w === 'C' ? 'c' : 'g';
   if (w === 'G') cam.pitch = Math.max(cam.pitch, 0.2);
   tray.out = true;
@@ -358,6 +371,8 @@ function take(w: 'C' | 'G'): void {
   anew();
   requestSave();
 }
+/** She has seen where his hand lay, while it lies there or as it leaves it. Not whose it was; and nobody says more. */
+const print = (late: number): void => say('hand', SAY.hand, () => true, late);
 /** A little of the snow comes loose and drifts off. */
 function powder(n: number): void {
   const o = darkSet().things.heap.position, k = darkSet().things.heap.scale;
@@ -390,13 +405,13 @@ const region = (p: Spot): string => (groundAt(p.u, p.v) < -8 ? (flat(p, P.flower
 type Deed = { do: 'turn' | 'leave' | 'lay' | 'throw'; w?: Hand } | null;
 /** What he stands at: the nearest thing within reach, one before him rather than one behind. */
 function atHand(): Hand | null {
-  let best: Hand | null = null, d = REACH;
+  let best: Hand | null = null, d = 9;
   for (const w of ['A', 'B', 'C', 'G'] as const) {
     if (dark.carried === w.toLowerCase()) continue; // it is on his back
     const p = world(spot(w)), h = middle(w).h - heightHere(), off = Math.hypot(B.pos.x - p.x, B.pos.z - p.z);
     if (h > 4 || h < -2) continue;
     const k = off + 0.35 * Math.abs(turnBy(toward(B.pos, p), B.face)) / Math.PI;
-    if (off < REACH && k < d + 0.35) (best = w), (d = k - 0.35);
+    if (off < reachTo(w) && k < d + 0.35) (best = w), (d = k - 0.35);
   }
   return best;
 }
@@ -739,7 +754,12 @@ function update(rdt: number): void {
     run.landed = dark.down ? 0 : run.landed + rdt;
     if (run.landed < 3 && B.ground && performance.now() - IN.camManualT > 1200) cam.pitch += (0.13 - cam.pitch) * (1 - Math.exp(-rdt * 2.4));
   }
-  if (run.grab >= 0 && (run.grab += rdt) > 0.35) take('C');
+  if (run.grab >= 0) {
+    run.reach += rdt;
+    if (run.rest < 1 || B.palm.k > 0.7) run.grab += rdt;
+    if (run.rest > 1 && B.palm.k > 0.7) print(0.5);
+    if (run.grab > run.rest || run.reach > 4) by.at = null, take('C');
+  }
   if (!run.hand || !playing) stepPalm(rdt);
   scene.step?.(rdt);
   if (scene.to) {

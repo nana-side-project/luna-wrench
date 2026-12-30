@@ -97,6 +97,9 @@ function report() {
   const vein = windowOf((a) => lightB(a).legs[1].on === 'M'), moon = windowOf((a) => lightB(a).legs[1].on === 'G'), cee = windowOf((a) => lightB(a).legs[1].on === 'C'), tip = windowOf((a) => lightB(a).legs[1].blade === 3);
   say(vein.best > 2.5, 'window for the knob', `${n1(vein.best)} deg`);
   say(moon.best > 2, 'window for the globe at the camp', `${n1(moon.best)} deg`);
+  // C on his back: the light that lay on it must die on the boulder, not run on over the top of the smooth ice, where it would promise a way that is none
+  const past = []; for (let a = 225; a < 238; a += 0.1) { const h = march({ ...P.B }, a, 0); if (h.at.v < P.ridge.v1) past.push(n1(a)); }
+  say(!past.length, 'with C taken away, light from B through its place ends on this side of the ridge', past.join(' '));
   say(cee.best > 4, 'window for mirror C in its snow', `${n1(cee.best)} deg at ${n1(flat(P.B, P.C))} m`);
   say(tip.best > 4, 'window for the black tip', `${n1(tip.best)} deg; ${n1(100 * reachOf(P.B, tall))} % of its height`);
   say(reachOf(P.B, tall) < 0.4, 'only the tip: the gap cuts the light off with a straight edge');

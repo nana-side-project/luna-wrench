@@ -30,6 +30,14 @@ He could not solve it and asked what counts as done (「どうなれば達成な
 
 **In one paragraph.** From the rim he moves a spot of sun over a black hole, on to the one thing that glints there, and a great mirror flares. He leaps down. It turns: the black tip behind a ridge burns for a blink, too high to help; a heap of snow with a mirror in it glitters and shrinks; a line of light runs through the *inside* of the ice floor and under the ridge. So he has a mirror he can carry. He carries it through the beam behind the ridge, wakes one blade of a ring of seven, and only ever one. A light in the middle wakes them all.
 
+**Tried once more, cold, from pictures alone (2026-12-30), and mended where it made one stumble:**
+
+- *A way that is none.* With C taken away, B's light ran on through C's old place and stood as a bright bar over the top of the slide: "so the mirror belongs there". The camp rock now stands in it (−25.5, −7.2), and the solver holds that light ends on this side of the ridge.
+- *The tip burned at the very edge of the picture*, half behind the strip of the sky. The view now lifts when light ends far off and high.
+- *At B the button still said 砂を投げる* when he stood close to it: B can be taken from 3.6 m, the others from 2.9 m as before.
+- *The print was never seen.* When she spoke, the mirror was already on his back. Now, the first time, he steps behind it and his hand lies in the print for 1.6 s, and she speaks then; or, if he turned it first, just as his hand leaves it.
+- *Inside the ring the eye stood outside*, behind ice and snow, and he could not be seen where the lamp has to go. Ice and old snow now keep the eye on his side, as rocks do (`inIce`).
+
 ## 1. The place
 
 ### 1.1 Size
@@ -85,7 +93,7 @@ Frame **D(u, v)**: metres east and north; h = height over the upper floor.
 | **Vein** | M to T, 28 m | clear ice; the first 12 m lie open in the upper floor, the rest under the ridge | |
 | **Flower** | middle (3, −35), ground −12 | seven blades, each 3 m wide, on a ring of radius 5, at 40, 87, 133, 180, 227, 273, 320° from north; 4.5 to 5 m high, **the south one 24 m** (tip at h +12, the size of an eight-storey house). Outside a dull snow crust, **inside clear ice**. Between them grown-up old snow 2.5 m high. One mouth, to the north, 4 m wide | |
 | **Ridge** | v −10 to −14, all across | 6 m, cannot be climbed (jump 2.25 m) or walked round; one dip, h 3.2, u −5 to 1. East of it the **horn**, one crag 22 m high at u 4 to 10: it stands between A and the far blade, and off every line from B through the gap | |
-| Rocks (r, height) | hood (4.6, −0.2) 2, 4 m · slab (−16, 1.1) 1.15, 7 m · camp rock (−26, −6.5) 2.2, 5 m · end (−17, −24.5) 2.6, 5.5 m | hood keeps A's light off the clear ice; the slab keeps it off C, so that the first melting is done from B; end stops the beam | |
+| Rocks (r, height) | hood (4.6, −0.2) 2, 4 m · slab (−16, 1.1) 1.15, 7 m · camp rock (−25.5, −7.2) 2.2, 5 m · end (−17, −24.5) 2.6, 5.5 m | hood keeps A's light off the clear ice; the slab keeps it off C, so that the first melting is done from B; the camp rock takes the light that is left when C is carried away; end stops the beam | |
 
 ### 1.3 Ways
 
@@ -154,7 +162,7 @@ What is left are real changes of side, once or twice in a whole turn. At G he st
 | | |
 |---|---|
 | A | beside, behind and above the mirror, never at its back, looking down where the spot is; the spot stays in the middle half of the picture. The first picture is still, control after 2 s |
-| B | 4.3 m behind and 3.2 m up, as now but higher, so that dip, tip and the open part of the vein are in the picture. It follows with 4/s and looks at the patch or 14 m ahead, whichever is nearer |
+| B | 4.3 m behind and 3.2 m up, as now but higher, so that dip, tip and the open part of the vein are in the picture. Light that ends more than 25 m off stands well below the upper edge. It follows with 4/s and looks at the patch or 14 m ahead, whichever is nearer |
 | C in the bowl | the same; before the mouth it stands so that the whole ring and the lower 10 m of the south blade are seen |
 | Turning with reduced motion | it is there at once, without a way to it; then it follows his hand as always. (A view that stood still looked at the back of the light: nobody could see where it went) |
 | Carrying | the usual view, 1 m farther back and higher, so that the globe does not cover him |
@@ -205,7 +213,7 @@ Light melts the snow **while he looks**: it sinks, glitters, throws up grains, t
 | his own head lamp, within 5.5 m | 27 s (it shows, and it is no dead end) |
 
 **What he says:** 「お、とけてる」 No thought of the second order is asked here any more.
-**Then the print.** On the back of its right upright, in the frost: three broad finger marks. When he takes hold, his own three fingers lie in them exactly. 2 s after the first 持つ she says 「……その手の、あと。」 and nobody says whose.
+**Then the print.** On the back of its right upright, in the frost: three broad finger marks. When he takes hold, his own three fingers lie in them exactly. The first time he steps behind it for that and his hand rests there 1.6 s; then, or as he lets go of it after turning, she says 「……その手の、あと。」 and nobody says whose.
 
 ### 4.3 The mirror into the light (needed)
 
@@ -253,7 +261,7 @@ Light goes on from what it meets (rim) → it needs a clear way, *also through i
 | His face stands in any mirror for 0.8 s; he can walk away | 「……あなた？」「ふふ。そんな顔、してたのね。」 既存 |
 | The vein stands lit for 1 s | 「わ……足もとを、光が。」 案 |
 | The globe on his back is lit for the first time | 「ふふ。あなたが、明かりみたい。」 案 |
-| C lifted, his fingers in the print, 2 s later | 「……その手の、あと。」 案 |
+| His fingers lie in the print (first 持つ), or have just left it (はなれる) | 「……その手の、あと。」 案 |
 | First blade lit from inside, in the bowl | 「……きれい。ひとつ、起きた。」 案 |
 | The end | 「……ぜんぶ、ともった。」 案 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 既存 「この景色……前にも、見た。」 既存 |
 
