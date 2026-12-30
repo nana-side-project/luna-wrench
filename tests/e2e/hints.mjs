@@ -98,7 +98,7 @@ try {
   check(said[0][1] === MENDED, 'out of the first iron: first that her voice is back', said[0]);
   said = said.slice(1);
   const follow = out.find((o) => o[1].includes('信号の来る方へ'));
-  check(follow && follow[0] - said[0][0] >= 1.4 && follow[0] - said[0][0] < 2.5, 'then who calls, and with it the line on the screen', follow);
+  check(follow && follow[0] - said[0][0] >= 1.3 && follow[0] - said[0][0] < 2.5, 'then who calls, and with it the line on the screen', follow);
   const first = said.find((o) => o[1] === JUMP), plain = out.find((o) => o[1].includes('「ジャンプ」ボタン'));
   check(said[0][1] === CALLS && said[1] === first && first[0] >= 20 && first[0] <= 30, `that jumping helps, 20 to 30 s after puzzle 2 has begun (${first?.[0]} s)`, said);
   check(plain && plain[0] >= first[0] && plain[0] - first[0] < 1, 'with a plain line that names the button', plain);

@@ -493,7 +493,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .mv-bars::after{bottom:0;height:calc(var(--h,0%)*1.9)}
 /* the words of a memory stand in the lower bar */
 #stage.barred #sub{bottom:8.6%!important;transform:translate(-50%,50%);line-height:1.3}
-#stage.barred.touchui #sub{transform:translateY(50%)}
+/* there is one row's room for them in it, so on a phone they may stand where stick and buttons are at other times */
+#stage.barred.touchui #sub{transform:translateY(50%);left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px))}
+#stage.barred:not(.touchui) #sub{max-width:min(760px,calc(100vw - 32px))}
 #stage.barred #sub:not(:empty){background:none;box-shadow:none;padding-block:0}
 .mv-word{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100vw - 48px);font-family:var(--f-voice);font-size:clamp(17px,2.4vw,24px);line-height:1.7;letter-spacing:.12em;color:#d9a765;text-align:center;white-space:pre-line;pointer-events:none;opacity:0;transition:opacity 1.1s ease}
 .mv-word.on{opacity:1}

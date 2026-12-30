@@ -210,6 +210,19 @@ async function phone() {
       if (Math.abs(m[0].fx - full.fx) > 1 || Math.abs(m[0].fy - full.fy) > 1) check(false, `${tag}: the first character moves while the line types`);
       if (line === LONG[0]) await P.shot(`phone-${vp.width}-sub`);
     }
+    // in a memory her words stand in the black bar below, which has room for one row
+    const bar = await page.evaluate((text) => {
+      const el = document.querySelector('#sub'), st = document.querySelector('#stage').classList;
+      st.add('barred');
+      el.textContent = text;
+      el.dataset.rest = '';
+      const g = document.createRange();
+      g.selectNodeContents(el);
+      const r = g.getBoundingClientRect(), out = { rows: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)), b: r.bottom, x: r.left, r: r.right };
+      st.remove('barred');
+      return out;
+    }, 'だいじょうぶ。……ちゃんと、着陸してみせるから。');
+    check(bar.rows === 1 && bar.b <= vp.height && bar.x >= 0 && bar.r <= vp.width, `${tag}: the longest line of a memory stands in its bar in one row, ${JSON.stringify(bar)}`);
     await page.evaluate(() => {
       const el = document.querySelector('#sub');
       el.textContent = '';
