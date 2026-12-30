@@ -80,7 +80,7 @@ function draw(t: number): void {
   front.y = edgeAt(t);
   front.z = N.light.soft;
   stars.rotation.y = N.stars * smooth(N.dusk[1]! - 0.35, N.dawn[0]! + 0.5, t);
-  const [d0, d1] = N.night, dark = smooth(d0 - 0.2, d0 + 0.3, t) * (1 - smooth(N.dawn[0]!, N.dawn[0]! + 0.4, t));
+  const [d0, d1] = N.night, dark = smooth(d0 - 0.4, d0 + 0.05, t) * (1 - smooth(N.dawn[0]!, N.dawn[0]! + 0.4, t));
   nightStage.look.exposure = lerp(1, N.exposure, dark);
   // the red light at her nose: steady in the dusk, one slow breath in the night
   const u = (t - d0) / (d1 - d0);
