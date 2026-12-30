@@ -41,4 +41,13 @@ describe('the wrong shadows of puzzle 4', () => {
     wrongShadow.n = 0;
     expect(wrongShadow.next()).toMatch(/^寒い……/);
   });
+
+  it('a game that goes on: not the one she said last', () => {
+    wrongShadow.n = 0;
+    const [cold, too] = [wrongShadow.next(), wrongShadow.next()];
+    for (const [said, next] of [[[], cold], [['a hint', cold], too], [[too, cold], cold], [[cold, too], too]] as const) {
+      wrongShadow.goOn(said);
+      expect(wrongShadow.next()).toBe(next);
+    }
+  });
 });

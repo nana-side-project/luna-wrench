@@ -111,10 +111,16 @@ try {
   r = await reload();
   must(ended.gather && ended.phase === 'play', 'the page is closed while the view is still on her');
   must(r.now.given === 64 && r.now.back === 16 && r.s.p === 2 && !r.s.gather && r.s.lined === 1 && r.line.asked === 5 && !(await page.isHidden('#sig')), 'in the last view: puzzle 2 at once');
+  // her voice is back: her thanks were still to come when the page was closed
+  const heard = () => page.evaluate(() => window.__lw.words().slice(0, 2));
+  await until(() => window.__lw.words()[0]?.includes('ヨンデル'), 'her call');
+  must((await heard())[1]?.includes('アリガト'), 'she still thanks him, then calls');
 
   await page.evaluate(() => window.__lw.giveIron(6));
   r = await reload();
   must(sound(r) && r.s.p === 2 && !r.s.gather && r.now.back === 22 && !(await page.isHidden('#sig')), 'in puzzle 2 with sand on his back');
+  await frames(6);
+  must(!(await page.evaluate(() => /アリガ|ヨンデ/.test(document.querySelector('#sub').textContent + (document.querySelector('#sub').dataset.rest || '')))) && (await heard())[1]?.includes('アリガト'), 'and says neither again');
 
   await page.evaluate(() => { const t = window.__lw.t2(); window.__lw.teleport(t.x, t.z); });
   await until(() => window.__lw.sig().clear, 'the clear signal');

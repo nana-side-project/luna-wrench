@@ -21,6 +21,7 @@ import { setWords } from '../ui/cards';
 import { hideHint, hideHintLater, renderGoal, showHint, showWaitUI, toast } from '../ui/hud';
 import { mayAnswer, miraLine, miraSay, sayRest } from '../ui/text';
 import { watching } from '../ui/watch';
+import { words } from '../ui/words';
 import { igniteCine } from '../story/test-fire';
 import { wrongShadow } from './p4-wrong';
 import { buildIgniter, glint, homePart, lightGlint, lookThere, matchChime, partGlow, sayAgain } from './common';
@@ -213,6 +214,9 @@ export const p4: Puzzle = {
     D.clockL.textContent = '地表温度';
     D.clock.hidden = S.done;
     if (S.matched) D.words.classList.add('done');
-    else if (!S.found && !S.done) sayRest(OPENING, 60);
+    else if (!S.found && !S.done) {
+      wrongShadow.goOn(words());
+      sayRest(OPENING, 60);
+    }
   },
 };

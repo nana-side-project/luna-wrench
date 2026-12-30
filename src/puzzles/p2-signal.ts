@@ -186,6 +186,8 @@ async function callFirst(n: number): Promise<boolean> {
 
 /** Out of the first iron: the tear is closed, and her voice is back. */
 const MENDED = '……コエ……デタ。……アリガト。';
+/** He has closed the tear (S.lined 1; 2: this game never had one), and she has not thanked him yet: the page was closed in between. */
+const owesThanks = (): boolean => S.lined === 1 && !words().includes(MENDED);
 /** What she says as the search begins, and the line that comes with it. */
 const CALLS = '……アンテナ……ヨンデル……', FOLLOW = 'アンテナの信号が、ボルトに届いている。信号の来る方へ行ってみよう';
 function start({ fromLine = false }: StartHow = {}): void {
@@ -205,7 +207,7 @@ function start({ fromLine = false }: StartHow = {}): void {
   void (fromLine ? Promise.resolve(true) : callFirst(n)).then(async (called) => {
     if (!called) return;
     await pdelay(H.introDelay, H.introDelay);
-    const thanks = fromLine ? miraLine(MENDED, 130) : null;
+    const thanks = fromLine || owesThanks() ? miraLine(MENDED, 130) : null;
     void miraLine(CALLS, 130);
     await thanks; // the line on the screen belongs to the call, not to her thanks
     await pdelay(H.introHintDelay, H.introHintDelay);
@@ -250,6 +252,6 @@ export const p2: Puzzle = {
     G.mlv = 1;
     // a save from before the clock counts other steps: 1 to 3 how to hear it (3: that jumping helps), 4 the rille, 5 the lamp
     if (typeof data.lost !== 'number') S.hintLv = S.hintLv > 3 ? Math.min(S.hintLv, 5) + 1 : S.hintLv === 3 || S.heard ? S.hintLv : 0;
-    if (!S.heard && !S.found && !S.done) sayRest([CALLS], 130);
+    if (!S.heard && !S.found && !S.done) sayRest(owesThanks() ? [MENDED, CALLS] : [CALLS], 130);
   },
 };
