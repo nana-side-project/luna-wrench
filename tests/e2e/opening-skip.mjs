@@ -72,7 +72,7 @@ try {
     await page.evaluate(() => document.querySelector('#skip').click());
     await until(() => window.__lw.S().phase === 'play', null, 'play');
     await page.waitForTimeout(1200);
-    const s = await page.evaluate(() => ({ shot: window.__lw.spaceNow().shot ?? window.__lw.landingNow().shot, unseen: window.__lw.plainState().unseen, night: window.__lw.nightNow() != null || window.__lw.nightTraces().join() !== '0,0,1' || window.__lw.plainState().focus != null || window.__lw.plainState().tau !== window.__lw.S().tau, veil: window.__lw.movie().veil, lids: document.querySelector('#lids').className, cine: !!window.__lw.op().cineCam, pull: !!window.__lw.op().pull, sub: document.querySelector('#sub').textContent, fp: window.__lw.bolt().fp, fov: window.__lw.bolt().fov, phase: window.__lw.S().phase }));
+    const s = await page.evaluate(() => ({ shot: window.__lw.spaceNow().shot ?? window.__lw.landingNow().shot, unseen: window.__lw.plainState().unseen, night: window.__lw.nightNow() != null || window.__lw.nightTraces().join() !== '0,0,1' || window.__lw.plainState().focus != null || window.__lw.plainState().tau % 1 !== 0, veil: window.__lw.movie().veil, lids: document.querySelector('#lids').className, cine: !!window.__lw.op().cineCam, pull: !!window.__lw.op().pull, sub: document.querySelector('#sub').textContent, fp: window.__lw.bolt().fp, fov: window.__lw.bolt().fov, phase: window.__lw.S().phase }));
     const ok = !s.shot && !s.unseen && !s.night && s.veil === 0 && /open/.test(s.lids) && !s.cine && !s.pull && !s.sub && !s.fp && Math.abs(s.fov - 55) < 6 && s.phase === 'play';
     if (!ok) fails.push(name);
     log(ok ? '  ok:' : '  FAILED:', 'skipped at: ' + name, ok ? '' : JSON.stringify(s));

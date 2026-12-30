@@ -9,7 +9,8 @@ import { V } from '../core/three-helpers';
 import { bolt, boltRoot } from '../actors/bolt';
 import { playNow, reduced } from '../game/state';
 import { front } from '../render/haze';
-import { aimSunAt, markShadowsDirty, scene } from '../render/renderer';
+import { light } from '../render/lighting';
+import { aimSunAt, markShadowsDirty, scene, sun } from '../render/renderer';
 import { stage, type Stage } from '../render/stage';
 import { rocket } from '../world/rocket';
 import { gameTau, setSun, sky, sunState } from '../world/sky';
@@ -22,13 +23,18 @@ const camera = new THREE.PerspectiveCamera(N.camera.fov, 16 / 9, 0.1, 4000), loo
 const stars = sky.children.find((o) => (o as THREE.Points).isPoints)!;
 const on = { t0: 0, at: null as number | null, tau: NaN };
 
-/** The hour (0..1 of a lunar day) at t: the last light, a night, and the hour in which the game begins. */
+/**
+ * The hour (0..1 of a lunar day) at t: the last light, a night, and the hour in which the game begins. The Earth lights the night: its light
+ * comes when the sun's has gone, and has faded again before the sun is back (render/lighting.ts).
+ */
 function hourAt(t: number): number {
   const { dusk, night, dawn } = N;
   if (t < dusk[0]!) return lerp(0.7965, 0.7995, t / dusk[0]!);
-  if (t < night[0]!) return lerp(0.7995, 0.814, (t - dusk[0]!) / (night[0]! - dusk[0]!));
-  if (t < dawn[0]!) return lerp(0.835, 0.978, smooth(night[0]!, dawn[0]!, t));
-  return lerp(0.978, 1, smooth(dawn[0]!, dawn[0]! + 0.55, t)) % 1;
+  if (t < night[0]!) return lerp(0.7995, 0.815, (t - dusk[0]!) / (night[0]! - dusk[0]!));
+  if (t < night[0]! + 0.35) return lerp(0.815, 0.834, (t - night[0]!) / 0.35);
+  if (t < dawn[0]! - 0.35) return lerp(0.834, 0.966, smooth(night[0]! + 0.35, dawn[0]! - 0.35, t));
+  if (t < dawn[0]!) return lerp(0.966, 0.984, (t - dawn[0]! + 0.35) / 0.35);
+  return lerp(0.984, 1, smooth(dawn[0]!, dawn[0]! + 0.55, t)) % 1;
 }
 /** Where the edge of the sunlight is (NIGHT.light); far beyond everything while there is none. */
 function edgeAt(t: number): number {
@@ -65,8 +71,11 @@ function layBolt(): void {
 }
 function draw(t: number): void {
   const tau = hourAt(t);
-  if (Math.abs(tau - on.tau) > 1e-6) setSun((on.tau = tau));
-  front.w = hillsAt(t);
+  if (tau !== on.tau) {
+    setSun((on.tau = tau));
+    if (light.day === 0) sun.shadow.intensity = N.earthShadow; // or the shadow of a far rock comes and goes beside his hand; the next setSun() takes it back
+  }
+  front.w = light.day > 0 ? hillsAt(t) : 0; // it is the sun's edge: the Earth shines on all of the night
   front.x = N.light.slope;
   front.y = edgeAt(t);
   front.z = N.light.soft;

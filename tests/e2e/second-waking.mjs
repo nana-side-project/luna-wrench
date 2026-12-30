@@ -27,10 +27,14 @@ try {
   const state = () => g.lw(() => JSON.stringify([window.__lw.plainState(), window.__lw.nightTraces(), window.__lw.nightNow()]));
   await g.frames(3);
   const was = await state();
+  const hours = [];
   for (const t of [0.5, 2.35, 3.7, 4.5]) {
     await g.lw((t) => window.__lw.night(t), t);
     await g.frames(2);
+    hours.push(await g.lw(() => window.__lw.plainState().tau));
   }
+  // the sun of the picture is really lower in the west, below the plain, and back in the east when the light comes down the ship (0..0.8 is the day)
+  must(hours[0] > 0.78 && hours[0] < 0.8 && hours[1] > 0.83 && hours[1] < 0.97 && hours[2] < 0.01 && hours[3] < 0.01, 'evening in the west, night, and the hour the game begins in', hours);
   must((await state()) !== was, 'the night is on');
   await g.lw(() => window.__lw.night(null));
   await g.frames(2);

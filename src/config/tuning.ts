@@ -469,7 +469,8 @@ export const NIGHT = {
   dawn: [3.1, 4.05], // the sun on her tip, down her, and along the prints to the hand
   stills: [0.5, 2.35, 4.3], // reduced motion: evening, night, morning
   stars: -0.75, // rad they turn
-  exposure: 1.3, // of the blue night: her shape must be seen on a phone in a bright room
+  exposure: 1.12, // of the blue night: her shape must be seen on a phone in a bright room
+  earthShadow: 0.35, // how dark the shadows are that the Earth's light throws in it
   light: { slope: 1.6, soft: 1.6, from: 27, to: -52, near: 16, far: 2400 }, // the edge of the sun's light, m along the ground from her (south +): from above her tip to behind the hand; near, far: how far south there is sun
   camera: { at: [12.35, 45.35], up: 0.98, look: [8.3, 27.5], lookUp: 0.55, fov: 44 },
   bolt: { at: [9.02, 43.07], face: 190, sunk: 0.14, side: -1 as number }, // where he lies in it, and the compass way his feet point: only a hand is in the picture
