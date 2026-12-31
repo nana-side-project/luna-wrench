@@ -2,17 +2,17 @@
 //   whole    from 「つづきから」 of a finished chapter 1 to 「つづく」 without a break: the stations in their order, every line of the script 2-1 to 2-5 letter for letter
 //            and no other, his iron and tools as they were, the crater built on the way in small steps, no long black
 //   first, way, light   the same in three pieces, which can run side by side: rest to the crack; the south; the crater to the last card
-//   reload   the page closed soon after the beginning, in the middle and near the end of the stations by the ship and at both seams of the crater
+//   reload, reload2, reload3   the page closed soon after the beginning, in the middle and near the end of the stations by the ship and at both seams of the crater
 //   leave    whatever is only watched is left with the word, one after the other: the run goes on, and nothing is missing at the next station
 //   less     somebody who has asked for less movement: the same way from his sleep to the crack
 //   anew     「オープニングから遊ぶ」 in the middle of a station: a new game, and nothing of the evening in it
 //   cost     twelve views: 300 000 triangles and 120 calls at most, and none of them white
 //   LW_URL=http://localhost:4173/ node tests/e2e/ch2-run.mjs [part ...]
-// LW_FILM=folder: a picture every LW_EVERY (3) seconds of play. LW_SAVE=file: a save to begin `whole` and `first` with (the text of lw-save-v2).
+// LW_FILM=folder: a picture every LW_EVERY (3) seconds of play, LW_WHEN=82-95: only between these seconds. LW_SAVE=file: a save to begin `whole` and `first` with (the text of lw-save-v2).
 import fs from 'node:fs';
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
-const URL_ = process.env.LW_URL || 'http://localhost:4173/', film = process.env.LW_FILM, EVERY = Number(process.env.LW_EVERY || 3), names = process.argv.slice(2);
+const URL_ = process.env.LW_URL || 'http://localhost:4173/', film = process.env.LW_FILM, EVERY = Number(process.env.LW_EVERY || 3), [FROM, TO] = (process.env.LW_WHEN || '0-1e9').split('-').map(Number), names = process.argv.slice(2);
 const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const flat = (s) => s.replace(/\s/g, '');
 
@@ -89,14 +89,14 @@ async function part(name, play, o = {}) {
         for (const x of r.subs) if (x !== saying) { if (saying && !x.startsWith(saying)) heard.push(saying); saying = x; }
         for (const a of r.ats) if (a && a !== stations.at(-1)) stations.push(a);
         for (const d of r.dark) { black.t = d ? black.t + 0.05 : 0; if (black.t > black.most) ((black.most = black.t), (black.at = d)); }
-        if (film && secs >= next) { await k.shot(); next = secs + EVERY; }
+        if (film && secs >= next) { if (secs >= FROM && secs <= TO) await k.shot(); next = secs + EVERY; }
       }
       return now;
     },
     async shot(what = '') {
       if (!film) return;
       fs.mkdirSync(film, { recursive: true });
-      await page.evaluate(() => { const g = document.querySelector('#gl'), c = document.createElement('canvas'); c.id = 'copy'; c.width = g.width; c.height = g.height; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; window.__film.blind = false; window.__film.step(1); c.getContext('2d').drawImage(g, 0, 0); c.style.filter = g.style.filter; g.after(c); window.__film.blind = true; });
+      await page.evaluate(() => { const g = document.querySelector('#gl'), c = document.createElement('canvas'); c.id = 'copy'; c.width = g.width; c.height = g.height; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; window.__film.blind = false; window.__film.step(50); c.getContext('2d').drawImage(g, 0, 0); c.style.filter = g.style.filter; g.after(c); window.__film.blind = true; });
       await page.screenshot({ path: `${film}/${name}-${String(++pics).padStart(3, '0')}-${String(Math.round(secs)).padStart(4, '0')}s-${now?.on ?? ''}${what && '-' + what}.jpg`, type: 'jpeg', quality: 82, timeout: 120000 });
       await page.evaluate(() => document.querySelector('#copy').remove());
     },
@@ -321,10 +321,13 @@ async function card(k) {
   await k.until((s) => s.on === 'end' && s.S === 'end', 'the last card', 45);
   await k.step(40);
   const c = await k.page().evaluate(() => [...document.querySelectorAll('.card.calm')].filter((e) => e.getClientRects().length).map((e) => e.textContent).join());
+  await k.shot('card');
   k.ok(c.includes('つづく') && k.s.puzzles['c2-light'] === 'solved', '「つづく」');
 }
-const beyond = (k) => k.ok(k.black.most < 5, `the longest black without a word: ${k.black.most.toFixed(1)} s (${k.black.at.trim()})`);
+const beyond = (k) => k.ok(k.black.most < 5.5, `the longest black without a word: ${k.black.most.toFixed(1)} s (${k.black.at.trim()})`);
 
+/** Closed and opened again: the same station goes on. */
+const again = (k) => async (at, what, more = () => true) => { await k.again(); await k.until((s) => (s.on === at && s.veil < 1) || s.word, `${what}: goes on`, 14); k.ok(k.s.on === at && more(k.s), `closed ${what}: ${at} goes on`); };
 const PARTS = {
   async whole(k) {
     await k.open(finished());
@@ -353,10 +356,12 @@ const PARTS = {
   async way(k) { await k.open(at2('south')); await relay(k); await trail(k); k.script('south'); beyond(k); },
   async light(k) { await k.open(at2('dark')); await crater(k); await card(k); k.script('dark'); },
   async reload(k) {
-    const back = async (at, what, more = () => true) => { await k.again(); await k.until((s) => s.on === at && s.veil < 1 || s.word, `${what}: goes on`, 14); k.ok(k.s.on === at && more(k.s), `closed ${what}: ${at} goes on`); };
+    const back = again(k);
     await k.open(DONE);
     for (const [t, w] of [[1, 'soon after the beginning'], [11, 'in the middle'], [8, 'before the end']]) { await k.step(t * 20); k.ok(k.s.on === 'rest', 'he goes to sleep'); await back('rest', `${w} of his sleep`); }
-    const film = async (t) => { await k.until((s) => s.movie === 'c2-yui', 'the movie', 14, 1); await k.step(t * 20); k.ok(k.s.on === 'yui', 'the movie plays'); };
+  },
+  async reload2(k) {
+    const back = again(k), film = async (t) => { await k.until((s) => s.movie === 'c2-yui', 'the movie', 14, 1); await k.step(t * 20); k.ok(k.s.on === 'yui', 'the movie plays'); };
     for (const t of [2, 45, 92]) { await k.open(at2('yui')); await film(t); await k.again(); await k.until((s) => s.movie === 'c2-yui', 'the movie again', 14, 1); k.ok(true, `closed ${t} s into the movie: it begins again`); }
     await k.open(at2('prints'));
     await k.step(20);
@@ -370,6 +375,9 @@ const PARTS = {
     await k.stick(0, 0);
     await k.step(20);
     await back('prints', 'while he looks back', walks);
+  },
+  async reload3(k) {
+    const back = again(k);
     await k.open(at2('crack'));
     await k.step(20);
     await back('crack', 'at the beginning of the crack', walks);

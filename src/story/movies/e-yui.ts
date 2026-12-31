@@ -599,8 +599,7 @@ async function body(q: SeqCtx): Promise<void> {
     run.act = null;
     await q.hold(300);
   } finally {
-    veil(1, 0);
-    putBack();
+    putBack(); // no veil here: movies/index.ts draws it, but not over a new game that was begun meanwhile
     hush();
   }
 }

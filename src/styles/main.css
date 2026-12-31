@@ -506,6 +506,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* a name alone stands in the upper third: the picture under it is what is looked at */
 .ch2-chtitle:has(p:empty){place-content:start center;padding-top:14vh}
 .ch2-chtitle p:empty{display:none}
+#stage:has(.ch2-chtitle.show) .prompt{visibility:hidden}
 .ch2-banner{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 64px);transform:translateX(-50%);z-index:16;padding:6px 16px;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;
   font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;color:var(--ink);background:rgba(9,12,19,.7);pointer-events:none;opacity:0;transition:opacity .45s ease}
 .ch2-still{transition:none!important}

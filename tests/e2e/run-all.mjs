@@ -150,7 +150,7 @@ async function gatherIf(where) {
 }
 /** A short movie may follow the reward (tests/e2e/movies.mjs plays them): leave it. */
 async function skipMovie() {
-  if (!(await page.evaluate(() => window.__lw.movie().id))) return;
+  if (!(await page.evaluate(() => window.__lw.movie().id?.startsWith('ch1')))) return; // the first scene of chapter 2 is left alone
   await leaveScene(page, () => !window.__lw.movie().id);
 }
 
