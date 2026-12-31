@@ -168,10 +168,10 @@ function mirror(iron: THREE.Material, post: number, S: number): Mirror {
         c += vec3(1., .85, .66) * uLamp * pow(max(dot(normalize(uLampAt - vP), r), 0.), 60.) * 3.;
         if (uFaceK > .001 && vF.w > 0.) { vec4 f = texture2D(uFace, vF.xy / vF.w * .5 + .5); c = mix(c, f.rgb * 1.5 + c * .15, f.a * uFaceK); }
         // the sun in it: gold all over, white where it looks at you; the rim of the glass stays darker, so that it stays a thing. Near by it is calmer: a glass that fills a
-        // corner of the picture would else veil all of it
+        // corner of the picture would else veil all of it, most of all where the eye stands in its light
         float edge = smoothstep(0., .10, min(min(vQ.x, 1. - vQ.x), min(vQ.y, 1. - vQ.y)));
         float to = 0.; for (int i = 0; i < ${BEAMS}; i++) to = max(to, uFrom[i].w * step(length(uFrom[i].xyz - vP), 1.2) * max(dot(e, uWay[i].xyz), 0.));
-        c = mix(c, uGold * ((1.5 + 1.1 * dust) * mix(.42, 1., smoothstep(2., 9., d)) + 9. * pow(to, 24.)), uLit * edge * (.62 + .38 * dust) * (1. - uFaceK * .97));
+        c = mix(c, uGold * ((1.5 + 1.1 * dust) * mix(.34, 1., smoothstep(2., 9., d)) + min(9., .4 + d * d * .06) * pow(to, 24.)), uLit * edge * (.62 + .38 * dust) * (1. - uFaceK * .97));
         c += (uStar * 2. + uGold * uLit * .8 + vec3(1., .8, .6) * lampAt(vP, n) * .25 + globeOn(vP, n) * .25) * (dust * .22 + scratch * .16) * (1. - .75 * uFaceK);
         c = mix(c, uDeep, 1. - exp(-d * .008));
         gl_FragColor = vec4(c, 1.);
