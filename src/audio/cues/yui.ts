@@ -11,16 +11,16 @@ const into = (seconds: number, f: (d: Float32Array) => void): Float32Array => {
 const jit = (r: Rnd, k: number): number => 1 + (r() * 2 - 1) * k;
 export const YUI_CUES = {
   /** The old receiver on the shelf: "tsu", once in two seconds, hardly there. */
-  receiver: { level: 0.018, wet: 'near', must: true, vary: 2, make: (r) => into(0.16, (d) => (mode(d, 0, 740, 0.03, 1, 0.006), puff(d, 0, r, 500, 1700, 0.008, 0.02, 0.02, 0.12))) },
+  receiver: { level: 0.042, wet: 'near', must: true, vary: 2, make: (r) => into(0.16, (d) => (mode(d, 0, 740, 0.03, 1, 0.006), puff(d, 0, r, 500, 1700, 0.008, 0.02, 0.02, 0.12))) },
   /** ... and when it crackles: a handful of dry crumbs that come and go. */
-  receiverStatic: { level: 0.036, wet: 'near', must: true, make: (r) => into(0.75, (d) => {
-    puff(d, 0, r, 400, 1900, 0.03, 0.14, 0.05, 0.5);
-    puff(d, 0.3, r, 350, 1700, 0.02, 0.18, 0.08, 0.7);
-    for (let i = 0; i < 16; i++) puff(d, 0.55 * r(), r, 500, 2100, 0.004, 0.002, 0.008, 0.3 + 0.5 * r());
+  receiverStatic: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.75, (d) => {
+    puff(d, 0, r, 400, 1300, 0.03, 0.14, 0.05, 0.5);
+    puff(d, 0.3, r, 350, 1200, 0.02, 0.18, 0.08, 0.7);
+    for (let i = 0; i < 16; i++) puff(d, 0.55 * r(), r, 450, 1400, 0.004, 0.002, 0.008, 0.3 + 0.5 * r());
   }) },
   /** A pencil on a planed board: one stroke of a little over a second. */
-  pencil: { level: 0.02, wet: 'near', must: true, n: 2, vary: 40, make: (r) => into(1.4, (d) => {
-    for (let t = 0; t < 1.2; t += 0.045 + 0.02 * r()) puff(d, t, r, 900, 2200, 0.02, 0.02, 0.03, (0.5 + 0.5 * Math.sin((Math.PI * t) / 1.2)) * jit(r, 0.3));
+  pencil: { level: 0.045, wet: 'near', must: true, n: 2, vary: 40, make: (r) => into(1.4, (d) => {
+    for (let t = 0; t < 1.2; t += 0.045 + 0.02 * r()) puff(d, t, r, 800, 1500, 0.02, 0.02, 0.03, (0.5 + 0.5 * Math.sin((Math.PI * t) / 1.2)) * jit(r, 0.3));
   }) },
   /** Her hand on cloth and wood: a sleeve that moves. */
   sleeve: { level: 0.02, wet: 'near', n: 3, vary: 60, make: (r) => into(0.7, (d) => (puff(d, 0, r, 220, 800 * jit(r, 0.2), 0.16, 0.08, 0.16, 1), puff(d, 0.2, r, 300, 1000, 0.08, 0.04, 0.1, 0.4))) },

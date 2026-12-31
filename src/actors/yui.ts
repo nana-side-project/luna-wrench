@@ -143,8 +143,12 @@ export function holdIn(name: string, off: N3, deg: N3): void {
   m.compose(V(...off), q.setFromEuler(e.set(deg[0] * D, deg[1] * D, deg[2] * D)), V(1, 1, 1)).premultiply(bone('Wrist').matrixWorld).decompose(o.position, o.quaternion, ws);
   o.visible = true;
 }
-/** Points of her arm for the test that its round end never shows. */
-export const armEnds = (): THREE.Vector3[] => (part('Yui_Arm').visible ? ['Shoulder'].map((n) => bone(n).getWorldPosition(V(0, 0, 0))) : []);
+/** Where her arm ends, for the test that nobody ever sees it: the sleeve goes on for 0.35 m behind the shoulder joint. */
+export const armEnds = (): THREE.Vector3[] => {
+  if (!part('Yui_Arm').visible) return [];
+  const at = bone('Shoulder').getWorldPosition(V(0, 0, 0)), back = at.clone().sub(bone('Elbow').getWorldPosition(V(0, 0, 0))).normalize();
+  return [at.addScaledVector(back, 0.35)];
+};
 
 /* ---------- her whole figure, from behind ---------- */
 export type Body = Partial<Record<'ArmL' | 'ArmR' | 'ForearmL' | 'ForearmR' | 'HandL' | 'HandR' | 'Head' | 'Spine', N3>>;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 import { V } from '../core/three-helpers';
 import type { Stage } from '../render/stage';
-import { cabin, cabinLights, cabinNode, cabinShot, exposeCabin, lightLamps, resetCabin, showProps } from './cabin';
+import { cabin, cabinLights, cabinNode, cabinShot, exposeCabin, lightLamps, resetCabin, showHole, showProps } from './cabin';
 import { roundThing } from './notch';
 import { haloSprite, part, story } from './workshop';
 
@@ -119,6 +119,7 @@ export function enterShip(): void {
   const n = shipNight();
   resetCabin();
   showProps(['Door', 'Socket_Cover']);
+  showHole(true); // the plate hangs open
   lightLamps(null, 0);
   exposeCabin(1.75, 0);
   cabinNode('Socket_Cover').quaternion.copy(cabinNode('Socket').quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), (100 * Math.PI) / 180));

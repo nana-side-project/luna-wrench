@@ -30,8 +30,9 @@ if (has('opening')) {
   await until(() => window.__lw.landingNow().state === 'ready'); // as on a phone after a few seconds on the title
   await page.evaluate(() => (window.__film.hold(), (window.__film.timers = true), window.__lw.sounds(true), document.querySelector('#start').click()));
 } else if (own) {
+  await page.evaluate(async () => (await window.__lw.yuiAt(3), await window.__lw.yuiAt(45), window.__lw.yuiAt(null))); // both sets, as on a phone after `rest`
   await page.evaluate(() => (window.__lw.sounds(true), (document.querySelector('#continue') ?? document.querySelector('#start')).click()));
-  await until(() => document.querySelector('.mv-word.on')); // its title stands in the black: the sets are ready
+  await until(() => /BOLT-7/.test(document.querySelector('.mv-word.on')?.textContent) && window.__lw.movie().id); // its title stands in the black: the sets are ready
   await page.evaluate(() => (window.__film.hold(), (window.__film.timers = true), 0));
 } else {
   await page.evaluate(() => (document.querySelector('#continue').click(), 0));
@@ -47,7 +48,7 @@ for (let n = 1; ; n++) {
   const s = await page.evaluate(([ms, take]) => ((window.__film.blind = !take), window.__film.step(ms), { id: window.__lw.movie().id || (window.__lw.S().phase === 'cine' && 'cine'), ask: !document.querySelector('#cue')?.hidden, free: window.__lw.op().canMove }), [sub, take]);
   if (has('opening') && s.ask && !eyes) eyes = await page.evaluate(() => (window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true })), performance.now()));
   if (has('steps') && s.free && !walks) walks = await page.evaluate((t) => (window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', bubbles: true })), t), t + 0.9);
-  if (walks ? t > walks + +opt('steps', 6) : has('steps') ? false : has('opening') ? eyes && t > +opt('secs', 34) : n > 5 && !s.id) break;
+  if (walks ? t > walks + +opt('steps', 6) : has('steps') ? false : has('opening') ? eyes && t > +opt('secs', 34) : own ? s.id !== 'c2-yui' : n > 5 && !s.id) break;
   last = t;
   if (t > to) break;
   if (take) await page.screenshot({ path: path.join(dir, `${String(++shot).padStart(4, '0')}_${t.toFixed(2)}.jpg`), type: 'jpeg', quality: 90 });

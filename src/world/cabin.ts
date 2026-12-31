@@ -83,6 +83,7 @@ export function nightStars(): THREE.Points {
 function notchedHole(model: THREE.Object3D): void {
   model.updateMatrixWorld(true);
   const wall = getNode<THREE.Mesh>(model, 'Cabin_Static'), hole = getNode(model, 'Socket');
+  if (hole.getObjectByName('Hole_Ring')) return; // made ready again with the same files
   const g = wall.geometry, p = g.attributes.position!, ix = g.index!, keep: number[] = [], m = new THREE.Matrix4().copy(hole.matrixWorld).invert().multiply(wall.matrixWorld);
   const v = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)], far = (q: THREE.Vector3): number => Math.hypot(q.x, q.y);
   for (let i = 0; i < ix.count; i += 3) {
@@ -135,8 +136,8 @@ function build(): void {
   write([]);
   update(0);
 }
-/** What the room itself throws back: one picture of it with all lamps lit, made once; its strength follows the lamps. */
 let mirrored: THREE.WebGLRenderTarget | null = null;
+/** What the room itself throws back: one picture of it with all lamps lit, made once; its strength follows the lamps. */
 function reflections(): void {
   const r = getRenderer(), pm = new THREE.PMREMGenerator(r);
   lightLamps(ALL, 0);
@@ -151,7 +152,8 @@ function reflections(): void {
 }
 /** The room's cast, set by actors/bolt-stage.ts: what else needs its shaders built ahead, and one frame of it all, drawn unseen. */
 export const cabinCast = { shaders: [] as THREE.Object3D[], rehearse: (): void => {} };
-function steps(): PackStep[] {
+/** What makes the pack ready once its files are there. May run again after dropPack(). */
+export function readyCabin(): PackStep[] {
   const maps = new Set<THREE.Texture>();
   const upload = [0, 1, 2].map((i): PackStep => () => {
     getModel('cabin').traverse((o) => {
@@ -174,13 +176,16 @@ function steps(): PackStep[] {
     () => cabinCast.rehearse(), // his shadow's shaders are built only by drawing it
   ];
 }
-onPack('cabin', steps);
+onPack('cabin', readyCabin);
 
 /* ---------- what a movie asks for ---------- */
 const ALL = Array.from({ length: LAMPS }, (_, i) => i);
+/** The ring of the hole. It is wider than the plate that covers it, so it is away while the plate is on. */
+export const showHole = (on: boolean): void => void (cabinNode('Hole_Ring').visible = on);
 /** Show exactly these movable things. */
 export function showProps(names: readonly Prop[]): void {
   for (const n of PROPS) cabinNode(n).visible = names.includes(n);
+  showHole(!names.includes('Socket_Cover'));
 }
 /** Which ceiling lamps are lit (null = none), and how many seconds one takes to come or go. */
 export function lightLamps(list: readonly number[] | null, secs = 0.9): void {

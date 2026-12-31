@@ -19,7 +19,7 @@ import { bars, darkWord, lids, placeRing, soundRing, veil, veilNow } from '../..
 import { wakeBlur } from '../../ui/robot-view-timing';
 import { D as DOM } from '../../ui/dom';
 import { HEADLAMP } from '../../world/headlamp';
-import { cabin, resetCabin } from '../../world/cabin';
+import { cabin, cabinNode, resetCabin } from '../../world/cabin';
 import { enterShip, holeAt, leaveShip, shipLook, shipMoment, shipNight, shipStage, WAY } from '../../world/ship-night';
 import {
   beam, coreGlow, drawLine, glow, leaveWorkshop, lineTip, moonAt, part, radioLamp, readyWorkshop, resetWorkshop, rig, shipWindow, showParts, story, wipeSoot, workshopLight, workshopLook, workshopStage,
@@ -127,7 +127,7 @@ function waving(t: number): HandPose {
 }
 const wave: Act = {
   id: 'Y2', at: 8.5, secs: 7.5, set: workshopStage, open: 1.1,
-  lines: [[1.2, '……あ。目、あいた。'], [4.6, '見える？ わたしの手。']],
+  lines: [[0.8, '……あ。目、あいた。'], [4.2, '見える？ わたしの手。']],
   marks: [[4.9, hear('sleeve')], [5.9, hear('sleeve', 0.7)]],
   begin() {
     showParts([CLOTH]);
@@ -147,7 +147,7 @@ const STROKES = [0.5, 1.6, 2.7] as const, STROKE = 0.8;
 const LETTERS: readonly (readonly [number, number])[] = [[0.3, 1.075], [0.1, 1.095], [-0.1, 1.07], [-0.31, 1.09]];
 const name: Act = {
   id: 'Y3', at: 16, secs: 5.6, set: workshopStage,
-  lines: [[0.4, 'ボ、ル、ト。……はじめまして。わたしは、ユイ。']],
+  lines: [[0.25, 'ボ、ル、ト。……はじめまして。わたしは、ユイ。']],
   marks: STROKES.map((s) => [s, hear('palmRub', 0.8)] as const),
   begin() {
     showParts([CLOTH]);
@@ -168,7 +168,7 @@ const name: Act = {
     wipeSoot(done > 0 ? [...LETTERS.slice(0, i + 1), [x, y] as const] : [], 0.085);
     const away = way(t, 3.6, 4.5), come = 1 - way(t, -0.4, 0.5);
     const at = bolt.group.getObjectByName('Bolt_Body')!.localToWorld(V(x, y - 0.76, -0.678));
-    handIs({ p: [3, 1.2, 0], dir: [-0.12, 0.42, 0.8], back: [1, 0.12, 0.08], curl: [0.2, 0.16, 0.16, 0.18, 0.22], elbow: [36, 0, 0] }, t);
+    handIs({ p: [3, 1.2, 0], dir: [-0.12, 0.42, 0.8], back: [1, 0.12, 0.08], curl: [0.2, 0.16, 0.16, 0.18, 0.22], wrist: [-60, 25, 0], elbow: [45, 0, -60] }, t);
     bringHand(at.add(V(0.12 * (away + come), -0.75 * away - 0.4 * come, -0.75 * away - 0.2 * come)), [0, -0.034, 0.075]);
     holdIn('Rag', [0.004, -0.03, 0.08], [8, 0, 0]);
   },
@@ -215,7 +215,7 @@ const chest: Act = {
 };
 /** The lamp flares twice when the receiver crackles. */
 const flares = (t: number): number => Math.max(0, 1 - Math.abs(t - 0.1) / 0.1, 1 - Math.abs(t - 0.42) / 0.16);
-const RUSH = 4;
+const RUSH = 3.1;
 const window_: Act = {
   id: 'Y5', at: 28.4, secs: 5.6, set: workshopStage, black: -1,
   lines: [[1.5, 'これはね、となりの船が——ザザ……']],
@@ -241,7 +241,7 @@ const window_: Act = {
 const LINE = { from: 2, to: 3.3, seven: 3.6, done: 4.6 } as const;
 const post: Act = {
   id: 'Y6', at: 34, secs: 8.6, set: workshopStage,
-  lines: [[2.6, 'この村で生まれた子は、6人。……だから、あなたは、7番目の子。']],
+  lines: [[1.9, 'この村で生まれた子は、6人。……だから、あなたは、7番目の子。']],
   marks: [[LINE.from, hear('pencil')], [LINE.seven, hear('pencil', 0.9)]],
   begin() {
     showParts([CLOTH, 'Mark_7', 'Pencil']);
@@ -326,7 +326,7 @@ const ship: Act = {
 /** Y8: she points at the half moon; the receiver answers from there. */
 const moon: Act = {
   id: 'Y8', at: 58, secs: 7, set: workshopStage,
-  lines: [[2, 'この音ね、月から届くの。……だれか、いるのかな。']],
+  lines: [[1.7, 'この音ね、月から届くの。……だれか、いるのかな。']],
   begin() {
     showParts([CLOTH]);
     workshopLight('night', { key: 0.55 });
@@ -373,7 +373,7 @@ const spot: Act = {
 const BENCH = [2.8, 3.25] as const;
 const charm: Act = {
   id: 'Y10', at: 70.5, secs: 6.9, set: workshopStage,
-  lines: [[0.5, 'これは、わたしのお守り。困ったら、たたいてごらん。……だいたい、直るから。']],
+  lines: [[0.25, 'これは、わたしのお守り。困ったら、たたいてごらん。……だいたい、直るから。']],
   marks: BENCH.map((s, i) => [s, () => knock('tonk', () => part('Wrench').getWorldPosition(V(0, 0, 0)), workshopStage, 1 - 0.15 * i)] as const),
   begin() {
     showParts([CLOTH, 'Wrench']);
@@ -388,8 +388,8 @@ const charm: Act = {
     w.quaternion.setFromUnitVectors(V(0, 0, 1), V(-0.16, 0.1 + 0.1 * (1 - come), 0.9).normalize());
     w.updateMatrixWorld(true);
     // it lies across her open palm: a hand that shuts round something so near his eyes would not look like one
-    handIs({ p: [1, 1, 1], dir: [-0.62, 0.68, 0.36], back: [-0.7, -0.68, 0.1], curl: [0.2, 0.3, 0.32, 0.34, 0.38], spread: 0.5, elbow: [22, 0, 0] }, 0);
-    bringHand(w.localToWorld(V(0, -0.028, 0.12)), [0, -0.022, 0.06]);
+    handIs({ p: [1, 1, 1], dir: [-0.62, 0.68, 0.36], back: [-0.7, -0.68, 0.1], curl: [0.12, 0.2, 0.22, 0.24, 0.28], spread: 0.6, elbow: [22, 0, 0] }, 0);
+    bringHand(w.localToWorld(V(0, -0.03, 0.14)), [0, -0.02, 0.035]);
   },
 };
 
@@ -406,7 +406,7 @@ function darkness(on: boolean): void {
 const dark: Act = {
   id: 'Y11', at: 77.4, secs: 9.6, set: workshopStage,
   lines: [[0.6, '暗いところは、こわい？'], [5.6, 'これで、暗くても、ちゃんと帰ってこられる。']],
-  marks: [[0.3, hear('lampClick')], [LIT_AT, hear('lightOn')], [5.8, piano('0 D3.34 0.7 A3.36')]],
+  marks: [[0.3, hear('lampClick')], [LIT_AT, () => cue('lightOn', { level: 0.5, hz: 293.66 })], [5.8, piano('0 D3.34 0.7 A3.36')]],
   begin() {
     showParts([CLOTH]);
     isDark = true;
@@ -433,7 +433,7 @@ const laid = (up: number, near: number, x = 0.13): HandPose => ({ p: NIGHT.P(x, 
 const CARESS: HandWay = [[0.5, laid(0, 0)], [2, laid(0.3, 0)], [3.4, laid(0.45, 0.08, 0.04)], [5, laid(0.46, 0.08, 0.05)], [6.6, laid(0, 0)]];
 const night: Act = {
   id: 'Y12', at: 87, secs: 9, set: workshopStage, black: -1, exposure: 1.6,
-  lines: [[1, '……おやすみ、ボルト。'], [4.4, '次に目がさめたときも、ちゃんと、だれかいるからね。']],
+  lines: [[0.7, '……おやすみ、ボルト。'], [4.4, '次に目がさめたときも、ちゃんと、だれかいるからね。']],
   marks: [[0.7, hear('sleeve')], [5, piano('0 D3.30 1.1 A3.30 2.2 A4.32 3.4 F#5.28')]],
   begin() {
     showParts([CLOTH]);
@@ -447,7 +447,7 @@ const night: Act = {
     fill(NIGHT.P(0, 0.1, 0.05), 0xffb070, 0.12, 1.5);
     if (t > 0.5 && t < 6.6) handAt(CARESS, t);
     else noHand();
-    lidsIn(1, 0.3 * smooth(2, 3.8, t) + 0.7 * smooth(4.6, 8.4, t));
+    lidsIn(1, 0.3 * smooth(2, 3.8, t) + 0.7 * smooth(5, 8.9, t));
   },
 };
 const ACTS: readonly Act[] = [heap, wave, name, chest, window_, post, ship, moon, spot, charm, dark, night];
@@ -570,6 +570,7 @@ async function body(q: SeqCtx): Promise<void> {
     if (!(await ready(black))) return;
     const inShip = await needPack('cabin', Math.max(1500, black - (performance.now() - t0)), frame);
     for (const a of inShip ? [name, spot, ship] : [name, spot]) await rehearse(a);
+    putBack();
     run.loud = true;
     Object.assign(run, { first: playNow(), ticks: 0, room: -1e9, pin: null });
     await q.hold(200);
@@ -623,11 +624,24 @@ export async function yuiAt(s: number | null): Promise<string> {
   bars(MOVIE.bars, 0);
   return a.id;
 }
+/** Where the round thing (or the hole for it) lies in the picture: its middle, how wide it and its notch are (px). */
+function roundSeen(): Record<string, number> | null {
+  const t = (run.pin ?? 0) - ship.at, c = cabin.camera, w = DOM.canvas.clientWidth, h = DOM.canvas.clientHeight;
+  if (run.act !== ship || t < HOLE.there || t >= HOLE.back) return null;
+  const inChest = t >= HOLE.chest, o = inChest ? shipNight().chest : cabinNode('Socket'), z = inChest ? 0.066 : 0.01, r = inChest ? 0.0756 : 0.08, notch = inChest ? 232 : 52;
+  c.updateMatrixWorld();
+  const px = (deg: number, r: number): THREE.Vector2 => {
+    const p = o.localToWorld(V(r * Math.sin(deg * RAD), r * Math.cos(deg * RAD), z)).project(c);
+    return new THREE.Vector2((p.x * 0.5 + 0.5) * w, (0.5 - p.y * 0.5) * h);
+  };
+  const m = px(0, 0), n = px(notch, r);
+  return { x: m.x, y: m.y, wide: px(90, r).distanceTo(px(270, r)), notch: px(notch - 15, r).distanceTo(px(notch + 15, r)), at: Math.atan2(n.x - m.x, m.y - n.y) / RAD };
+}
 /** What the tests look at. */
 export function yuiState(): Record<string, unknown> {
   const set = run.act?.set;
   return {
-    act: run.act?.id ?? null, at: run.act?.at ?? 0, t: run.act ? (playNow() - run.t0) / 1000 : 0, ticks: run.ticks, veil: veilNow(), lines: ACTS.flatMap((a) => (a.lines ?? []).map((l) => l[1])), secs: ACTS.map((a) => [a.id, a.at, a.secs]),
+    act: run.act?.id ?? null, at: run.act?.at ?? 0, t: run.act ? (playNow() - run.t0) / 1000 : 0, ticks: run.ticks, veil: veilNow(), round: roundSeen(), window: run.act === ship ? curve(blinkTwice, (playNow() - run.t0) / 1000 - ANSWER) : 0, lines: ACTS.flatMap((a) => (a.lines ?? []).map((l) => l[1])), secs: ACTS.map((a) => [a.id, a.at, a.secs]),
     arm: set === workshopStage ? armEnds().map((p) => p.project(set.camera).toArray()) : [],
   };
 }

@@ -60,10 +60,11 @@ export function holeRing(): THREE.Group {
   const g = new THREE.Group(), dent = { least: 0.103 * k };
   const steel = paint(0x34302c, 0.6, 0.3), dark = paint(0x0b0a09, 0.95);
   g.add(
-    turned(p([[0.12, -0.004], [0.118, 0.012], [0.112, 0.016], [0.086, 0.017], [0.08, 0.01]]), paint(0xb8500f, 0.55, 0.1), dent),
+    turned(p([[0.12, -0.004], [0.118, 0.012], [0.112, 0.016], [0.086, 0.017], [0.08, 0.01]]), paint(0xbe6428, 0.7), dent),
     turned(p([[0.08, 0.01], [0.079, -0.012], [0.078, -0.13]]), steel, dent),
     turned(p([[0.11, -0.13], [0.0005, -0.131]]), dark),
   );
+  g.name = 'Hole_Ring';
   g.position.z = 0.002;
   return g;
 }
