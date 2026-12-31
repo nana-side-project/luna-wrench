@@ -3,10 +3,14 @@
 // (chapters/ch2/dark/), and keeps the player's own save out of it. The hooks below set the place by hand for pictures and tests.
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
+import { DARK_TAU } from '../config/ch2-dark';
 import { OP, S } from '../game/state';
 import { setSun } from '../world/sky';
 import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
-import { DARK_TAU, anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
+import { anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
+import { mirrorAModel } from '../world/dark/rim-mirror';
+import { heightAt } from '../world/terrain';
+import { scene } from '../render/renderer';
 import { U } from '../world/dark/shade';
 import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
@@ -63,6 +67,13 @@ addHooks({
     }
   },
   darkSet: () => darkSet(),
+  /** The rim's mirror as the plain sees it, put where South stands it. */
+  rimMirror: () => {
+    const m = mirrorAModel();
+    m.position.set(-19, heightAt(-19, 239.2), 239.2);
+    scene.add(m);
+    return m;
+  },
   /** How far the visit has come, and what the light does. */
   visit: () => {
     const l = dark.lit, eye = darkSet().camera, head = B.pos.clone().setY(B.pos.y + 1.5).project(eye);
