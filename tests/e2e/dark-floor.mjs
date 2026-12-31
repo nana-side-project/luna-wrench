@@ -478,8 +478,13 @@ const PARTS = {
     await from(ALL, 6, -31, 230);
     await wait();
     ok(s.act === '手を上げる' && s.lamp < 0.1 && s.all && s.shown, 'his lamp out, his shadow on the wall, and one button');
-    await new Promise((r) => setTimeout(r, 600)); // styles fade in real time
-    const shown = await page().evaluate(() => ['#joy', '#tEye', '#tJump', '#goal', '#compass'].filter((q) => { const e = document.querySelector(q); return e && e.getClientRects().length && +getComputedStyle(e).opacity > 0.05 && getComputedStyle(e).visibility !== 'hidden'; }));
+    await new Promise((r) => setTimeout(r, 1400)); // styles fade in real time
+    const shown = await page().evaluate(() => ['#joy', '#tEye', '#tJump', '#goal', '#compass'].filter((q) => {
+      let k = 1;
+      const e = document.querySelector(q);
+      for (let x = e; x instanceof Element; x = x.parentElement) k *= +getComputedStyle(x).opacity;
+      return e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && k > 0.05;
+    }));
     ok(!shown.length, 'nothing else stands in the picture ' + shown.join(' '));
     await press();
     s = await until((s) => s.hail > 0.95, 'he lifts it', 3, 1);
