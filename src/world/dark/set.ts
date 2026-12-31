@@ -67,6 +67,8 @@ export const dark = {
   calm: 0,
   /** the last scene: he stands in nobody's light */
   aside: false,
+  /** all seven have woken and the last scene is over: from then on he puts none of them out by walking there */
+  done: false,
   /** C rocks in its frost, s since he pulled (-1: no) */
   pull: -1,
   /** the first time he lifts C: 0 where it stands .. 1 on his back (-1: not) */
@@ -138,7 +140,7 @@ const wayOf = (az: number, slope: number): P3 => {
 /** What he carries goes with him, and the light sees where he stands. */
 function follow(): void {
   const s = dark.light, p = him(), az = azOfFace(B.face);
-  s.him = dark.aside || dark.hand ? null : p; // with a hand on a glass he keeps out of its light
+  s.him = dark.aside || dark.done || dark.hand ? null : p; // with a hand on a glass he keeps out of its light
   s.C.on = dark.carried === 'c';
   s.G.on = dark.carried === 'g';
   if (s.C.on) (s.C.u = p.u), (s.C.v = p.v), (s.C.az = az);
@@ -147,7 +149,7 @@ function follow(): void {
 /** The light as it stands now; worked out only when something has moved. */
 export function solve(): Lit {
   follow();
-  const s = dark.light, p = him(), n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, p.u, p.v, p.h, +(dark.aside || !!dark.hand)].map(n).join() + dark.carried;
+  const s = dark.light, p = him(), n = (x: number): string => x.toFixed(3), key = [s.A.az, s.A.slope, s.B.az, s.C.u, s.C.v, s.C.az, s.G.u, s.G.v, s.G.h, p.u, p.v, p.h, +(dark.aside || dark.done || !!dark.hand)].map(n).join() + dark.carried;
   if (key !== last || !dark.lit) (last = key), (dark.lit = solveLight(s));
   return dark.lit;
 }

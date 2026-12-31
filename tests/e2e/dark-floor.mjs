@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const args = process.argv.slice(2), at = args.indexOf('--part'), only = at < 0 ? null : args.splice(at, 2)[1].split(',');
-const URL = process.env.LW_URL || 'http://localhost:4173/', shots = args[0], RAD = Math.PI / 180, PAGE = '?tier=phone&from=dark', KEEP = 'from:lw-save-v2';
+const URL = process.env.LW_URL || 'http://localhost:4173/', shots = args[0], RAD = Math.PI / 180, PAGE = '?tier=phone&from=dark', KEEP = 'from-dark:lw-save-v2';
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const A = { u: 12, v: 46 }, B = { u: -6, v: 6 }, M = { u: 4, v: -4 }, FLOWER = { u: 3, v: -35 }, OLD = { u: -19.5, v: -4.5 }, G = { u: -34, v: -2 };
 const azOf = (a, b) => (Math.atan2(b.u - a.u, b.v - a.v) / RAD + 360) % 360, apart = (a, b) => ((a - b + 540) % 360) - 180;

@@ -1,5 +1,5 @@
 // Chapter 2 as one run, from any of its stations: `?from=rest|yui|prints|crack|south|relay|valley|trench|rim|dark|end` puts it behind the
-// start button. It keeps its own save (`from:`), so the player's game is as it was afterwards. __lw.ch2(): how it stands. __lw.goCh2(station, fresh?): there now. ch2Try(goal, hint): words to try the frame with.
+// start button. Each keeps a save of its own (`from-rest:` ..), so none goes on where another was left, and the player's game is as it was afterwards. __lw.ch2(): how it stands. __lw.goCh2(station, fresh?): there now. ch2Try(goal, hint): words to try the frame with.
 import { B } from '../actors/bolt';
 import { STATIONS, askFrom, crater, play, run } from '../chapters/ch2';
 import { load } from '../chapters/ch2/dark/visit';
@@ -31,7 +31,7 @@ const WAY: [At, number, number, string[]][] = [
 const from = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('from');
 const step = SOUTH_STEPS.includes(from as SouthStep) && from !== 'way' ? (from as SouthStep) : null, at: At | null = step ? 'south' : ORDER.includes(from as At) ? (from as At) : null;
 if (at) {
-  const own = (k: string): string => 'from:' + k;
+  const own = (k: string): string => `from-${from}:${k}`;
   try {
     const l = localStorage;
     useStorage({ getItem: (k) => l.getItem(own(k)), setItem: (k, v) => l.setItem(own(k), v), removeItem: (k) => l.removeItem(own(k)) });

@@ -26,6 +26,10 @@ export function clearCards(): void {
     el.hidden = true;
   }
 }
+/** The chapter's name goes softly before its time: what he does now is what is looked at. */
+export function endChapterTitle(): void {
+  document.querySelector('.ch2-chtitle')?.classList.remove('show');
+}
 async function present(el: HTMLElement, ms: number): Promise<void> {
   el.classList.toggle('ch2-still', reduced());
   el.hidden = false;

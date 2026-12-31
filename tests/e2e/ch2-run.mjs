@@ -345,13 +345,14 @@ const PARTS = {
     await k.stick(0, 1);
     await k.step(20);
     await k.stick(0, 0);
-    k.ok(!k.s.end && Math.hypot(k.s.bolt[0] - p[0], k.s.bolt[2] - p[2]) > 1, 'and he walks on');
+    const lit = () => k.page().evaluate(() => window.__lw.visit().all);
+    k.ok(!k.s.end && Math.hypot(k.s.bolt[0] - p[0], k.s.bolt[2] - p[2]) > 1 && (await lit()), 'and he walks on, through the light, and puts none of it out');
     k.ok((await k.has()) === had, `what he has is as it was: ${had}`);
     k.script('rest', 'yui', 'prints', 'crack', 'south', 'dark');
     beyond(k);
     await k.again();
     await k.step(40);
-    k.ok(k.s.on === 'end' && walks(k.s) && !k.s.end, 'closed and opened after the end: he walks in the light');
+    k.ok(k.s.on === 'end' && walks(k.s) && !k.s.end && (await lit()), 'closed and opened after the end: he walks in the light');
   },
   async first(k) { await k.open(finished()); await sleep(k); await wake(k); await mend(k); await k.step(10); k.heard.splice(k.heard.length - (k.heard.at(-1).startsWith('あなたの記録') ? 1 : 0)); beyond(k); },
   async way(k) { await k.open(at2('south')); await relay(k); await trail(k); k.script('south'); beyond(k); },

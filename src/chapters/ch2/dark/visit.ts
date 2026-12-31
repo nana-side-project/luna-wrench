@@ -20,6 +20,7 @@ import { readAside, requestSave, saveCur, writeAside } from '../../../game/save'
 import { IN, actHooks, joy, keys, standStill, touch } from '../../../input/controls';
 import { runSequence, seqState, skipSequence, type SeqCtx } from '../../../story/sequencer';
 import { askNear, glowGoal, hideHint, renderGoal, setAction, showHint, type ActionLabel, type Goal } from '../../../ui/hud';
+import { endChapterTitle } from '../../../ui/ability';
 import { menuHooks } from '../../../ui/menu';
 import { clearVoice, sayLine, voice } from '../../../ui/mira-voice';
 import { clearSub } from '../../../ui/text';
@@ -89,7 +90,7 @@ const life = { no: 0, begun: false, over: null as (() => void) | null };
 const fresh = (): void => {
   Object.assign(run, { seen: {}, hand: null, view: 0, tick: 0, lost: 0, signs: 0, asked: {}, face: 0, vein: 0, all: 0, arm: -1, grab: -1, wish: 0, wished: 0, edge: 0, call: 0, busy: false, over: false, pin: null, turn: null, sign: null, glint: null });
   looking.left = -1;
-  Object.assign(dark, { light: LIGHT(), free: 0, warm: 0, carried: null, cage: 20, hand: null, great: -1, burst: 0, down: null, pull: -1, lift: -1, close: 0, beside: null, calm: 0, noFace: false, aside: false });
+  Object.assign(dark, { light: LIGHT(), free: 0, warm: 0, carried: null, cage: 20, hand: null, great: -1, burst: 0, down: null, pull: -1, lift: -1, close: 0, beside: null, calm: 0, noFace: false, aside: false, done: false });
   anew();
 };
 /** A sight for the first time: whoever had lost his way has found another. True only then. */
@@ -200,6 +201,7 @@ function behind(w: Exclude<Hand, 'G'>): void {
 const azHand = (w: Hand): number => (w === 'A' ? dark.light.A.az : w === 'B' ? dark.light.B.az : w === 'C' ? dark.light.C.az : dark.cage);
 function begin(w: Hand): void {
   run.hand = dark.hand = w;
+  endChapterTitle(); // whoever goes straight to the glass on the rim reads there what the stick does now
   run.view = 0;
   sight('hand:' + w);
   cam.fp = false;
@@ -978,7 +980,7 @@ async function finale(again = false): Promise<void> {
   cam.yaw = B.face + Math.PI;
   back(1200);
   run.busy = false;
-  run.over = true;
+  run.over = dark.done = true;
   if (dark.great < 0) dark.great = 0;
   craterTone(0.6, 6);
   if (puzzleState(KEY) !== 'solved') solve(KEY);
@@ -1141,7 +1143,7 @@ export function load(d: unknown): void {
   for (const k of Array.isArray(v.seen) ? v.seen : []) run.seen[String(k)] = true;
   // before the scenes were there, whoever had carried it had seen both
   if (run.seen['took:C'] && !run.seen.fit) run.seen.fit = run.seen['say:face'] = run.seen['say:alone'] = true;
-  run.over = v.over === true;
+  run.over = dark.done = v.over === true;
   anew();
 }
 

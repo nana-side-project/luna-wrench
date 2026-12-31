@@ -213,7 +213,7 @@ Reuse `#end` (new filling from `ch2/end.ts` through a small `showCard({ title, t
 ## 10. Ways in for tests: `src/debug/from-hooks.ts`
 
 `?from=rest|yui|prints|south|rim|dark` (also in the published build; only read at start, like `?try=`):
-- `useStorage(prefix 'from:')`, so the player's own save is never touched. One store for all of them.
+- `useStorage(prefix 'from-<station>:')`, so the player's own save is never touched, and each address has its own: the test page's 「くらやみの光」 does not go on where 「2章から遊ぶ」 was left.
 - Start button: `continueGame({ ...emptySave(), chapter: 2, tau: 0.73 (rest: 0.54), fuel: 3, ext: { ch2: { at, clean: true } }, bolt })`, chapter 1's puzzles solved, ship stage 4, old prints up to 26 m.
   「つづきから」 goes on in that store.
 - `rim` = `south` at South's last step (`southAt('rim')`): 10 m before the end, to try joint 5. `dark` = first entry, with the title.
