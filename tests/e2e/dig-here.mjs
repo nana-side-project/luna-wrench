@@ -59,6 +59,7 @@ async function game(p) {
         };
         window.__dig = { stand, digs, wait, key, act, says, home };
       }, p);
+      await page.waitForFunction(() => window.__film.q.length > 0, null, { timeout: 60000, polling: 50 }); // the last real picture has been drawn: from here on the clock is ours
     },
   };
   return g;
