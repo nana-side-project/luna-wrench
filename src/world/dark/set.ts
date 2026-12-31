@@ -7,23 +7,28 @@ import { DARK_TAU } from '../../config/ch2-dark';
 import { angLerp, lerp, smooth } from '../../core/math';
 import { V, col, glowSprite } from '../../core/three-helpers';
 import { cam } from '../../camera/state';
-import { B, bolt } from '../../actors/bolt';
+import { B, bolt, boltRoot } from '../../actors/bolt';
 import { OP } from '../../game/state';
-import { camera, getRenderer, scene as plain } from '../../render/renderer';
+import { camera, flash, getRenderer, scene as plain } from '../../render/renderer';
 import type { Look } from '../../render/post';
 import type { Stage } from '../../render/stage';
 import { comeOut, goInto, isIn } from '../into-place';
 import { heightAt } from '../terrain';
 import { contacts } from '../terrain/mesh-material';
 import { sunAt } from '../sky';
-import { normalOf } from './beams';
+import { prepareDark } from '../../audio/sfx';
+import { prints } from '../../fx/ground-marks';
+import { dust, sparks } from '../../fx/particles';
+import { apart as turnBy, normalOf } from './beams';
 import { START, at, march, solveLight, type Lit, type LightState } from './light';
-import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, inIce, isDown, keepByGlass, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
+import { BLADES, DOWN, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, ROWS, groundAt, warmGround, inIce, isDown, keepByGlass, keepFeet, slips, toWorld, worldGround, type Down, type P3, type Point } from './plan';
 import { darkMaterial, groundGeometry } from './ground';
 import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
 import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
 import { darkSky } from './sky';
-import { GLOW, HEAP, darkThings, type Mirror } from './things';
+import { GLOW, HEAP, darkThings, type Mirror, type Things } from './things';
+import { oldGroove } from './old-groove';
+import { basketDepth, hideLoad } from './on-back';
 import { air, darkAir } from './air';
 
 const P = PLAN;
@@ -62,6 +67,15 @@ export const dark = {
   aside: false,
   /** C rocks in its frost, s since he pulled (-1: no) */
   pull: -1,
+  /** the first time he lifts C: 0 where it stands .. 1 on his back (-1: not) */
+  lift: -1,
+  /** s since he has come down the dust (written here, no further than 4); his own hand has been on the view since */
+  landed: 4,
+  ownView: false,
+  /** what he stands still at: the view goes aside, so that he does not hide it */
+  beside: null as 'C' | 'G' | null,
+  /** 0..1: how near the light of the upper mirror lies to the great one, while a hand turns it: that one's glint grows */
+  close: 0,
   /** he goes down the dust or the smooth ice */
   down: null as Down | null,
   /** he has tried to go up the smooth ice and slips back */
@@ -84,14 +98,31 @@ const eye = { k: 1 };
 
 export interface DarkSet extends Stage {
   glasses(rdt: number): void;
-  things: ReturnType<typeof darkThings>;
+  things: Things;
+  /** what is left to do before the first picture (prepareCrater) */
+  warm(): Generator<void>;
   air: ReturnType<typeof darkAir>;
 }
-let set: DarkSet | null = null;
-export const darkSet = (): DarkSet => (set ??= build());
+let set: DarkSet | null = null, work: Generator<void, DarkSet> | null = null;
+/** The set; whatever of it is not built yet is built now. */
+export function darkSet(): DarkSet {
+  while (!set) step();
+  return set;
+}
+/** One step of the building; true: it stands. */
+function step(): boolean {
+  if (set) return true;
+  const r = (work ??= build()).next();
+  if (!r.done) return false;
+  work = null;
+  set = r.value;
+  return true;
+}
 /** The glasses turned at once, before he and the eye go after them. */
 export const poseGlasses = (rdt: number): void => darkSet().glasses(rdt);
 export const inDark = (): boolean => isIn(set);
+/** What goes with him into the set (world/into-place.ts). */
+const guests = (): THREE.Object3D[] => [boltRoot, dust.obj, sparks.obj, prints];
 /** Bolt in the plan. */
 export const him = (): Point => ({ ...fromWorld(B.pos.x, B.pos.z), h: B.pos.y - ORIGIN.y });
 
@@ -121,19 +152,28 @@ export function solve(): Lit {
 /** Something was changed from outside (a save, a test). */
 export const anew = (): void => void (last = '');
 
-function build(): DarkSet {
+function* build(): Generator<void, DarkSet> {
   const scene = new THREE.Scene();
   sunDir.copy(sunAt(DARK_TAU));
-  U.uTile.value = groundTile();
+  for (let j = 0; j < ROWS; j += 3) warmGround(j, j + 3), yield;
+  U.uTile.value = yield* groundTile();
   U.uSunDir.value.copy(sunDir);
   U.uHorizon.value = horizon;
   U.uTrace.value = trace;
   const middle = toWorld({ ...P.flower, h: DOWN + 2.4 });
   U.uIce.value.set(middle.x, middle.y, middle.z, 0.42);
-  const ground = new THREE.Mesh(groundGeometry(sunDir), darkMaterial());
+  const ground = new THREE.Mesh(yield* groundGeometry(sunDir), darkMaterial());
   ground.frustumCulled = false;
-  const things = darkThings(), a = darkAir();
-  scene.add(ground, things.group, darkSky(), a.motes, a.shafts, a.cone, a.steam);
+  yield;
+  const things = yield* darkThings();
+  yield;
+  const a = darkAir();
+  yield;
+  const sky = darkSky();
+  yield;
+  const groove = yield* oldGroove();
+  yield;
+  scene.add(ground, things.group, sky, groove, a.motes, a.shafts, a.cone, a.steam);
 
   // Bolt's own lights: starlight, a cool edge from behind that keeps his outline, what his lamp and the mirrors throw back, a beam he stands in, the globe
   const hemi = new THREE.HemisphereLight(col('#7f8fe0'), col('#2b2a55'), 0.42), edge = new THREE.DirectionalLight(col('#9db4ff'), 1.5);
@@ -158,10 +198,12 @@ function build(): DarkSet {
     m.neck.rotation.y = Math.atan2(tmp.x, tmp.z);
   };
   const toSun = { x: -sunDir.x, y: -sunDir.y, z: -sunDir.z }, face = faceIn(things.B, scene, [hemi, edge, back, own, sun, ice, ball]), faceC = faceIn(things.C, scene, []);
+  yield;
   const glow = GLOW.value, blade = BLADES.map(() => 0);
   let vein = 0;
 
-  let posed = false;
+  let posed = false, wasAll = false;
+  const m0 = new THREE.Quaternion();
   /** The glasses as they stand to the light. Once a frame: before he moves, while his hand is on one of them. */
   function glasses(rdt: number): void {
     const s = dark.light, lit = solve(), legs = lit.legs, from: Partial<Record<string, P3>> = {}, into: Partial<Record<string, P3>> = {};
@@ -173,7 +215,9 @@ function build(): DarkSet {
     turnTo(things.B, into.B ? normalOf(into.B, from.B ?? wayOf(s.B.az, 0)) : wayOf(s.B.az, 0), into.B && dark.hand !== 'B' ? 1 : soft);
     things.B.lit.value = lit.on.has('B') ? 1 : 0;
     const c = things.C, onBack = dark.carried === 'c', sC = Math.sin(B.face), cC = Math.cos(B.face), rock = dark.pull >= 0 ? Math.sin(dark.pull * 11) * 0.13 * Math.exp(-dark.pull * 2) : 0;
-    if (onBack) c.root.position.set(B.pos.x - sC * 0.46, B.pos.y + P.C.carried - P.C.h, B.pos.z - cC * 0.46);
+    // on his back it hangs behind his basket, however large that is; the light knows nothing of it
+    const behind = 0.46 + basketDepth().out, onHim = B.pos.y + P.C.carried - P.C.h + basketDepth().up;
+    if (onBack) c.root.position.set(B.pos.x - sC * behind, onHim, B.pos.z - cC * behind);
     else {
       const w = toWorld(at(s.C, groundAt(s.C.u, s.C.v)));
       c.root.position.set(w.x, w.y, w.z);
@@ -181,6 +225,18 @@ function build(): DarkSet {
     // the snow has pressed it a little aside; as it goes, the mirror comes upright. Held in it, it stands as the light of B will find it
     const lean = 0.12 * (1 - smooth(0.75, 1, dark.free));
     c.root.rotation.set(rock + lean * 0.5, 0, rock * 0.7 + lean);
+    if (dark.lift >= 0 && !onBack) {
+      // up beside his right shoulder and round behind him, as one slings a heavy thing on
+      const k = dark.lift, p = c.root.position, dx = p.x - B.pos.x, dz = p.z - B.pos.z, a0 = turnBy(Math.atan2(dx, dz), B.face), end = -Math.PI, a = B.face + lerp(a0 > 0.6 ? a0 - 2 * Math.PI : a0, end, k), far = lerp(Math.hypot(dx, dz), behind, k) + 0.12 * Math.sin(Math.PI * k);
+      p.set(B.pos.x + Math.sin(a) * far, lerp(p.y, onHim, smooth(0, 0.7, k)) + 0.18 * Math.sin(Math.PI * k), B.pos.z + Math.cos(a) * far);
+      turnTo(c, wayOf(s.C.az, 0));
+      m0.copy(c.plate.quaternion);
+      turnTo(c, { x: -sC, y: 0.1, z: -cC });
+      c.plate.quaternion.copy(m0.slerp(c.plate.quaternion, smooth(0.15, 0.95, k)));
+      tmp.set(0, 0, 1).applyQuaternion(c.plate.quaternion);
+      c.neck.rotation.y = Math.atan2(tmp.x, tmp.z);
+      return;
+    }
     turnTo(c, onBack ? { x: -sC, y: 0.1, z: -cC } : into.C ? normalOf(into.C, from.C ?? wayOf(s.C.az, 0)) : dark.free < 1 ? normalOf(wayOf(azOf(P.B, s.C), 0), wayOf(s.C.az, 0)) : wayOf(s.C.az, 0), onBack ? 1 : soft);
     c.lit.value = lit.on.has('C') ? 1 : 0;
   }
@@ -205,7 +261,8 @@ function build(): DarkSet {
     }
     // ---- the globe: a lamp to all sides. His own lamp on it is light too, a little
     const g = things.G, w = toWorld(s.G), sunlit = lit.on.has('G');
-    g.root.position.set(w.x, w.y, w.z);
+    const slung = dark.carried === 'g' ? basketDepth() : null;
+    g.root.position.set(w.x - (slung ? Math.sin(B.face) * slung.out : 0), w.y + (slung?.up ?? 0), w.z - (slung ? Math.cos(B.face) * slung.out : 0));
     g.cage.rotation.y = faceOf(dark.carried !== 'g' ? dark.cage : azOfFace(B.face));
     g.legs.visible = dark.carried !== 'g';
     tmp.set(w.x, w.y, w.z).sub(lampAt);
@@ -283,6 +340,8 @@ function build(): DarkSet {
     air.steam.value = Math.max(0, dark.great - 1.2);
     a.steam.visible = dark.great > 1.2;
     U.uWon.value = lit.all ? 1 : Math.min(0.5, sum * 0.12);
+    if (lit.all && !wasAll) eye.k = Math.min(eye.k, 0.86); // pale ice right beside him when they all wake: the eye is half shut already
+    wasAll = lit.all;
     eye.k = lit.all ? eye.k + (0.74 - eye.k) * (1 - Math.exp(-rdt * 0.9)) : eye.k + (1 - 0.05 * Math.min(4, sum) - eye.k) * (1 - Math.exp(-rdt * 2.5));
     look.exposure = BRIGHT[dark.bright].eye * eye.k;
     look.bloom = lit.all ? 0.3 : 0.42 - 0.03 * Math.min(4, sum) - 0.17 * vein;
@@ -317,14 +376,14 @@ function build(): DarkSet {
   function stars(): void {
     const above = U.uAbove.value;
     ([[things.B.plate, lit0('B')], [things.G.root, lit0('G')], [things.C.plate, lit0('C')]] as const).forEach(([o, on], i) => {
-      const s = star[i]!, wink = Math.max(0, Math.sin(clock * (i === 2 ? 0.9 : 1.3) + i)) ** 6;
+      const s = star[i]!, near = i === 0 ? dark.close : 0, wink = near > 0.5 ? 0 : Math.max(0, Math.sin(clock * (i === 2 ? 0.9 : 1.3) + i)) ** 6;
       o.getWorldPosition(s.position);
       const d = camera.position.distanceTo(s.position);
       s.position.addScaledVector(tmp.copy(camera.position).sub(s.position).normalize(), 1.6); // before the glass, not in it
       // seen from the rim there is one glint down there, that of the great mirror, and with light on it it is a small sun
-      s.material.opacity = i === 0 ? (on ? above * 0.9 : smooth(16, 30, d) * (0.7 + 0.3 * wink)) : on ? 0 : (1 - above) * (i === 2 ? smooth(7, 13, d) * (0.15 + 0.6 * wink) * (dark.carried === 'c' ? 0 : 1) : 0.8 * smooth(16, 30, d) * (0.8 + 0.2 * wink));
+      s.material.opacity = i === 0 ? (on ? above * 0.9 : smooth(16, 30, d) * (0.7 + 0.3 * wink + 0.3 * near)) : on ? 0 : (1 - above) * (i === 2 ? smooth(7, 13, d) * (0.15 + 0.6 * wink) * (dark.carried === 'c' ? 0 : 1) : 0.8 * smooth(16, 30, d) * (0.8 + 0.2 * wink));
       s.material.color.set(i || !on ? '#bcd0ff' : '#ffd9a0');
-      s.scale.setScalar(i ? 0.5 + 0.03 * d : on ? 1 + 0.16 * d * above : (0.5 + 0.03 * d) * (1 + above * (0.9 + 0.8 * wink)));
+      s.scale.setScalar(i ? 0.5 + 0.03 * d : on ? 1 + 0.16 * d * above : (0.5 + 0.03 * d) * (1 + above * (0.9 + 0.8 * wink)) * (1 + 0.9 * near));
       s.visible = s.material.opacity > 0.004 && !(i === 1 && dark.carried === 'g');
     });
   }
@@ -332,7 +391,7 @@ function build(): DarkSet {
 
   function lamp(rdt: number): void {
     dark.lamp += Math.max(-rdt / 0.6, Math.min(rdt / 0.35, dark.lampWant - dark.lamp));
-    let to = B.moveAmt > 0.12 || dark.hand ? B.face : cam.yaw + Math.PI;
+    let to = B.moveAmt > 0.12 || dark.hand || dark.aside ? B.face : cam.yaw + Math.PI;
     const off = Math.atan2(Math.sin(to - B.face), Math.cos(to - B.face));
     to = B.face + Math.max(-1.35, Math.min(1.35, off));
     lampYaw = angLerp(lampYaw, to, 1 - Math.exp(-rdt * 5));
@@ -396,8 +455,54 @@ function build(): DarkSet {
     hemi.intensity = lerp(0.36 * on, 0.75, U.uWon.value) + 0.3 * high;
   }
 
+  /** One of its own things after the other, and those that come along with Bolt, so that no picture stops for a shader or a buffer. */
+  function* warm(): Generator<void> {
+    const r = getRenderer(), small = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType }), eye2 = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 400), at2 = toWorld({ u: 8, v: 50, h: 40 });
+    const lights = scene.children.filter((o) => (o as THREE.Light).isLight), own = things.group.children, all = scene.children;
+    if (flash.visible) lights.push(flash); // it comes along too, and every shader counts the lights
+    eye2.position.set(at2.x, at2.y, at2.z);
+    eye2.lookAt(ORIGIN.x, ORIGIN.y, ORIGIN.z);
+    eye2.updateMatrixWorld();
+    scene.environment = plain.environment;
+    const each = [...all.filter((o) => !lights.includes(o) && o !== things.group), ...own];
+    /** f with nothing in the scene but its lights and this. */
+    const alone = (o: THREE.Object3D, f: () => void): void => {
+      const was = r.getRenderTarget();
+      scene.children = o.parent === scene ? [...lights, o] : lights;
+      r.setRenderTarget(small);
+      f();
+      r.setRenderTarget(was);
+      scene.children = all;
+    };
+    for (const o of [...each, ...guests()]) {
+      if (inDark()) return; // he is there already
+      let ready = false;
+      alone(o, () => void r.compileAsync(o, eye2, scene).catch(() => {}).then(() => (ready = true)));
+      for (let i = 0; i < 90 && !ready; i++) yield;
+    }
+    for (const o of each) {
+      if (inDark()) break;
+      const shown: [THREE.Object3D, boolean, boolean][] = [];
+      o.traverse((x) => { shown.push([x, x.visible, x.frustumCulled]); x.visible = true; x.frustumCulled = false; });
+      const was = scene.children, shadows = r.shadowMap.needsUpdate, to = r.getRenderTarget();
+      scene.children = [...lights, o];
+      r.shadowMap.needsUpdate = false;
+      r.setRenderTarget(small);
+      r.render(scene, eye2);
+      r.setRenderTarget(to);
+      r.shadowMap.needsUpdate = shadows;
+      scene.children = was;
+      for (const [x, v, c] of shown) (x.visible = v), (x.frustumCulled = c);
+      yield;
+    }
+    small.dispose();
+    face.ready();
+    faceC.ready();
+    yield;
+  }
+
   return {
-    scene, camera, look, things, air: a,
+    scene, camera, look, things, air: a, warm,
     glasses: (rdt) => { glasses(rdt); posed = true; },
     update(rdt) {
       clock += rdt;
@@ -405,6 +510,8 @@ function build(): DarkSet {
       U.uAbove.value = smooth(20, 34, camera.position.y - ORIGIN.y);
       scene.environment = plain.environment;
       if (dark.pull >= 0 && (dark.pull += rdt) > 1.4) dark.pull = -1;
+      dark.landed = dark.down === 'chute' ? 0 : dark.down ? 4 : Math.min(4, dark.landed + rdt);
+      stepView(rdt);
       lamp(rdt);
       light(rdt);
       stars();
@@ -412,7 +519,7 @@ function build(): DarkSet {
       air.at.value.copy(B.pos).addScaledVector(tmp.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), 5);
       outOfRock(camera);
       camera.updateMatrixWorld();
-      const b = face(rdt), c = faceC(rdt);
+      const b = face.step(rdt), c = faceC.step(rdt);
       dark.sees = b || c;
       peerOn(rdt);
     },
@@ -430,12 +537,19 @@ function peerOn(rdt: number): void {
   peer.on = false;
 }
 /** His face in a mirror: the same place seen from behind the glass, with only him in it. Drawn only while he stands before it; true while he can see himself. */
-function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: number) => boolean {
+function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): { step(rdt: number): boolean; ready(): void } {
   const LAYER = 5, eye2 = new THREE.PerspectiveCamera(), n = V(0, 0, 1), at2 = V(0, 0, 0), p = V(0, 0, 0), dir = V(0, 0, 0), clear = new THREE.Color();
-  let map: THREE.WebGLRenderTarget | null = null, k = 0;
+  let map: THREE.WebGLRenderTarget | null = null, k = 0, old = 9;
   eye2.layers.set(LAYER);
   for (const l of lights) l.layers.enable(LAYER);
-  return (rdt) => {
+  const ready = (): THREE.WebGLRenderTarget => {
+    if (map) return map;
+    map = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, samples: 2 });
+    m.face.map.value = map.texture;
+    getRenderer().initRenderTarget(map);
+    return map;
+  };
+  const step = (rdt: number): boolean => {
     m.plate.updateWorldMatrix(true, false);
     at2.setFromMatrixPosition(m.plate.matrixWorld);
     n.set(0, 0, 1).transformDirection(m.plate.matrixWorld);
@@ -454,14 +568,16 @@ function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: 
       p.lerp(dir, t); // where the line meets the glass
       on = Math.abs(p.y) < size && Math.hypot(p.x, p.z) < size;
     }
-    k += Math.max(-rdt / 0.5, Math.min(rdt / 0.7, (on ? 1 : 0) - k));
+    k += Math.max(-rdt / 0.5, Math.min(rdt / 0.5, (on ? 1 : 0) - k));
     m.face.k.value = k;
     if (k <= 0.001) return false;
-    if (!map) {
-      map = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, samples: 2 });
-      m.face.map.value = map.texture;
-      bolt.group.traverse((o) => o.layers.enable(LAYER));
-    }
+    // while he stands and looks, 30 pictures a second of him are enough
+    old += rdt;
+    if (on && k >= 1 && B.moveAmt < 0.05 && old < 1 / 31) return true;
+    old = 0;
+    const to = ready();
+    // his eyes are put back on their usual layer in every frame (actors/bolt.ts); what nobody is to see stays unseen here too
+    bolt.group.traverse((o) => { if (o.layers.mask !== 1 << 30) o.layers.enable(LAYER); });
     p.copy(camera.position).sub(at2);
     p.addScaledVector(n, -2 * p.dot(n)).add(at2);
     camera.getWorldDirection(dir);
@@ -478,7 +594,7 @@ function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: 
     r.getClearColor(clear);
     r.setClearColor(0, 0);
     r.shadowMap.needsUpdate = false;
-    r.setRenderTarget(map);
+    r.setRenderTarget(to);
     r.clear();
     r.render(scene, eye2);
     r.setRenderTarget(null);
@@ -486,6 +602,7 @@ function faceIn(m: Mirror, scene: THREE.Scene, lights: THREE.Object3D[]): (rdt: 
     r.shadowMap.needsUpdate = shadows;
     return on && k > 0.6;
   };
+  return { step, ready: () => void ready() };
 }
 
 /* ---------- going there and back ---------- */
@@ -505,6 +622,8 @@ function putSolids(): void {
 }
 /** Down the dust or the smooth ice, on both feet: how fast. In the air over the dust he is held to a speed that lets him land where he sees something. */
 const SPEED = { dust: [3.4, 5.6], leap: 6, ice: [6, 8.6], slip: 11 } as const;
+/** The dust runs out over the floor with him on it: s, and m/s at its end. So the wall is not at his back when he looks up. */
+const RUNOUT = { secs: 1, to: 2 } as const;
 function carryDown(x: number, z: number, ground: boolean, mx: number, mz: number): { vx: number; vz: number } | null {
   // a hand on a glass or on the globe: he stands by it, whatever is behind his heels. Taken for a step over the lip, nothing would let go of the glass again
   if (dark.hand) {
@@ -520,15 +639,26 @@ function carryDown(x: number, z: number, ground: boolean, mx: number, mz: number
     const a = P.slide.pts[0]!, b = P.slide.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return { vx: ((b[0] - a[0]) / l) * SPEED.slip, vz: (-(b[1] - a[1]) / l) * SPEED.slip };
   }
-  if (!dark.down) return null;
+  if (!dark.down) {
+    if (dark.landed >= RUNOUT.secs || !ground || groundAt(u, v) > 2) return null;
+    const [a, b] = P.chute.pts, l = Math.hypot(b![0] - a![0], b![1] - a![1]), k = lerp(SPEED.dust[1], RUNOUT.to, dark.landed / RUNOUT.secs), wx = (b![0] - a![0]) / l, wz = -(b![1] - a![1]) / l, side = (mx * -wz + mz * wx) * 2.6;
+    return { vx: wx * k - wz * side, vz: wz * k + wx * side };
+  }
   const w = dark.down === 'chute' ? P.chute : P.slide, a = w.pts[0]!, b = w.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), wx = (b[0] - a[0]) / l, wz = -(b[1] - a[1]) / l, t = alongWay(w, u, v).t / l;
   const k = dark.down === 'slide' ? lerp(SPEED.ice[0], SPEED.ice[1], Math.min(1, t * 2)) : ground ? lerp(SPEED.dust[0], SPEED.dust[1], Math.min(1, t * 1.6)) : SPEED.leap, side = (mx * -wz + mz * wx) * (dark.down === 'slide' ? 1.6 : 2.6);
   return { vx: wx * k - wz * side, vz: wz * k + wx * side };
 }
+/** The band on the rim ends in sand like any other: going on that way he slows down softly, before he stands. */
+function toEdge(): number {
+  const { v } = fromWorld(B.pos.x, B.pos.z);
+  return B.pos.y > ORIGIN.y + 30 && v > EDGE_FROM && Math.cos(B.face) < -0.3 ? lerp(1, 0.25, smooth(EDGE_FROM, P.rimBand.v1, v)) : 1;
+}
+const EDGE_FROM = 48.2;
 export function enterDark(): DarkSet {
   const s = darkSet();
   if (inDark()) return s;
   setBright(dark.bright);
+  dark.landed = 4;
   freshFrost();
   // whoever sat beside the globe left a hollow in the frost
   const c = toWorld({ ...P.G, h: 0 });
@@ -550,7 +680,7 @@ export function enterDark(): DarkSet {
     },
     carry: carryDown,
     hand: (dt) => dark.work?.(dt) ?? false,
-    load: () => (dark.carried ? P.load : 1),
+    load: () => (dark.carried ? P.load : 1) * toEdge(),
     pitch: 0.13,
     lookAbove: 1.45,
     view: clearView,
@@ -560,9 +690,11 @@ export function enterDark(): DarkSet {
     cold: coldAt,
     dust: [0.2, 0.21, 0.34],
   });
+  hideLoad(true);
   return s;
 }
 export function leaveDark(): void {
+  hideLoad(false);
   if (inDark()) comeOut();
 }
 /** From the evening sun on the rim down to the ice; it never warms there. */
@@ -572,9 +704,38 @@ function coldAt(x: number, z: number): number {
 }
 /** How far he is in the fall or on the slide, 0..1, softly: the view leans out over the edge. */
 const lean = { k: 0 };
+/** After the leap he and the view look out over the floor, level, with the wall close behind the eye: what he has lit up there stands in the first picture down here. */
+const OUT = { back: 4.6, left: 1.25, least: 3, eye: 2.1, far: 12, look: 1, near: 9, wide: 60, over: 0.3 } as const;
+const out = { k: 0, on: false };
+/** Beside what he stands at: m aside and up of the eye, the share of the way to it the look goes. */
+const ASIDE = { by: 2.3, up: 0.45, look: 0.4 } as const;
+const side = { k: 0, way: 1, of: null as 'C' | 'G' | null };
+function lookingOut(): boolean {
+  if (dark.down || dark.hand || dark.ownView || dark.carried || cam.fp) return false;
+  if (dark.landed < 4) return true;
+  const foot = P.chute.pts[1]!, p = him();
+  return p.h < 2 && Math.hypot(p.u - foot[0], p.v - foot[1]) < OUT.near && Math.abs(turnBy(cam.yaw + Math.PI, faceOf(180))) < OUT.wide * RAD;
+}
+function stepView(rdt: number): void {
+  out.on = lookingOut();
+  out.k += ((out.on ? 1 : 0) - out.k) * (1 - Math.exp(-rdt * 5));
+  const s = dark.light, at2 = dark.beside && !out.on && B.moveAmt < 0.05 && peer.k < 0.2 ? dark.beside : null;
+  if (at2 && side.k < 0.05) {
+    side.of = at2;
+    // to the side with more room
+    const free = (w: number): number => { let n = 0; for (let k = 1; k <= 4; k++) { const x = B.pos.x + (Math.sin(cam.yaw) * 1.6 + Math.cos(cam.yaw) * w * 0.8) * k, z = B.pos.z + (Math.cos(cam.yaw) * 1.6 - Math.sin(cam.yaw) * w * 0.8) * k; if (heightAt(x, z) < B.pos.y + 1.4) n++; } return n; };
+    side.way = free(1) >= free(-1) ? 1 : -1;
+  }
+  side.k += ((at2 && at2 === side.of ? 1 : 0) - side.k) * (1 - Math.exp(-rdt * 6));
+  sideAt.copy(B.pos);
+  if (side.of) { const w = toWorld(at(s[side.of], groundAt(s[side.of].u, s[side.of].v))); sideAt.set(w.x, w.y, w.z); }
+}
+const sideAt = V(0, 0, 0);
 /** Going down, the view looks out over the floor to where he will come to stand; with something on his back it stands a little higher. */
 function ahead(at2: THREE.Vector3): void {
   if (peer.k > 0.002) at2.lerp(tmp.copy(peer.at).setY(peer.at.y - 0.45), peer.k);
+  if (side.k > 0.002) (at2.x += (sideAt.x - at2.x) * ASIDE.look * side.k), (at2.z += (sideAt.z - at2.z) * ASIDE.look * side.k), (at2.y += (B.pos.y + 1.15 - at2.y) * ASIDE.look * side.k);
+  if (out.k > 0.002) at2.lerp(tmp.set(B.pos.x - Math.sin(cam.yaw) * OUT.far, B.pos.y + OUT.look, B.pos.z - Math.cos(cam.yaw) * OUT.far), out.k);
   lean.k += ((dark.down ? 1 : 0) - lean.k) * 0.06;
   if (lean.k < 0.01) return;
   const w = dark.down === 'slide' ? P.slide : P.chute, a = w.pts[0]!, b = w.pts[1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -600,6 +761,13 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
     want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.4);
     return;
   }
+  if (out.on) {
+    const dx = Math.sin(cam.yaw), dz = Math.cos(cam.yaw), y = B.pos.y + OUT.eye;
+    let d: number = OUT.back;
+    while (d > OUT.least && heightAt(B.pos.x + dx * d, B.pos.z + dz * d) > y - OUT.over) d -= 0.1;
+    return void want.set(B.pos.x + dx * d - dz * OUT.left, y, B.pos.z + dz * d + dx * OUT.left); // over his shoulder: he does not stand before it
+  }
+  if (side.k > 0.002) want.add(tmp.set(Math.cos(cam.yaw) * side.way * ASIDE.by, ASIDE.up, -Math.sin(cam.yaw) * side.way * ASIDE.by).multiplyScalar(side.k));
   if (peer.k > 0.002) want.lerp(tmp.set(B.pos.x + peer.n.x * 2 + peer.n.z * 1.4, B.pos.y + 1.7, B.pos.z + peer.n.z * 2 - peer.n.x * 1.4), peer.k);
   // a rock or the ice of the ring between him and the eye: before it, a little higher
   let free = 1;
@@ -626,8 +794,9 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
 /** Over the upper floor and off it: where the light of day has no more to say. */
 export const onFloor = (): boolean => B.pos.y < ORIGIN.y + 2;
 export const inBowl = (): boolean => B.pos.y < ORIGIN.y - 8;
-/** The set, built a little at a time while he walks (each step at most 8 ms). STUB (package dark): all of it in one step. */
+/** The set, built a little at a time while he walks elsewhere: each step a few milliseconds. darkSet() does what is left of it at once. */
 export function* prepareCrater(): Generator<void> {
-  if (!set) darkSet();
-  yield;
+  prepareDark();
+  while (!step()) yield;
+  if (!inDark()) yield* darkSet().warm();
 }

@@ -1,18 +1,20 @@
 // The visit to the dark crater, from the rim until light stands in all seven blades (docs/design/dark-crater.md). The place and its light
 // are world/dark/; what is said is lines.ts; taking and putting down is carry.ts. This file knows no solution: it hands him the mirrors,
 // notes what he has seen for the first time (for words and for whoever is lost, never for a lock), and asks one question of the light:
-// do all seven blades stand in it?
+// do all seven blades stand in it? The two scenes at the old mirror are old-mirror.ts; as a part of the run it is station.ts.
 import * as THREE from 'three';
 import { lerp, smooth } from '../../../core/math';
 import { V, glowSprite } from '../../../core/three-helpers';
 import { B, gaze } from '../../../actors/bolt';
 import { load as tray, snapLoad } from '../../../actors/bolt-load';
 import { cam } from '../../../camera/state';
-import { releaseCine } from '../../../camera/rig';
+import { releaseCine, zoomCam } from '../../../camera/rig';
+import { CAMERA } from '../../../config/tuning';
+import { camera } from '../../../render/renderer';
 import { cueMusic, hushMusic } from '../../../audio/music';
 import { LIGHT_NOTES, PING_NOTES, craterTone, cue, prepareDark } from '../../../audio/sfx';
 import { OP, S, SETTINGS, reduced } from '../../../game/state';
-import { abilities, progress, puzzleState, registerChapter, solve } from '../../../game/chapters';
+import { abilities, activate, progress, puzzleState, registerChapter, solve } from '../../../game/chapters';
 import { ask, hintCfg } from '../../../game/hints';
 import { readAside, requestSave, saveCur, writeAside } from '../../../game/save';
 import { IN, actHooks, joy, keys, standStill, touch } from '../../../input/controls';
@@ -21,19 +23,25 @@ import { askNear, glowGoal, hideHint, renderGoal, setAction, showHint, type Acti
 import { menuHooks } from '../../../ui/menu';
 import { clearVoice, sayLine, voice } from '../../../ui/mira-voice';
 import { clearSub } from '../../../ui/text';
-import { DARK_TAU } from '../../../config/ch2-dark';
+import { DARK_TAU, EDGE, HAIL, LANDING, LOST, REST } from '../../../config/ch2-dark';
+import { pdelay } from '../../../story/timing';
+import { D } from '../../../ui/dom';
+import { openPicture } from '../station';
+import { setHand } from '../state';
+import './dark.css';
 import { setSun } from '../../../world/sky';
 import { heightAt } from '../../../world/terrain';
 import { apart as turnBy, toward } from '../../../world/dark/beams';
 import { START as LIGHT, at as spotAt, solveLight, targets, turned, turnedRim, type Lit } from '../../../world/dark/light';
-import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, apart, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, inIce, keepByGlass, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
-import { anew, dark, darkSet, enterDark, him, inDark, poseGlasses, setBright, solve as solveNow } from '../../../world/dark/set';
+import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, alongWay, apart, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, inIce, keepByGlass, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
+import { anew, dark, darkSet, enterDark, leaveDark, him, inDark, poseGlasses, setBright, solve as solveNow } from '../../../world/dark/set';
 import { BEAMS, U } from '../../../world/dark/shade';
 import { PRINT } from '../../../world/dark/things';
 import { dust, emit } from '../../../fx/particles';
 import { noSand, stepSand, toss } from '../../../world/dark/sand';
 import { STANCE, eased, follow, placeOf, ringOf, stanceAt, stepStance, type Stance } from './stance';
 import { besideGlobe, clearOfIce, firstWay, globeAt, putAt, shadowView } from './carry';
+import { faceScene, handScene } from './old-mirror';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from './lines';
 
 export const KEY = 'c2-light';
@@ -41,8 +49,6 @@ type Hand = 'A' | 'B' | 'C' | 'G';
 type Row = keyof typeof HINTS;
 /** m from which a thing can be reached; the great mirror is broad, and he looks close to it sooner. */
 const REACH = 2.9, reachTo = (w: Hand): number => (w === 'B' ? 3.6 : REACH), ALL = { hold: 0.35 } as const;
-/** s without a new sight: the world gives a sign, she can be asked, she says one thing about light. */
-const LOST = [75, 120, 165] as const;
 
 const run = {
   /** every sight he has had and every line said, once each */
@@ -53,25 +59,31 @@ const run = {
   /** s the stick has been held over */
   pushed: 0,
   slip: false,
-  landed: 9,
+  landed: 9, fell: false,
   lost: 0, signs: 0,
   /** how often she was asked about each */
   asked: {} as Partial<Record<Row, number>>,
-  /** s his face has stood in a glass; s the vein has stood lit; s all seven have */
+  /** s he has been at the old mirror without having looked into it (-1: there is no room for that, until he comes anew); s the vein has stood lit; s all seven have */
   face: 0, vein: 0, all: 0,
   /** a throw: s since his arm went back */
   arm: -1, ran: 0,
-  /** s his hand has lain on the small mirror before he lifts it (-1: no), how long it is to lie there, s since he reached for it */
-  grab: -1, rest: 0.35, reach: 0,
+  /** s his hand has lain on the small mirror before he lifts it (-1: no) */
+  grab: -1,
+  /** the last scene: 1 it waits for the player's hand, 2 pressed; s of that */
+  wish: 0 as 0 | 1 | 2, wished: 0,
+  /** s he has pushed on against the far edge of the rim (below 0: he looks back, or has just done so); s since the great mirror last called him who turns the upper one past it */
+  edge: 0, call: 0,
   busy: false, over: false,
   pin: null as { at: Point; left: number } | null,
   /** a grain of light that runs down the south blade, or a glint on something: where from, where to */
   glint: null as { a: Point; b: Point; t: number; secs: number } | null,
   grain: 0,
 };
+/** Which visit this is, and whether anything of one is known (else it begins at the beginning). What still waits for something asks whether it is still the same. */
+const life = { no: 0, begun: false, over: null as (() => void) | null };
 const fresh = (): void => {
-  Object.assign(run, { seen: {}, hand: null, view: 0, tick: 0, lost: 0, signs: 0, asked: {}, face: 0, vein: 0, all: 0, arm: -1, grab: -1, busy: false, over: false, pin: null, glint: null });
-  Object.assign(dark, { light: LIGHT(), free: 0, warm: 0, carried: null, cage: 20, hand: null, great: -1, burst: 0, down: null, pull: -1, noFace: false, aside: false });
+  Object.assign(run, { seen: {}, hand: null, view: 0, tick: 0, lost: 0, signs: 0, asked: {}, face: 0, vein: 0, all: 0, arm: -1, grab: -1, wish: 0, wished: 0, edge: 0, call: 0, busy: false, over: false, pin: null, glint: null });
+  Object.assign(dark, { light: LIGHT(), free: 0, warm: 0, carried: null, cage: 20, hand: null, great: -1, burst: 0, down: null, pull: -1, lift: -1, close: 0, beside: null, noFace: false, aside: false });
   anew();
 };
 /** A sight for the first time: whoever had lost his way has found another. True only then. */
@@ -84,23 +96,24 @@ function sight(key: string): boolean {
   return true;
 }
 /** Said once, after it was seen, and never while he turns something; what belongs to a moment that has passed is dropped. */
-function say(key: string, lines: readonly string[], fits: () => boolean = () => true, late = 0, left = 14): void {
+function say(key: string, lines: readonly string[], fits: () => boolean = () => true, late = 0, left = 14, keep = false): void {
   if (run.seen['say:' + key]) return;
   run.seen['say:' + key] = true;
-  wait.push({ s: late, lines, fits, left });
+  wait.push({ s: late, lines, fits, left, keep });
 }
-const wait: { s: number; lines: readonly string[]; fits: () => boolean; left: number }[] = [];
+/** keep: it is said whatever he does meanwhile. */
+const wait: { s: number; lines: readonly string[]; fits: () => boolean; left: number; keep: boolean }[] = [];
 function stepSay(rdt: number): void {
   for (let i = wait.length - 1; i >= 0; i--) {
     const w = wait[i]!;
     w.s -= rdt;
     w.left -= rdt;
-    if (w.s > 0 || run.hand || run.busy) {
+    if (w.s > 0 || (!w.keep && run.hand) || run.busy) {
       if (w.left < 0) wait.splice(i, 1);
       continue;
     }
     wait.splice(i, 1);
-    if (w.fits()) for (const text of w.lines) void sayLine({ text, prio: 'story', fits: () => !run.busy && !run.hand });
+    if (w.fits()) for (const text of w.lines) void sayLine({ text, prio: 'story', fits: () => w.keep || (!run.busy && !run.hand) });
   }
 }
 const spot = (w: Hand): Spot => (w === 'A' ? P.A : w === 'B' ? P.B : dark.light[w]);
@@ -147,7 +160,7 @@ const stick = (): { x: number; y: number } => {
   const k = (a: string, b: string): number => (keys.has(a) || keys.has(b) ? 1 : 0), one = (x: number): number => Math.max(-1, Math.min(1, x));
   return { x: one(joy.x + k('d', 'arrowright') - k('a', 'arrowleft')), y: one(joy.y + k('w', 'arrowup') - k('s', 'arrowdown')) };
 };
-standStill.push(() => inDark() && (run.hand !== null || run.arm >= 0 || run.grab >= 0 || run.busy || dark.pull >= 0 || shot.path !== null));
+standStill.push(() => inDark() && (run.hand !== null || run.arm >= 0 || run.grab >= 0 || run.busy || (run.edge < 0 && run.edge > -EDGE.look) || dark.pull >= 0 || shot.path !== null));
 const view = { from: null as Eye | null, yaw: 0, up: 0, back: 1, pos: new Float64Array(3), vPos: new Float64Array(3), look: new Float64Array(3), vLook: new Float64Array(3) };
 /** Where he stands at it, and how far he still is from there (m east, m north). */
 const by = { at: null as Stance | null, turn: 0, off: new Float64Array(2), vOff: new Float64Array(2) };
@@ -170,6 +183,14 @@ function standBy(w: Hand): void {
   by.off.set([p.u - to.u, p.v - to.v]);
   by.vOff.fill(0);
 }
+/** ... and at once where turning it would bring him in a while: behind it, out of its light. */
+function behind(w: Exclude<Hand, 'G'>): void {
+  standBy(w);
+  if (!by.at) return;
+  const n = V(0, 0, 1).applyQuaternion(darkSet().things[w].plate.quaternion), ways = (dark.lit?.legs ?? []).flatMap((l) => (l.self === w ? [l.az] : l.on === w ? [l.az + 180] : []));
+  for (let i = 0; i < 300; i++) stepStance(by.at, azOfFace(Math.atan2(-n.x, -n.z)), ways, 1 / 30);
+  by.off.fill(0);
+}
 const azHand = (w: Hand): number => (w === 'A' ? dark.light.A.az : w === 'B' ? dark.light.B.az : w === 'C' ? dark.light.C.az : dark.cage);
 function begin(w: Hand): void {
   run.hand = dark.hand = w;
@@ -188,7 +209,6 @@ function begin(w: Hand): void {
 function letGo(): void {
   const w = run.hand;
   if (!w) return;
-  if (w === 'C' && palmOn('C') > 0.5) print(0.7); // the hand goes, and the print of one is left there to be seen
   run.hand = dark.hand = by.at = null;
   B.vel.set(0, 0, 0); // the step he was taking round the glass does not carry him on, over the lip
   hideHint();
@@ -218,7 +238,6 @@ function patch(w: Hand, most: number): Point {
  */
 function turn(dt: number): boolean {
   const w = run.hand;
-  if (!w && run.grab >= 0 && run.rest > 1 && by.at && S.phase === 'play') return goRound('C', v3(middle('C')), dark.light.C.az, dt), true;
   if (!w || S.phase !== 'play' || seqState.id || run.busy) return false;
   const s = stick(), was = azHand(w), pushed = Math.hypot(s.x, w === 'A' ? s.y : 0) > 0.2, l = dark.light, near = targets(middle(w), l, w);
   let moved: number;
@@ -289,6 +308,7 @@ function turn(dt: number): boolean {
 /** His right hand lies on the back of the glass, by its upright: on the old mirror just where the print of a hand is. */
 const hold = { m: new THREE.Matrix4(), x: V(0, 0, 0), y: V(0, 0, 0), z: V(0, 0, 0), at: V(0, 0, 0), sh: V(0, 0, 0) };
 function stepPalm(dt: number): void {
+  if (scene.palm !== null) return palmOn('C'), void (B.palm.k = scene.palm);
   const w = run.hand ?? (run.grab >= 0 || dark.pull >= 0 ? 'C' : null);
   let k = 0;
   if (w && w !== 'G') k = palmOn(w);
@@ -346,25 +366,34 @@ function walk(rdt: number, to: P2, face: number, most: number, keen = 3.5): void
   B.face += turnBy(d > 0.6 ? Math.atan2(dx, dz) : face, B.face) * (1 - Math.exp(-rdt * 7));
 }
 
+/** What a scene has him do. */
+const scene = { to: null as Spot | null, face: null as number | null, step: null as ((rdt: number) => void) | null,
+  /** 0..1: his right hand on the old mirror, as the scene has it (null: by itself) */
+  palm: null as number | null };
+
 /* ---------- 持つ, 置く ---------- */
 function take(w: 'C' | 'G'): void {
-  sight('took:' + w);
+  if (w === 'G') sight('took:G');
   if (w === 'C' && dark.free < 1) {
     // it stands in the snow: it rocks, powder slides down, it stays
+    sight('tug:C');
     if (dark.pull < 0) (dark.pull = 0), (dark.free = Math.min(0.96, dark.free + 0.04)), powder(10);
     B.face = toward(B.pos, world(dark.light.C));
     cue('iceTug');
     return;
   }
-  // first his hand lies on it, for a moment, then it goes on his back
-  if (w === 'C' && run.grab < 0) {
-    // the first time he steps behind it, and long enough to see how it fits
-    const first = !run.seen['say:hand'];
-    if (first) standBy('C');
-    if (first ? by.at : palmOn('C') > 0.5) return Object.assign(run, { grab: 0, rest: first ? 1.6 : 0.35, reach: 0 }), undefined;
+  // the first time it is a scene: whose hand lay there
+  if (w === 'C' && !run.seen.fit && !run.busy) {
+    behind('C');
+    if (by.at) return void hand();
   }
+  // later his hand lies on it for a moment, then it goes on his back
+  if (w === 'C' && run.grab < 0 && palmOn('C') > 0.5) return void Object.assign(run, { grab: 0 });
   run.grab = -1;
-  if (w === 'C') print(2);
+  mount(w);
+}
+/** On his back it goes. */
+function mount(w: 'C' | 'G'): void {
   dark.carried = w === 'C' ? 'c' : 'g';
   if (w === 'G') cam.pitch = Math.max(cam.pitch, 0.2);
   tray.out = true;
@@ -372,8 +401,78 @@ function take(w: 'C' | 'G'): void {
   anew();
   requestSave();
 }
-/** She has seen where his hand lay, while it lies there or as it leaves it. Not whose it was; and nobody says more. */
-const print = (late: number): void => say('hand', SAY.hand, () => true, late);
+/** The first time he comes near the old mirror he sees himself in it. then: what he had pressed when it began. */
+async function face(then: (() => void) | null = null): Promise<void> {
+  const no = life.no, at = faceSpot();
+  if (!at) {
+    run.face = -1;
+    return then?.();
+  }
+  await faceScene(tools, at, () => no === life.no);
+  if (no !== life.no) return;
+  sight('face');
+  run.seen['say:face'] = true;
+  dark.lampWant = 1;
+  then?.();
+}
+/** Where he stands to look into its glass: straight before it, or a little beside, if there is room. */
+function faceSpot(): { spot: Spot; az: number } | null {
+  const C = dark.light.C, n = V(0, 0, 1).applyQuaternion(darkSet().things.C.plate.getWorldQuaternion(new THREE.Quaternion())), az = azOf({ u: 0, v: 0 }, { u: n.x, v: -n.z }), h = groundAt(C.u, C.v);
+  for (const off of [0, 10, -10, 20, -20, 30, -30]) {
+    const a = (az + off) * RAD, p = { u: C.u + Math.sin(a) * 1.55, v: C.v + Math.cos(a) * 1.55 };
+    if (stand(p.u, p.v) && Math.abs(groundAt(p.u, p.v) - h) < 0.6 && ![P.A, P.B, P.M, dark.light.G].some((o) => flat(o, p) < 0.95)) return { spot: p, az: az + off + 180 };
+  }
+  return null;
+}
+async function hand(): Promise<void> {
+  const no = life.no, done = await handScene(tools, placeOf(dark.light.C, by.at!), () => no === life.no);
+  if (no !== life.no) return;
+  // watched or left early, the glass is on his back now
+  if (dark.carried !== 'c') tools.fitted();
+  run.busy = false;
+  // while he walks on; whoever has left the scene is told nothing more
+  if (done) say('alone', SAY.alone, () => true, 0.5, 1e9, true);
+  else run.seen['say:alone'] = true;
+}
+/** What the scenes at the old mirror are given (old-mirror.ts). */
+const tools = {
+  begin: (): void => {
+    run.busy = true;
+    run.hand = dark.hand = null;
+    dark.aside = true;
+    hideHint();
+    clearVoice();
+    clearSub();
+  },
+  end: (): void => {
+    by.at = null;
+    Object.assign(scene, { step: null, palm: null });
+    dark.aside = false;
+    dark.lift = dark.pull = -1;
+    run.busy = false;
+    zoomCam(null, 0);
+    cam.yaw = B.face + Math.PI;
+    cam.pitch = 0.13;
+    IN.camManualT = 0;
+    back(700);
+  },
+  travel, scene, powder: (n: number): void => powder(n),
+  /** Its print and his hand are one, and the glass is on his back. */
+  fitted: (): void => {
+    run.seen.fit = true;
+    sight('took:C');
+    dark.lift = dark.pull = -1;
+    mount('C');
+    setHand();
+    requestSave();
+  },
+};
+/** 「回す」 or 「持つ」 at the old mirror, before he has ever looked into it: first that. */
+const faceFirst = (w: Hand | undefined, then: () => void): boolean => {
+  if (w !== 'C' || run.seen['say:face'] || dark.carried || heightHere() > 2 || !faceSpot()) return false;
+  void face(then);
+  return true;
+};
 /** A little of the snow comes loose and drifts off. */
 function powder(n: number): void {
   const o = darkSet().things.heap.position, k = darkSet().things.heap.scale;
@@ -403,7 +502,7 @@ function lay(at?: Spot, quiet = false): void {
 const region = (p: Spot): string => (groundAt(p.u, p.v) < -8 ? (flat(p, P.flower) < 6.5 ? 'ring' : 'bowl') : p.u < -12 ? 'west' : 'floor');
 
 /* ---------- the buttons ---------- */
-type Deed = { do: 'turn' | 'leave' | 'lay' | 'throw'; w?: Hand } | null;
+type Deed = { do: 'turn' | 'leave' | 'lay' | 'throw' | 'hail'; w?: Hand } | null;
 /** What he stands at: the nearest thing within reach, one before him rather than one behind. */
 function atHand(): Hand | null {
   let best: Hand | null = null, d = 9;
@@ -417,6 +516,7 @@ function atHand(): Hand | null {
   return best;
 }
 function deed(): Deed {
+  if (run.wish === 1 && S.phase === 'play' && inDark()) return { do: 'hail' }; // the last scene waits for his hand
   if (S.phase !== 'play' || seqState.id || run.busy || !inDark()) return null;
   if (run.hand) return { do: 'leave' }; // always, whatever else is the matter with him
   if (dark.down || dark.pull >= 0 || run.grab >= 0 || shot.path) return null;
@@ -428,7 +528,8 @@ function deed(): Deed {
 function press(): boolean {
   if (!inDark()) return false;
   const d = deed();
-  if (d?.do === 'turn') begin(d.w!);
+  if (d?.do === 'hail') run.wish = 2;
+  else if (d?.do === 'turn') faceFirst(d.w, () => begin(d.w!)) || begin(d.w!);
   else if (d?.do === 'leave') letGo();
   else if (d?.do === 'lay') lay();
   else if (d?.do === 'throw' && run.arm < 0) run.arm = 0;
@@ -438,16 +539,17 @@ function press(): boolean {
 function second(): boolean {
   if (!inDark()) return false;
   const d = deed();
-  if (d?.do === 'turn' && (d.w === 'C' || d.w === 'G')) take(d.w);
+  if (d?.do === 'turn' && (d.w === 'C' || d.w === 'G')) { const w = d.w; faceFirst(w, () => take(w)) || take(w); }
   else if (d?.do === 'lay' && d.w) begin(d.w); // with a load on his back his hands are free for a glass
   return d?.do !== 'throw';
 }
 function label(): ActionLabel {
   const d = deed();
   if (!d) return { verb: null, also: null };
+  if (d.do === 'hail') return { verb: 'hail', also: null };
   if (d.do === 'leave') return { verb: 'leave', quiet: true, also: null };
   if (d.do === 'lay') return { verb: 'lay', quiet: true, also: d.w ? 'turn' : null };
-  if (d.do === 'turn') return { verb: 'turn', also: d.w === 'C' || d.w === 'G' ? 'take' : null };
+  if (d.do === 'turn') return { verb: 'turn', also: d.w === 'C' && dark.free < 1 ? 'tug' : d.w === 'C' || d.w === 'G' ? 'take' : null }; // in the snow it only rocks, and the word says so
   // a step too far off to take it, the same button must not open another view
   return (['C', 'G'] as const).some((w) => flat(him(), spot(w)) < REACH + 1.5) ? { verb: 'throw', quiet: true, also: null } : { verb: 'throw', quiet: true };
 }
@@ -486,10 +588,11 @@ function sing(l: Lit): void {
 /** The blades from the lowest note to the highest: the tall one is the lowest. */
 const ORDER = [3, 2, 4, 1, 5, 0, 6];
 function notice(rdt: number, l: Lit): void {
-  const quiet = (): boolean => !run.hand;
   if (heightHere() < 20 && dark.down === 'chute') say('frost', SAY.frost, () => heightHere() < 34);
-  if (dark.sees && (run.face += rdt) > 0.8 && !run.seen['say:face']) (B.tilt = 1), say('face', SAY.face, () => flat(him(), P.B) < 7 || flat(him(), dark.light.C) < 7), sight('face');
-  if (!dark.sees) run.face = 0;
+  // at the old mirror for the first time, with nothing on his back and no hand on a glass
+  const byC = heightHere() < 2 && !dark.carried && flat(him(), dark.light.C) < 2.6;
+  if (!byC) run.face = 0;
+  else if (!run.seen['say:face'] && run.face >= 0 && !run.hand && B.ground && run.grab < 0 && dark.pull < 0 && (run.face += rdt) > 0.25) return void face();
   const through = l.legs.some((x) => x.self === 'T' && x.t > 3);
   run.vein = through ? run.vein + rdt : 0;
   for (const i of l.blades.keys()) {
@@ -497,12 +600,11 @@ function notice(rdt: number, l: Lit): void {
     if (sight('blade')) newGoal();
     if (through && l.on.has('C')) sight('bend');
     if (inside && heightHere() < -8 && !l.all && sight('inner')) newGoal();
-    if (inside && heightHere() < -8 && !l.all) say('inner', SAY.inner, () => heightHere() < -8 && !run.over, 0.6, 60);
   }
   if (run.vein > 0) sight('vein');
-  if (run.vein > 1 && !run.over && !l.all) say('vein', SAY.vein, () => run.vein > 0 && quiet());
-  if (dark.carried === 'g' && l.on.has('G')) sight('lamp'), say('globe', SAY.globe, () => dark.carried === 'g', 0.8);
+  if (dark.carried === 'g' && l.on.has('G')) sight('lamp');
   if (l.on.has('C') && !dark.carried) sight('C lit');
+  if (l.on.has('B')) sight('B lit');
   if (l.thaw) sight('thaw');
   // new parts of the crater are sights too
   const p = him(), h = heightHere();
@@ -552,7 +654,7 @@ const row = (): Row => {
 };
 const WHERE: Record<Row, () => Point> = { dark: () => (heightHere() > 20 ? P.B : P.A), vein: () => P.M, free: () => spotAt(dark.light.C), bend: () => spotAt({ u: 3, v: -23.5 }), ring: () => spotAt(P.flower) };
 /** Asked, she answers by what is still unseen: what she sees, what light does, and the third time plainly, with a mark for some seconds. */
-function answer(): string | null {
+export function answer(): string | null {
   if (run.over) return null;
   const r = row(), n = Math.min(2, run.asked[r] ?? 0);
   run.asked[r] = n + 1;
@@ -566,7 +668,7 @@ function help(rdt: number, playing: boolean): void {
   const slow = SETTINGS.hintSpeed === 'soon' ? 0.5 : 1;
   if (SETTINGS.hintSpeed === 'off') return void (abilities.ask = false);
   run.lost += rdt * (run.hand ? 0.5 : 1);
-  if (run.lost > LOST[run.signs]! * slow) {
+  if (run.lost > (row() === 'dark' ? LOST.dark : LOST.lit)[run.signs]! * slow) {
     run.signs++;
     if (run.signs === 1) signal();
     if (run.signs === 2) abilities.ask = hintCfg.enabled = true;
@@ -578,14 +680,14 @@ function help(rdt: number, playing: boolean): void {
   }
 }
 function signal(): void {
-  const p = him(), things: [string, Point][] = [['hand:B', P.B], ['took:G', spotAt(dark.light.G)], ['took:C', spotAt(dark.light.C)], ['vein', P.M]];
+  const p = him(), things: [string, Point][] = [['hand:B', P.B], ['took:G', spotAt(dark.light.G)], ['tug:C', spotAt(dark.light.C)], ['vein', P.M]];
   // while the great mirror is dark: from the rim it glints; from beside it, the one up there in the sun does
   if (!dark.lit?.on.has('B') && !dark.lit?.on.has('M') && !run.seen.vein) {
     const at = p.h > 20 ? P.B : P.A;
     run.glint = { a: at, b: at, t: 0, secs: 2.4 };
     return cue('darkPing', { hz: PING_NOTES[0], level: 0.9 });
   }
-  const near = dark.carried ? null : things.filter(([k, q]) => !run.seen[k] && flat(p, q) < 25 && Math.abs(q.h - p.h) < 6).sort((a, b) => flat(p, a[1]) - flat(p, b[1]))[0];
+  const near = dark.carried ? null : things.filter(([k, q]) => !run.seen[k] && !(k === 'tug:C' && run.seen.fit) && flat(p, q) < 25 && Math.abs(q.h - p.h) < 6).sort((a, b) => flat(p, a[1]) - flat(p, b[1]))[0];
   const top: Point = { u: P.flower.u, v: P.flower.v - P.flower.r + 0.6, h: DOWN + P.flower.top[3]! };
   run.glint = near ? { a: near[1], b: near[1], t: 0, secs: 1.6 } : { a: top, b: { ...top, h: DOWN + 3 }, t: 0, secs: 4 };
   cue('darkPing', { hz: PING_NOTES[0], level: 0.9 });
@@ -617,6 +719,7 @@ function marks(rdt: number): void {
 /** All seven stand in the light. The picture was whole one frame after the last turn; this only gives it time, silence and a little company. */
 async function finale(again = false): Promise<void> {
   if (run.busy) return;
+  const no = life.no;
   const l = dark.light, still = reduced();
   const inside = again || heightHere() < -8, F = P.flower;
   hideHint();
@@ -625,6 +728,9 @@ async function finale(again = false): Promise<void> {
   dark.warm = 0;
   run.busy = true;
   run.seen.end = true;
+  run.wish = 0;
+  dark.pull = dark.lift = -1;
+  requestSave();
   dark.great = 0;
   dark.noFace = dark.aside = true;
   clearVoice();
@@ -634,10 +740,14 @@ async function finale(again = false): Promise<void> {
   const hold = here(), side = { p: besideGlobe(l) as Spot };
   let hail = -1;
   scene.step = (rdt) => {
-    if (hail >= 0) B.hail = smooth(0, 0.9, (hail += rdt)) * (1 - smooth(8, 9.4, hail));
+    // the hand is the player's; whoever only looks sees him do it by himself
+    if (run.wish === 1 && (run.wished += rdt) > HAIL.self) run.wish = 2;
+    if (run.wish === 2 && hail < 0) hail = 0;
+    if (hail >= 0) B.hail = smooth(0, HAIL.up, (hail += rdt)) * (1 - smooth(HAIL.up + HAIL.stays, HAIL.up + HAIL.stays + 1.4, hail));
   };
   /** The globe stands, and he beside it: as it will be when he has the stick again. */
   const settle = (): void => {
+    if (no !== life.no) return;
     if (dark.carried === 'g') lay(globeAt(l), true);
     else if (dark.carried) lay(undefined, true);
     side.p = besideGlobe(l);
@@ -647,7 +757,7 @@ async function finale(again = false): Promise<void> {
   };
   const g = (du: number, dv: number, h: number): THREE.Vector3 => v3({ u: F.u + du, v: F.v + dv, h: DOWN + h });
   if (!shot.path) travel(0, hold); // the first picture is the one he made himself
-  await runSequence({ id: 'c2-dark-end', skipFirst: true, onSkip: settle }, async (q: SeqCtx) => {
+  await runSequence({ id: 'c2-dark-end', skipFirst: true, checkpoint: false, onSkip: settle }, async (q: SeqCtx) => {
     await q.hold(600);
     for (const i of [0, 1, 2, 3, 4, 5, 6]) cue('lightOn', { hz: LIGHT_NOTES[i], level: 0.55, at: i * 0.07 });
     cue('iceWake');
@@ -693,19 +803,20 @@ async function finale(again = false): Promise<void> {
     // the view has come to rest on it before he lifts the hand
     await q.hold(still ? 1200 : 3600);
     if (scene.to) B.pos.copy(v3({ ...s, h: groundAt(s.u, s.v) })), (scene.to = null);
-    hail = 0;
-    await q.hold(2000);
-    await q.say(SAY.end[0]);
-    await q.hold(2600);
-    await q.say(SAY.end[1]);
+    D.stage.classList.add('dark-hail');
+    Object.assign(run, { wish: 1, wished: 0 });
+    await q.play(() => run.wish === 2, null);
+    D.stage.classList.remove('dark-hail');
     await q.hold(1800);
-    // straight up: 24 m of ice, and grains against the stars
+    await q.say(SAY.end[0]);
+    await q.hold(1600);
+    // slowly up: 24 m of ice, and grains against the stars
     look.left = 0;
     const by = l.G.u > F.u ? -1 : 1; // past the globe, on its free side
-    if (!still) travel(13, here(), { pos: g(by * 2.3, 0.2, 1.7), look: g(-by * 0.4, -4.4, 6) }, { pos: g(by * 1.9, 1.0, 0.9), look: g(0, -3.8, 17) });
-    await q.hold(5200);
-    await q.say(SAY.end[2]);
-    await q.hold(6500);
+    if (!still) travel(9, here(), { pos: g(by * 2.3, 0.2, 1.7), look: g(-by * 0.4, -4.4, 6) }, { pos: g(by * 1.9, 1.0, 0.9), look: g(0, -3.8, 17) });
+    await q.hold(2500);
+    await q.say(SAY.end[1]);
+    await q.hold(Math.max(1000, still ? 0 : 1000 + (shot.secs - shot.t) * 1000));
     scene.face = toward(B.pos, v3(l.G));
     if (still) return;
     // back over his head to where the view stands behind him, not through the ice at his side
@@ -713,6 +824,9 @@ async function finale(again = false): Promise<void> {
     travel(4, here(), { pos: v3({ u: s.u, v: s.v, h: DOWN + 5.6 }), look: g(0, 0, 4.5) }, { pos: v3({ u: s.u + n * 7, v: s.v + m * 7, h: DOWN + 3.2 }), look: v3({ ...s, h: DOWN + 2.4 }) });
     await q.hold(4000);
   });
+  D.stage.classList.remove('dark-hail');
+  if (no !== life.no) return;
+  run.wish = 0;
   settle();
   Object.assign(scene, { to: null, face: null, step: null });
   B.hail = 0;
@@ -728,12 +842,59 @@ async function finale(again = false): Promise<void> {
   if (puzzleState(KEY) !== 'solved') solve(KEY);
   requestSave();
   renderGoal();
+  // the view has come to rest: a while of it, then whatever comes next
+  await pdelay(REST * 1000, REST * 1000);
+  if (no === life.no) life.over?.();
 }
-/** What a scene has him do. */
-const scene = { to: null as Spot | null, face: null as number | null, step: null as ((rdt: number) => void) | null };
+
+/* ---------- the rim, and coming down from it ---------- */
+/** The view lifts before he is down, and he and it turn to what he has lit, unless he goes where he likes or a finger is on the view. */
+function land(rdt: number): void {
+  run.landed = dark.down ? 0 : run.landed + rdt;
+  if (dark.down) land0.t = performance.now();
+  dark.ownView = IN.camManualT > land0.t;
+  if (dark.ownView || !B.ground) return;
+  const p = him(), t = dark.down === 'chute' ? alongWay(P.chute, p.u, p.v).t : 0;
+  if (t > LANDING.lift || run.landed < 3) cam.pitch += (LANDING.pitch - cam.pitch) * (1 - Math.exp(-rdt * LANDING.keen));
+  const s = stick();
+  if ((t > LANDING.turn || (run.landed < LANDING.secs && heightHere() < 2)) && run.fell && Math.hypot(s.x, s.y) < 0.1) {
+    const to = toward(B.pos, world(P.B)), k = 1 - Math.exp(-rdt * 7);
+    if (!dark.down) B.face += turnBy(to, B.face) * k;
+    cam.yaw += turnBy(to + Math.PI, cam.yaw) * k;
+  }
+  if (dark.down) run.fell = dark.down === 'chute';
+  else if (run.landed > 4) run.fell = false;
+}
+const land0 = { t: 0 };
+/** At the far edge of the rim there is nothing but the way he came: pushed on against it he stands, looks back to the hole, and down there it glints. */
+function edge(rdt: number): void {
+  const { v } = him(), s = stick(), north = Math.cos(cam.yaw) * s.y - Math.sin(cam.yaw) * s.x; // how much of the push goes that way (the world's -z)
+  if (run.edge < 0) {
+    if (run.edge > -EDGE.look) B.face += turnBy(toward(B.pos, world(P.B)), B.face) * (1 - Math.exp(-rdt * 9)), (look.at = v3(P.B)), (look.left = 0.2);
+    run.edge -= rdt;
+    if (run.edge < -EDGE.again && v < 49) run.edge = 0;
+    return;
+  }
+  run.edge = heightHere() > 30 && v > P.rimBand.v1 - 0.15 && north > 0.5 ? run.edge + rdt : 0;
+  if (run.edge < EDGE.push) return;
+  run.edge = -0.001;
+  run.glint = { a: P.B, b: P.B, t: 0, secs: 1.2 };
+  cue('darkPing', { hz: PING_NOTES[0], level: 0.5 });
+}
+/** While he turns the upper mirror past the great one: how near its light lies there, and from time to time that one's own glint. */
+function call(rdt: number): void {
+  const on = run.hand === 'A' && !dark.lit?.on.has('B'), spot2 = on ? dark.lit?.legs.find((l) => l.self === 'A')?.at : null, k = spot2 ? 1 - smooth(2, 14, Math.hypot(flat(spot2, P.B), spot2.h - P.B.h)) : 0;
+  dark.close += (k - dark.close) * (1 - Math.exp(-rdt * 8));
+  if (!on || run.seen['B lit']) return void (run.call = 0);
+  if ((run.call += rdt) < 7) return;
+  run.call = 0;
+  if (k > 0.5) return; // it shines steadily already
+  run.glint = { a: P.B, b: P.B, t: 0, secs: 1.2 };
+  cue('darkPing', { hz: PING_NOTES[0], level: 0.5 });
+}
 
 /* ---------- every frame ---------- */
-function update(rdt: number): void {
+export function update(rdt: number): void {
   if (!inDark()) return;
   const playing = S.phase === 'play' && !seqState.id && !run.busy;
   stepShot(rdt);
@@ -751,15 +912,16 @@ function update(rdt: number): void {
     stir(rdt);
     if (dark.slip && !run.slip) cue('iceTug', { level: 0.6 });
     run.slip = dark.slip;
-    // down on his feet, the view lifts from the ground before him to what he has come to, unless a finger is on it
-    run.landed = dark.down ? 0 : run.landed + rdt;
-    if (run.landed < 3 && B.ground && performance.now() - IN.camManualT > 1200) cam.pitch += (0.13 - cam.pitch) * (1 - Math.exp(-rdt * 2.4));
+    land(rdt);
+    edge(rdt);
+    call(rdt);
+    // standing still at a thing he would hide it
+    const w = B.moveAmt < 0.05 && !dark.carried && !run.hand && run.grab < 0 && B.ground ? atHand() : null;
+    dark.beside = w === 'C' || w === 'G' ? w : null;
   }
   if (run.grab >= 0) {
-    run.reach += rdt;
-    if (run.rest < 1 || B.palm.k > 0.7) run.grab += rdt;
-    if (run.rest > 1 && B.palm.k > 0.7) print(0.5);
-    if (run.grab > run.rest || run.reach > 4) by.at = null, take('C');
+    run.grab += rdt;
+    if (run.grab > 0.35) (run.grab = -1), mount('C');
   }
   if (!run.hand || !playing) stepPalm(rdt);
   scene.step?.(rdt);
@@ -788,7 +950,7 @@ function update(rdt: number): void {
   }
   if (playing) {
     notice(rdt, l);
-    thaw(rdt, l);
+    if (!run.busy) thaw(rdt, l);
     run.all = l.all && !run.over ? run.all + rdt : 0;
     if (run.all > ALL.hold) void finale();
   }
@@ -799,121 +961,188 @@ function update(rdt: number): void {
   setAction(label());
 }
 
-/* ---------- the chapter ---------- */
+/* ---------- as a puzzle ---------- */
 /** The card has a new line: it glows once, softly, so that he sees it. */
 const newGoal = (): void => (renderGoal(), glowGoal());
-const goal = (): Goal => (run.over ? GOAL.done : run.seen.inner ? GOAL.one : run.seen.blade ? GOAL.seen : GOAL.first);
-const BRIGHT = 'dark-bright';
+export const goal = (): Goal => (run.over ? GOAL.done : run.seen.inner ? GOAL.one : run.seen.blade ? GOAL.seen : GOAL.first);
 const num = (x: unknown, or: number, lo = -1e3, hi = 1e3): number => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or);
-export function registerDark(): void {
-  registerChapter({
-    id: 2,
-    title: TITLE,
-    order: 'free',
-    puzzles: [{
-      key: KEY, title: TITLE, goal,
-      save: () => {
-        const l = dark.light, r = (x: number): number => Math.round(x * 1000) / 1000;
-        return { a: [r(l.A.az), r(Math.atan(l.A.slope) / RAD)], b: r(l.B.az), c: [r(l.C.u), r(l.C.v), r(l.C.az)], free: r(dark.free), g: [r(l.G.u), r(l.G.v), r(dark.cage)], carried: dark.carried, seen: Object.keys(run.seen), over: run.over };
-      },
-      load: (d) => {
-        fresh();
-        const v = (d ?? {}) as { a?: number[]; b?: number; c?: number[]; free?: number; g?: number[]; carried?: string; seen?: string[]; over?: boolean }, l = dark.light;
-        l.A = { az: num(v.a?.[0], l.A.az), slope: Math.tan(num(v.a?.[1], Math.atan(l.A.slope) / RAD, -80, 20) * RAD) };
-        l.B.az = num(v.b, l.B.az);
-        dark.free = num(v.free, 0, 0, 1);
-        l.C.free = dark.free >= 1;
-        const place = (o: Spot, q: number[] | undefined): void => {
-          // what stood by a wall may lie a hair outside of it after the numbers were rounded: it stands there all the same
-          const [u, w] = keepIn(num(q?.[0], o.u), num(q?.[1], o.v));
-          if (flat({ u, v: w }, { u: num(q?.[0], o.u), v: num(q?.[1], o.v) }) < 0.5 && stand(u, w, 0.2)) (o.u = u), (o.v = w);
-        };
-        if (l.C.free) place(l.C, v.c);
-        l.C.az = num(v.c?.[2], l.C.az);
-        place(l.G, v.g);
-        l.G.h = spotAt(l.G).h;
-        dark.cage = num(v.g?.[2], dark.cage);
-        dark.carried = v.carried === 'g' || (v.carried === 'c' && l.C.free) ? v.carried : null;
-        for (const k of Array.isArray(v.seen) ? v.seen : []) run.seen[String(k)] = true;
-        run.over = !!v.over;
-        anew();
-      },
-    }],
-    goal,
-    begin: () => {},
-    resume: (s) => enter(!s.puzzles[KEY]?.data),
-    hint: answer,
-    update,
-  });
-  dark.work = turn;
-  actHooks.down = press;
-  actHooks.second = second;
-  const kept = Number(readAside(BRIGHT));
-  if (kept === 0 || kept === 2) dark.bright = readAside(BRIGHT) === null ? 1 : kept;
-  menuHooks.extra.push(
-    { key: 'dark', name: MENU.bright, on: inDark, opts: MENU.steps.map((t, i) => [String(i), t] as [string, string]), now: () => String(dark.bright), set: (v) => { setBright(Number(v) as 0 | 1 | 2); writeAside(BRIGHT, v); } },
-    { key: 'dark-ask', name: MENU.ask, on: () => inDark() && !run.over && !run.busy, opts: [['ask', MENU.askNow]], now: () => null, set: () => {
-      hintCfg.enabled = true;
-      ask();
-      return true;
-    } },
-  );
+/** Nothing, as long as he has never been here. */
+export function save(): unknown {
+  if (!life.begun || puzzleState(KEY) === 'locked') return undefined;
+  const l = dark.light, r = (x: number): number => Math.round(x * 1000) / 1000;
+  return { a: [r(l.A.az), r(Math.atan(l.A.slope) / RAD)], b: r(l.B.az), c: [r(l.C.u), r(l.C.v), r(l.C.az)], free: r(dark.free), g: [r(l.G.u), r(l.G.v), r(dark.cage)], carried: dark.carried, seen: Object.keys(run.seen), over: run.over };
 }
-/** Into the place, as far as one had come. first: from the very beginning. */
-async function enter(first: boolean): Promise<void> {
+/** Whatever stands in it: what cannot be is left as it is found. */
+export function load(d: unknown): void {
+  fresh();
+  life.begun = !!d && typeof d === 'object';
+  const v = (life.begun ? d : {}) as { a?: number[]; b?: number; c?: number[]; free?: number; g?: number[]; carried?: string; seen?: string[]; over?: boolean }, l = dark.light;
+  l.A = { az: num(v.a?.[0], l.A.az), slope: Math.tan(num(v.a?.[1], Math.atan(l.A.slope) / RAD, -80, 20) * RAD) };
+  l.B.az = num(v.b, l.B.az);
+  dark.free = num(v.free, 0, 0, 1);
+  l.C.free = dark.free >= 1;
+  const place = (o: Spot, q: number[] | undefined): void => {
+    // what stood by a wall may lie a hair outside of it after the numbers were rounded: it stands there all the same
+    const [u, w] = keepIn(num(q?.[0], o.u), num(q?.[1], o.v));
+    if (flat({ u, v: w }, { u: num(q?.[0], o.u), v: num(q?.[1], o.v) }) < 0.5 && stand(u, w, 0.2)) (o.u = u), (o.v = w);
+  };
+  if (l.C.free) place(l.C, v.c);
+  l.C.az = num(v.c?.[2], l.C.az);
+  place(l.G, v.g);
+  l.G.h = spotAt(l.G).h;
+  dark.cage = num(v.g?.[2], dark.cage);
+  dark.carried = v.carried === 'g' || (v.carried === 'c' && l.C.free) ? v.carried : null;
+  for (const k of Array.isArray(v.seen) ? v.seen : []) run.seen[String(k)] = true;
+  // before the scenes were there, whoever had carried it had seen both
+  if (run.seen['took:C'] && !run.seen.fit) run.seen.fit = run.seen['say:face'] = run.seen['say:alone'] = true;
+  run.over = v.over === true;
+  anew();
+}
+
+/* ---------- going there and away ---------- */
+/** Its row in the pause menu. Once, and before the menu is made (ui/menu.ts: initMenu): registerCh2() calls it. */
+export function darkMenu(): void {
+  if (menuHooks.extra.some((x) => x.key === 'dark')) return;
+  const kept = readAside(BRIGHT);
+  if (kept === '0' || kept === '2') dark.bright = Number(kept) as 0 | 2;
+  menuHooks.extra.push({ key: 'dark', name: MENU.bright, on: inDark, opts: MENU.steps.map((t, i) => [String(i), t] as [string, string]), now: () => String(dark.bright), set: (v) => { setBright(Number(v) as 0 | 1 | 2); writeAside(BRIGHT, v); } });
+}
+const BRIGHT = 'dark-bright';
+/** What the buttons did before he came. */
+let hooks: { down: typeof actHooks.down; second: typeof actHooks.second } | null = null;
+/**
+ * Into the place, as far as one had come. first: from the very beginning. The promise ends when all of it is over: the light stands in
+ * all seven, the last scene has been seen, and the view has been at rest for a while.
+ */
+export async function enter(first: boolean): Promise<void> {
+  if (!life.begun) first = true;
+  const no = ++life.no;
+  life.over = null;
   setSun(DARK_TAU);
   prepareDark();
   enterDark();
   noSand();
   if (first) fresh();
+  life.begun = true;
+  activate(KEY);
+  if (!hooks) hooks = { down: actHooks.down, second: actHooks.second };
+  dark.work = turn;
+  actHooks.down = press;
+  actHooks.second = second;
   wait.length = 0;
   lit0.on.clear();
   shot.path = null;
-  Object.assign(scene, { to: null, face: null, step: null });
+  Object.assign(scene, { to: null, face: null, step: null, palm: null });
   B.palm.k = 0;
-  run.grab = -1;
+  B.carryMesh = null;
+  Object.assign(run, { hand: null, grab: -1, arm: -1, busy: false, wish: 0, lost: 0, signs: 0, edge: 0, landed: 9, fell: false, slip: false });
   askNear(true);
-  Object.assign(dark, { warm: 0, lamp: 0, lampWant: 0, down: null, pull: -1, hand: null });
+  Object.assign(dark, { warm: 0, lamp: 0, lampWant: 0, down: null, pull: -1, lift: -1, hand: null, close: 0, beside: null, aside: false, noFace: false });
+  gaze.at = look.at = null;
   abilities.ask = false;
-  const b = saveCur.save?.bolt, p = first || !b ? P.start : { u: b.x - ORIGIN.x, v: ORIGIN.z - b.z }, [u, v] = keepIn(p.u, p.v);
-  B.pos.copy(v3({ u, v, h: groundAt(u, v) }));
-  if (first) B.face = faceOf(P.start.az);
+  // a place in here, or the beginning
+  const b = saveCur.save?.bolt, was = first || !b ? P.start : { u: b.x - ORIGIN.x, v: ORIGIN.z - b.z }, near = keepIn(was.u, was.v), known = flat(was, { u: near[0], v: near[1] }) < 3, p = known ? { u: near[0], v: near[1] } : P.start;
+  B.pos.copy(v3({ ...p, h: groundAt(p.u, p.v) }));
+  if (first || !known) B.face = faceOf(P.start.az);
   B.vel.set(0, 0, 0);
+  B.ground = true;
   B.hail = 0;
   Object.assign(cam, { fp: false, yaw: B.face + Math.PI, pitch: 0.13, dist: 7.2 });
   // what he had on his back stands where he does
-  if (dark.carried) lay(putAt({ u, v }, azOfFace(B.face), dark.light, dark.carried), true);
+  if (dark.carried) lay(putAt(p, azOfFace(B.face), dark.light, dark.carried), true);
   tray.out = false;
   snapLoad();
   OP.cineCam = null;
   OP.snap = true;
-  IN.camManualT = 0;
+  IN.camManualT = land0.t = 0;
   S.phase = 'play';
   const l = solveLight({ ...dark.light, him: him() });
   dark.great = run.over && l.all ? 60 : -1;
   if (heightHere() < 34) craterTone(run.over ? 0.6 : 1, 6);
+  if (run.seen.fit) setHand();
   renderGoal();
-  if (first) return arrive();
-  // the page was closed between the light and its scene
-  if (!run.over && l.all) {
+  openPicture();
+  if (run.over) return;
+  const over = new Promise<void>((r) => (life.over = r));
+  if (first) await arrive(no);
+  // the page was closed between the light and the end of its scene
+  else if (l.all) {
     // wherever he was when it was last written down, he stands before the lamp
     const F = P.flower, by = besideGlobe(dark.light);
     B.pos.copy(v3({ ...by, h: groundAt(by.u, by.v) }));
     B.face = toward(B.pos, v3(dark.light.G));
+    dark.aside = true; // his own shadow puts none of them out
     travel(0, { pos: v3({ u: F.u + 1.2, v: F.v + 11.5, h: DOWN + 4.6 }), look: v3({ u: F.u, v: F.v, h: DOWN + 3 }) });
-    return finale(true);
+    await pdelay(1000, 1000);
+    if (no === life.no) void finale(true);
   }
+  // it was closed after his hand had fitted, before she had said it
+  else if (run.seen.fit) say('alone', SAY.alone, () => true, 1.2, 1e9, true);
+  return over;
 }
 /** The first picture: a mirror in the last sun, under it a hole without a floor, and down there one glint, with the spot of its light beside it. It stands still for two seconds, then the stick is his. */
-async function arrive(): Promise<void> {
+async function arrive(no: number): Promise<void> {
   const m = P.A;
-  await runSequence({ id: 'c2-dark-in', skipFirst: true }, async (q) => {
+  await runSequence({ id: 'c2-dark-in', skipFirst: true, checkpoint: false }, async (q) => {
     travel(0, { pos: v3({ u: m.u - 0.9, v: m.v + 4.4, h: m.h + 6.4 }), look: v3({ u: m.u - 5.5, v: m.v - 20, h: m.h - 17 }) });
     await q.hold(2000);
   });
+  if (no !== life.no) return;
   cam.yaw = B.face + Math.PI;
   cam.pitch = 0.82;
   back(1600);
 }
+/** Away from here, whatever he is doing: everything it has set is taken back. Nothing that still waits for something touches the game after this. */
+export function leave(): void {
+  life.no++;
+  const over = life.over;
+  life.over = null;
+  const ours = shot.path !== null || run.busy || run.hand !== null;
+  if (hooks) Object.assign(actHooks, hooks), (hooks = null);
+  dark.work = null;
+  shot.path = null;
+  wait.length = 0;
+  Object.assign(scene, { to: null, face: null, step: null, palm: null });
+  // what he had in hand or on his back is written down as it was; only what a scene was doing is over
+  Object.assign(run, { hand: null, grab: -1, arm: -1, busy: false, wish: 0, edge: 0, pin: null, glint: null });
+  Object.assign(dark, { hand: null, lamp: 0, lampWant: 0, down: null, slip: false, pull: -1, lift: -1, close: 0, beside: null, aside: false, noFace: false, warm: 0 });
+  for (const s of [sprites.pin, sprites.glint]) if (s) s.visible = false;
+  if (inDark()) {
+    if (ours) (OP.cineCam = null), (OP.release = null);
+    zoomCam(null, 0);
+    camera.fov = CAMERA.fov;
+    camera.updateProjectionMatrix();
+    craterTone(0, 0.3);
+    setAction(null);
+    hideHint();
+    clearVoice();
+    clearSub();
+    askNear(false);
+    abilities.ask = false;
+    B.palm.k = B.hail = B.tilt = 0;
+    B.throwT = null;
+    gaze.at = look.at = null;
+    look.left = 0;
+    tray.out = false;
+    D.stage.classList.remove('dark-hail');
+    leaveDark();
+  }
+  over?.();
+}
+
+/** The trial by itself, without what leads to it (`?try=dark`, debug/dark-hooks.ts). */
+export function registerDark(): void {
+  registerChapter({
+    id: 2, title: TITLE, order: 'free',
+    puzzles: [{ key: KEY, title: TITLE, goal, save, load }],
+    goal, begin: () => {}, resume: () => void enter(false), hint: answer, update, leave,
+  });
+  darkMenu();
+  menuHooks.extra.push({ key: 'dark-ask', name: MENU.ask, on: () => inDark() && !run.over && !run.busy, opts: [['ask', MENU.askNow]], now: () => null, set: () => {
+    hintCfg.enabled = true;
+    ask();
+    return true;
+  } });
+}
 /** For the tests and the films. */
-export const visit = { run, finale, begin, letGo, take, lay, press, second, deed, goal, answer, row, atHand };
+export const visit = { run, finale, begin, letGo, take, lay, press, second, deed, goal, answer, row, atHand, enter, leave };

@@ -1,0 +1,2 @@
+/* While the last scene of the dark crater waits for his hand there is nothing on the picture but the one button that lifts it. */
+.dark-hail .hud > *:not(:has(#prompt)):not(#prompt), .dark-hail #joy, .dark-hail #tJump, .dark-hail #tEye, .dark-hail #tThrow, .dark-hail #goal { opacity: 0 !important; pointer-events: none !important; }

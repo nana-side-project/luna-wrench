@@ -22,7 +22,7 @@ function fine(u: number, v: number): number {
   return Math.max(2.4 - outside(P.floor, u, v), 4.6 - alongWay(P.up, u, v).d, 8.4 - alongWay(P.chute, u, v).d, 5 - Math.hypot(Math.max(0, dx), Math.max(0, dy)) + Math.min(0, Math.max(dx, dy)) * -1);
 }
 /** 0..1: how much of the sun a point sees, with the soft edge of its disc. */
-function sunOn(u: number, v: number, h: number, sun: THREE.Vector3): number {
+export function sunOn(u: number, v: number, h: number, sun: THREE.Vector3): number {
   const flat = Math.hypot(sun.x, sun.z), rise = sun.y / flat, du = sun.x / flat, dv = -sun.z / flat;
   let clear = 1;
   for (let d = 0.8; d < 90 && clear > 0; d *= 1.16) clear = Math.min(clear, (h + 0.25 + rise * d - groundAt(u + du * d, v + dv * d)) / (0.03 * d + 0.35));
@@ -40,7 +40,8 @@ function openTo(u: number, v: number, h: number): number {
   return clamp(0.16 + 0.95 * (sum / 8) ** 1.25, 0, 1);
 }
 
-export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
+/** In steps of a few milliseconds (set.ts: prepareCrater). */
+export function* groundGeometry(sun: THREE.Vector3): Generator<void, THREE.BufferGeometry> {
   const pos: number[] = [], nor: number[] = [], lit: number[] = [], index: number[] = [], C = P.floor;
   const put = (u: number, v: number, h: number, sink = 0): number => {
     pos.push(ORIGIN.x + u, ORIGIN.y + h - sink, ORIGIN.z - v);
@@ -61,18 +62,23 @@ export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
     }
     return corner[k]!;
   };
-  for (let j = 0; j < nv; j++)
+  for (let j = 0; j < nv; j++) {
+    yield;
     for (let i = 0; i < nu; i++) {
+      if (i === nu >> 1) yield;
       if (fine(u0 + (i + 0.5) * CELL, v0 + (j + 0.5) * CELL) < 0) continue;
       const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1), y = (n: number): number => pos[n * 3 + 1]!;
       // cut along the diagonal that bends less: a steep face then does not become a saw
       if (Math.abs(y(a) - y(d)) < Math.abs(y(b) - y(c))) index.push(a, b, d, a, d, c);
       else index.push(a, b, c, b, d, c);
     }
+  }
   // ---- the rings
   const first = pos.length / 3, rows = WALL + FAR + 1, ring: number[] = [];
-  for (let j = 0; j < rows; j++)
+  for (let j = 0; j < rows; j++) {
+    yield;
     for (let i = 0; i < COLS; i++) {
+      if (i === COLS >> 1) yield;
       const a = ((i + 0.5 * (j & 1)) / COLS) * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a), rf = 1 / Math.hypot(s / C.a, c / C.b), top = rimAt((a * 180) / Math.PI), high = top / Math.tan(P.wallDeg * RAD), wall = j / WALL;
       const r = wall <= 1 ? rf - 0.6 + (high + 0.6) * wall : rf + high + 9 * Math.min(1, (j - WALL) / 7) + 130 * (Math.max(0, j - WALL - 7) / 7) ** 1.7;
       let u = C.u + s * r, v = C.v + c * r;
@@ -88,6 +94,8 @@ export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
       if (j & 1) index.push(a0, a1, b0, a1, b1, b0);
       else index.push(a0, b1, b0, a0, a1, b1);
     }
+  }
+  yield;
   // the squares know which way they face; the rings are asked
   const normal = new Float32Array(nor), t = [0, 0, 0, 0, 0, 0];
   for (let k = first * 3; k < normal.length; k++) normal[k] = 0;
@@ -98,11 +106,13 @@ export function groundGeometry(sun: THREE.Vector3): THREE.BufferGeometry {
     const n = [t[1]! * t[5]! - t[2]! * t[4]!, t[2]! * t[3]! - t[0]! * t[5]!, t[0]! * t[4]! - t[1]! * t[3]!];
     for (const q of [a, b, c]) for (let x = 0; x < 3; x++) normal[q * 3 + x]! += n[x]!;
   }
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   g.setAttribute('aLit', new THREE.Float32BufferAttribute(lit, 3));
   g.setIndex(index);
+  yield;
   g.normalizeNormals();
   return g;
 }

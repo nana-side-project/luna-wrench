@@ -7,14 +7,14 @@ import { DARK_TAU } from '../config/ch2-dark';
 import { OP, S } from '../game/state';
 import { setSun } from '../world/sky';
 import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
-import { anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
+import { anew, dark, darkSet, him, enterDark, leaveDark, prepareCrater } from '../world/dark/set';
 import { mirrorAModel } from '../world/dark/rim-mirror';
 import { heightAt } from '../world/terrain';
 import { scene } from '../render/renderer';
 import { U } from '../world/dark/shade';
 import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
-import { registerDark, visit } from '../chapters/ch2/dark/visit';
+import { darkMenu, registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
 import { CH, puzzleState } from '../game/chapters';
@@ -37,10 +37,11 @@ if (asked()) {
   entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: at.x, z: at.z, face: faceOf(PLAN.start.az) } });
 }
 
+else if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('from')) darkMenu(); // the row 暗さ; once chapter 2 has joined the game, registerCh2() does this
 addHooks({
   /** Go there (or back with null) and change anything of `dark`. */
   dark: (o: Partial<typeof dark> | null = {}) => {
-    if (!o) return leaveDark();
+    if (!o) return visit.leave(), leaveDark();
     setSun(DARK_TAU);
     enterDark();
     Object.assign(dark, o);
@@ -85,10 +86,12 @@ addHooks({
       legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
       // how clearly every way of the light shows in the air
       airs: [...air.shown.value],
-      free: dark.free, warm: dark.warm, palm: B.palm.k, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
+      free: dark.free, warm: dark.warm, palm: B.palm.k, carried: dark.carried, down: dark.down, great: dark.great, lift: dark.lift, landed: dark.landed, close: dark.close, noFace: dark.noFace, aside: dark.aside, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
       // metres of every blade that burn, as the ice itself is told
       burns: BLADES.map((b, i) => (GLOW.value[i]!.x > 0.1 ? Math.max(0, ORIGIN.y + b.top - Math.max(GLOW.value[i]!.y, ORIGIN.y + DOWN)) : 0)),
     };
   },
-  visitDo: (what: 'finale' | 'letGo' | 'lay') => void visit[what](),
+  visitDo: (what: 'finale' | 'letGo' | 'lay' | 'leave') => void visit[what](),
+  /** The building of the set in its steps, for whoever wants to time them. */
+  buildDark: (): Generator<void> => prepareCrater(),
 });
