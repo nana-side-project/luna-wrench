@@ -87,7 +87,11 @@ export function dropPackModels(name: PackName): void {
   }
 }
 
-/** Load everything in the manifest. onStep(done, total) runs after each file. */
+/** ms before a file that did not come is asked for once more: a phone that has just changed its network needs a moment. */
+const AGAIN = 800;
+const twice = <T>(get: () => Promise<T>): Promise<T> => get().catch(() => new Promise((r) => setTimeout(r, AGAIN)).then(get));
+
+/** Load everything in the manifest, each file with one more try. onStep(done, total) runs after each file. */
 export async function loadModels(onStep: (done: number, total: number) => void): Promise<void> {
   const gltf = newLoader(), tex = new THREE.TextureLoader();
   const ms = Object.entries<string>(MODELS), ts = Object.entries<string>(TEXTURES), total = ms.length + ts.length;
@@ -95,11 +99,11 @@ export async function loadModels(onStep: (done: number, total: number) => void):
   const step = (): void => onStep(++done, total);
   await Promise.all([
     ...ms.map(async ([n, url]) => {
-      models.set(n, (await loadGlb(gltf, url)).scene);
+      models.set(n, (await twice(() => loadGlb(gltf, url))).scene);
       step();
     }),
     ...ts.map(async ([n, url]) => {
-      textures.set(n, await tex.loadAsync(url));
+      textures.set(n, await twice(() => tex.loadAsync(url)));
       step();
     }),
   ]);
