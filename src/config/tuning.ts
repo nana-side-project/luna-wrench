@@ -245,6 +245,12 @@ export const TEXT = {
   half: 700, // a line too long for two rows is shown in two parts: ms the first part stays
 } as const;
 
+/**
+ * How a machine speaks, not a person (the ship's own alarm, Mira when she steers the ship, an old machine later): one pitch, a syllable
+ * every `letter` ms, and the words in blocks, a new one on every `beat` (ms), whatever stands in it. Always the same two numbers: by them it is known again.
+ */
+export const CONTROL = { letter: 120, beat: 750 } as const;
+
 /** 「ミラのことば」 in the pause menu: how many lines are kept, and the longest text taken from a save. */
 export const WORDS = { keep: 60, longest: 200 } as const;
 
@@ -417,8 +423,8 @@ export const P4 = { sparkEvery: 1.1, sparkHear: 45 } as const;
 export const OPENING = {
   flightIn: 1200, // the first picture comes out of the dark
   flightOut: 250,
-  flightLast: 800, // the falling ship goes into the dark with 「3、2……」
-  plainFirst: 2100, // she comes down over the plain so long before 「ショウトツ マデ」
+  flightLast: 1500, // the falling ship goes into the dark with 「3、」「2……」, two beats of CONTROL: it is black when she hits
+  plainFirst: 1050, // she comes down over the plain so long before 「ショウトツ マデ」: with its five beats 4.8 s, all of the picture (LANDING_SHOTS.L0)
   plainLate: 700, // so long the last line waits for the plain to be ready
   dark: 1500, // the dark ship falls in silence, then the alarm
   start: 700, // the same without the pictures
@@ -487,7 +493,23 @@ export const OLD_TRACKS = {
 } as const;
 
 /* ---------- the test fire (story/test-fire.ts) ---------- */
-export const TEST_FIRE = { standOff: 10, camAngle: -28, camDist: 17, before: 700, count: 900, burn: 4700, sputter: 1300, after: 600, roar: 4.6 } as const;
+export const TEST_FIRE = {
+  standOff: 10, camAngle: -28, camDist: 17, // m, degrees
+  near: [14.4, 5], // m from her, and how high over the ground the eye looks, while the windows sink
+  before: 700, count: 900, burn: 4700, sputter: 1300, after: 600, roar: 4.6,
+  // all her electricity goes into the igniter (ms): her windows shine, the picture held back a little; they sink together, one stays; a breath; the fire
+  shine: 0.75, // how bright they are at 「1」, as when she speaks
+  held: 0.55, // the picture's light by then (1: as always)
+  sink: 1700,
+  breath: 900,
+  ember: 0.12, // the light in the bell when all of it has gone there (1: the fire)
+  catches: 0.9, // s in which the fire grows: after the dark nothing may dazzle
+  opens: 2.2, // s in which the picture's light comes back
+  glow: 0.16, // the warm light over the whole screen, at its most
+  refill: 1000, // so long after the fire began the windows come back ...
+  one: 330, // ... one every so many ms
+  lead: 2700, // the low strings begin so long before the fire (audio/music/phrases.ts)
+} as const;
 
 /* ================= chapter 2 (docs/design/chapter2.md, Appendix A) =================
    Each work package adds its numbers inside its own block below, never elsewhere in this file. */

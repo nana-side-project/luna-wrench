@@ -1,6 +1,6 @@
 // The twelve windows as numbers (world/mira-panes.ts).
 import { describe, expect, it } from 'vitest';
-import { FIRST_WORD as F, MIRA_LIGHT as M, OPENING } from '../../src/config/tuning';
+import { FIRST_WORD as F, MIRA_LIGHT as M, OPENING, TEST_FIRE as T } from '../../src/config/tuning';
 import { brightness, litNow, litSet, nearest, newPanes, paneAz, setLit, stepPanes } from '../../src/world/mira-panes';
 
 const DT = 1 / 60;
@@ -42,6 +42,26 @@ describe('how they come on', () => {
     expect(fresh[1]).toBeGreaterThan(fresh[2]);
     step(p, 0.3);
     expect(litNow(p).every((i) => p.on[i] === 1)).toBe(true);
+  });
+  it('all but one sink together, slowly, and come back one by one in the order of the list', () => {
+    const p = newPanes();
+    setLit(p, litSet(12), 0.01, 0);
+    step(p, 0.1);
+    setLit(p, [5], T.sink / 1000);
+    step(p, T.sink / 2000);
+    for (const i of litSet(12)) expect(p.on[i]).toBeCloseTo(i === 5 ? 1 : 0.5, 1);
+    step(p, T.sink / 2000 + 0.1);
+    expect(litSet(12).filter((i) => p.on[i] > 0)).toEqual([5]);
+    const order = nearest(paneAz(5)), seen: number[] = [];
+    setLit(p, order, M.paneIn, T.one / 1000);
+    for (let t = 0; t < 6; t += DT) {
+      stepPanes(p, DT);
+      for (const i of order) if (p.on[i] > 0 && !seen.includes(i)) seen.push(i);
+    }
+    expect(seen).toEqual(order);
+    expect(order[0]).toBe(5);
+    // the last is lit before Mira speaks again
+    expect(T.refill + 10 * T.one + 1000 * M.paneIn).toBeLessThan(T.burn + T.sputter);
   });
   it('a hesitation holds back one window for 0.4 s', () => {
     const p = newPanes();

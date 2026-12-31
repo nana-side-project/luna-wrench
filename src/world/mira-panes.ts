@@ -38,13 +38,13 @@ export interface Panes {
 }
 export const newPanes = (): Panes => ({ want: Array<boolean>(PANES).fill(false), on: new Float32Array(PANES), wait: new Float32Array(PANES), fade: M.paneIn, late: -1 });
 
-/** Light exactly these windows: new ones come on `step` s apart, the others go out together. */
+/** Light exactly these windows: new ones come on `step` s apart, in the order of the list; the others go out together. */
 export function setLit(p: Panes, list: readonly number[], fade: number = M.paneIn, step: number = M.paneStep): void {
-  let k = 0;
+  const fresh = list.filter((i) => !p.want[i]);
   p.fade = Math.max(1e-3, fade);
   for (let i = 0; i < PANES; i++) {
     const lit = list.includes(i);
-    if (lit && !p.want[i]) p.wait[i] = k++ * step;
+    if (lit && !p.want[i]) p.wait[i] = fresh.indexOf(i) * step;
     if (!lit) p.wait[i] = 0;
     p.want[i] = lit;
   }

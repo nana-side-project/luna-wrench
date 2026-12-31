@@ -10,7 +10,7 @@ import { camera } from '../render/renderer';
 import { speech } from '../story/speech';
 import { halo } from './halo';
 import { PANES, brightness, litNow, litSet, nearest, newPanes, paneAz, setLit, stepPanes } from './mira-panes';
-import { groundSheet, rocket, rocketPower } from './rocket';
+import { groundSheet, leavePower, rocket, rocketPower } from './rocket';
 
 /** Deep on purpose: tone mapping pulls bright colours towards white, and the hull behind the windows is white. */
 const AMBER = '#FFA64D', GLOW = '#FF8A2E';
@@ -26,7 +26,7 @@ const RING = { y: 8.44, r: 1.258, off: 0.056, glowOff: 0.09, tilt: (14.2 * Math.
 
 const panes = newPanes();
 /** What a scene asks for: the windows (null = as many as Mira has regained) and a light level of its own. */
-const script = { list: null as number[] | null, boost: 0, from: 0, to: 0, t: 0, dur: 0, back: 0 };
+const script = { list: null as number[] | null, boost: 0, from: 0, to: 0, t: 0, dur: 0, back: 0, drain: false };
 const dim = { from: 1, to: 1, t: 0, dur: 0 };
 let line = -1, count = -1;
 
@@ -108,6 +108,17 @@ export function callOut(level = 1): void {
   swellWindows(level, 0.7);
   script.back = 1.5;
 }
+/** Something large takes all her power: over `secs` every light on her sinks but the one window that looks most towards the camera (or `keep`). Gives that window. */
+export function drainWindows(secs: number, keep = nearest(eyeAz())[0]!): number {
+  script.drain = true;
+  lightWindows([keep], secs);
+  return keep;
+}
+/** ... and comes back, one window after another, `step` s apart, from the one that stayed round both sides of her; her other lamps come with them. */
+export function refillWindows(step: number): void {
+  const from = script.list?.[0] ?? 0;
+  lightWindows(nearest(paneAz(from)), M.paneIn, step);
+}
 /** The three windows nearest to an azimuth of the ship (degrees) stutter: two soft dips. k: how deep. */
 export function stutterWindows(az: number, k: number): void {
   Object.assign(stutter, { t: 0, k, list: nearest((az * Math.PI) / 180).slice(0, 3) });
@@ -123,6 +134,8 @@ export function dimWorld(k: number, secs: number): void {
 /** A scene is over or was skipped: the usual windows, no light of its own. */
 export function resetWindows(): void {
   script.boost = script.to = script.dur = script.back = 0;
+  script.drain = false;
+  leavePower(1);
   stutter.t = 9;
   dimWorld(1, 0);
   lightWindows(null);
@@ -170,6 +183,7 @@ export function updateMiraLights(rdt: number): void {
     glass.setColorAt(i, tint.setScalar(a / light.hold));
     glow.setColorAt(i, tint.setScalar(b));
   }
+  if (script.drain) leavePower(Math.max(0, (lit - 1) / (PANES - 1)));
   glass.instanceColor!.needsUpdate = glow.instanceColor!.needsUpdate = true;
   // the halo hangs between the ring and the camera, so that the hull does not hide it
   rocket.inner.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)).sub(ringAt);

@@ -252,7 +252,7 @@ export function updateCamera(dt: number): void {
     }
     OP.snap = false;
   }
-  if (ignite.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake));
+  if (ignite.shake > 0 && !reduced()) camera.position.add(tmpV.set((Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake, (Math.random() - 0.5) * ignite.shake));
   sky.position.copy(camera.position);
   aimSunAt(B.pos.x, B.pos.y, B.pos.z);
 }

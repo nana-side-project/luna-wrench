@@ -143,7 +143,7 @@ export async function runOpening(): Promise<void> {
     const outside = await flight(() => opCtl.skip || mine !== run); // skipped, or skipped and begun again
     await step(opWait(outside ? O.dark : O.start));
     cue('alarm');
-    await step(say('ケイコク……ケイコク……', 85, 350, { who: 'ship' }));
+    await step(say('ケイコク……ケイコク……', 85, 0, { who: 'ship', blocks: ['ケイコク……', 'ケイコク……'] }));
     // down on the real plain, from the ground: out of the sky and over us. When the plain is not ready, she goes on turning
     const plain = outside && (await landingReady(O.plainLate, () => opCtl.skip || mine !== run));
     await step(Promise.resolve());
@@ -157,7 +157,7 @@ export async function runOpening(): Promise<void> {
     } else rumble(3.4);
     const last = 'ショウトツ マデ……ザザッ……3、2……', count = last.indexOf('3');
     // the picture goes with the count; with reduced motion the line stands there whole, and it goes after it
-    await step(say(last, 80, 250, { who: 'ship', steady: true, onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
+    await step(say(last, 80, 0, { who: 'ship', blocks: ['ショウトツ ', 'マデ……', 'ザザッ……', '3、', '2……'], steady: true, onChar: (i) => { if (outside && i === count && !reduced()) veil(1, O.flightLast / 1000); } }));
     if (outside) {
       veil(1, 0);
       shutEyes();

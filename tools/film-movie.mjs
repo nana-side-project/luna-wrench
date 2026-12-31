@@ -1,7 +1,8 @@
 // Pictures or a film of a short movie, on a machine far too slow to play it: the page's clock (and its timers) is held still and moved on
 // by exactly one step at a time, so every pose, ease and camera is the game's own. It starts as in the game: with 「続ける」 on the reward.
-//   node tools/film-movie.mjs <out folder> --after 3 [--w 844] [--fps 2] [--sub 100: ms of one step of the clock] [--from s --to s] [--reduced] [--mp4] [--name film] [--sound] [--gain dB]
+//   node tools/film-movie.mjs <out folder> --after 3 [--w 844 --h 390] [--fps 2] [--sub 100: ms of one step of the clock] [--from s --to s] [--reduced] [--mp4] [--name film] [--sound] [--gain dB]
 // --opening: instead of a movie the first seconds of a new game, from the tap to the ship in Bolt's eyes; --steps s: on until he may walk, and s seconds of walking. --sound: with its sounds under it (film-sound.mjs).
+// --fire: the test fire, from Mira's first word to the reward (its shadows and lights as with --tier).
 // LW_URL: a built game, served.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,8 +12,8 @@ import { soundOf } from './film-sound.mjs';
 
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const args = process.argv.slice(2), has = (n) => args.includes('--' + n), opt = (n, d) => (has(n) ? args[args.indexOf('--' + n) + 1] : d);
-const out = path.resolve(args[0]), after = +opt('after', 3), W = +opt('w', 844), H = 2 * Math.round((W * 390) / 844 / 2), fps = +opt('fps', 2), sub = +opt('sub', 100), from = +opt('from', 0), to = +opt('to', 999), name = opt('name', 'film');
-const dir = path.join(out, name + '-frames'), tau = [0, 0, 0.2, 0.54][after];
+const out = path.resolve(args[0]), fire = has('fire'), after = fire ? 4 : +opt('after', 3), W = +opt('w', 844), H = +opt('h', 2 * Math.round((W * 390) / 844 / 2)), fps = +opt('fps', 2), sub = +opt('sub', 100), from = +opt('from', 0), to = +opt('to', 999), name = opt('name', 'film');
+const dir = path.join(out, name + '-frames'), tau = [0, 0, 0.2, 0.54, 0.54][after];
 fs.mkdirSync(dir, { recursive: true });
 for (const f of fs.readdirSync(dir)) if (/^\d+_[\d.]+\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f));
 const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -30,15 +31,15 @@ if (has('opening')) {
 } else {
   await page.evaluate(() => (document.querySelector('#continue').click(), 0));
   await until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden);
-  await until(() => window.__lw.landingNow().state === 'ready');
-  await page.evaluate(() => (window.__film.hold(), (window.__film.timers = true), window.__lw.sounds(true), document.querySelector('#rwNext').click()));
+  if (!fire) await until(() => window.__lw.landingNow().state === 'ready');
+  await page.evaluate((fire) => (window.__film.hold(), (window.__film.timers = true), window.__lw.sounds(true), fire ? ((document.querySelector('#reward').hidden = true), window.__lw.testFire()) : document.querySelector('#rwNext').click()), fire);
 }
 const t0 = await page.evaluate(() => performance.now());
 const every = Math.max(1, Math.round(1000 / fps / sub));
 let shot = 0, eyes = 0, last = 0, walks = 0;
 for (let n = 1; ; n++) {
   const t = (n * sub) / 1000, take = t >= from && t <= to && n % every === 0;
-  const s = await page.evaluate(([ms, take]) => ((window.__film.blind = !take), window.__film.step(ms), { id: window.__lw.movie().id, ask: !document.querySelector('#cue')?.hidden, free: window.__lw.op().canMove }), [sub, take]);
+  const s = await page.evaluate(([ms, take]) => ((window.__film.blind = !take), window.__film.step(ms), { id: window.__lw.movie().id || (window.__lw.S().phase === 'cine' && 'cine'), ask: !document.querySelector('#cue')?.hidden, free: window.__lw.op().canMove }), [sub, take]);
   if (has('opening') && s.ask && !eyes) eyes = await page.evaluate(() => (window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true })), performance.now()));
   if (has('steps') && s.free && !walks) walks = await page.evaluate((t) => (window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', bubbles: true })), t), t + 0.9);
   if (walks ? t > walks + +opt('steps', 6) : has('steps') ? false : has('opening') ? eyes && t > +opt('secs', 34) : n > 5 && !s.id) break;

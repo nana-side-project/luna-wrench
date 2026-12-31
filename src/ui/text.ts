@@ -1,8 +1,8 @@
 // Subtitles: text typed out a character at a time with a blip per character, under a name tag that says who speaks.
 // Typing holds while the game is paused. Every line, whoever says it, is wrapped in story/speech.ts, which lights the
 // ship. From chapter 2 on, lines come through ui/mira-voice.ts (speakLine); Yui's lines are warm white.
-import { TEXT, TEXT_CH2 } from '../config/tuning';
-import { blip, radioClick } from '../audio/sfx';
+import { CONTROL, TEXT, TEXT_CH2 } from '../config/tuning';
+import { blip, monotone, radioClick } from '../audio/sfx';
 import { isSilent } from '../audio/voice';
 import { G, S, SETTINGS, isPaused, onResume, playNow, reduced } from '../game/state';
 import { inLaterChapter } from '../game/chapters';
@@ -37,7 +37,9 @@ export interface LineOpts extends LinePlace {
   beat?: boolean;
   who?: Speaker;
   hesitate?: boolean;
-  /** called before each character sounds, with its place in the text (reduced motion: once, with the last one) */
+  /** it is said as a machine says it (CONTROL): in these blocks, which together are the text, one on every beat, on one note */
+  blocks?: readonly string[];
+  /** called before each character (or block) sounds, with its place in the text (reduced motion: once, with the last one) */
   onChar?: (i: number) => void;
   /** it goes with a picture that moves by the clock: on a device that draws slowly it writes several letters at once and never falls behind (opening lines) */
   steady?: boolean;
@@ -70,6 +72,15 @@ function shutSub(more = false): void {
   delete el.dataset.rest;
   if (!more) D.stage.classList.remove('sub-on');
   if (S.phase !== 'reward') speechEnd();
+}
+/** What appears next at place `i` of a line: a letter, or the block that begins there. */
+function piece(text: string, i: number, blocks?: readonly string[]): string {
+  let at = 0;
+  for (const b of blocks ?? []) {
+    if (at === i) return b;
+    at += b.length;
+  }
+  return blocks ? text.slice(i) : text[i]!;
 }
 /** A word that stands there without being typed (the countdown), until clearSub(). */
 export function showSub(text: string): void {
@@ -109,9 +120,16 @@ export function typeInto(el: HTMLElement, text: string, speed: number, o: LineOp
         setTimeout(stepT, 100);
         return;
       }
-      const ch = text[i++];
+      const ch = piece(text, i, o.blocks);
+      i += ch.length;
       el.textContent = voice.crackle > 0 ? crackleView(text, i, voice.crackle, Math.random) : text.slice(0, i);
       subRest(el, text.slice(i));
+      if (o.blocks) {
+        speechTick();
+        monotone(ch);
+        setTimeout(stepT, CONTROL.beat);
+        return;
+      }
       if (!isSilent(ch)) speechTick();
       blip(ch, G.mlv, who, text[i]);
       setTimeout(stepT, ch === '…' ? speed * TEXT.ellipsis : '、。'.includes(ch) ? speed * TEXT.pause : speed);
@@ -152,7 +170,8 @@ export function dropLines(): void {
 }
 
 /** How long typing a line takes at `speed` ms per character (the same pauses as typeInto). */
-export function typingMs(text: string, speed: number): number {
+export function typingMs(text: string, speed: number, blocks?: readonly string[]): number {
+  if (blocks) return blocks.length * CONTROL.beat;
   let ms = 0;
   for (const ch of text) ms += ch === '…' ? speed * TEXT.ellipsis : '、。'.includes(ch) ? speed * TEXT.pause : speed;
   return ms;
@@ -163,8 +182,8 @@ export function typingMs(text: string, speed: number): number {
  * line appears whole at once; it then stays as long as the typed line would have been on screen, so it can still be
  * read. Only the browser tests ask for the prototype's short cap in chapter 1 (__lw.fastText).
  */
-function lingerMs(text: string, speed: number, beat = false, linger: number = beat ? TEXT.beat : TEXT.linger): number {
-  const typing = typingMs(text, speed), all = (beat ? beatMs : readMs)(text.length), stay = Math.max(linger, all - typing);
+function lingerMs(text: string, speed: number, beat = false, linger: number = beat ? TEXT.beat : TEXT.linger, blocks?: readonly string[]): number {
+  const typing = typingMs(text, speed, blocks), all = (beat ? beatMs : readMs)(text.length), stay = blocks && beat ? CONTROL.beat - TEXT.gap : Math.max(linger, all - typing); // in a scene a machine's next line comes on the next beat
   if (!reduced()) return stay;
   if (fastText.on && !SETTINGS.reducedMotion && !inLaterChapter()) return Math.min(stay, TEXT_CH2.ch1ReducedCap);
   return stay + typing;
@@ -194,7 +213,7 @@ async function sayOne(text: string, speed: number, o: LineOpts): Promise<boolean
   cur.wholeAt = 0;
   const el = D.sub, who = o.who ?? 'mira';
   openSub(who, o.hesitate);
-  const parts = inTwoRows(text), gen = mline.gen, place = speech.place;
+  const parts = o.blocks ? [text] : inTwoRows(text), gen = mline.gen, place = speech.place;
   const stopped = new Promise<void>((res) => (cur.stop = res));
   const body = async (): Promise<void> => {
     for (const [i, part] of parts.entries()) {
@@ -210,7 +229,7 @@ async function sayOne(text: string, speed: number, o: LineOpts): Promise<boolean
         cur.wholeAt = playNow();
         if (who === 'mira' && !mline.wait) keepWord(text); // a movie watched again brings no new words
       }
-      const ms = lingerMs(part, speed, o.beat, last || !o.beat ? undefined : TEXT.half);
+      const ms = lingerMs(part, speed, o.beat, last || !o.beat ? undefined : TEXT.half, o.blocks);
       await pdelay(ms, ms);
       if (mline.gen !== gen) return;
     }
@@ -336,7 +355,7 @@ export function say(text: string, speed: number, hold: number = TEXT.sayHold, o:
         G.speaking = 0;
         if (who === 'mira') keepWord(text);
         // whole at once (reduced motion): it stays as long as it would have taken to type, and its hold
-        void opHold(rm ? hold + typingMs(text, speed) : hold).then(() => {
+        void opHold(rm ? hold + typingMs(text, speed, o.blocks) : hold).then(() => {
           if (rm) speechEnd();
           res();
         });
@@ -347,14 +366,16 @@ export function say(text: string, speed: number, hold: number = TEXT.sayHold, o:
         return;
       }
       o.onChar?.(i);
-      const ch = text[i++];
+      const ch = piece(text, i, o.blocks);
+      i += ch.length;
       el.textContent = text.slice(0, i);
       subRest(el, text.slice(i));
-      if (!isSilent(ch)) speechTick();
-      const wait = ch === '…' ? speed * TEXT.sayEllipsis : '、。'.includes(ch) ? speed * TEXT.sayPause : speed;
+      if (o.blocks || !isSilent(ch)) speechTick();
+      const wait = o.blocks ? CONTROL.beat : ch === '…' ? speed * TEXT.sayEllipsis : '、。'.includes(ch) ? speed * TEXT.sayPause : speed;
       due += wait;
       if (o.steady && playNow() >= due) return stepC(); // late: the next letter is due already
-      blip(ch, G.mlv, who, text[i]);
+      if (o.blocks) monotone(ch);
+      else blip(ch, G.mlv, who, text[i]);
       setTimeout(stepC, o.steady ? due - playNow() : wait);
     };
     stepC();

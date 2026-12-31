@@ -33,6 +33,8 @@ const ALL = Array.from({ length: 12 }, (_, i) => i);
 const OUT = [9, 6, 11, 8, 1, 5, 10, 7, 0, 2, 3, BOLT_PANE];
 const SCREEN = ['地球まで', 'あと3日'] as const;
 const LINES = { near: 'ボルト。あと3日で、ユイに会えるね。', hold: 'ボルト。つかまって。', calm: 'だいじょうぶ。……ちゃんと、着陸してみせるから。' } as const;
+/** What stands in the room; after 「カチ」 his belt is open. It is no more than true, and hardly to be seen: whose doing it was is told in chapter 4. (The paint on the column, 'Scuff', stands in no shot here.) */
+const BEFORE = ['Seed_Box', 'Straps_On', 'Tag', 'Harness_On', 'Socket_Cover', 'Charm', 'Door'] as const, AFTER = ['Seed_Box', 'Straps_On', 'Tag', 'Harness_Off', 'Socket_Cover', 'Charm', 'Door'] as const;
 const BACK = { pos: V(0.92, 1.46, 1.1), at: V(0.6, 1.33, -0.5), fov: 62 } as const;
 const PORT = { pos: V(0.42, 1.6, -0.16), at: V(0.06, 1.68, 1.45), fov: 38 } as const;
 /** The grip over his berth, seen from him. */
@@ -138,7 +140,9 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
   }
   // dark: he has done something. What, is told much later
   veil(1, 0);
-  await q.hold(250);
+  await q.hold(200);
+  cue('creak'); // the column, under the load; it is known again in chapter 4
+  await q.hold(550);
   cue('buckle');
   soundRing('カチ');
   await q.hold(1500);
@@ -162,6 +166,7 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
   if (seen) {
     goCabin();
     write([]);
+    showProps(AFTER);
     memoryIs('struck');
     lightLamps([BOLT_PANE], 0);
     exposeCabin(2.6, 0);
@@ -242,7 +247,7 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
     if (seen) goCabin();
   }
   if (seen) {
-    showProps(['Seed_Box', 'Straps_On', 'Tag', 'Harness_On', 'Socket_Cover', 'Charm', 'Door']);
+    showProps(BEFORE);
     write(SCREEN);
     memoryIs('whole');
     lightLamps(ALL, 0);

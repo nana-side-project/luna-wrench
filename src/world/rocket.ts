@@ -2,7 +2,8 @@
 // the opening flicker, and the test-fire visuals (flame, blast on the ground, flare, flame light, dust).
 import * as THREE from 'three';
 import { POSE } from '../config/ship';
-import { LIGHTS, PAINT } from '../config/tuning';
+import { LIGHTS, PAINT, TEST_FIRE } from '../config/tuning';
+import { smooth } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, canvasTex, col, legacyLightFactor } from '../core/three-helpers';
 import { dust, emit, sparks } from '../fx/particles';
@@ -213,6 +214,19 @@ export function applyPower(on: boolean | number): void {
   LAMP.glow.visible = !!on;
 }
 
+/** How much is left for the rest of her lamps while something large takes her power (1: all): porthole, terminal, beacon, and the work lamp that hangs on her. */
+const draw = { k: 1, spot: 0 };
+export function leavePower(k: number): void {
+  if (k === draw.k || !rocketPower.on) return;
+  if (draw.k === 1) draw.spot = LAMP.spot.intensity;
+  draw.k = k;
+  LAMP.spot.intensity = draw.spot * k;
+  LAMP.lens.color.copy(col('#262626')).lerp(col('#fff2d8'), k);
+  LAMP.glow.material.opacity = 0.85 * k;
+  rocket.hatchMat.color.copy(col('#24170d')).lerp(col('#ffb35c'), k);
+  rocket.pg.material.opacity = 0.55 * k;
+}
+
 /** The porthole stutters and dies (first whack in the opening, and when Mira sends the photo). */
 export function flicker(): void {
   [0, 90, 170, 260, 380].forEach((ms, i) =>
@@ -231,9 +245,9 @@ export function flicker(): void {
 export function updateRocketGlow(T: number): void {
   if (rocketPower.on) {
     // linear values, as in r128; both lamps lift a little while Mira speaks
-    rocket.glassMat.color.setRGB(1, 0.55 + Math.sin(T * 7) * 0.03, 0.25).multiplyScalar(1 + 0.6 * speech.level);
-    rocket.hatchGlow.material.opacity = 0.5 + Math.sin(T * 3) * 0.25 + 0.4 * speech.level;
-    rocket.beacon.material.opacity = 0.55 + Math.sin(T * 1.5) * 0.15;
+    rocket.glassMat.color.setRGB(1, 0.55 + Math.sin(T * 7) * 0.03, 0.25).multiplyScalar((1 + 0.6 * speech.level) * (0.05 + 0.95 * draw.k));
+    rocket.hatchGlow.material.opacity = (0.5 + Math.sin(T * 3) * 0.25 + 0.4 * speech.level) * draw.k;
+    rocket.beacon.material.opacity = (0.55 + Math.sin(T * 1.5) * 0.15) * draw.k;
   } else rocket.beacon.material.opacity = T % 1.1 < 0.45 ? 1 : 0.06;
 }
 
@@ -343,8 +357,10 @@ export function soilCloud(x: number, y: number, z: number, vx: number, vy: numbe
   cloudI = (cloudI + 1) % CLOUDS;
   cloudMesh.visible = true;
 }
-/** Test-fire state: on while the engine burns, `off` counts down the sputter, `shake` drives the camera shake. */
-export const ignite = { on: false, t: 0, off: 0, shake: 0 };
+/** Test-fire state: on while the engine burns, `heat` 1 while the igniter draws her power and the bell warms, `off` counts down the sputter, `shake` drives the camera shake. */
+export const ignite = { on: false, t: 0, off: 0, shake: 0, heat: 0 };
+/** How warm the bell is now, 0..1. */
+let warm = 0;
 export const flare = halo('#ffa04a', 9, 0);
 flare.position.copy(hit).y += 0.7;
 flare.visible = false;
@@ -354,7 +370,7 @@ export function updateIgnite(rdt: number): void {
   let k = 0;
   if (ignite.on) {
     ignite.t += rdt;
-    k = Math.min(1, ignite.t / 0.35) * (0.82 + Math.random() * 0.36);
+    k = smooth(0, TEST_FIRE.catches, ignite.t) * (0.82 + Math.random() * 0.36);
   } else if (ignite.off > 0) {
     ignite.off -= rdt;
     k = Math.random() < ignite.off * 1.4 ? 0.6 * Math.random() : 0; // sputters out
@@ -362,10 +378,13 @@ export function updateIgnite(rdt: number): void {
   flameG.visible = blast.visible = flare.visible = k > 0.02;
   uFire.value = k;
   uTime.value = (uTime.value + rdt) % 1000;
-  flameLight.intensity = flameMax * k;
-  flare.material.opacity = 0.95 * k;
-  flare.scale.setScalar(7 + k * 4);
-  ignite.shake = Math.max(ignite.on ? 0.14 * Math.min(1, ignite.t / 0.35) : 0, ignite.shake - rdt * 0.2);
+  warm = ignite.on ? Math.max(0, warm - rdt / TEST_FIRE.catches) : ignite.heat ? Math.min(1, warm + (1000 * rdt) / (TEST_FIRE.sink + TEST_FIRE.breath)) : 0;
+  const ember = TEST_FIRE.ember * warm * warm;
+  flameLight.intensity = flameMax * (k + ember);
+  flare.visible ||= ember > 0;
+  flare.material.opacity = Math.min(0.95, 0.95 * k + 5 * ember);
+  flare.scale.setScalar(k > 0.02 ? 7 * Math.min(1, 0.4 + 3 * k) + k * 4 : 2.8);
+  ignite.shake = Math.max(ignite.on ? 0.14 * smooth(0, TEST_FIRE.catches, ignite.t) : 0, ignite.shake - rdt * 0.2);
   if (k > 0.3) {
     for (let i = 0; i < 5; i++) {
       const a = Math.random() * 6.28, v = 5 + Math.random() * 9;
@@ -401,5 +420,6 @@ export function resetIgnite(): void {
   ignite.on = false;
   ignite.off = 0;
   ignite.shake = 0;
+  ignite.heat = 0;
   flare.material.opacity = 0;
 }

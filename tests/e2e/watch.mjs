@@ -100,7 +100,34 @@ async function leaving(g, still, name) {
 }
 const reward = async (g) => { await g.until(() => !document.querySelector('#reward').hidden && !document.querySelector('#rwNext').hidden && window.__lw.movie().pack === 'ready', null, 'the reward'); await g.hold(); await g.lw(() => (document.querySelector('#rwNext').click(), 0)); };
 
-/** Left at its first word, in the countdown, in the flame, and while he hops: nothing of it comes later. */
+/** Watched to its end: her orders come in blocks on one beat; then all windows but one go, the fire comes, they return, and nobody speaks meanwhile. */
+async function fireWhole() {
+  const g = await open(carried(4));
+  await g.start();
+  await g.hold();
+  await g.step(0.1, 5);
+  await g.page.tap('#tAct');
+  await g.go((s) => !s.mend && s.phase === 'cine', 'the fire');
+  const log = [];
+  for (let t = 0; t < 60; t += 0.05) {
+    const s = await g.step(0.05);
+    if (s.phase !== 'cine') break;
+    log.push(await g.lw((t) => ({ t, sub: document.querySelector('#sub').textContent, lit: window.__lw.mira().litIdx.length, on: window.__lw.ignite().on, lamp: window.__lw.lampLight() }), t));
+  }
+  const subs = log.filter((e, i) => e.sub && e.sub !== log[i - 1]?.sub), said = subs.slice(0, 9).map((e) => e.sub), at = (f) => log.find(f)?.t ?? fail('it never came: ' + f);
+  if (!process.env.LW_REDUCED) {
+    must(said.join('|') === 'イグナイター、|イグナイター、接続|イグナイター、接続確認。|……点火|……点火シーケンス、|……点火シーケンス、開始。|3……|2……|1……', 'her orders come block by block, and the count: ' + said.join('|'));
+    const beat = [1, 2, 4, 5].map((i) => subs[i].t - subs[i - 1].t);
+    must(beat.every((b) => Math.abs(b - 0.75) < 0.11), 'one beat between two blocks: ' + beat.map((b) => b.toFixed(2)));
+  }
+  const dark = at((e) => e.lit === 1), fire = at((e) => e.on), all = at((e) => e.t > fire && e.lit === 12), spoke = at((e) => e.t > dark && e.sub);
+  must(log[0].lit === 12 && fire - dark > 2.4 && fire - dark < 2.9, `twelve windows, then one, ${(fire - dark).toFixed(2)} s before the fire`);
+  must(all < spoke && log.every((e) => e.t <= dark || e.t >= spoke || !e.sub), `nobody speaks until they are wanted back (${(spoke - dark).toFixed(2)} s)`);
+  must(Math.min(...log.map((e) => e.lamp)) < 0.01 * log[0].lamp && Math.abs(log.at(-1).lamp / log[0].lamp - 1) < 0.01, 'the work lamp goes and comes back with them');
+  await g.close();
+}
+
+/** Left at its first word, in the countdown, in the dark before it, in the flame, and while he hops: nothing of it comes later. */
 async function fireLeft(at) {
   const g = await open(carried(4));
   await g.start();
@@ -112,7 +139,7 @@ async function fireLeft(at) {
   await g.step(0.1, 5);
   if (at === 'word') await leaving(g, (s) => s.phase === 'cine', 'fire');
   else {
-    const there = { count: () => /^2/.test(document.querySelector('#sub').textContent), flame: () => window.__lw.ignite().on, hop: () => /動いた/.test(document.querySelector('#sub').textContent) }[at];
+    const there = { dark: () => window.__lw.mira().litIdx.length === 1, count: () => /^2/.test(document.querySelector('#sub').textContent), flame: () => window.__lw.ignite().on, hop: () => /動いた/.test(document.querySelector('#sub').textContent) }[at];
     for (let i = 0; !(await g.lw(there)); i++) (i > 600 && fail('it never came: ' + at), await g.step(0.1));
     await g.tap(W / 2, H / 2);
     await g.step(0.1, 6);
@@ -121,6 +148,8 @@ async function fireLeft(at) {
   }
   must((await g.step()).phase === 'reward', `and a tap on it leaves the fire (${at})`);
   const s = await g.lw(() => ({ dust: window.__lw.shipPose().dust, on: window.__lw.ignite().on, cine: !!window.__lw.op().cineCam, sub: document.querySelector('#sub').textContent }));
+  const w = await g.lw(() => [window.__lw.mira().litIdx.length, window.__lw.lampLight(), window.__lw.ignite().heat]);
+  must(w[0] === 12 && w[1] > 0 && !w[2], 'her lights are there again: ' + say(w));
   must(s.dust === 0 && !s.on && !s.cine && !s.sub, 'she stands clean, and nothing of it is left');
   for (let i = 0; i < 60; i++) {
     await g.step(0.2);
@@ -211,7 +240,8 @@ const parts = {
     }
   },
   async leaveFire() {
-    for (const at of ['word', 'count', 'flame', 'hop']) await fireLeft(at);
+    await fireWhole();
+    for (const at of ['word', 'count', 'dark', 'flame', 'hop']) await fireLeft(at);
   },
   /** He hands in with his thumbs on the screen; the plates close the tear; and when he has control again they still lie there. */
   async plates() {

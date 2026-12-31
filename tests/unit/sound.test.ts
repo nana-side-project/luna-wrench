@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { makeUp, roomSlice, softClip } from '../../src/audio/mixer';
 import { CUE_NAMES, renderCue } from '../../src/audio/sfx';
 import { SCALE, SR, bedLoop, note, snap } from '../../src/audio/synth';
-import { VOICES, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Vowel } from '../../src/audio/voice';
+import { VOICES, beatsOf, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Vowel } from '../../src/audio/voice';
+import { LANDING_SHOTS } from '../../src/config/landing';
+import { CONTROL, OPENING } from '../../src/config/tuning';
 import { mulberry32 } from '../../src/core/math';
 
 /** Share of the energy above hz (a naive DFT over windows would do; two one-pole high-passes are enough for a bound). */
@@ -110,6 +112,21 @@ describe('the ship before she woke', () => {
     for (let i = 0; i < 200; i++) expect(nextDegree(p, i * (i % 7 ? 0.1 : 1), V.range.length, (['', 'fall', 'rise'] as const)[i % 3], r)).toBe(0);
     for (const c of '。！？ト、…') expect(bendOf(endingAt('ship', c))).toBe(1);
     expect([bendOf(endingAt('mira', '。')) < 1, bendOf(endingAt('mira', '？')) > 1]).toEqual([true, true]);
+  });
+  it('says every block of words in even steps, so that none runs into the next beat', () => {
+    const LINES = [['イグナイター、', '接続', '確認。'], ['……点火', 'シーケンス、', '開始。'], ['ケイコク……', 'ケイコク……'], ['ショウトツ ', 'マデ……', 'ザザッ……', '3、', '2……'], ['地球より：', 'ハタケ ', 'ショリ ', 'カンリョウ']]; // the last: chapter 4
+    for (const b of LINES.flat()) {
+      const n = beatsOf(b).length;
+      expect(n, b).toBeGreaterThan(0);
+      expect(n * CONTROL.letter, b).toBeLessThan(CONTROL.beat);
+    }
+    expect(beatsOf('ショウ、')).toEqual([['o', 'breath'], ['u', 'open']]);
+    expect(beatsOf('ザザッ……')).toEqual([null, null, null]);
+    expect(beatsOf('接続')).toHaveLength(4);
+  });
+  it('the falling ship is black on the last beat, and her picture lasts so long', () => {
+    expect((OPENING.plainFirst + 5 * CONTROL.beat) / 1000).toBeCloseTo(LANDING_SHOTS.L0.secs, 3);
+    expect(OPENING.flightLast).toBe(2 * CONTROL.beat); // from 「3、」 on
   });
   it('the radio opens softly: 40 ms, no edge', () => {
     const d = renderRadioClick(mulberry32(5));

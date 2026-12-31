@@ -1,6 +1,6 @@
 // The voices of the subtitles: one short sung syllable per character. The vowel comes from the kana, so a line keeps the
 // melody of the words without saying them. Mira grows from broken to whole with her level (0..3); the ship's alarm is her voice
-// on a single note; Yui (chapter 2) differs in pitch, size of the throat and breath. Pure: rendering and the choice of pitches; sfx.ts plays them.
+// on a single note, and so is she while she steers the ship (beatsOf); Yui (chapter 2) differs in pitch, size of the throat and breath. Pure: rendering and the choice of pitches; sfx.ts plays them.
 import { SR, finish, puff, type Rnd } from './synth';
 
 export type VoiceName = 'mira' | 'yui' | 'ship';
@@ -42,6 +42,24 @@ export function syllableOf(ch: string): readonly [Vowel, Onset] {
 }
 /** Characters without a voice: dots, commas, spaces, brackets, the long-vowel bar, small tsu. */
 export const isSilent = (ch: string): boolean => '…・、。，．,.　 ？?！!「」『』（）()―—ーッっ\n'.includes(ch);
+
+/**
+ * A block of words as a machine says it (CONTROL in config/tuning.ts): the syllables it takes, all the same length. A kanji is two, a small
+ * kana belongs to the one before it, bars, dots and commas are nothing; so nearly every block has four or five. null: a crumb of static (ザ, ッ).
+ */
+export function beatsOf(block: string): (readonly [Vowel, Onset] | null)[] {
+  const out: (readonly [Vowel, Onset] | null)[] = [];
+  for (const ch of block) {
+    if ('ザッ'.includes(ch)) out.push(null);
+    else if ('ャュョゃゅょ'.includes(ch) && out.length) out.push([syllableOf(ch)[0], out.pop()?.[1] ?? 'open']);
+    else if (isSilent(ch) || ch === '：') continue;
+    else {
+      out.push(syllableOf(ch));
+      if (/\p{Script=Han}/u.test(ch)) out.push(syllableOf(String.fromCharCode(ch.charCodeAt(0) + 1)));
+    }
+  }
+  return out;
+}
 
 /* ---------- the melody of a line ---------- */
 export interface Prosody {

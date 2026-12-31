@@ -42,7 +42,7 @@ export interface LandingShot {
 export const LANDING_SHOTS = {
   /** The opening: from the ground, the plain and the rabbit rock before us; she comes down out of the sky towards us. The ground stays in the picture, and she sinks to it: seen from below against the sky alone, she seemed to rise. */
   L0: {
-    secs: 4.8, still: 2.7, // the picture goes with 「3、」 at about 3.9: by then she is close over the ground
+    secs: 4.8, still: 2.7, // the picture goes with 「3、」 at 3.3 and is black at the end of it
     ship: [[0, -70, 34, -15, -50, 10, 40], [0.8, -64.5, 28, -11.5, -26, -20, 20], [1.55, -59.5, 22.5, -7.5, -56, 16, 4], [2.35, -53, 15.5, -2, -26, -16, -12], [3, -48.5, 10.5, 2.5, -44, 8, -24], [3.9, -42.5, 4.2, 6.2, -28, 3, -34], [4.8, -39, 1.4, 7.6, -20, 0, -40]],
     cam: [[0, -30, 1.5, 13, -62, 12, -10, 50, -3], [1.55, -30, 1.5, 13, -60, 11, -8, 50, 2], [2.7, -30, 1.5, 13, -53, 8.5, -2, 52, -2], [3.9, -30, 1.4, 13, -45, 6.4, 3, 56, 3], [4.8, -30, 1.4, 13, -42, 5, 4.6, 58, 3]],
     burn: [[0, 0], [0.3, 0], [0.45, 1.1], [1.3, 1.1], [1.45, 0], [2.1, 0], [2.25, 1.2], [3.1, 1.1], [3.2, 0.1], [3.35, 0.9], [3.45, 0.1], [3.6, 1.1], [4.8, 1]],

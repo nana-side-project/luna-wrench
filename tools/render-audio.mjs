@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, NIGHT: N, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { LOSS, PICTURE_NOTES }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'config/memory'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, CONTROL: C, OPENING: O, NIGHT: N, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { LOSS, PICTURE_NOTES }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'config/memory'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -39,6 +39,14 @@ async function render(name) {
   };
   const say = (t, text, speed, lv) => type(t, text, speed, lv) + TEXT.linger / 1000;
   const opSay = (t, text, speed, hold, who) => type(t, text, speed, 0, TEXT.sayEllipsis, TEXT.sayPause, who) + hold / 1000;
+  /** Blocks of words as a machine says them (CONTROL). */
+  const order = (t, blocks) => {
+    set(t, { speaking: true });
+    blocks.forEach((b, i) => on(t + (i * C.beat) / 1000, () => sfx.monotone(b), i ? '' : blocks.join('')));
+    t += (blocks.length * C.beat) / 1000;
+    set(t, { speaking: false });
+    return t;
+  };
   let foot = 0;
   const walk = (a, b, ground, every = 0.31) => {
     set(a, { moving: true });
@@ -118,11 +126,11 @@ async function render(name) {
     on(t, () => sfx.endLampChord(0.5));
     t += (2 * O.flightOut + 120 + O.dark) / 1000;
     on(t, () => sfx.cue('alarm'), 'alarm');
-    t = opSay(t, 'ケイコク……ケイコク……', 85, 350, 'ship');
+    t = order(t, ['ケイコク……', 'ケイコク……']);
     on(t, () => sfx.burning(LD.L0.burn, 0.6), 'over the plain: her engine');
     for (const [at, , , , level] of LD.L0.gas) on(t + at, () => sfx.cue('gas', { level }));
     t += O.plainFirst / 1000;
-    t = opSay(t, 'ショウトツ マデ……ザザッ……3、2……', 80, 250, 'ship');
+    t = order(t, ['ショウトツ ', 'マデ……', 'ザザッ……', '3、', '2……']);
     on(t, () => sfx.impact(), 'crash');
     on(t + N.dark[0] / 1000 + N.dusk[0], () => sfx.cue('nightfall'), 'the night');
     on(t + N.dark[0] / 1000 + N.dawn[0], () => music.cueMusic('dawn'), 'the sun');
@@ -275,8 +283,9 @@ async function render(name) {
       for (const g of s.gas) on(at + g[0], () => sfx.cue('gas', { level: g[4] * 0.9 }));
       t += s.secs;
     }
-    on(t + 0.25, () => sfx.cue('buckle'), 'B: buckle');
-    t += 1.75 - LD.L4.from;
+    on(t + 0.2, () => sfx.cue('creak'), 'B: the column creaks');
+    on(t + 0.75, () => sfx.cue('buckle'), 'B: buckle');
+    t += 2.25 - LD.L4.from;
     on(t, () => sfx.cue('touchDown'), 'B: touch');
     on(t + DOWN.hop, () => (sfx.cue('touchDown', { level: 0.6 }), sfx.dragging(DOWN.blow - DOWN.hop - 0.1)), 'B: she drags');
     t += DOWN.blow;
@@ -307,10 +316,14 @@ async function render(name) {
     end += 3;
   } else {
     let t = install(1, 4) + F.before / 1000;
-    for (const l of ['イグナイター、接続確認。', '……点火シーケンス、開始。']) t = say(t, l, 60, 3);
-    on(t, () => music.cueMusic('fire'), 'countdown');
+    for (const b of [['イグナイター、', '接続', '確認。'], ['……点火', 'シーケンス、', '開始。']]) t = order(t, b) + C.beat / 1000;
+    on(t, () => sfx.lampChord((2.4 * F.count) / 1000), 'countdown');
     for (let i = 0; i < 3; i++) on(t + (i * F.count) / 1000, () => sfx.countdown(i === 2));
     t += (3 * F.count) / 1000;
+    on(t, () => sfx.lampChordLeft(1, (1.6 * F.sink) / 1000), 'the windows sink');
+    t += (F.sink + F.breath) / 1000;
+    on(t - F.lead / 1000, () => music.cueMusic('fire'));
+    on(t, () => sfx.endLampChord(2));
     on(t, () => sfx.roar(F.roar), 'fire');
     t += (F.burn + F.sputter) / 1000;
     on(t, () => sfx.cue('joy'), 'joy');

@@ -1,12 +1,13 @@
 // The game's sounds by name: cue('found'), blip() for the voices, and the few that last (the opening's rumble,
 // the test fire). The instruments are in synth.ts and voice.ts; here is what each moment plays, how loud, and into which
 // input of mixer.ts. Owns the AudioContext and the mute choice (localStorage 'lw-muted').
+import { CONTROL } from '../config/tuning';
 import { mulberry32 } from '../core/math';
 import { cueIn, reverbIn, setMixerMuted, startMixer, voiceIn, worldIn } from './mixer';
 import { speech } from '../story/speech';
 import { sayAgain, unsaid } from './repeat';
 import { SCALE, SR, bedLoop, bell, blank, drop, dustPuff, finish, glide, gourd, mode, murmur, note, puff, snap, wood, type Rnd } from './synth';
-import { VOICES, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
+import { VOICES, beatsOf, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
 
 /** Audio context and the player's mute choice. */
 export const audio = { ctx: null as AudioContext | null, muted: false };
@@ -378,6 +379,11 @@ const CUES = {
   pictureOut: { level: 0.03, wet: 'mid', must: true, make: (r, hz) => into(0.6, (d) => (puff(d, 0, r, 300, 1000, 0.004, 0, 0.006, 0.25), drop(d, 0.01, hz, 0.8, 0.04), drop(d, 0.085, hz * 0.995, 0.5, 0.05), mode(d, 0.085, hz / 2, 0.16, 0.2, 0.01))) },
   /** Her screen has gone dark: a relay lets go. */
   relay: { level: 0.02, wet: 'near', must: true, make: (r) => into(0.3, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.014), wood(d, 0.03, note('A4'), 0.5, r, 0.02))) },
+  /** The column in the middle of the ship gives a little under the load: wood that sticks and slips, slower and slower. Small, and far from breaking. */
+  creak: { level: 0.03, wet: 'near', must: true, make: (r) => into(0.75, (d) => {
+    for (let i = 0, t = 0; i < 9; i++, t += 0.026 + 0.006 * i) wood(d, t, note('F#4') * (0.94 + 0.013 * i), (0.35 + 0.65 * Math.sin((Math.PI * (i + 1)) / 10)) * jit(r, 0.12), r, 0.022);
+    mode(d, 0, note('A3'), 0.22, 0.35, 0.08);
+  }) },
   /** A buckle opens in the dark. */
   buckle: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.4, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.02), wood(d, 0.055, note('B5'), 0.9, r, 0.018), mode(d, 0.055, note('B5') * 1.004, 0.1, 0.1, 0.006))) },
 
@@ -697,6 +703,20 @@ export function blip(ch: string, mlv: number, who: VoiceName = 'mira', next = ''
   if ((L === 0 || speech.place === 'edge') && Math.random() < 0.3) shoot(ctx, bufferOf(ctx, 'crackle' + Math.floor(Math.random() * 4), renderCrackle), to, 0.012, 1, 0, 0.03);
 }
 
+/** One block of words in a machine's voice (CONTROL): the ship's one note, every syllable as loud and as long as the next. All of them are laid out at once, so that a slow picture cannot make them stumble. */
+export function monotone(block: string): void {
+  told('monotone', block);
+  const ctx = live();
+  if (!ctx) return;
+  const V = VOICES.ship, hz = V.range[0]!, to = lane(ctx, 'voice', speech.place === 'near' ? 'voice' : 'radio');
+  beatsOf(block).forEach((s, i) => {
+    const at = (i * CONTROL.letter) / 1000;
+    if (s) shoot(ctx, bufferOf(ctx, syllableKey('ship', 3, s[0], s[1], hz, '', 0), (r) => renderSyllable({ voice: 'ship', level: 3, vowel: s[0], onset: s[1], hz, bend: 1 }, r)), to, VOICE_LEVEL[3]! * 0.8, 1, 0, at);
+    else shoot(ctx, bufferOf(ctx, 'crackle' + (i % 4), renderCrackle), to, 0.04, 1, 0, at);
+    sang = ctx.currentTime + at;
+  });
+}
+
 /** A line from far away begins: the radio opens, a quarter as loud as the voice that follows. */
 export function radioClick(): void {
   const ctx = live();
@@ -816,6 +836,7 @@ export function impact(): void {
 const fifth: AudioParam[] = [];
 /** The test fire: a deep breath of fire that swells, holds and dies, over a low fifth (D and A) that is felt more than heard. */
 export function roar(dur: number): void {
+  told('roar', dur);
   const ctx = live(true);
   if (!ctx) return;
   const h = hold(ctx, 'bed', bed, 'mid', 160), t = ctx.currentTime, g = h.gain.gain, f = h.tone!;

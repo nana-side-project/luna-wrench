@@ -48,9 +48,9 @@ export async function step(p: Promise<unknown>): Promise<void> {
   if (opCtl.skip) throw OPSKIP;
 }
 
-/** Wait ms (at most 60 with reduced motion) of time in which the page is seen: a scene stands still behind another app or a call. */
-export function seenDelay(ms: number): Promise<void> {
-  let left = reduced() ? Math.min(ms, 60) : ms;
+/** Wait ms (at most 60 with reduced motion, unless `whole`: lights that must be seen come and go) of time in which the page is seen: a scene stands still behind another app or a call. */
+export function seenDelay(ms: number, whole = false): Promise<void> {
+  let left = reduced() && !(whole && !fastText.on) ? Math.min(ms, 60) : ms;
   return new Promise((res) => {
     const run = (): void => {
       if (document.hidden) {

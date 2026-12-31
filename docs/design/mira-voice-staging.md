@@ -63,9 +63,9 @@ In daylight the step from unlit to lit must be larger than the breathing. If it 
 ## 3. The opening
 
 ### 3.1 The alarm is not Mira
-In `runOpening()`, the lines 「ケイコク……ケイコク……」 and 「ショウトツ マデ……ザザッ……3、2……」 become `who: 'ship'`. Words, speeds and holds stay.
+In `runOpening()`, the lines 「ケイコク……ケイコク……」 and 「ショウトツ マデ……ザザッ……3、2……」 become `who: 'ship'`. Words stay. (Since 2026-12-31 they come in blocks on one beat, `CONTROL` in `config/tuning.ts`.)
 
-- Look: `#sub[data-who="ship"]`, colour `#AEB4C0`, `font-family: var(--f-mono)`, no amber glow, no tag.
+- Look: `#sub[data-who="ship"]`, colour `#AEB4C0`, Mira's font (monospaced until 2026-12-31), no amber glow, no tag.
 - Sound: add `ship` to `VOICES` in `src/audio/voice.ts` with Mira's size, breath and length and a single pitch, `range: [E4]`. In `blip()` pass no ending for `ship` (bend 1, so nothing rises or falls) and let `ザ` and `ッ` play the crackle although its level is 3. Add `ship` to the `lines` record in `sfx.ts`.
 - It must be recognisably Mira's timbre: chapters 3 and 4 depend on it.
 

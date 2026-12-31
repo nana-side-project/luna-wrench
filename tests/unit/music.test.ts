@@ -124,8 +124,8 @@ describe('a performance', () => {
     }
   });
   it("brings the test fire home together with Bolt's hop, every time", () => {
-    // music.ts starts it 0.45 s after the countdown; the high note of cue('joy') comes 0.13 s into the cue
-    const hop = (3 * TEST_FIRE.count + TEST_FIRE.burn + TEST_FIRE.sputter) / 1000 + 0.13;
+    // it is asked for TEST_FIRE.lead before the flame, and music.ts starts it 0.45 s later; the high note of cue('joy') comes 0.13 s into the cue
+    const hop = (TEST_FIRE.lead + TEST_FIRE.burn + TEST_FIRE.sputter) / 1000 + 0.13;
     for (let seed = 1; seed < 40; seed++) {
       const home = createScheduler(seed).cue(CUES.fire).find((n) => n.midi === 74)!;
       expect(Math.abs(0.45 + home.at - hop)).toBeLessThan(0.05);
