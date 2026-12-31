@@ -76,9 +76,10 @@ const WALKS = { 'straight on': [['w', 9]], 'zigzag': [['wa', 1.4], ['wd', 1.6], 
 let first = true;
 for (const [name, way] of Object.entries(WALKS)) {
   await go('prints');
-  await step(6, () => !!document.querySelector('.mv-word')?.textContent.includes('タップ'));
+  await step(6, () => !!document.querySelector('.mv-word.on')?.textContent.includes('タップ'));
   await page.keyboard.press('ArrowUp'); // any key opens his eyes
   await step(8, () => __lw.ch2().phase === 'play');
+  await step(0.2); // a key counts from the next picture on
   if (first) check((await now()).crack.gauge.small, 'the small flame is lit when he wakes');
   let turned = false;
   for (const [keys, s] of way) {
