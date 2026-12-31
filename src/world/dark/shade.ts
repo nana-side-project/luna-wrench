@@ -30,6 +30,8 @@ export const U = {
   uDeep: { value: new THREE.Color(...DEEP) },
   uEarth: { value: new THREE.Color(0.10, 0.22, 0.46) },
   uSun: { value: new THREE.Color(1, 0.55, 0.2) },
+  /** the same sun on level ground up there: so that the sand of the rim is that of the plain he has come over (measured from one eye in both, see docs/design/dark-crater.md 1) */
+  uRim: { value: new THREE.Color(0.357, 0.514, 0.728) },
   uSunDir: { value: new THREE.Vector3(0, 0.3, 1) },
   uLampAt: { value: new THREE.Vector3() },
   uLampDir: { value: new THREE.Vector3(0, 0, 1) },
@@ -66,8 +68,8 @@ export const U = {
   uTrace: { value: null as THREE.Texture | null },
 };
 
-/** One tile of old ground, made here: normal in rg, height in b, a net of fine cracks in a. */
-export function groundTile(size = 256): THREE.DataTexture {
+/** One tile of old ground, made here a little at a time: normal in rg, height in b, a net of fine cracks in a. */
+export function* groundTile(size = 256): Generator<void, THREE.DataTexture> {
   const r = mulberry32(77), n = size, H = new Float32Array(n * n), C = new Float32Array(n * n);
   const lattice = (k: number): Float32Array => Float32Array.from({ length: k * k }, () => r());
   for (const [cells, amp] of [[4, 0.5], [9, 0.26], [21, 0.15], [47, 0.09], [96, 0.05]] as const) {
@@ -79,6 +81,7 @@ export function groundTile(size = 256): THREE.DataTexture {
         const a = g[y0 * cells + x0]!, b = g[y0 * cells + x1]!, c = g[y1 * cells + x0]!, d = g[y1 * cells + x1]!;
         H[y * n + x]! += amp * (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
       }
+      if (y % 64 === 63) yield;
     }
   }
   // small round craters and grains pressed into it
@@ -91,10 +94,12 @@ export function groundTile(size = 256): THREE.DataTexture {
         const i2 = ((((cy + y) | 0) + n) % n) * n + ((((cx + x) | 0) + n) % n);
         H[i2]! += deep * (d < 1 ? d * d - 0.8 : 0.2 * (1.5 - d) * 2) * Math.min(1, R / 6);
       }
+    if (i % 50 === 49) yield;
   }
   // the net: how near the border between two cells of ice is
   const K = 7, pts = Array.from({ length: K * K }, () => [r(), r()] as const);
-  for (let y = 0; y < n; y++)
+  for (let y = 0; y < n; y++) {
+    if (y % 16 === 15) yield;
     for (let x = 0; x < n; x++) {
       const u = (x / n) * K, v = (y / n) * K, cu = Math.floor(u), cv = Math.floor(v);
       let a = 9, b = 9;
@@ -106,8 +111,10 @@ export function groundTile(size = 256): THREE.DataTexture {
         }
       C[y * n + x] = Math.max(0, 1 - (b - a) * 9);
     }
+  }
   const px = new Uint16Array(n * n * 4), at = (x: number, y: number): number => H[((y + n) % n) * n + ((x + n) % n)]!, byte = (v: number): number => THREE.DataUtils.toHalfFloat(Math.max(0, Math.min(1, v))); // half floats: eight bits show as rings on a dark wall
-  for (let y = 0; y < n; y++)
+  for (let y = 0; y < n; y++) {
+    if (y % 32 === 31) yield;
     for (let x = 0; x < n; x++) {
       const i = (y * n + x) * 4, k = 6;
       px[i] = byte(0.5 - (at(x + 1, y) - at(x - 1, y)) * k);
@@ -115,6 +122,7 @@ export function groundTile(size = 256): THREE.DataTexture {
       px[i + 2] = byte(at(x, y) * 0.95);
       px[i + 3] = byte(C[y * n + x]!);
     }
+  }
   const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat, THREE.HalfFloatType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -127,7 +135,7 @@ export function groundTile(size = 256): THREE.DataTexture {
 
 /** Uniforms and functions for a fragment shader. p: a point, n: its normal, both in the world. */
 export const LIGHT_GLSL = `
-  uniform sampler2D uTile, uHorizon; uniform float uT, uAbove, uLamp, uWon, uIceK, uHail, uSpill[${BEAMS}]; uniform vec2 uCage; uniform vec3 uStar, uDeep, uEarth, uSun, uSunDir, uLampAt, uLampDir, uGold, uMood;
+  uniform sampler2D uTile, uHorizon; uniform float uT, uAbove, uLamp, uWon, uIceK, uHail, uSpill[${BEAMS}]; uniform vec2 uCage; uniform vec3 uStar, uDeep, uEarth, uSun, uRim, uSunDir, uLampAt, uLampDir, uGold, uMood;
   uniform vec4 uFrom[${BEAMS}], uWay[${BEAMS}], uPool[${POOLS}], uBall[${BALLS}], uFoot[3], uIce, uGlobe, uHim;
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   // how much of a light at q a ball lets past to p, with a soft edge

@@ -7,6 +7,7 @@ import { col, glowSprite } from '../../core/three-helpers';
 import { tier } from '../../render/quality';
 import { BLADES, DOWN, MOUTH, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, groundAt, outside, toWorld, type Point, type Spot, type Way } from './plan';
 import { darkMaterial } from './ground';
+import { HALF_A, mirrorShape } from './mirror-shape';
 import { BEAMS, LIGHT_GLSL, U } from './shade';
 
 /* ---------- rocks ---------- */
@@ -41,12 +42,16 @@ const onGround = (u: number, v: number, up = 0): THREE.Vector3 => W3({ u, v, h: 
 /** Nothing lies where he has to stand or where something stands already. */
 const taken = (u: number, v: number, pad: number): boolean =>
   [P.B, P.C, P.G, P.M].some((o) => Math.hypot(o.u - u, o.v - v) < 1.7 + pad) || ROCKS.some((o) => Math.hypot(o.u - u, o.v - v) < o.r * 0.95) || Math.hypot(P.flower.u - u, P.flower.v - v) < P.flower.r + 1.6 + pad;
-function rocks(): THREE.Object3D[] {
-  const mat = darkMaterial('rock'), big = ROCKS.map((k, i) => {
+type Steps<T> = Generator<void, T>;
+function* rocks(): Steps<THREE.Object3D[]> {
+  const mat = darkMaterial('rock'), big: THREE.BufferGeometry[] = [];
+  for (const [i, k] of ROCKS.entries()) {
+    yield;
     const g = stone(11 + i * 7, 13, 14), h = k.top - k.foot, w = toWorld({ u: k.u, v: k.v, h: k.foot });
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y + h * 0.38, w.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.9 + 0.4), new THREE.Vector3(k.r * 1.06, h * 0.68, k.r * 1.03)));
-    return g;
-  });
+    big.push(g);
+  }
+  yield;
   const all = new THREE.Mesh(mergeGeometries(big), mat);
   // small ones: thick at the foot of every wall, a few over the floors, knee-high ones along the way up
   const N = Math.round(620 * (0.35 + 0.65 * tier.density)), EDGE = 120, small = new THREE.InstancedMesh(broken(stone(5, 2, 9)), mat, N + EDGE), r = mulberry32(31), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -56,6 +61,7 @@ function rocks(): THREE.Object3D[] {
     small.setMatrixAt(n++, m);
   };
   for (let t = 0; n < N && t < 9000; t++) {
+    if (t % 400 === 399) yield;
     const a = r() * 6.283, s = Math.sin(a), c = Math.cos(a), kind = r(), low = kind < 0.3, o = low ? P.bowl : P.floor, edge = kind < 0.75, k = edge ? 0.93 + 0.1 * r() : 0.9 * Math.sqrt(r());
     const u = o.u + s * o.a * k, v = o.v + c * o.b * k, size = edge ? 0.12 + (low ? 0.6 : 0.95) * r() ** 4 : 0.05 + 0.24 * r() ** 3, h = groundAt(u, v);
     if (h > (low ? DOWN : 0) + 0.5 + size * 0.6 || (!low && h < -0.5) || (!low && v < -9) || taken(u, v, size) || [P.slide, P.cleft, P.up, P.chute].some((w) => alongWay(w, u, v).d < w.half + size)) continue;
@@ -70,16 +76,19 @@ function rocks(): THREE.Object3D[] {
       }
     }
   };
+  yield;
   side(P.up, 1.1, P.up.half - 0.1);
   side(P.cleft, 1.6, P.cleft.half - 0.1);
   small.count = n;
-  return [all, small, scratches(all)];
+  yield;
+  return [all, small, yield* scratches(all)];
 }
 /** Five long scratches and a short one on the boulder beside the camp: five and a half days. */
-function scratches(rock: THREE.Mesh): THREE.Mesh {
+function* scratches(rock: THREE.Mesh): Steps<THREE.Mesh> {
   const [u, v] = P.rocks.camp, az = azOf({ u, v }, P.G) + 14, s = Math.sin(az * RAD), c = Math.cos(az * RAD), ray = new THREE.Raycaster(), pos: number[] = [], w = 0.016;
   rock.updateMatrixWorld();
   for (let i = 0; i < 6; i++) {
+    yield;
     const x = (i - 2.5) * 0.13 + (i === 5 ? 0.02 : 0), long = i === 5 ? 0.22 : 0.5, row: THREE.Vector3[] = [];
     for (let j = 0; j <= 4; j++) {
       const lean = (j / 4 - 0.5) * 0.09, from = W3({ u: u + s * 6 + c * (x + lean), v: v + c * 6 - s * (x + lean), h: groundAt(u, v) + 1.62 - long * (j / 4) });
@@ -99,6 +108,7 @@ function scratches(rock: THREE.Mesh): THREE.Mesh {
   for (let i = 0; i < n.length; i += 3) n.set([s, 0, -c], i);
   g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
   const o = new THREE.Mesh(g, darkMaterial('snow'));
+  o.name = 'Scratches';
   (o.material as THREE.Material).side = THREE.DoubleSide;
   return o;
 }
@@ -107,8 +117,9 @@ function scratches(rock: THREE.Mesh): THREE.Mesh {
 export interface Mirror {
   /** at the foot of its post; turn it with `aim` */
   root: THREE.Group;
-  /** the plate, turning about its middle */
+  /** the plate, turning about its middle, and the neck that carries it and turns with it (set.ts keeps them together) */
   plate: THREE.Group;
+  neck: THREE.Object3D;
   /** half its height (m) */
   half: number;
   /** 0..1 how much sun lies on it */
@@ -139,20 +150,10 @@ function ironMaterial(tint: string, shine: number): THREE.ShaderMaterial {
 /** S: half its height; post: m from its foot to its middle. */
 function mirror(iron: THREE.Material, post: number, S: number): Mirror {
   const root = new THREE.Group(), plate = new THREE.Group(), lit = { value: 0 }, face = { map: { value: null as THREE.Texture | null }, k: { value: 0 }, m: { value: new THREE.Matrix4() } };
-  const parts: THREE.BufferGeometry[] = [], add = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0): void => void parts.push(g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)).setPosition(x, y, z)));
-  add(new THREE.CylinderGeometry(0.05, 0.07, post - 0.1, 10), 0, (post - 0.1) / 2, -0.1);
-  for (let i = 0; i < 3; i++) {
-    const a = (i * 2 * Math.PI) / 3 + 0.5;
-    add(new THREE.CylinderGeometry(0.03, 0.035, 0.75, 7), Math.sin(a) * 0.3, 0.16, -0.1 + Math.cos(a) * 0.3, Math.cos(a) * 1.15, -Math.sin(a) * 1.15);
-  }
-  root.add(new THREE.Mesh(mergeGeometries(parts), iron));
-  const frame: THREE.BufferGeometry[] = [], bar = (w: number, h: number, x: number, y: number): void => void frame.push(new THREE.BoxGeometry(w, h, 0.09).translate(x, y, -0.01));
-  bar(2 * S + 0.12, 0.07, 0, S + 0.02);
-  bar(2 * S + 0.12, 0.07, 0, -S - 0.02);
-  bar(0.07, 2 * S, S + 0.02, 0);
-  bar(0.07, 2 * S, -S - 0.02, 0);
-  frame.push(new THREE.BoxGeometry(2 * S, 2 * S, 0.02).translate(0, 0, -0.045), new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, -0.09));
-  plate.add(new THREE.Mesh(mergeGeometries(frame), iron));
+  const shape = mirrorShape(post, S);
+  const neck = new THREE.Mesh(shape.neck, iron);
+  root.add(new THREE.Mesh(shape.foot, iron), neck);
+  plate.add(new THREE.Mesh(shape.frame, iron));
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S), new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...U, uLit: lit, uFace: face.map, uFaceK: face.k, uFaceM: face.m },
@@ -181,7 +182,7 @@ function mirror(iron: THREE.Material, post: number, S: number): Mirror {
   plate.add(glass);
   plate.position.y = post;
   root.add(plate);
-  return { root, plate, half: S, lit, face };
+  return { root, plate, neck, half: S, lit, face };
 }
 
 /* ---------- the white globe ---------- */
@@ -240,11 +241,13 @@ const prism = (h: number, w: number, id: number, clear: number, m: THREE.Matrix4
 };
 const Y = new THREE.Vector3(0, 1, 0);
 const stood = (at: THREE.Vector3, lean: THREE.Vector3): THREE.Matrix4 => new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(Y, lean.clone().normalize()), new THREE.Vector3(1, 1, 1));
-function flower(): THREE.Object3D[] {
+function* flower(): Steps<THREE.Object3D[]> {
   const r = mulberry32(8), out: THREE.BufferGeometry[] = [];
   for (const b of BLADES) {
+    yield;
     const s = Math.sin(b.az * RAD), c = Math.cos(b.az * RAD), all = P.flower.top[b.i]!, tall = all > 10, n = tall ? 46 : 26;
     for (let i = 0; i < n; i++) {
+      if (i % 12 === 11) yield;
       // three rows: the inner ones clear, the outer ones old and dull; in the middle of the blade they stand highest
       const row = i % 3, k = ((i + 0.5 * r()) / n) * 2 - 1, x = k * (P.flower.wide / 2 - 0.12), mid = 1 - k * k, w = (tall ? 0.24 + 0.2 * r() : 0.15 + 0.13 * r()) * (row === 1 ? 1.25 : 1), deep = (row - 1) * (tall ? 0.34 : 0.22);
       const u = b.m.u + s * (deep + (tall ? 0.25 : 0.12)) + c * x, v = b.m.v + c * (deep + (tall ? 0.25 : 0.12)) - s * x;
@@ -268,6 +271,7 @@ function flower(): THREE.Object3D[] {
     g.computeVertexNormals();
     out.push(g);
   }
+  yield;
   const to = azOf(P.T, { u: P.rocks.end[0], v: P.rocks.end[1] }) * RAD, way = new THREE.Vector3(Math.sin(to), 0, -Math.cos(to)), T = W3(P.T);
   for (let i = 0; i < 7; i++) {
     const a = (i / 6) * 2 * Math.PI, d = i === 6 ? 0 : 0.52, q = new THREE.Quaternion().setFromUnitVectors(Y, way), at = T.clone().addScaledVector(way, i === 6 ? -3.4 : -3.6 - 0.5 * r()).add(new THREE.Vector3(-way.z * Math.cos(a) * d, Math.sin(a) * d, way.x * Math.cos(a) * d));
@@ -277,7 +281,10 @@ function flower(): THREE.Object3D[] {
     g.setAttribute('aIce', new THREE.BufferAttribute(x, 3));
     out.push(g.applyMatrix4(new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1))));
   }
-  return [new THREE.Mesh(mergeGeometries(out), iceMaterial()), snow()];
+  yield;
+  const ice = new THREE.Mesh(mergeGeometries(out), iceMaterial());
+  yield;
+  return [ice, snow()];
 }
 /** Old snow grown up between the blades and against them: closed all round but for the mouth. */
 function snow(): THREE.Mesh {
@@ -299,7 +306,7 @@ function snow(): THREE.Mesh {
   return o;
 }
 /** Frost flowers: small fans of thin blades, round the great one, in the pocket, about the camp, and here and there. */
-function frost(): THREE.InstancedMesh {
+function* frost(): Steps<THREE.InstancedMesh> {
   const blades: THREE.BufferGeometry[] = [], r = mulberry32(9);
   for (let i = 0; i < 5; i++) {
     const g = new THREE.BufferGeometry(), a = (i / 5) * 6.283, s = Math.sin(a), c = Math.cos(a), w = 0.045, h = 0.13 + 0.07 * (i % 2);
@@ -311,6 +318,7 @@ function frost(): THREE.InstancedMesh {
   const N = Math.round(1100 * (0.4 + 0.6 * tier.density)), o = new THREE.InstancedMesh(fan, iceMaterial(true), N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let n = 0;
   for (let t = 0; n < N && t < 12000; t++) {
+    if (t % 400 === 399) yield;
     const a = r() * 6.283, spot = r(), at: Spot | null = spot < 0.34 ? P.flower : spot < 0.5 ? P.C : spot < 0.6 ? P.G : null, k = at === P.flower ? 6.8 + 5 * r() ** 1.6 : at === P.C ? 0.7 + 3.4 * r() : 1.3 + 4 * r();
     const u = at ? at.u + Math.sin(a) * k : -42 + 84 * r(), v = at ? at.v + Math.cos(a) * k : 3 - 52 * r(), h = groundAt(u, v);
     const level = Math.abs(h) < 0.5 && v > -9.4 && outside(P.floor, u, v) < -0.5 ? true : Math.abs(h - DOWN) < 0.5 && outside(P.bowl, u, v) < -0.5;
@@ -343,12 +351,13 @@ function heap(): THREE.Mesh {
  * plate, m. The fingers are as wide, as long and as far apart as his (art/blender/game_bolt.py: fingers).
  */
 export const PRINT = { y: -0.08, finger: 0.04, long: 0.125, step: 0.046 } as const;
-function print(S: number): THREE.Mesh {
+function* print(S: number): Steps<THREE.Mesh> {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, r = mulberry32(31), WIDE = 0.3, HIGH = 0.86, W = 180, H = 516, k = W / WIDE;
   c.width = W;
   c.height = H;
   // frost: it has grown in from the upright, thick there, and ends in feathers
   for (let i = 0; i < 5200; i++) {
+    if (i % 650 === 649) yield;
     const y = r() * H, end = (0.34 + 0.20 * Math.sin(y * 0.021 + 1) + 0.12 * Math.sin(y * 0.067) + 0.08 * Math.sin(y * 0.19)) * Math.min(1, Math.min(y, H - y) / 70), x = r() ** 1.3 * end * 1.5;
     g.fillStyle = `rgba(${196 + 40 * r()},${212 + 30 * r()},252,${(0.10 + 0.34 * r()) * Math.max(0, 1 - x / (end * 1.5 + 0.01)) ** 0.6})`;
     g.save();
@@ -429,7 +438,8 @@ export interface Things {
   G: Lantern;
   heap: THREE.Mesh;
 }
-export function darkThings(): Things {
+/** One thing at a time (set.ts: prepareCrater). */
+export function* darkThings(): Steps<Things> {
   const group = new THREE.Group(), iron = ironMaterial('#7d808a', 0.35);
   const make = (m: Point, S: number): Mirror => {
     const o = mirror(iron, m.h - groundAt(m.u, m.v), S);
@@ -437,9 +447,10 @@ export function darkThings(): Things {
     group.add(o.root);
     return o;
   };
-  const A = make(P.A, 0.7), B = make(P.B, P.B.r), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = heap();
+  const A = make(P.A, HALF_A), B = make(P.B, P.B.r), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = heap();
   hold.position.copy(onGround(P.C.u, P.C.v));
-  C.plate.add(print(P.C.r));
-  group.add(C.root, G.root, hold, ...rocks(), ...flower(), frost());
+  yield;
+  C.plate.add(yield* print(P.C.r));
+  group.add(C.root, G.root, hold, ...(yield* rocks()), ...(yield* flower()), yield* frost());
   return { group, A, B, C, G, heap: hold };
 }

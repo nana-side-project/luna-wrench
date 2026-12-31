@@ -202,7 +202,7 @@ export function solveLight(s: LightState): Lit {
  * On the rim the light is 60 m long and a degree is a metre: there it is slower, begins gently (`start` of its speed, all of it after
  * `full` s), and its light finds the middle of a thing from as far away as the spot of sun already touches it.
  */
-export const HAND = { most: 60, power: 1.6, slow: 3, ease: 1.5, still: 0.12, rim: { most: [24, 18], power: 1.1, slow: 6, ease: 4.6, start: 0.45, full: 0.7, up: 12, down: -72 } } as const;
+export const HAND = { most: 60, power: 1.6, slow: 3, ease: 1.5, still: 0.12, rim: { most: [24, 18], power: 1.1, slow: 6, ease: 4.6, start: 0.45, full: 0.7, up: -12, down: -72 } } as const;
 const push = (x: number, power: number = HAND.power): number => (Math.abs(x) < HAND.still ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)) ** power);
 /** A thumb never pushes quite sideways: what leans only a little the other way is not meant. */
 const mostly = (a: number, b: number): number => { const m = Math.abs(a), n = Math.abs(b) * 0.35; return m <= n ? 0 : (Math.sign(a) * (m - n)) / (1 - 0.35 * Math.min(1, Math.abs(b) / m)); };

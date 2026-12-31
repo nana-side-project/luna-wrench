@@ -3,12 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { besideGlobe, clearOfIce, firstWay, fits, putAt, shadowView } from '../../src/chapters/ch2/dark/carry';
 import { STANCE, placeOf, ringOf, stanceAt, stepStance } from '../../src/chapters/ch2/dark/stance';
-import { RAISE, raiseSite } from '../../src/chapters/ch2/dark/raise-score';
 import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/lines';
-import { clockOf, isBlow, prepare, secsOf, viewAt } from '../../src/story/mend-score';
 import { normalOf } from '../../src/world/dark/beams';
 import { HAND, START, at, solveLight, targets, turned, turnedRim, type LightState } from '../../src/world/dark/light';
 import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepByGlass, keepFeet, keepIn, slips, stand, toWorld, type Spot } from '../../src/world/dark/plan';
+import { RIDES } from '../../src/config/ch2-dark';
 import { heightAt } from '../../src/world/terrain';
 
 const put = (o: Partial<{ A: LightState['A']; B: number; C: Spot & { az?: number }; G: Spot; him: Spot }>): LightState => {
@@ -262,33 +261,6 @@ describe('taking and putting down', () => {
   });
 });
 
-describe('the raising', () => {
-  const work = prepare(4, RAISE, raiseSite);
-  it('is ton, ten and kan after two pulls, and not long', () => {
-    expect(RAISE.beats.map((b) => b.do).join(' ')).toBe('go heave heave go ton ten kan');
-    expect(RAISE.beats.filter((b) => isBlow(b.do))).toHaveLength(5);
-    expect(secsOf(work)).toBeGreaterThan(8);
-    expect(secsOf(work)).toBeLessThan(14);
-  });
-  it('is watched from over the ground, never from inside a rock or the wall', () => {
-    for (let t = 0; t < secsOf(work); t += 0.1) {
-      const at = viewAt(work, clockOf(work), t).pos, e = { x: at.x + raiseSite.x, y: at.y, z: at.z + raiseSite.z }; // its sums are round the foot
-      expect(e.y, `at ${t.toFixed(1)}`).toBeGreaterThan(heightAt(e.x, e.z) + 0.4);
-          }
-  });
-});
-
-it('nothing said in the dark is long, and Mira never tells more than she can know', () => {
-  const all = JSON.stringify([SAY, HINTS, MENU, TITLE, HOW, GOAL]);
-  expect(all).not.toMatch(/記憶|前の.{0,4}ボルト|起動/);
-  for (const line of Object.values(SAY).flat(2)) expect((line as string).length).toBeLessThan(48);
-});
-it('nothing written names the next thing to do; only the third answer to whoever asks does', () => {
-  const free = JSON.stringify([SAY, GOAL, ...Object.values(HINTS).map((h) => h.slice(0, 2))]);
-  expect(free).not.toMatch(/ください|しよう|してみて|まわして|向けて|[0-9０-９]\s*[/／]/);
-  expect(BLADES).toHaveLength(7);
-});
-
 describe('the hard places (tried by somebody who wants to break it)', () => {
   const load = (w: 'c' | 'g', p: Spot): LightState => {
     const s = put({ B: azOf(P.B, P.M), him: p });
@@ -326,5 +298,17 @@ describe('the hard places (tried by somebody who wants to break it)', () => {
       expect(clearOfIce(v.eye)).toBeGreaterThan(0.8);
       expect(v.at.v).toBeGreaterThan(-20);
     }
+  });
+});
+describe('as a part of the run', () => {
+  it('says the seven lines of the script (2-5), and one more only to whoever is lost', () => {
+    expect([...SAY.frost, ...SAY.face, ...SAY.hand, ...SAY.alone, ...SAY.end]).toEqual(['……霜。何十億年も、ここで光を待ってたのかな。', '……あなた？', 'ふふ。そんな顔、してたのね。', '……その手の、あと。', '……ひとりで、ここまで。', '……ぜんぶ、ともった。', 'ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。']);
+    expect(Object.keys(SAY).sort()).toEqual(['alone', 'end', 'face', 'frost', 'hand', 'lost']);
+    expect(GOAL.done).toEqual({ t: '', p: '' });
+  });
+  it('a greater basket carries mirror and globe further out, never lower', () => {
+    expect(RIDES.length).toBe(5);
+    expect(RIDES[0]).toEqual([0, 0]);
+    for (let i = 1; i < RIDES.length; i++) expect(RIDES[i]![0] > RIDES[i - 1]![0] && RIDES[i]![1] >= RIDES[i - 1]![1]).toBe(true);
   });
 });

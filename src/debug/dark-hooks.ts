@@ -1,20 +1,29 @@
 // The dark crater, before chapter 2 is there to lead to it: `?try=dark`, or `<html data-try="dark">` in a
 // page made for it (a single file is opened without an address of its own), puts the visit behind the start button
 // (chapters/ch2/dark/), and keeps the player's own save out of it. The hooks below set the place by hand for pictures and tests.
-import { B } from '../actors/bolt';
+import { B, gaze } from '../actors/bolt';
 import { cam } from '../camera/state';
+import { DARK_TAU } from '../config/ch2-dark';
 import { OP, S } from '../game/state';
 import { setSun } from '../world/sky';
 import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
-import { DARK_TAU, anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
+import { anew, dark, darkSet, him, enterDark, leaveDark, prepareCrater } from '../world/dark/set';
+import { mirrorAModel } from '../world/dark/rim-mirror';
+import { heightAt } from '../world/terrain';
+import { camera, scene } from '../render/renderer';
+import { stage } from '../render/stage';
+import { place } from '../game/place';
+import { action } from '../ui/hud';
+import { actHooks, standStill } from '../input/controls';
 import { U } from '../world/dark/shade';
 import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
-import { registerDark, visit } from '../chapters/ch2/dark/visit';
+import { darkMenu, enter, load, registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
 import { CH, puzzleState } from '../game/chapters';
-import { emptySave, useStorage } from '../game/save';
+import { emptySave, saveCur, useStorage } from '../game/save';
+import { seqState, skipSequence } from '../story/sequencer';
 import { addHooks } from './hooks';
 
 /** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. The first trial kept its own under `try-dark:`, the second, with its things in other places, under `try-dark2:`; none knows of the others. */
@@ -31,12 +40,12 @@ if (asked()) {
   registerDark();
   const at = toWorld({ ...PLAN.start, h: 0 });
   entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: at.x, z: at.z, face: faceOf(PLAN.start.az) } });
-}
+} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('from')) darkMenu(); // the row 暗さ; once chapter 2 has joined the game, registerCh2() does this
 
 addHooks({
   /** Go there (or back with null) and change anything of `dark`. */
   dark: (o: Partial<typeof dark> | null = {}) => {
-    if (!o) return leaveDark();
+    if (!o) return visit.leave(), leaveDark();
     setSun(DARK_TAU);
     enterDark();
     Object.assign(dark, o);
@@ -63,21 +72,42 @@ addHooks({
     }
   },
   darkSet: () => darkSet(),
+  /** The rim's mirror as the plain sees it, put where South stands it. */
+  rimMirror: () => {
+    const m = mirrorAModel();
+    m.position.set(-19, heightAt(-19, 239.2), 239.2);
+    scene.add(m);
+    return m;
+  },
   /** How far the visit has come, and what the light does. */
   visit: () => {
     const l = dark.lit, eye = darkSet().camera, head = B.pos.clone().setY(B.pos.y + 1.5).project(eye);
     return {
       /** he is in the picture (rocks and ice are not asked) */
       shown: Math.abs(head.x) < 0.95 && Math.abs(head.y) < 0.95 && head.z < 1,
-      ...visit.run, seen: { ...visit.run.seen }, chapter: CH.current, phase: S.phase, state: puzzleState('c2-light'), deed: visit.deed(), goal: visit.goal(), him: him(), face: B.face,
+      ...visit.run, seen: { ...visit.run.seen }, chapter: CH.current, seq: seqState.id, phase: S.phase, state: puzzleState('c2-light'), deed: visit.deed(), goal: visit.goal(), him: him(), face: B.face,
       light: { A: { ...dark.light.A }, B: { ...dark.light.B }, C: { ...dark.light.C }, G: { ...dark.light.G } }, on: l ? [...l.on] : [], blades: l ? Object.fromEntries(l.blades) : {}, all: !!l?.all, thaw: !!l?.thaw,
       legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
       // how clearly every way of the light shows in the air
       airs: [...air.shown.value],
-      free: dark.free, warm: dark.warm, palm: B.palm.k, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
+      free: dark.free, warm: dark.warm, palm: B.palm.k, carried: dark.carried, down: dark.down, great: dark.great, lift: dark.lift, landed: dark.landed, close: dark.close, noFace: dark.noFace, aside: dark.aside, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
       // metres of every blade that burn, as the ice itself is told
       burns: BLADES.map((b, i) => (GLOW.value[i]!.x > 0.1 ? Math.max(0, ORIGIN.y + b.top - Math.max(GLOW.value[i]!.y, ORIGIN.y + DOWN)) : 0)),
     };
   },
-  visitDo: (what: 'finale' | 'letGo' | 'lay') => void visit[what](),
+  visitDo: (what: 'finale' | 'letGo' | 'lay' | 'leave' | 'skip') => (what === 'skip' ? skipSequence() : void visit[what]()),
+  /** As if the page had been closed with this in the save, and opened again: he stands at (u, v). The station's own promise is not told. */
+  darkFrom: (data: unknown, u: number, v: number, az = 180) => {
+    const p = toWorld({ u, v, h: 0 }), at = { x: p.x, z: p.z, face: faceOf(az) };
+    visit.leave();
+    load(data);
+    if (saveCur.save) saveCur.save.bolt = at;
+    void enter(false);
+    B.face = at.face;
+    cam.yaw = B.face + Math.PI;
+  },
+  /** What is left of the place once he is out of it. */
+  darkLeft: () => ({ in: !!place.now, stage: !!stage.now, work: !!dark.work, down: actHooks.down === visit.press, palm: B.palm.k, hail: B.hail, lamp: dark.lamp, fov: camera.fov, action: !!action.cur, gaze: !!gaze.at, lock: standStill.some((f) => f()), hand: dark.hand }),
+  /** The building of the set in its steps, for whoever wants to time them. */
+  buildDark: (): Generator<void> => prepareCrater(),
 });
