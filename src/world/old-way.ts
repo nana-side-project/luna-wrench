@@ -1,7 +1,7 @@
 // Where Bolt walked before the game begins (docs/design/second-waking.md): out from the ship to the south with a box behind him,
 // back again on tired feet, and from the ship to the place where he lay down. Nobody speaks of it. Pure: points and prints,
 // no three.js; world/old-tracks.ts draws them.
-import { PLAIN_OUT, TO_REST, TRACKS } from '../areas/south';
+import { PLAIN_OUT, TO_REST } from '../areas/south';
 import { mulberry32 } from '../core/math';
 import { RIDGE_C, type GP } from './layout';
 
@@ -46,9 +46,8 @@ export function wayThrough(p: readonly GP[], every = 0.1): WayPoint[] {
   return out;
 }
 
-const valley = (id: string): readonly GP[] => TRACKS.find((t) => t.id === id)!.pts;
 /** South, with the box: over the front ridge and into the valley, as far as one can see from where Mira's voice ends. */
-export const oldOut = wayThrough([...PLAIN_OUT, ...valley('out').slice(0, 3)]);
+export const oldOut = wayThrough(PLAIN_OUT);
 /** The way back, seen from the ship like the others; he walked it the other way. Beside the way out, to its west, never quite straight. */
 export const oldBack = wayThrough(
   oldOut.filter((_, i) => i % 25 === 0).map((p) => {

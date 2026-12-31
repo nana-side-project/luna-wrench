@@ -106,7 +106,10 @@ export function heightHash(boxes: readonly BakeBoxSpec[], h: HeightFn, inputs: u
   for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
   for (const b of boxes)
     for (let z = b.z0; z <= b.z1 + 1e-9; z += HASH_STEP)
-      for (let x = b.x0; x <= b.x1 + 1e-9; x += HASH_STEP) mix(Math.round(h(x, z) * 1000) | 0);
+      for (let x = b.x0; x <= b.x1 + 1e-9; x += HASH_STEP) {
+        h(x, z); // the crater's ground answers from a float table that fills as it is asked: only the second answer is the lasting one
+        mix(Math.round(h(x, z) * 1000) | 0);
+      }
   return hash.toString(16).padStart(8, '0');
 }
 
