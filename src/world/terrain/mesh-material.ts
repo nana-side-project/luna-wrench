@@ -137,7 +137,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         #endif
         vW = (modelMatrix * vWp).xyz; ${kind === 'rim' ? 'vRim = uv; vHorizon = aHorizon;' : kind === 'mound' ? 'vFoot = smoothstep(.95, .3, length(position.xz));' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}${steep ? REACH_GLSL : ''}${kind === 'plain' ? SOUTH_GLSL + SOUTH_READ : ''}${kind === 'plain' ? IRON_PARS + COMB_PARS + TRACK_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope; varying vec2 vGrad;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}${steep ? REACH_GLSL : ''}${kind === 'plain' ? SOUTH_GLSL + SOUTH_READ : ''}${kind === 'plain' ? IRON_PARS + COMB_PARS + TRACK_PARS : ''}`)
       .replace('#include <map_fragment>', `
         vec2 mUv = ${kind === 'rim' ? 'vRim' : `vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5`};
         ${kind === 'plain' ? 'southAt(vW.xz);' : ''}
@@ -153,7 +153,8 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         ${kind === 'rim' ? '' : 'mN.xy = mix(mN.xy, macroN(mUv, 4.5).xy, mOut);'}
         ${kind === 'rim' ? '' : `// a wall narrower than that mean is lost in it: there the drawn surface itself says where the face is
         vec3 mF = normalize(cross(dFdx(vW), dFdy(vW)));
-        float mG = smoothstep(.75, 1.35, length(vSlope.xy)) * smoothstep(.985, .90, abs(mF.y)) * smoothstep(0., .5, vSlope.z + (dL.z + dM.z - 1.) * .6);
+        float mFy = mix(smoothstep(.985, .90, abs(mF.y)), smoothstep(.3, .75, length(vGrad)), uSouth); // beside him no triangle may show
+        float mG = smoothstep(.75, 1.35, length(vSlope.xy)) * mFy * smoothstep(0., .5, vSlope.z + (dL.z + dM.z - 1.) * .6);
         mL = mix(mL, -vSlope.xy / sqrt(1. + dot(vSlope.xy, vSlope.xy)), mG);`}
         float mLy = sqrt(max(.02, 1. - dot(mL, mL)));
         float mW = smoothstep(.84, .70, mLy + (dL.z - .5) * .25) * ${kind === 'rim' ? '1.' : 'smoothstep(80., 125., length(vW.xz))'};
@@ -161,10 +162,11 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         float bed = 0.;
         if (mW > 0.) {
           vec2 side = normalize(mL + 1e-4), along = vec2(-side.y, side.x);
-          float mU = abs(side.x) > abs(side.y) ? vW.z : vW.x; // along the face, from one side or the other
-          dW = texture2D(uRock, vec2(mU, vW.y * 1.4) / 43.).xyz;
-          dV = texture2D(uRock, vec2(mU * .8 + 3., vW.y) / 13.).xyz;
-          float bY = vW.y / 5.2 + (dW.z - .5) * .9 + sin(mU * .021) * .8, bF = fract(bY);
+          // along the face, from one side and from the other, one passing into the other: a switch from this to that would cut the wall into slabs
+          float mR = abs(side.x) / (abs(side.x) + abs(side.y) + 1e-5), mX = mix(step(.5, mR), smoothstep(.34, .66, mR), uSouth);
+          dW = mix(texture2D(uRock, vec2(vW.x, vW.y * 1.4) / 43.).xyz, texture2D(uRock, vec2(vW.z, vW.y * 1.4) / 43.).xyz, mX);
+          dV = mix(texture2D(uRock, vec2(vW.x * .8 + 3., vW.y) / 13.).xyz, texture2D(uRock, vec2(vW.z * .8 + 3., vW.y) / 13.).xyz, mX);
+          float bY = vW.y / 5.2 + (dW.z - .5) * .9 + mix(sin(vW.x * .021), sin(vW.z * .021), mX) * .8, bF = fract(bY);
           bed = smoothstep(.0, .16, bF) - smoothstep(.62, 1., bF); // each bed juts out at its top
           vec2 rk = (dW.xy * 1.2 + dV.xy - 1.1) * 1.7 / (1. + far * far / 9e4);
           mN = mix(mN, vec3(mL * .5 + .5, ${kind === 'rim' ? '.82' : 'mix(.82, macroN(mUv, 3.).z, mG)'}), mW);
@@ -211,6 +213,9 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
           float lit = mix(1., smoothstep(-.02, .07, sN), smoothstep(85., 115., length(vW.xz)) * smoothstep(.985, .95, sY));
           lit *= mix(1., smoothstep(-.02, .10, gN), gS);
           lit = mix(lit, sLit * mix(1., smoothstep(-.02, .10, gN), gS), sK);
+          // a wall that is turned from the sun is dark from its foot up, whatever its breaks do
+          float wN = dot(normalize(vec3(-vGrad.x, 1., -vGrad.y)), (vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz);
+          lit *= mix(1., smoothstep(-.04, .16, wN), uSouth * smoothstep(.35, .9, length(vGrad)));
           reflectedLight.directDiffuse *= lit; reflectedLight.directSpecular *= lit;
         #endif`}`}
         reflectedLight.directDiffuse *= .4 + .6 * open;

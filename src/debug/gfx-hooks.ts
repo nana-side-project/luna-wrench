@@ -1,5 +1,5 @@
 // __lw.gfx(): the cost of one whole frame, shadow pass included. Draws two frames to measure it.
-// __lw.cam({ yaw, pitch, dist, fp, fpPitch, face, free }): place the game's camera at once (radians); free: { pos, look }; gives how it stands
+// __lw.cam({ yaw, pitch, dist, fp, fpPitch, face, free, fov }): place the game's camera at once (radians; fov: its lens in degrees, null: the usual one); free: { pos, look }; gives how it stands
 // looks from anywhere, null gives the camera back. __lw.freeze(on): hold the game still while a picture is taken.
 // __lw.meshes(): [name, triangles, casts] of everything visible, before frustum culling, largest first.
 // __lw.drawn(): what one frame really draws, shadow pass included: { name: [triangles, calls, of them in the shadow map] }.
@@ -10,6 +10,7 @@ import type * as THREE from 'three';
 import { CAMERA } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { B, bolt, turnBolt } from '../actors/bolt';
+import { zoomCam } from '../camera/rig';
 import { cam, type CamState } from '../camera/state';
 import { OP, setPaused } from '../game/state';
 import { ignite } from '../world/rocket';
@@ -25,8 +26,9 @@ import { addHooks } from './hooks';
 const r = (a: number): number => (Math.random() - 0.5) * a;
 type XYZ = [number, number, number];
 addHooks({
-  cam: ({ free, face, ...pose }: Partial<CamState> & { face?: number; free?: { pos: XYZ; look: XYZ } | null } = {}): CamState => {
+  cam: ({ free, face, fov, ...pose }: Partial<CamState> & { face?: number; fov?: number | null; free?: { pos: XYZ; look: XYZ } | null } = {}): CamState => {
     Object.assign(cam, pose);
+    if (fov !== undefined) zoomCam(fov, 0);
     if (face != null) turnBolt((B.face = face)); // and a turn he was about to make by himself is off
     if (free !== undefined) OP.cineCam = free && { pos: V(...free.pos), look: V(...free.look) };
     if (OP.cineCam) camera.position.copy(OP.cineCam.pos);

@@ -41,7 +41,8 @@ export const WAKE = {
   // the look back happens between `from` and `to` (z), however he goes: from there his new prints lie before him;
   // last: nearer to the ship it does not wait any longer
   from: 36.4, to: 32.6, last: 28.6,
-  boot: { eye: [0.78, 0.2, -0.62], look: [0.2, 0.1, 0.02], fov: 32, up: [0.5, 1.1], down: [2, 2.5], secs: 3.1 },
+  // z: the old print it is taken at, always this one: the sun lies across its bars there, while the way he walks on falls away from the sun
+  boot: { z: 59, eye: [0.62, 0.92, 1.3], look: [0.13, 0.12, 0.1], fov: 34, up: [0.5, 1.1], down: [2, 2.5], secs: 3.1 },
   back: { eye: [0.75, 3.1, -3.3], look: [-0.35, 0.3, 7.5], fov: 46, turn: 0.7, still: 3.6, tilt: 1.2, after: 1.6 },
   rest: 3, glint: { still: 12, again: 20, secs: 2.8, long: 9 },
   tune: ['D4', 'F#4', 'A4', 'E4'], touch: 38,

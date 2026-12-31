@@ -153,7 +153,7 @@ def build_south():
     m = np.fromfile(os.path.join(d, 'south.bin'), '<f4').astype(np.float64)
     N = int(round((len(m) / 6) ** 0.5))
     m = m.reshape(N, N, 6)
-    far = np.fromfile(os.path.join(d, 'south-sun.bin'), '<f4').reshape(k['nz'], k['nx'])
+    far = np.fromfile(os.path.join(d, 'south-sun.bin'), '<f4').reshape(2, k['nz'], k['nx'])
     step = k['size'] / N
     c = (np.arange(N) + 0.5) * step
     X, Z = np.meshgrid(c, c)  # from the north-west corner
@@ -175,14 +175,19 @@ def build_south():
     top = np.full_like(h, -9.0)
     s = 0.8
     while s < 200:
+        near, cliffs = far[0], far[1]  # the ground as drawn, the ground as it is
+        w = smooth(6, 16, s)
         px, pz = (X + dx * s + k['west']) / k['step'], (Z + dz * s) / k['step']
         i, j = np.clip(px.astype(int), 0, k['nx'] - 2), np.clip(pz.astype(int), 0, k['nz'] - 2)
         u, v = np.clip(px - i, 0, 1), np.clip(pz - j, 0, 1)
-        q = (far[j, i] * (1 - u) + far[j, i + 1] * u) * (1 - v) + (far[j + 1, i] * (1 - u) + far[j + 1, i + 1] * u) * v
+        at = lambda b, a: near[b, a] * (1 - w) + cliffs[b, a] * w
+        q = (at(j, i) * (1 - u) + at(j, i + 1) * u) * (1 - v) + (at(j + 1, i) * (1 - u) + at(j + 1, i + 1) * u) * v
         top = np.maximum(top, (q - h - 0.06) / s)
         s += 0.4 if s < 60 else 0.8
     sun = smooth(-0.45, 0.45, el - np.degrees(np.arctan(top)))
-    g = alb[..., 1]
+    # what lies deep under its surroundings is darker: the groove reads as a gap, also in the shade and by his lamp
+    deep = smooth(0.5, 1.7, blur(h.astype(np.float32), 28).astype(float) - h)
+    g = alb[..., 1] * (1 - 0.45 * deep)
     v = SOIL * g * (1 + 0.16 * fbm2(X / 23 + 7, Z / 23, 4, 301) + 0.10 * fbm2(X / 3.1, Z / 3.1, 3, 303))
     v = v * (0.72 + 0.28 * ao) * (1 + 0.16 * smooth(0.25, 0.7, slope)) * (1 + 0.5 * foot * fbm2(X / 2.2, Z / 2.2, 3, 339))
     print('SOUTH mean albedo', v.mean(), 'in the sun', sun.mean())

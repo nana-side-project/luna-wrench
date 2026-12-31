@@ -64,14 +64,12 @@ export const HILL_CROWN: { pts: GP[]; heights: number[] } = (() => {
 })();
 
 /**
- * The groove the old Bolt crossed with the thruster: north edge n = -192, south edge n = -201, 3 m deep. It runs wall to
- * wall across the valley floor (3.2: 回りこめない): it is cut on into both walls (x -58 .. +2), past where the floor
- * meets them (x -51.2 .. -7.9 between its edges), so nothing walks round its ends. The two 30 deg slopes out
- * (「両端は30°の坂（落ちても出られる）」) run along its north side, one at each end, up to the north floor (tops at
- * x -47.8 and -9.3, 0.8 m inside the floor's edges): a fall leads back to the north side, and the far side is still a
- * jump (tests/unit/ch2-terrain.test.ts floods both).
+ * The groove the old Bolt crossed: north edge n = -192, south edge n = -201, as deep as he is tall. Whoever falls in gets out again with one
+ * ordinary jump, on either side (a jump lifts him 2.25 m). It runs wall to wall across the valley floor (3.2: 回りこめない): it is cut a
+ * little way into both walls (x -53.5 .. -6), past where the floor meets them (x -51.2 .. -7.9 between its edges), so nothing walks round
+ * its ends, and no further, or the slope over the wall would show a cut of its own (tests/unit/ch2-land.test.ts, ch2-terrain.test.ts).
  */
-export const GROOVE = { n: -196.5, halfW: 4.5, depth: 3, x0: -58, x1: 2, exitTops: [-47.8, -9.3] as [number, number], exitW: 2.5 };
+export const GROOVE = { n: -196.5, halfW: 4.5, depth: 1.8, x0: -53.5, x1: -6 };
 
 /**
  * Valley centre line (3.2), one station per control point. hw = half floor width; hW/hE = west/east wall face height;
@@ -240,9 +238,7 @@ const features: FeatureSpec[] = [
     halfW: GROOVE.halfW,
     depth: GROOVE.depth,
     sideDeg: 70,
-    endDeg: 30,
-    // local x is world x - centre; the north edge (n -192, world z 192) is local z -halfW
-    exits: { side: -1, w: GROOVE.exitW, tops: [GROOVE.exitTops[0] - (GROOVE.x0 + GROOVE.x1) / 2, GROOVE.exitTops[1] - (GROOVE.x0 + GROOVE.x1) / 2] },
+    endDeg: 70,
   },
   { kind: 'edge', id: 'south.edge', ...RIM_EDGE },
 ];

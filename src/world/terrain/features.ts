@@ -464,8 +464,9 @@ export function valley(k: ValleySpec): ValleyFeature {
       const ee = ae - P.hw;
       let v: number;
       if (ee <= 0) {
-        // the floor keeps a little of the ground's relief, fading out toward the wall foot
-        v = F + clamp(0.15 * (h - F), -0.35, 0.35) * smooth(0, -2, ee);
+        // the floor keeps a little of the ground's relief, fading out toward the wall foot; past the fork (chapter 1 sees no further) over a
+        // longer way, or a ditch runs along the foot, black in the low sun
+        v = F + clamp(0.15 * (h - F), -0.35, 0.35) * smooth(0, -2 - 5 * smooth(28, 45, s), ee);
       } else {
         const H = q.e > 0 ? P.hW : P.hE, B = q.e > 0 ? P.bW : P.bE, run = H / tW;
         const upper = F + ee * tW;
@@ -636,7 +637,7 @@ export function flat(k: FlatSpec): Feature {
   };
 }
 
-/* ---------------------------------------------------------------- trench: a straight groove with steep sides and ramped ends (relative carve) */
+/* ---------------------------------------------------------------- trench: a straight groove with steep sides and ends (relative carve) */
 
 export interface TrenchSpec {
   id: string;
@@ -648,20 +649,13 @@ export interface TrenchSpec {
   halfLen: number;
   halfW: number;
   depth: number;
-  /** side wall slope (deg) and end ramp slope (deg) */
+  /** slope of its sides and of its two ends (deg) */
   sideDeg: number;
   endDeg: number;
-  /**
-   * Exit ramps inside the trench along one long side (the local z sign `side`), `w` m wide: each rises at endDeg from
-   * the bottom to the ground, toward the trench's -x end (top at local x `tops[0]`) and its +x end (`tops[1]`). Beyond
-   * its top the strip stays at ground level; toward the trench's middle a `sideDeg` face drops from it to the bottom.
-   */
-  exits?: { side: 1 | -1; w: number; tops: [number, number] };
 }
 
 export function trench(k: TrenchSpec): Feature {
   const c = Math.cos(k.yaw), s = Math.sin(k.yaw), tS = Math.tan(k.sideDeg * DEG), tE = Math.tan(k.endDeg * DEG);
-  const ex = k.exits;
   const reach = Math.hypot(k.halfLen, k.halfW) + 1;
   return {
     id: k.id,
@@ -672,12 +666,7 @@ export function trench(k: TrenchSpec): Feature {
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
       const inSide = k.halfW - Math.abs(lz), inEnd = k.halfLen - Math.abs(lx);
       if (inSide <= 0 || inEnd <= 0) return h;
-      let D = Math.min(k.depth, inSide * tS, inEnd * tE);
-      if (ex) {
-        const u = Math.min(lx - ex.tops[0], ex.tops[1] - lx), off = k.halfW - ex.w - lz * ex.side;
-        D = Math.min(D, Math.max(0, u) * tE + Math.max(0, off) * tS);
-      }
-      return h - D;
+      return h - Math.min(k.depth, inSide * tS, inEnd * tE);
     },
   };
 }

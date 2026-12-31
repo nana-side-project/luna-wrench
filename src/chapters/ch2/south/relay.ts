@@ -9,6 +9,7 @@ import { B, bolt } from '../../../actors/bolt';
 import { cam } from '../../../camera/state';
 import { cineShot, releaseCine, zoomCam } from '../../../camera/rig';
 import { RELAY } from '../../../config/relay';
+import { CAMERA } from '../../../config/tuning';
 import { getNode } from '../../../core/models';
 import { lerp, smooth } from '../../../core/math';
 import { V } from '../../../core/three-helpers';
@@ -204,7 +205,7 @@ function runLine(i: number, k: number): void {
     rung[i] = true;
     cue('lineRing', { hz: RELAY_NOTES[i]! });
     blinkLamp(i);
-    if (i === 0) callOut(0.8);
+    if (i === 0 && relay.is === 'try') callOut(0.8); // when all three get there, the scene lets her answer: once the eye is near enough
   } else {
     ended[i] = true;
     ends[i] = 1;
@@ -351,11 +352,15 @@ export async function reach(unsaid: () => Promise<void>, mine: () => boolean): P
     q0.shot({ x: st.x - n.x * 5.4 - n.z * 1.7, y: y + 2.55, z: st.z - n.z * 5.4 + n.x * 1.7 }, { x: 0, y: 5.5, z: 0 }, { cut: true });
     await q0.hold(350);
     line.go(0, 0.85);
+    zoomCam(13, 1500);
     await q0.until(() => rung[0]!);
-    await q0.hold(1650);
+    await q0.hold(650 + 500); // the eye has come close, and rests; then her light
+    callOut(0.8);
+    await q0.hold(1500);
     // B: over the mast to the south; the picture goes along with the line
     beside(Math.atan2(d.x, d.z), -1);
     shown[0] = 0.4;
+    zoomCam(CAMERA.fov, 0);
     q0.shot({ x: st.x - d.x * 5.2 - d.z * 1.5, y: y + 2.7, z: st.z - d.z * 5.2 + d.x * 1.5 }, { x: lerp(st.x, MIRROR.x, 0.6), y: lerp(y + 1.5, MIRROR.glass, 0.6) + 0.4, z: lerp(st.z, MIRROR.z, 0.6) }, { cut: true });
     await q0.hold(450);
     line.go(1, 0.7);

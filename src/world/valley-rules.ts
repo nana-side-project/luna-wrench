@@ -7,7 +7,7 @@ import type { Place } from '../game/place';
 import { COLLIDERS, type Collider } from './props';
 import { prepareSouth } from './terrain/region';
 import { valleyRocks } from './valley-rocks';
-import { STEEP, alongWalls, intoValley, steepness } from './terrain/valley-walk';
+import { alongWalls, intoValley, slidesOn } from './terrain/valley-walk';
 
 /** What stands in his way: the plain's own things, the front ridge (else a jump from the saddle lands him on its crest, over the relay's puzzle), the big stone, and the low ones in the slit. */
 let solid: Collider[] | null = null;
@@ -48,8 +48,8 @@ export function valleyRules(o: ValleyOpts): Place {
     // whoever lands on a wall comes down it on both feet
     carry: (x, z, ground) => {
       if (!ground) return null;
-      const s = steepness(x, z);
-      return s.k > STEEP ? { vx: -s.x * SLIDE, vz: -s.z * SLIDE } : null;
+      const s = slidesOn(x, z);
+      return s ? { vx: -s.x * SLIDE, vz: -s.z * SLIDE } : null;
     },
     pitch: CAMERA.pitchRest,
     lookAbove: CAMERA.lookAbove,

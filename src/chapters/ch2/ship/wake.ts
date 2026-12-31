@@ -21,6 +21,7 @@ import { sayLine, voice } from '../../../ui/mira-voice';
 import { goOn, mayAnswer, mline } from '../../../ui/text';
 import { darkWord, veil } from '../../../ui/movie-ui';
 import { robotView } from '../../../ui/robot-view';
+import { dropDeepPrints, makeDeepPrints, showDeepPrints } from '../../../world/deep-print';
 import { oldFit, onFitStep, resetFit, stepFit, type Fit } from '../../../world/old-fit';
 import { oldBack } from '../../../world/old-way';
 import { setGauge } from '../../../world/ship-gauge';
@@ -28,6 +29,7 @@ import { heightAt } from '../../../world/terrain';
 import { rowPrints } from '../../../world/valley-rows';
 import type { Station } from '../station';
 import { lieThere, putBolt } from './bed';
+import { bootPlace, stoodIn } from './boot-place';
 import { SAY, WAKE } from './lines';
 
 /** Kept in the save among the scenes that have begun: his eyes were open already when the game was closed. */
@@ -148,7 +150,7 @@ export function footPlace(x: number, z: number): { x: number; z: number; face: n
     const side = (p.x - way.x) * -way.dz + (p.z - way.z) * way.dx, face = Math.atan2(-way.dx, -way.dz), d = Math.hypot((p.x - x) * 0.5, p.z - z0);
     if (side > 0 || d >= least) return; // the left ones only
     least = d;
-    best = { x: p.x - Math.cos(face) * 0.235 - Math.sin(face) * 0.045, z: p.z + Math.sin(face) * 0.235 - Math.cos(face) * 0.045, face };
+    best = stoodIn(p, face);
   });
   return best ?? { x: BED.x, z: z0, face: Math.PI };
 }
@@ -163,15 +165,19 @@ async function lookBack(): Promise<void> {
   goOn(); // she has been heard
   await runSequence({ id: 'c2-prints', skipFirst: true, movie: true, checkpoint: false }, async (q) => {
     const T = W.boot, K = W.back;
-    putBolt(at.x, at.z, at.face);
+    const old = bootPlace();
+    putBolt(old.x, old.z, old.face);
+    showDeepPrints(old.prints);
     zoomCam(T.fov, 0);
-    q.shot(from(at.face, ...T.eye), from(at.face, ...T.look), { cut: true });
+    q.shot(from(old.face, ...T.eye), from(old.face, ...T.look), { cut: true });
     boot = 0;
     await q.hold(T.down[1] * 1000 - 120);
     cue('fitStep', { level: 1 }); // it fits
     await q.hold((T.secs - T.down[1]) * 1000 + 120);
     boot = -1;
     B.boot = 0;
+    dropDeepPrints();
+    putBolt(at.x, at.z, at.face);
     // over his shoulder to the south; he turns as we do. No sound at all
     const south = at.face - Math.PI;
     zoomCam(K.fov, 0);
@@ -185,6 +191,7 @@ async function lookBack(): Promise<void> {
     await q.hold(K.after * 1000);
   });
   boot = -1;
+  dropDeepPrints();
   zoomCam(null, 0);
   // he goes on to the ship, watched or not
   putBolt(at.x, at.z, at.face);
@@ -203,6 +210,7 @@ function tidy(): void {
   easing = false;
   pace.k = 1;
   boot = glintT = -1;
+  dropDeepPrints();
   glint.visible = false;
   B.lids = gaze.at = null;
   B.boot = 0;
@@ -230,6 +238,7 @@ export const printsStation: Station = {
       Object.assign(cam, { fp: true, yaw: rad(W.lookYaw), fpPitch: W.lookPitch });
       await theTap(no);
       if (no !== run) return;
+      makeDeepPrints(bootPlace().prints);
       started.add(OPENED);
       requestSave();
       await theEyes(no);
@@ -238,6 +247,7 @@ export const printsStation: Station = {
       standUp();
       void sayLine({ text: SAY.morning, prio: 'story' });
     } else {
+      makeDeepPrints(bootPlace().prints);
       standUp();
       veil(0, 0.6);
     }

@@ -13,6 +13,10 @@ import { lampWants } from '../../src/world/headlamp';
 import { inSun } from '../../src/world/sunlight';
 import { fitAt, fitPlace, landing, oldFit, resetFit, rowStride, stepFit } from '../../src/world/old-fit';
 import { oldBack } from '../../src/world/old-way';
+import { ironAt } from '../../src/world/iron';
+import { heightAt } from '../../src/world/terrain';
+import { printLight } from '../../src/world/print-light';
+import { bootPlace } from '../../src/chapters/ch2/ship/boot-place';
 import { rowPrints } from '../../src/world/valley-rows';
 import script from '../../docs/design/story-script.md?raw';
 
@@ -87,6 +91,26 @@ describe('the look back', () => {
     expect(WAKE.to).toBeGreaterThanOrEqual(26);
     expect(WAKE.last).toBeGreaterThan(26); // nearer to the ship the fire has blown everything clean
     expect(oldBack.some((p) => p.z < WAKE.to && p.z > 26)).toBe(true);
+  });
+});
+
+describe('the picture of his boot in the old print', () => {
+  it('is taken where the evening sun falls across a clear print of his left foot, on pale soil', () => {
+    const was = SUN_DIR.clone(), sun = sunAzEl(CH2.tau);
+    SUN_DIR.setFromSphericalCoords(1, rad(90 - sun.el), Math.PI - rad(sun.az));
+    const at = bootPlace(), p = at.prints[0]!, e = 0.25;
+    const gx = (heightAt(p.x + e, p.z) - heightAt(p.x - e, p.z)) / (2 * e), gz = (heightAt(p.x, p.z + e) - heightAt(p.x, p.z - e)) / (2 * e);
+    expect((SUN_DIR.y - gx * SUN_DIR.x - gz * SUN_DIR.z) / Math.hypot(gx, 1, gz)).toBeGreaterThan(0.25); // the ground looks into the sun
+    expect(ironAt(p.x, p.z)).toBeLessThan(0.05);
+    const left = { x: Math.cos(at.face), z: -Math.sin(at.face) };
+    expect((p.x - at.x) * left.x + (p.z - at.z) * left.z).toBeCloseTo(0.235);
+    // about half of the sole in shadow or more: its bars stand out
+    const img = printLight({ x: SUN_DIR.x * left.x + SUN_DIR.z * left.z, y: SUN_DIR.y, z: SUN_DIR.x * Math.sin(at.face) + SUN_DIR.z * Math.cos(at.face) });
+    let dark = 0, light = 0;
+    for (let k = 0; k < img.length; k += 4) if (img[k + 1]! < 230) img[k]! < 40 ? dark++ : img[k]! > 100 && light++;
+    expect(dark / (dark + light)).toBeGreaterThan(0.4);
+    expect(dark / (dark + light)).toBeLessThan(0.8);
+    SUN_DIR.copy(was);
   });
 });
 

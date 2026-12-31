@@ -9,6 +9,7 @@ import { scene } from '../render/renderer';
 import { ironNow } from '../world/iron-dug';
 import { albedo, heightAt } from '../world/terrain';
 import { MACRO_HALF, SOIL_GLSL } from '../world/terrain/mesh-material';
+import { STEEP, steepness } from '../world/terrain/valley-walk';
 
 const m4 = new THREE.Matrix4(), qSlope = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
 const at = new THREE.Vector3(), nrm = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
@@ -142,6 +143,7 @@ let printI = 0; // ring-buffer cursor
 
 /** A boot print where a boot has just come down (boltHooks.onStep), its toe towards `yaw` (radians). */
 export function addPrint(x: number, z: number, yaw: number): void {
+  if (steepness(x, z).k > STEEP || steepness(x + Math.sin(yaw) * 0.2, z + Math.cos(yaw) * 0.2).k > STEEP) return; // against a wall there is nothing to stand on
   place(prints, printI, x, z, 0.02, yaw, 0.15);
   printI = (printI + 1) % FP_N;
   prints.count = Math.min(FP_N, prints.count + 1);

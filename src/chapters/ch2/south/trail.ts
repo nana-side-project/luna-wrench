@@ -21,7 +21,7 @@ import { TRAIL_HELP } from './lines';
 export const KEY = 'c2-trail';
 /** What his boots feel. A test may put its own in its place. */
 export const feel = { now: (): Fit => oldFit.now };
-const run = { on: false, tone: 0, steps: 0, look: -1, looked: false, trench: 0, jumpSaid: false, wait: 0, held: 0, away: 0 };
+const run = { on: false, tone: 0, steps: 0, look: -1, looked: false, trench: 0, jumpSaid: false, down: 0, outSaid: false, wait: 0, held: 0, away: 0 };
 export const trail = run;
 
 /** The way out through the valley, a point each 0.1 m, with how far along it is. */
@@ -54,6 +54,20 @@ const placeAt = (s: number): Dot => wayOut().find((p) => p.s >= s) ?? wayOut()[w
 /** The two ways that lead nowhere: while he tries them nobody tells him anything. */
 export const onARound = (x: number, z: number): boolean => (x > -3 && z > 145 && z < 160) || Math.hypot(x - PROPS.strayStone.x, z - PROPS.strayStone.z) < 6.5;
 
+/** Where on the way through the valley he is: at the fork, in the dark, before the trench, down in it, behind it. */
+export type TrailPlace = 'fork' | 'dark' | 'edge' | 'down' | 'over';
+export function trailPlace(x: number, z: number, feet: number): TrailPlace {
+  const lip = Math.min(heightAt(x, -TRAIL.trench - 0.5), heightAt(x, -TRAIL.over + 0.5));
+  if (z > -TRAIL.trench && z < -TRAIL.over && feet < lip - 0.6 && heightAt(x, z) < lip - 0.6) return 'down';
+  return z > (TRAIL.trench + TRAIL.over) / -2 ? 'over' : z > 184 ? 'edge' : z > -TRAIL.slit ? 'dark' : 'fork';
+}
+const here = (): TrailPlace => trailPlace(B.pos.x, B.pos.z, B.pos.y);
+/** What she answers when she is asked: true for where he stands. Only at the fork is there something to find out, step by step. */
+export const trailHelp = (step: 0 | 1 | 2): string => {
+  const h = TRAIL_HELP, at = { dark: h.dark, edge: h.jump, down: h.out, over: h.on }, p = here();
+  return p === 'fork' ? [h.which, h.stone, h.dark][step]! : at[p];
+};
+
 /** Along the groove the notes climb and come home again, one for every second step; on the way back they are few and low, and come unevenly. */
 const OUT = ['D4', 'A4', 'B4', 'F#4', 'A4', 'D5', 'B4', 'A4', 'E4', 'F#4', 'A4', 'D4'], BACK = ['B3', 'D4', 'B3', 'A3'];
 function fits(f: Fit, nth: number): void {
@@ -64,7 +78,7 @@ function fits(f: Fit, nth: number): void {
   } else if ([0, 2, 3, 6].includes(run.steps % 7)) pianoNotes(`0 ${BACK[run.steps % BACK.length]}.25`);
 }
 export function beginTrail(): void {
-  Object.assign(run, { on: true, tone: 0, steps: 0, look: -1, looked: kept.spot !== 'hill' && kept.spot !== 'mouth', trench: 0, jumpSaid: false, wait: 0, held: 0, away: 0 });
+  Object.assign(run, { on: true, tone: 0, steps: 0, look: -1, looked: kept.spot !== 'hill' && kept.spot !== 'mouth', trench: 0, jumpSaid: false, down: 0, outSaid: false, wait: 0, held: 0, away: 0 });
   if (!onFitStep.includes(fits)) onFitStep.push(fits);
 }
 export function endTrail(): void {
@@ -104,10 +118,16 @@ export function stepTrail(rdt: number): void {
     }
   }
   if (run.look >= 0 && (run.look += rdt) > 1.95) run.look = -1;
-  // ---- before the trench
-  if (!run.jumpSaid && z > 184 && z < -TRAIL.over && (run.trench += rdt) > TRAIL.jumpHint) {
+  // ---- before the trench, and down in it
+  const where = trailPlace(x, z, B.pos.y);
+  if (!run.jumpSaid && where === 'edge' && (run.trench += rdt) > TRAIL.jumpHint) {
     run.jumpSaid = true;
-    void sayLine({ text: TRAIL_HELP.jump, prio: 'hint', fits: () => run.on && B.pos.z < -TRAIL.over });
+    void sayLine({ text: TRAIL_HELP.jump, prio: 'hint', fits: () => run.on && here() === 'edge' });
+  }
+  run.down = where === 'down' ? run.down + rdt : 0;
+  if (!run.outSaid && run.down > TRAIL.outHint) {
+    run.outSaid = true;
+    void sayLine({ text: TRAIL_HELP.out, prio: 'hint', fits: () => run.on && here() === 'down' });
   }
 }
 /** The view of the place's rules: down a little ... */

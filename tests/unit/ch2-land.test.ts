@@ -1,12 +1,13 @@
 // The ground from the mouth of the valley to the crater's rim (docs/design/ch2-run.md, package land): he gets there, and nowhere else.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { GROOVE, GULLY, LAST_LOOK } from '../../src/areas/south';
+import { MOVE } from '../../src/config/tuning';
 import { losTest } from '../../src/game/los';
 import { ORIGIN } from '../../src/world/dark/plan';
 import { heightAt, heightDrawn } from '../../src/world/terrain';
 import { drawnHeight } from '../../src/world/terrain/mesh-clip';
 import { edgeDist, openSouth } from '../../src/world/terrain/region';
-import { STEEP, alongWalls, intoValley, steepness, valleyDist } from '../../src/world/terrain/valley-walk';
+import { STEEP, alongWalls, intoValley, slidesOn, steepness, valleyDist } from '../../src/world/terrain/valley-walk';
 import { valleyRocks } from '../../src/world/valley-rocks';
 import { grooveWays, rowPrints, rowWays } from '../../src/world/valley-rows';
 
@@ -58,10 +59,37 @@ describe('the way to the rim', () => {
     expect(jump(-20.5, 238.5)).toBe(true);
     expect(jump(-22, 238.5)).toBe(true);
   });
-  it('out of the trench again on foot, to the north', () => {
-    const up = flood({ x: -30, z: 196.5 }, false);
-    expect(up(-31, 190)).toBe(true);
-    expect(heightAt(-30, -GROOVE.n)).toBeLessThan(heightAt(-30, 190) - 2.5);
+  it('out of the trench with one ordinary jump, on both sides, wherever he has fallen in', () => {
+    const inside = (x: number, z: number): boolean => valleyDist(x, z) > 0 && heightAt(x, z) < Math.min(heightAt(x, 191), heightAt(x, 202)) - 1.2;
+    const stuck: string[] = [];
+    let tried = 0;
+    for (let x = -51; x <= -7; x += 1)
+      for (const z0 of [194, 196.5, 199])
+        for (const way of [-1, 1]) {
+          if (!inside(x, z0)) continue;
+          tried++;
+          // the stick held that way; he jumps when the wall has stopped him (src/actors/controller.ts, valley-rules.ts)
+          let px = x, pz = z0, y = heightAt(x, z0), vz = 0, vy = 0, ground = true, t = 0, jumped = 0;
+          for (const dt = 1 / 60; t < 10 && !(jumped && ground); t += dt) {
+            vz += (way * MOVE.run - vz) * Math.min(1, (ground ? MOVE.accelGround : MOVE.accelAir) * dt);
+            const w = alongWalls(px, pz, px, pz + vz * dt, y), p = intoValley(w.x, w.z, true);
+            px = p.x;
+            pz = p.z;
+            const h = heightAt(px, pz);
+            if (ground) {
+              y = h;
+              if (t > 1.2 && !jumped && !slidesOn(px, pz)) ((vy = MOVE.jump), (ground = false), jumped++);
+            } else {
+              vy -= (vy > 0 ? MOVE.gravityRise : MOVE.gravityFall) * dt;
+              if ((y += vy * dt) <= h) ((y = h), (ground = true));
+            }
+          }
+          if (way < 0 ? pz > 192.3 : pz < 200.7) stuck.push(`${x} ${z0} ${way < 0 ? 'north' : 'south'}: ${px.toFixed(1)} ${pz.toFixed(1)}`);
+        }
+    expect(tried).toBeGreaterThan(200);
+    expect(stuck).toEqual([]);
+    // and it is still a gap: as deep as he is tall, too wide to walk over
+    for (let x = -42; x < -14; x += 2) for (const z of [190, 203]) expect(heightAt(x, z) - heightAt(x, -GROOVE.n), `${x} ${z}`).toBeGreaterThan(1.3);
   });
   it('and over no wall, not with a jump either', () => {
     let worst = 0;

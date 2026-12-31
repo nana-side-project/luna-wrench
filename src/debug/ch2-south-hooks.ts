@@ -5,7 +5,7 @@ import { B } from '../actors/bolt';
 import { south } from '../chapters/ch2/south/station';
 import { HANG, onBack } from '../chapters/ch2/south/relay';
 import { rim } from '../chapters/ch2/south/rim';
-import { trail } from '../chapters/ch2/south/trail';
+import { trail, trailHelp, trailPlace } from '../chapters/ch2/south/trail';
 import { haul } from '../audio/cues/south';
 import { newSees, relaySees } from '../game/relay-sees';
 import { oldFit, onFitStep, type Fit } from '../world/old-fit';
@@ -50,7 +50,7 @@ addHooks({
   south: () => ({
     on: south.run.on, no: south.run.no, step: south.run.scene ? 'scene' : south.kept.relay ? south.kept.spot : 'way', kept: JSON.parse(JSON.stringify(south.kept)) as unknown,
     mast: south.relay.is, sees: { ...south.relay.sees, hit: south.relay.sees.hit.map((h) => h.clear) }, offer: south.relay.offer?.n ?? null, may: south.mayStand(), t: south.relay.t,
-    bolt: [B.pos.x, heightAt(B.pos.x, B.pos.z), B.pos.z, B.face], ground: B.ground, fit: { ...south.feel.now() }, haul: haul.level, trail: { ...trail }, rim: { ...rim }, along: south.along(B.pos.x, B.pos.z),
+    bolt: [B.pos.x, heightAt(B.pos.x, B.pos.z), B.pos.z, B.face], ground: B.ground, fit: { ...south.feel.now() }, haul: haul.level, trail: { ...trail, place: trailPlace(B.pos.x, B.pos.z, B.pos.y), help: ([0, 1, 2] as const).map(trailHelp) }, rim: { ...rim }, along: south.along(B.pos.x, B.pos.z),
   }),
   southSees: (x: number, z: number, up = 0) => {
     const s = relaySees(x, z, up, newSees());

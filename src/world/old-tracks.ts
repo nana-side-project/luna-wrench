@@ -102,6 +102,7 @@ const plainOnly = geometry(() => {
 });
 /** The three wheels: two lines a metre apart, and one between them, far older than the prints. */
 const WHEELS = { apart: 0.55, wide: 0.42, long: 1.3, k: 1.15 } as const;
+const PRINTS_END = 238.5;
 /** All the way to the crater: the rows of world/valley-rows.ts. */
 const wholeWay = (): THREE.BufferGeometry =>
   geometry(() => {
@@ -114,7 +115,8 @@ const wholeWay = (): THREE.BufferGeometry =>
     const wheels = rowWays('rover3')[0]!;
     for (const off of [-WHEELS.apart, 0, WHEELS.apart]) band(wheels.map((p) => ({ ...p, x: p.x - p.dz * off, z: p.z + p.dx * off })), 1, WHEELS.wide, WHEELS.long, 1, (s) => WHEELS.k * Math.min(1, s / 4));
     for (const w of [near, beyond]) band(w, 1, GROOVE.wide, GROOVE.long, 0.72, w === near ? from : () => 1);
-    prints([...rowPrints('out'), ...rowPrints('back'), ...restPrints]);
+    // the last ones before the crater would hang over its drawn edge
+    prints([...rowPrints('out'), ...rowPrints('back'), ...restPrints].filter((p) => p.z < PRINTS_END));
     // over the trench in one leap: both boots came down deep, and the box beside him on its corner of the edge
     const yaw = Math.atan2(beyond[0]!.dx, beyond[0]!.dz), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
     for (const s of [-1, 1]) for (const wide of [0.38, 0.33]) piece(mark.x + side.x * 0.2 * s, mark.z + side.z * 0.2 * s, yaw + 0.09 * s, wide, wide * 1.4, [0, 1 / 3], [0, 1], 1.6, 0.4);

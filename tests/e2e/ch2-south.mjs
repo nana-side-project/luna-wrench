@@ -2,7 +2,8 @@
 // LW_RUN=skilled: up the hill, the relay, along the groove, over the trench, the last look back. LW_RUN=lost: every wrong try with the
 // relay once (on the plain, in the saddle, from a jump, on the hill's side). LW_RUN=astray: the bright gully, round the stone, down in the
 // trench. In both the page is loaded anew in every row of the table of saves. LW_RUN=skip: every watched scene left after half a second must end as the watched one.
-// None: all four.
+// LW_RUN=trench: he falls in at several places and is out again with one jump, on either side; what she says there is true.
+// None: all five.
 //   LW_URL=http://localhost:4755/ node tests/e2e/ch2-south.mjs [folder for pictures]
 // With LW_MADE=1 the feel under his boots is the debug hook's made-up one.
 import fs from 'node:fs';
@@ -278,9 +279,7 @@ if (!only || only === 'astray') await run('astray', async (t) => {
   await t.go(-31, 197, 1).catch(() => {});
   t.ok(t.s.bolt[1] < 0.5, `down in the trench: ${t.s.bolt[1].toFixed(1)}`);
   await t.shot('in-the-trench');
-  await t.go(-44, 196.5, 1.5).catch(() => {});
-  await t.go(-47.8, 189, 1.5);
-  await t.go(-38, 187, 1.5);
+  await t.go(-38, 187, 1.5); // the wall stops him, he jumps, as anybody would
   await down(t);
   await t.again();
   t.ok(t.s.kept.spot === 'over' && Math.hypot(t.s.bolt[0] + 30, t.s.bolt[2] - 204) < 1.5, 'loaded behind the trench');
@@ -293,6 +292,39 @@ if (!only || only === 'astray') await run('astray', async (t) => {
   await t.step(20);
   await t.again();
   t.ok(t.s.step !== 'scene' && t.s.kept.spot === 'rim', 'loaded in the last scene: it is still before him');
+});
+
+if (!only || only === 'trench') await run('trench', async (t) => {
+  await t.start('?tier=phone&from=trench');
+  await t.until(() => south(t), 'he stands', 5);
+  const face = (z) => t.page().evaluate((y) => window.__lw.cam({ yaw: y }), z > 0 ? Math.PI : 0);
+  for (const x of [-49, -42, -31, -20, -10])
+    for (const out of [1, -1]) {
+      await t.page().evaluate((x) => window.__lw.teleport(x, 189.5), x);
+      await t.step(4);
+      t.ok(t.s.trail.place === 'edge' && t.s.trail.help.every((l) => l === 'ここで、跳んだのね。'), `x ${x}: before it she speaks of the jump`);
+      // he walks over the edge
+      await face(1);
+      await t.stick(0, 1);
+      await t.until((s) => s.trail.place === 'down' && s.ground, 'he falls in', 5, 1);
+      t.ok(t.s.trail.help.every((l) => l.includes('出られそう')), 'down there: how he gets out');
+      // the way out: the stick, and the button once, when the wall has stopped him
+      await face(out);
+      let was = t.s.bolt[2], secs = 0;
+      const tick = async (n) => ((secs += n / 20), await t.step(n));
+      await tick(8);
+      for (let still = 0; still < 2; still = Math.abs(t.s.bolt[2] - was) < 0.05 ? still + 1 : 0, was = t.s.bolt[2]) { was = t.s.bolt[2]; await tick(2); if (secs > 10) throw new Error('no wall'); }
+      await t.jump();
+      await tick(3);
+      while (!t.s.ground && secs < 10) await tick(1);
+      await t.stick(0, 0);
+      t.ok(secs < 10 && (out > 0 ? t.s.bolt[2] > 200.5 : t.s.bolt[2] < 192.5) && t.s.trail.place === (out > 0 ? 'over' : 'edge'), `out to the ${out > 0 ? 'south' : 'north'} with one jump, ${secs.toFixed(1)} s after the fall`);
+    }
+  // he stays down: the hint about jumping over does not come, the one about getting out does
+  await t.page().evaluate(() => window.__lw.teleport(-30, 197));
+  const n = t.said.length;
+  await t.step(1000);
+  t.ok(!t.said.slice(n).some((l) => l.includes('跳んだのね')) && t.said.slice(n).some((l) => l.includes('出られそう')), 'down there for 50 s she speaks of the way out only');
 });
 
 if (!only || only === 'skip') await run('skip', async (t) => {

@@ -6,7 +6,7 @@ import { getModel, getNode } from '../../core/models';
 import { shrinkTextures } from '../../render/shrink';
 import type { HeightFn } from '../../game/los';
 import { heightDrawn } from '../terrain';
-import { CLIP_DEFINES, ClipField, LEVELS, N, STORE, cellOf, drawnHeight, levelTriangles, outsideCorridor, rimHeight, rimHorizon, seenHeight, settleRim, visibleArc } from './mesh-clip';
+import { CLIP_DEFINES, ClipField, LEVELS, N, STORE, cellOf, drawnHeight, levelTriangles, levelsNow, outsideCorridor, rimHeight, rimHorizon, seenHeight, settleRim, visibleArc } from './mesh-clip';
 import { soilMaterial } from './mesh-material';
 import { REACH_GLSL, beforeSouth, onSouth, southOpen, uSouth } from './region';
 
@@ -118,6 +118,7 @@ function clipGeometry(): { g: THREE.BufferGeometry; blocks: Block[] } {
 // the same arithmetic as ClipField.vertexHeight()
 const CLIP_PARS = `${REACH_GLSL}
 varying vec3 vSlope;
+varying vec2 vGrad;
 uniform highp sampler2DArray uHeights;
 uniform ivec2 uCentre[LW_LEVELS];
 uniform vec2 uFocus;
@@ -128,7 +129,7 @@ const CLIP_VERTEX = `
   ivec2 cG = uCentre[cL] + ivec2(floor(position.xz + .5));
   vec2 cP = vec2(cG) * cC;
   float cH = clipH(cG, cL);
-  if (cL < LW_LEVELS - 1) {
+  if (cL < (uSouth > .5 ? LW_LEVELS : LW_LEVELS - 1) - 1) {
     vec2 cF = abs(cP - uFocus);
     float cM = clamp((max(cF.x, cF.y) / cC - LW_M0) / (LW_M1 - LW_M0), 0., 1.);
     ivec2 cO = cG & 1;
@@ -143,14 +144,24 @@ const CLIP_VERTEX = `
   // out by the cliffs, for the rock faces (mesh-material.ts): the drawn slope towards the steeper side, so that the foot
   // and the lip count as face, and how far the point stands above its lowest neighbour (0 at the foot)
   vSlope = vec3(0.);
+  vGrad = vec2(0.); // the slope itself, smooth over a metre
   if (dot(cP, cP) > 6400.) {
     int sL = max(cL, 4);
     float sC = LW_CELL0 * exp2(float(sL));
-    ivec2 sG = ivec2(floor(cP / sC + .5)), sA = uCentre[sL] - LW_N / 2, sB = uCentre[sL] + LW_N / 2;
-    float s0 = clipH(sG, sL);
-    vec2 up = vec2(clipH(ivec2(min(sG.x + 1, sB.x), sG.y), sL), clipH(ivec2(sG.x, min(sG.y + 1, sB.y)), sL)) - s0;
-    vec2 dn = s0 - vec2(clipH(ivec2(max(sG.x - 1, sA.x), sG.y), sL), clipH(ivec2(sG.x, max(sG.y - 1, sA.y)), sL));
-    vSlope = vec3(mix(dn, up, step(abs(dn), abs(up))) / sC, max(max(dn.x, dn.y), max(-up.x, -up.y)));
+    ivec2 sA = uCentre[sL] - LW_N / 2, sB = uCentre[sL] + LW_N / 2;
+    // with the south open he walks beside those walls: there from the four points round it, or the face would lie on them in squares
+    bool sFine = uSouth > .5 && cL < sL;
+    vec2 sP = sFine ? cP / sC : floor(cP / sC + .5), sF = fract(sP);
+    for (int q = 0; q < 4; q++) {
+      ivec2 sQ = ivec2(q & 1, q >> 1), sG = ivec2(floor(sP)) + sQ;
+      float sW = (sQ.x == 1 ? sF.x : 1. - sF.x) * (sQ.y == 1 ? sF.y : 1. - sF.y);
+      if (sW <= 0.) continue;
+      float s0 = clipH(sG, sL);
+      vec2 up = vec2(clipH(ivec2(min(sG.x + 1, sB.x), sG.y), sL), clipH(ivec2(sG.x, min(sG.y + 1, sB.y)), sL)) - s0;
+      vec2 dn = s0 - vec2(clipH(ivec2(max(sG.x - 1, sA.x), sG.y), sL), clipH(ivec2(sG.x, max(sG.y - 1, sA.y)), sL));
+      vSlope += sW * vec3(mix(dn, up, step(abs(dn), abs(up))) / sC, max(max(dn.x, dn.y), max(-up.x, -up.y)));
+      vGrad += sW * (up + dn) / (2. * sC);
+    }
   }`;
 
 let rimData: { src: THREE.Mesh; pos: Float32Array } | null = null;
@@ -204,6 +215,7 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
     const index = pg.index!, a = index.array as Uint16Array;
     let n = 0;
     for (const b of blocks) {
+      if (b.level >= levelsNow()) continue;
       const c = cellOf(b.level);
       if (!inView((field.centre[b.level * 2] + b.i) * c, (field.centre[b.level * 2 + 1] + b.k) * c, BLOCK * c * 0.75)) continue;
       a.set(b.index, n);

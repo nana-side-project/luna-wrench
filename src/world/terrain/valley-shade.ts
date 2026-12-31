@@ -3,14 +3,15 @@
 // not reach over the whole valley and has too few texels for its long edges.
 import * as THREE from 'three';
 import { scene } from '../../render/renderer';
-import { heightAt } from '../terrain';
+import { heightDrawn } from '../terrain';
+import { drawnHeight } from './mesh-clip';
 import { beforeSouth, onSouth, southOpen } from './region';
 
 const BOX = { x0: -80, x1: 16, z0: 118, z1: 238, step: 4, under: 0.5 } as const;
-/** The lowest ground round each point of the grid, so that no straight edge comes out of the soil. */
+/** The lowest ground (as it is drawn) round each point of the grid, so that no straight edge comes out of the soil. */
 function skin(): THREE.BufferGeometry {
-  const { x0, x1, z0, z1, step } = BOX, nx = (x1 - x0) / step + 1, nz = (z1 - z0) / step + 1, half = step / 2, fine = new Float32Array((nx * 2 + 1) * (nz * 2 + 1)), W = nx * 2 + 1;
-  for (let j = 0; j < nz * 2 + 1; j++) for (let i = 0; i < W; i++) fine[j * W + i] = heightAt(x0 + (i - 1) * half, z0 + (j - 1) * half);
+  const { x0, x1, z0, z1, step } = BOX, nx = (x1 - x0) / step + 1, nz = (z1 - z0) / step + 1, half = step / 2, ground = drawnHeight(heightDrawn), fine = new Float32Array((nx * 2 + 1) * (nz * 2 + 1)), W = nx * 2 + 1;
+  for (let j = 0; j < nz * 2 + 1; j++) for (let i = 0; i < W; i++) fine[j * W + i] = ground(x0 + (i - 1) * half, z0 + (j - 1) * half);
   const pos = new Float32Array(nx * nz * 3), index: number[] = [];
   for (let j = 0; j < nz; j++)
     for (let i = 0; i < nx; i++) {

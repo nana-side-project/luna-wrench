@@ -28,6 +28,8 @@ export const TRAIL_HELP = {
   stone: '石のまわりのは……足あとだけ、ね。',
   dark: '溝、暗いほうへ続いてる。',
   jump: 'ここで、跳んだのね。',
+  out: '……跳べば、出られそう。',
+  on: '溝、もっと先まで続いてる。',
 } as const;
 export const TITLE = { relay: '声の届くところ', trail: '古い足あと' } as const;
 /** What the photo and the card are to one who has them read out. */

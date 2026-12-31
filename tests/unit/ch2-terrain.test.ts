@@ -212,17 +212,12 @@ describe('walking (9 #11: ground steeper than 40 deg cannot be walked up)', () =
     return { flood };
   }
 
-  it('the groove: from anywhere on its bottom a 30 deg slope leads out (to the north floor), and nothing gets round it', () => {
-    const g = walkGrid(-90, 140, 40, 240), zc = -GROOVE.n, north = { x: -30, z: 186 }, south = { x: -30, z: 206 };
-    for (let x = GROOVE.exitTops[0] - 2; x <= GROOVE.exitTops[1] + 1; x += 4) {
-      const f = g.flood(x, zc + 1.5, false);
-      expect(f(north.x, north.z), `out of the groove from x ${x}`).toBe(true);
-      expect(f(south.x, south.z), `from x ${x} the far side is a jump`).toBe(false);
-    }
-    // from the north floor, walking and dropping anywhere (into the groove too): the south floor is out of reach
+  it('the groove: nothing gets round it or through it on foot, from either side', () => {
+    const g = walkGrid(-90, 140, 40, 240), north = { x: -30, z: 186 }, south = { x: -30, z: 206 };
+    // walking and dropping anywhere, into the groove too: the other floor is out of reach (out of it he jumps: ch2-land.test.ts)
+    expect(g.flood(north.x, north.z, true)(north.x, -GROOVE.n), 'he falls in').toBe(true);
     expect(g.flood(north.x, north.z, true)(south.x, south.z)).toBe(false);
-    // the way home: from the south floor, down into the groove and up its exit slopes
-    expect(g.flood(south.x, south.z, true)(north.x, north.z)).toBe(true);
+    expect(g.flood(south.x, south.z, true)(north.x, north.z)).toBe(false);
   });
 
   it('the valley walls: measured face heights per stretch (3.2 asks 12-25 m; the lower stretches are for sunlight and sight lines)', () => {

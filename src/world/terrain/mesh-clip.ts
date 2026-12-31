@@ -6,11 +6,14 @@
 // No cracks and no popping: towards its outer edge a level's extra points slide onto the next level's surface (morph),
 // and where a finer level lies on top, the coarser one is pulled down out of sight (sink).
 import type { HeightFn } from '../../game/los';
+import { smooth } from '../../core/math';
 import { heightAt } from '../terrain';
 import { CORRIDOR, WALK_EDGE, beforeSouth, inBox, reach, southOpen } from './region';
 import { valleyDist } from './valley-walk';
 
-export const LEVELS = 8;
+export const LEVELS = 9;
+/** How many of them are drawn. The last one lies beyond the plain, wherever he stands on it; from the rim of the crater the ship is seen across it. */
+export const levelsNow = (): number => (southOpen() ? LEVELS : LEVELS - 1);
 /** Cells per side of a level (a multiple of 4). */
 export const N = 72;
 export const CELL0 = 0.0625;
@@ -33,10 +36,12 @@ const wrap = (i: number): number => ((i % STORE) + STORE) % STORE;
 export { WALK_EDGE };
 /** Round the corridor, up to where nothing is seen any more. step, wide: of the table and the mean, in m and in points each way. */
 const MEAN = { x0: CORRIDOR.x0 - 45, x1: CORRIDOR.x1 + 45, z0: 100, z1: CORRIDOR.z1 + 45, step: 2.5, wide: 2 };
-let mean: HeightFn | null = null;
-beforeSouth(() => void (mean ??= meanTable(heightAt)));
-function meanTable(h: HeightFn): HeightFn {
-  const { x0, z0, step, wide } = MEAN, nx = Math.ceil((MEAN.x1 - x0) / step) + 1, nz = Math.ceil((MEAN.z1 - z0) / step) + 1;
+/** The same within the corridor, over some 5 m: for the walls he walks beside. */
+const NEAR = { x0: CORRIDOR.x0 - 3, x1: CORRIDOR.x1 + 3, z0: CORRIDOR.z0 - 3, z1: CORRIDOR.z1 + 3, step: 1.2, wide: 2 };
+let mean: HeightFn | null = null, near: HeightFn | null = null;
+beforeSouth(() => void ((mean ??= meanTable(heightAt)), (near ??= meanTable(heightAt, NEAR))));
+function meanTable(h: HeightFn, box: typeof MEAN = MEAN): HeightFn {
+  const { x0, z0, step, wide } = box, nx = Math.ceil((box.x1 - x0) / step) + 1, nz = Math.ceil((box.z1 - z0) / step) + 1;
   let a = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = h(x0 + i * step, z0 + j * step);
   for (const [di, dj] of [[1, 0], [0, 1]] as const) {
@@ -61,10 +66,11 @@ function meanTable(h: HeightFn): HeightFn {
  */
 export function drawnHeight(h: HeightFn): HeightFn {
   return (x, z) => {
-    // in the corridor of the south he walks on the floor alone: the walls beside it are smoothed too, from a step up their foot
-    const r = reach(x, z), foot = southOpen() && r <= WALK_EDGE && x * x + z * z > WALK_EDGE * WALK_EDGE ? 1.5 - valleyDist(x, z) : 0, off = r > WALK_EDGE ? r - WALK_EDGE : foot - 3;
+    // in the corridor of the south he walks on the floor alone: the walls beside it are smoothed too, from their foot on, the further up the
+    // wider: a sheer edge across the coarser grids comes out as a saw
+    const r = reach(x, z), past = Math.sqrt(x * x + z * z) - WALK_EDGE, foot = southOpen() && r <= WALK_EDGE && past > 0 ? Math.min(past * 0.35, 1.3 - valleyDist(x, z)) : 0, off = r > WALK_EDGE ? r - WALK_EDGE : foot - 2.2;
     let own = h(x, z);
-    if (foot > 0) own += ((h(x + 0.9, z) + h(x - 0.9, z) + h(x, z + 0.9) + h(x, z - 0.9)) / 4 - own) * Math.min(1, foot); // soil lies in the corner, or it would come out as a saw
+    if (foot > 0) own += ((near ??= meanTable(heightAt, NEAR))(x, z) - own) * smooth(0, 2.2, foot);
     if (off <= 0) return own;
     const w = Math.min(1, off / 5);
     if (southOpen() && x > MEAN.x0 && x < MEAN.x1 && z > MEAN.z0 && z < MEAN.z1) return own + ((mean ??= meanTable(heightAt))(x, z) - own) * w; // the same mean, from a table: he walks beside those walls
@@ -228,7 +234,7 @@ export class ClipField {
   vertexHeight(level: number, i: number, k: number): number {
     const c = cellOf(level), x = i * c, z = k * c;
     let h = this.at(level, i, k);
-    if (level < LEVELS - 1) {
+    if (level < levelsNow() - 1) {
       const m = Math.min(1, Math.max(0, (Math.max(Math.abs(x - this.fx), Math.abs(z - this.fz)) / c - MORPH0) / (MORPH1 - MORPH0)));
       const oi = i & 1, ok = k & 1;
       if (m > 0 && (oi || ok)) h += m * (0.5 * (this.at(level, i + oi, k - ok) + this.at(level, i - oi, k + ok)) - h);
@@ -242,7 +248,7 @@ export class ClipField {
 
   /** The finest level that covers a point, or -1. */
   levelAt(x: number, z: number): number {
-    for (let L = 0; L < LEVELS; L++) {
+    for (let L = 0; L < levelsNow(); L++) {
       const c = cellOf(L);
       if (Math.max(Math.abs(x / c - this.centre[L * 2]), Math.abs(z / c - this.centre[L * 2 + 1])) <= N / 2) return L;
     }

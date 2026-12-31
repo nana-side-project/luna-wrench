@@ -34,4 +34,6 @@ export const TRAIL = {
   end: { x: -20.5, z: 238.5, r: 2 },
   /** s without a jump before the trench is spoken of */
   jumpHint: 40,
+  /** s down in it before she says that a jump gets him out */
+  outHint: 8,
 } as const;
