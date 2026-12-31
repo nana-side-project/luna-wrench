@@ -5,7 +5,7 @@ import { mulberry32, rad } from '../core/math';
 import { RABBIT_COLLIDERS, WALL_COLLIDERS } from './banks';
 import type { HeightFn } from '../game/los';
 import { heightAt } from './terrain';
-import { WALK_EDGE } from './terrain/mesh-clip';
+import { WALK_EDGE, reach } from './terrain/region';
 import { BENCH } from '../config/tools';
 import { BASES, CRATERS, EP2, OPENING_START, P4, RABBIT, RIDGE_C, RILLES, SKIP_START, T2, VIEW, W, WALL_C, addG, type GP } from './layout';
 
@@ -21,7 +21,7 @@ export interface Stone extends GP {
  */
 export function seat(ground: HeightFn, x: number, z: number): number | null {
   const y = ground(x, z);
-  if (x * x + z * z <= (WALK_EDGE - 1) ** 2) return y;
+  if (reach(x, z) <= WALK_EDGE - 1) return y;
   const e = 4, a = ground(x - e, z), b = ground(x + e, z), c = ground(x, z - e), d = ground(x, z + e);
   if (Math.hypot(b - a, d - c) > 2 * e * 0.4) return null;
   return Math.min(y, a, b, c, d) - 0.15;

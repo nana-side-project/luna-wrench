@@ -14,6 +14,8 @@ import propsUrl from './models/props.glb?url';
 import rocksUrl from './models/rocks.glb?url';
 import groundMacroUrl from './textures/ground_macro.jpg?url';
 import groundMacroNrmUrl from './textures/ground_macro_nrm.jpg?url';
+import groundSouthUrl from './textures/ground_south.jpg?url';
+import groundSouthNrmUrl from './textures/ground_south_nrm.jpg?url';
 import regolithFineUrl from './textures/regolith_fine.jpg?url';
 import regolithMidUrl from './textures/regolith_mid.jpg?url';
 import rockBrokenUrl from './textures/rock_broken.jpg?url';
@@ -48,6 +50,8 @@ export const MODELS = {
 export const TEXTURES = {
   groundMacro: groundMacroUrl,
   groundMacroNrm: groundMacroNrmUrl,
+  groundSouth: groundSouthUrl,
+  groundSouthNrm: groundSouthNrmUrl,
   regolithFine: regolithFineUrl,
   regolithMid: regolithMidUrl,
   rockBroken: rockBrokenUrl,

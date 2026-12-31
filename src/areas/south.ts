@@ -172,7 +172,7 @@ function eastNotchCap(): FeatureSpec {
   };
 }
 /** The strip along the crater's edge, where his boots, the groove and the mirror stand: the crater's own ground (world/dark/plan.ts), and a little way down into it. */
-export const RIM_EDGE = { x0: -34, x1: -12, z0: 235, z1: 250, margin: 5 };
+export const RIM_EDGE = { x0: -56, x1: 6, z0: 235, z1: 262, margin: 6 };
 
 /* features, in the order they apply */
 const features: FeatureSpec[] = [

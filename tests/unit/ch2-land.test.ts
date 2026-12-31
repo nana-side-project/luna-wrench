@@ -1,10 +1,14 @@
 // The ground from the mouth of the valley to the crater's rim (docs/design/ch2-run.md, package land): he gets there, and nowhere else.
-import { beforeAll, describe, expect, it } from 'vitest';
-import { GROOVE, LAST_LOOK } from '../../src/areas/south';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { GROOVE, GULLY, LAST_LOOK } from '../../src/areas/south';
 import { losTest } from '../../src/game/los';
-import { heightAt } from '../../src/world/terrain';
+import { ORIGIN } from '../../src/world/dark/plan';
+import { heightAt, heightDrawn } from '../../src/world/terrain';
+import { drawnHeight } from '../../src/world/terrain/mesh-clip';
+import { edgeDist, openSouth } from '../../src/world/terrain/region';
 import { STEEP, alongWalls, intoValley, steepness, valleyDist } from '../../src/world/terrain/valley-walk';
-import { rowWays } from '../../src/world/valley-rows';
+import { valleyRocks } from '../../src/world/valley-rocks';
+import { grooveWays, rowPrints, rowWays } from '../../src/world/valley-rows';
 
 const X0 = -90, Z0 = 95, W = 280, H = 310;
 const id = (x: number, z: number): number => Math.round((z - Z0) * 2) * W + Math.round((x - X0) * 2);
@@ -98,5 +102,62 @@ describe('the last look back', () => {
   it("sees the ship's window from over the crater, which the wall would hide without the notch", () => {
     const { eye, window: w } = LAST_LOOK, y = heightAt(0, 0) + w.y;
     for (const up of [-0.65, 0, 0.65]) expect(losTest(eye.x, eye.y, eye.z, w.x, y + up, w.z).clear).toBe(true);
+    let over = 0; // as long as the south is closed the ground is drawn without the notch
+    for (let t = 0.05; t < 0.99; t += 0.002) over = Math.max(over, heightDrawn(eye.x + (w.x - eye.x) * t, eye.z + (w.z - eye.z) * t) - (eye.y + (y - eye.y) * t));
+    expect(over).toBeGreaterThan(0.3);
+  });
+});
+describe('the old rows', () => {
+  const pieces = (row: 'out' | 'back'): ReturnType<typeof rowWays> => rowWays(row).slice(row === 'out' ? 1 : 0);
+  it('are told apart: 0.9 m between them wherever they run side by side', () => {
+    const out = rowPrints('out'), back = rowPrints('back');
+    // but where they cross, on either side of the slit's entrance
+    const near = back.filter((b) => out.some((o) => Math.hypot(o.x - b.x, o.z - b.z) < 0.9 - 0.31)), far = near.filter((b) => Math.hypot(b.x + 22, b.z - 163) > 4 && Math.hypot(b.x + 16.8, b.z - 155.5) > 4);
+    expect(far.map((b) => `${b.x.toFixed(1)} ${b.z.toFixed(1)}`)).toEqual([]);
+  });
+  it('steps of 0.6 m out, of 0.4 to 0.55 m back', () => {
+    const mean = (row: 'out' | 'back', a: number, b: number): number => {
+      const p = rowPrints(row).filter((q) => q.z > a && q.z < b);
+      return p.slice(1).reduce((s, q, i) => s + Math.abs(q.z - p[i]!.z), 0) / (p.length - 1);
+    };
+    expect(mean('out', 224, 238)).toBeCloseTo(0.6, 1);
+    expect(mean('back', 224, 238)).toBeGreaterThan(0.36);
+    expect(mean('back', 224, 238)).toBeLessThan(0.5);
+  });
+  it('go nowhere steeper than 21 degrees, but for the trench and the last step over the edge', () => {
+    let worst = 0;
+    for (const row of ['out', 'back'] as const) for (const w of pieces(row)) for (const p of w) if (p.z < 238.5 && Math.abs(p.z - 196.5) > 5.2) worst = Math.max(worst, Math.hypot(heightAt(p.x + 0.3, p.z) - heightAt(p.x - 0.3, p.z), heightAt(p.x, p.z + 0.3) - heightAt(p.x, p.z - 0.3)) / 0.6);
+    expect((Math.atan(worst) * 180) / Math.PI).toBeLessThan(21);
+  });
+  it('the groove ends where the one in the dark begins, the wheels under the fallen rocks', () => {
+    const e = grooveWays()[1]!.at(-1)!, w = rowWays('rover3')[0]!.at(-1)!;
+    expect(Math.hypot(e.x - (ORIGIN.x + 6), e.z - (ORIGIN.z - 46.4))).toBeLessThan(0.25);
+    for (const off of [-0.55, 0, 0.55]) expect(valleyRocks().some((r) => r.kind === 'heap' && Math.hypot(r.x - w.x, r.z - w.z - off) < r.w + 0.4), `${off}`).toBe(true);
+  });
+});
+describe('the stones', () => {
+  it('lie on no print, and leave the way free', () => {
+    const prints = [...rowPrints('out'), ...rowPrints('back')];
+    for (const r of valleyRocks()) for (const p of prints) expect(Math.hypot(p.x - r.x, p.z - r.z), `${r.kind} ${r.x.toFixed(1)} ${r.z.toFixed(1)}`).toBeGreaterThan(r.w + 0.2);
+    expect(['heap', 'slit', 'rubble', 'stray'].map((k) => valleyRocks().filter((r) => r.kind === k).length)).toEqual([9, 12, 40, 1]);
+  });
+  it('the heap closes the gully from wall to wall, and he stops before it', () => {
+    const heap = valleyRocks().filter((r) => r.kind === 'heap');
+    for (let z = 149; z < 157; z += 0.5) expect(heap.some((r) => Math.abs(r.z - z) < r.w), `${z}`).toBe(true);
+    for (const r of heap) expect(r.x - r.w).toBeGreaterThan(GULLY.end - 0.1);
+  });
+});
+describe('the ground as it is drawn', () => {
+  afterEach(() => openSouth(false));
+  it('is the one he walks on, along every row, once the south is open', () => {
+    openSouth(true);
+    const d = drawnHeight(heightDrawn);
+    for (const row of ['out', 'back', 'rover3'] as const) for (const w of rowWays(row)) for (const p of w) if (p.z < 238.6 && p.x < GULLY.end) expect(Math.abs(d(p.x, p.z) - heightAt(p.x, p.z)), `${row} ${p.x} ${p.z}`).toBeLessThan(0.05);
+    expect(edgeDist(-25, 238)).toBeGreaterThan(5);
+  });
+  it('and while it is closed that of chapter 1: exact to 130 m, a mean beyond', () => {
+    const d = drawnHeight(heightDrawn);
+    for (let a = 0; a < 6.28; a += 0.05) for (const r of [40, 100, 129]) expect(d(Math.cos(a) * r, Math.sin(a) * r)).toBe(heightDrawn(Math.cos(a) * r, Math.sin(a) * r));
+    expect(heightDrawn(12, 153)).toBeGreaterThan(heightAt(12, 153) + 5); // no gully yet
   });
 });

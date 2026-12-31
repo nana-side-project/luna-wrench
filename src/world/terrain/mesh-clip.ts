@@ -6,7 +6,8 @@
 // No cracks and no popping: towards its outer edge a level's extra points slide onto the next level's surface (morph),
 // and where a finer level lies on top, the coarser one is pulled down out of sight (sink).
 import type { HeightFn } from '../../game/los';
-import { WALK_EDGE } from './region';
+import { CORRIDOR, WALK_EDGE, inBox, reach, southOpen } from './region';
+import { valleyDist } from './valley-walk';
 
 export const LEVELS = 8;
 /** Cells per side of a level (a multiple of 4). */
@@ -29,19 +30,53 @@ export const cellOf = (level: number): number => CELL0 * 2 ** level;
 const wrap = (i: number): number => ((i % STORE) + STORE) % STORE;
 
 export { WALK_EDGE };
+/** Round the corridor, up to where nothing is seen any more. step, wide: of the table and the mean, in m and in points each way. */
+const MEAN = { x0: CORRIDOR.x0 - 45, x1: CORRIDOR.x1 + 45, z0: 100, z1: CORRIDOR.z1 + 45, step: 2.5, wide: 2 };
+function meanTable(h: HeightFn): HeightFn {
+  const { x0, z0, step, wide } = MEAN, nx = Math.ceil((MEAN.x1 - x0) / step) + 1, nz = Math.ceil((MEAN.z1 - z0) / step) + 1;
+  let a = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = h(x0 + i * step, z0 + j * step);
+  for (const [di, dj] of [[1, 0], [0, 1]] as const) {
+    const b = new Float32Array(nx * nz);
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        let sum = 0;
+        for (let k = -wide; k <= wide; k++) sum += a[Math.min(nz - 1, Math.max(0, j + k * dj)) * nx + Math.min(nx - 1, Math.max(0, i + k * di))]!;
+        b[j * nx + i] = sum / (2 * wide + 1);
+      }
+    a = b;
+  }
+  return (x, z) => {
+    const u = (x - x0) / step, v = (z - z0) / step, i = Math.min(nx - 2, Math.floor(u)), j = Math.min(nz - 2, Math.floor(v)), s = u - i, t = v - j, k = j * nx + i;
+    return (a[k]! * (1 - s) + a[k + 1]! * s) * (1 - t) + (a[k + nx]! * (1 - s) + a[k + nx + 1]! * s) * t;
+  };
+}
+
 /**
  * The heights to draw. Within WALK_EDGE exactly `h`; beyond it, where the coarse grid would turn chapter 2's sheer
  * cliffs into saw teeth, a mean over some 10 m, so that they read as broken slopes.
  */
 export function drawnHeight(h: HeightFn): HeightFn {
+  let mean: HeightFn | null = null; // the same mean round the valley, from a table: he walks beside those walls
   return (x, z) => {
-    const r = Math.sqrt(x * x + z * z);
-    if (r <= WALK_EDGE) return h(x, z);
-    const w = Math.min(1, (r - WALK_EDGE) / 5), own = h(x, z);
+    // in the corridor of the south he walks on the floor alone: the walls beside it are smoothed too, from a step up their foot
+    const r = reach(x, z), foot = southOpen() && r <= WALK_EDGE && x * x + z * z > WALK_EDGE * WALK_EDGE ? 1.5 - valleyDist(x, z) : 0, off = r > WALK_EDGE ? r - WALK_EDGE : foot - 3;
+    let own = h(x, z);
+    if (foot > 0) own += ((h(x + 0.9, z) + h(x - 0.9, z) + h(x, z + 0.9) + h(x, z - 0.9)) / 4 - own) * Math.min(1, foot); // soil lies in the corner, or it would come out as a saw
+    if (off <= 0) return own;
+    const w = Math.min(1, off / 5);
+    if (southOpen() && x > MEAN.x0 && x < MEAN.x1 && z > MEAN.z0 && z < MEAN.z1) return own + ((mean ??= meanTable(h))(x, z) - own) * w;
     let sum = own;
     for (let k = 0; k < 8; k++) sum += h(x + Math.cos(k * 0.785) * 3 * w, z + Math.sin(k * 0.785) * 3 * w) + h(x + Math.cos(k * 0.785 + 0.39) * 6.5 * w, z + Math.sin(k * 0.785 + 0.39) * 6.5 * w);
     return own + (sum / 17 - own) * w;
   };
+}
+
+/** The rim's triangles that do not stand in the corridor of the south, whose ground is the plain's while it is open. */
+export function outsideCorridor(tris: ArrayLike<number>, pos: ArrayLike<number>): number[] {
+  const c = CORRIDOR, out: number[] = [], within = (i: number): boolean => inBox(pos[i * 3]!, pos[i * 3 + 2]!, c.x0, c.x1, c.z0, c.z1, c.round) > 0;
+  for (let t = 0; t < tris.length; t += 3) if (!within(tris[t]!) && !within(tris[t + 1]!) && !within(tris[t + 2]!)) out.push(tris[t]!, tris[t + 1]!, tris[t + 2]!);
+  return out;
 }
 
 /** Let the inner rings of the rim's mesh (x, y, z triples, metres) run out just below the drawn plain, so that no edge floats. */
@@ -78,8 +113,8 @@ export function rimHeight(pos: ArrayLike<number>): HeightFn {
 export function seenHeight(h: HeightFn, rim: HeightFn): HeightFn {
   const plain = drawnHeight(h);
   return (x, z) => {
-    const r = Math.sqrt(x * x + z * z);
-    if (r <= WALK_EDGE) return h(x, z);
+    const r = reach(x, z);
+    if (r <= WALK_EDGE) return plain(x, z);
     return Math.max(plain(x, z) - EDGE_DIP * Math.max(0, r - PLAIN_EDGE), r > 140 ? rim(x, z) : -99);
   };
 }
@@ -120,7 +155,7 @@ export class ClipField {
    */
   private put(level: number, i: number, k: number): void {
     const data = this.data, slot = (level * STORE + wrap(k)) * STORE + wrap(i), c = cellOf(level), x = i * c, z = k * c;
-    if (x * x + z * z > BLIND * BLIND) {
+    if (reach(x, z) > BLIND) {
       data[slot] = 0;
       return;
     }
@@ -172,6 +207,17 @@ export class ClipField {
     return any;
   }
 
+  /** Ask again for every point further than `from` m from the ship: the ground out there has become another. */
+  refresh(from: number): void {
+    if (!this.filled) return;
+    for (let L = LEVELS - 1; L >= 0; L--) {
+      const c = cellOf(L), cx = this.centre[L * 2], cz = this.centre[L * 2 + 1], H = N / 2;
+      if (Math.hypot(cx, cz) * c + H * c * Math.SQRT2 < from) continue;
+      for (let k = cz - H; k <= cz + H; k++) for (let i = cx - H; i <= cx + H; i++) if ((i * i + k * k) * c * c > from * from) this.put(L, i, k);
+      this.dirty[L] = 1;
+    }
+  }
+
   private at(level: number, i: number, k: number): number {
     return this.data[(level * STORE + wrap(k)) * STORE + wrap(i)];
   }
@@ -189,7 +235,7 @@ export class ClipField {
       const d = Math.max(Math.abs(i - this.centre[level * 2 - 2] * 0.5), Math.abs(k - this.centre[level * 2 - 1] * 0.5));
       if (d < N / 4 - 0.5) h -= 1.5 * c;
     }
-    return h - EDGE_DIP * Math.max(0, Math.hypot(x, z) - PLAIN_EDGE);
+    return h - EDGE_DIP * Math.max(0, reach(x, z) - PLAIN_EDGE);
   }
 
   /** The finest level that covers a point, or -1. */
