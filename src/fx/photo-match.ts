@@ -49,14 +49,15 @@ const lights = Array.from({ length: 1 + TRAIL }, () => {
   const c = star(128);
   c.className = 'match-light';
   c.setAttribute('aria-hidden', 'true');
-  c.style.opacity = '0';
+  c.hidden = true;
   D.photo.after(c);
   return c;
 });
 function put(i: number, x: number, y: number, size: number, k: number): void {
-  const s = lights[i]!.style;
-  s.opacity = k <= 0.004 ? '0' : k.toFixed(3);
-  if (k > 0.004) s.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(size / 128).toFixed(3)})`;
+  const c = lights[i]!, s = c.style;
+  c.hidden = k <= 0.004; // six blended layers over the picture would cost a phone something all game long
+  s.opacity = c.hidden ? '0' : k.toFixed(3);
+  if (!c.hidden) s.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(size / 128).toFixed(3)})`;
 }
 
 /** The glint on the real Earth (the rock and the hills may hide it, as they hide the Earth), and the one the light leaves on the pipe. */

@@ -242,6 +242,7 @@ export const p1: Puzzle = {
   onFound() {
     stopMatch();
     if (!S.matched) onMatch(true);
+    sign.t = Math.max(sign.t, 0); // dug up before the light has come over: the pipe comes out with it, not after it
   },
   foundLine: ['……ソレ……！', 150],
   onDigNear() {

@@ -15,7 +15,7 @@ import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { bench, benchHere, pressBench } from './bench';
-import { faceTo, handAt, reach, within } from './dig-rules';
+import { faceTo, handAt, landing, reach, within } from './dig-rules';
 import { giveSecs, needOf, newPress, scooped } from './holds';
 import { line } from './line';
 import { sealLack } from './line-rules';
@@ -40,7 +40,7 @@ const REACT = { now: true, brief: true } as const;
 /**
  * The button of the hold under way. down: he has dug dark sand with it and it is still held, so he digs on wherever his
  * hand comes over more of it; let: it was let go, but what he has begun comes to its least end (never an empty press).
- * here: it began where 「ここを掘る」 stood, so it finds the part, also if he slides a step on meanwhile or has yet to turn to it.
+ * here: 「ここを掘る」 has stood during it, so it finds the part, also if he slides a step on meanwhile or has yet to turn to it.
  */
 const press = { down: false, let: false, here: false };
 
@@ -75,7 +75,10 @@ export function findInteract(): Interaction | null {
 function digHere(iron: boolean): Interaction {
   if (gathering()) return { type: 'dig', iron }; // of the next part nobody has spoken yet
   if (G.holdKind === 'dig' && press.here) return { type: 'dig', iron: !!G.inter?.iron, here: true };
-  const P = curPart(), at = reach(B.pos, B.face, P.home, P.hit);
+  const P = curPart();
+  // he digs only once he is down again: over it in a long jump, nothing is promised that he flies past
+  const down = B.ground || reach(landing(B.pos, B.pos.y - heightAt(B.pos.x, B.pos.z), B.vel.x, B.vel.z, B.vy), B.face, P.home, P.hit);
+  const at = down ? reach(B.pos, B.face, P.home, P.hit) : null;
   // he turns round for it only on pale soil: on dark sand he digs where his hand is, for iron
   return { type: 'dig', iron, here: at === 'hand' || (at === 'turn' && !iron) };
 }
@@ -255,6 +258,7 @@ export function updateInteract(dt: number): void {
     }
   }
   if (G.holdKind === 'dig') {
+    if (inter?.here) press.here = true; // he slid into its reach with the button down: from the moment the words stand they are kept
     if (press.here && B.moveAmt < 0.1) turnToPart();
     const need = needOf(!!inter?.iron), u0 = G.holdT / need;
     G.holdT += dt;

@@ -359,7 +359,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   #stage.touchui .status{width:167px}
   /* the strip ends beside it: through the thin shade its letters would mix with the panel's */
   #stage.touchui .compass{width:min(440px,calc(100vw - 382px))}
-  .photo.big{width:min(calc((100vh - 110px)*4/3),calc(100vw - 32px))}
+  .photo.big,#stage.touchui .photo.big{width:min(calc((100vh - 110px)*4/3),calc(100vw - 32px))}
   #joy{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .tbtns{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .sub{bottom:30%}

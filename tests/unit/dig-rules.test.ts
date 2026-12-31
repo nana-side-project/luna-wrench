@@ -1,6 +1,7 @@
 // 「ここを掘る」 and the dig are one rule: whatever way he looks, where the words stand he finds the part, and only there.
 import { describe, expect, it } from 'vitest';
-import { ARM, faceTo, handAt, reach, within } from '../../src/game/dig-rules';
+import { MOVE } from '../../src/config/tuning';
+import { ARM, faceTo, handAt, landing, reach, within } from '../../src/game/dig-rules';
 
 const HOME = { x: -10, z: 40 };
 const PARTS: [string, number][] = [['pump', 6.5], ['antenna', 5.5], ['core', 6], ['igniter', 5.5]];
@@ -29,5 +30,19 @@ describe('digging', () => {
     const says = (d: number) => [0, 1.57, 3.14, 4.71].map((t) => !!reach(from(d), faceTo(from(d), HOME) + t, HOME, 5.5));
     for (const d of [12.4, 10, 6.9]) expect(says(d)).toEqual([false, false, false, false]);
     for (const d of [5.3, 4.1]) expect(says(d)).toEqual([true, true, true, true]);
+  });
+  it('in a jump: where he comes down is known all the way', () => {
+    const p = { x: 0, z: 0 }, v = { x: 5, z: -3 }, dt = 0.001, told: { x: number; z: number }[] = [];
+    let y = 0, vy: number = MOVE.jump;
+    do {
+      told.push(landing(p, y, v.x, v.z, vy));
+      vy -= (vy > 0 ? MOVE.gravityRise : MOVE.gravityFall) * dt;
+      y += vy * dt;
+      p.x += v.x * dt;
+      p.z += v.z * dt;
+    } while (y > 0);
+    expect(Math.hypot(p.x, p.z)).toBeGreaterThan(12);
+    for (const t of told) expect(Math.hypot(t.x - p.x, t.z - p.z)).toBeLessThan(0.1);
+    expect(landing(p, 0, 0, 0, 0)).toEqual(p);
   });
 });
