@@ -13,6 +13,7 @@ import { betweenHooks, dishFollows } from '../../game/flow';
 import { flushSave } from '../../game/save';
 import { G, OP, S, isPaused, playNow } from '../../game/state';
 import { setShadowReach, shadowReachWide } from '../../render/renderer';
+import { light } from '../../render/lighting';
 import { stage } from '../../render/stage';
 import { goalRecap, hideHint, showHint } from '../../ui/hud';
 import { menuHooks } from '../../ui/menu';
@@ -25,6 +26,7 @@ import { leaveLanding, tickLanding } from '../../world/landing';
 import { leaveSpace, tickSpace } from '../../world/space';
 import { nameShown, showName } from '../../world/ship-name';
 import { resetWindows } from '../../world/mira-lights';
+import { suspendPlace } from '../../world/into-place';
 import { setSun, sunState } from '../../world/sky';
 import { cast } from '../../game/names';
 import { runSequence, seen, seqState, type SeqCtx } from '../sequencer';
@@ -41,20 +43,27 @@ export interface Movie {
   /** its name under 「思い出を見る」 */
   title: string;
   /** one line over the next goal for whoever skipped it */
-  recap: string;
+  recap?: string;
+  /** it belongs to a later chapter, which plays it itself (playMovie): listed only once it has been seen, and it leaves the picture dark */
+  chapter?: number;
   body: (q: SeqCtx) => Promise<void>;
 }
 /** In order of the story. */
-export const MOVIES: readonly Movie[] = [lamps, threeDays, lowerLetters];
+export const MOVIES: Movie[] = [lamps, threeDays, lowerLetters];
+/** A later chapter brings its own along. */
+export function addMovie(m: Movie): void {
+  if (!MOVIES.includes(m)) MOVIES.push(m);
+}
 
 /** The game as it stands before one is watched again, put away; what it returns gives everything a movie may touch back. */
 function remember(): () => void {
   const pos = B.pos.clone(), face = B.face, view = { ...cam }, mlv = G.mlv, phase = S.phase, end = D.end.hidden, hint = D.hint.hidden ? '' : D.hint.dataset.h || '', t0 = playNow();
-  const tau = sunState.tau, wide = shadowReachWide(), held = B.carryMesh?.m;
+  const outside = suspendPlace(), gold = light.gold, tau = sunState.tau, wide = shadowReachWide(), held = B.carryMesh?.m;
   D.end.hidden = true;
   if (held) held.visible = false; // the part he carries by now is not in these pictures yet
   flushSave(); // as the game stands now: nothing is saved until the movie is over
   mline.wait = true;
+  light.gold = 0;
   setSun(0); // the shots on the Moon are made for the morning they first play in
   setShadowReach(false);
   return () => {
@@ -67,8 +76,10 @@ function remember(): () => void {
     S.phase = phase;
     D.end.hidden = end;
     if (hint) showHint(hint);
+    light.gold = gold;
     setSun(tau);
     setShadowReach(wide);
+    outside();
     mline.wait = false;
   };
 }
@@ -110,11 +121,13 @@ async function play(m: Movie, again: boolean): Promise<void> {
   dishFollows();
   if (!again && how === 'skipped') {
     recap.t = MOVIE.recap;
-    goalRecap(m.recap);
+    goalRecap(m.recap ?? null);
   }
   veil(1, 0);
-  veil(0, 0.9);
+  if (again || !m.chapter) veil(0, 0.9); // a chapter's own movie leaves the dark to what follows it
 }
+/** A chapter plays one of its own; it ends in the dark. It never rejects. */
+export const playMovie = (m: Movie): Promise<void> => play(m, false);
 
 const recap = { t: 0 };
 export const movieOf = (id: string): Movie | undefined => MOVIES.find((m) => m.id === id);
@@ -127,11 +140,11 @@ const canRecall = (): boolean => (S.phase === 'play' || S.phase === 'end') && !s
 
 export function initMovies(): void {
   betweenHooks.play = (after) => {
-    const m = MOVIES.find((x) => x.after === after);
+    const m = MOVIES.find((x) => !x.chapter && x.after === after);
     return m && !seen.has(m.id) ? play(m, false) : null;
   };
   // also what an older save has gone past without seeing it
-  menuHooks.memories = () => MOVIES.filter((m) => seen.has(m.id) || S.done || S.p > m.after).map((m) => ({ id: m.id, label: m.title }));
+  menuHooks.memories = () => MOVIES.filter((m) => seen.has(m.id) || (!m.chapter && (S.done || S.p > m.after))).map((m) => ({ id: m.id, label: m.title }));
   menuHooks.canRecall = canRecall;
   menuHooks.recall = recall;
 }

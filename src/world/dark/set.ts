@@ -623,3 +623,8 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
 /** Over the upper floor and off it: where the light of day has no more to say. */
 export const onFloor = (): boolean => B.pos.y < ORIGIN.y + 2;
 export const inBowl = (): boolean => B.pos.y < ORIGIN.y - 8;
+/** The set, built a little at a time while he walks (each step at most 8 ms). STUB (package dark): all of it in one step. */
+export function* prepareCrater(): Generator<void> {
+  if (!set) darkSet();
+  yield;
+}

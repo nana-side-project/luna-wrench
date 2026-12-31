@@ -4,7 +4,7 @@ import { musicIn, reverbIn } from './mixer';
 import { CUES, REWARDS, SAMPLE, type CueName } from './music/phrases';
 import { loadPiano, play, type Performance, type Piano } from './music/piano';
 import { createScheduler, type MusicScene } from './music/scheduler';
-import { perform, type Press, type Score } from './music/score';
+import { parse, perform, type Press, type Score } from './music/score';
 
 export type { MusicScene, CueName };
 
@@ -100,6 +100,11 @@ export function sampleMusic(): void {
   sampled = t;
   sample?.stop(0.4);
   sample = put(perform(SAMPLE, Math.random), 0.02);
+}
+
+/** A few single notes for something just seen or done, over whatever plays (`'0 A4.40'`, `'0 D3.30 0.4 A3.32'`: notation in music/score.ts). False: no piano, or no sound now. */
+export function pianoNotes(text: string): boolean {
+  return awake() && put(perform(parse(text), Math.random), 0.02) !== null;
 }
 
 /** Fade everything out: for skips and restarts. */

@@ -435,6 +435,10 @@ One system for everywhere that is not the plain (the dark crater, the round room
 
 The binding design is `docs/design/chapter2.md`. Systems added for chapter 2 are described here, one block per work package, each written by the package that owns it. Debug hooks for tests are registered with `addHooks()` from `src/debug/hooks.ts` (merged into `window.__lw` at boot) rather than added to `main.ts`.
 
+### Chapter 2 as one run (being built)
+
+`docs/design/ch2-run.md`: what the player sees, who owns which file, how the parts join. `src/chapters/ch2/index.ts` plays the stations of `state.ts` (`ORDER`) one after the other; each is a `Station` (`station.ts`). `?from=<station>` (`debug/from-hooks.ts`) is the only way in until all parts have joined: `main.ts` does not call `registerCh2()` yet, so the finished game ends with its old card. `setRules()` / `suspendPlace()` (`world/into-place.ts`) give the plain other rules without another picture, and put a place back after a movie; `evening(k)` (`world/evening.ts`) moves the sun and `light.gold`; `pianoNotes()` plays single notes; `audio/cues/*.ts` hold each part's own sounds.
+
 ### The dark crater: trial of chapter 2
 
 `docs/design/dark-crater.md` (what and why). `?try=dark` or `<html data-try="dark">` (`debug/dark-hooks.ts`) registers the chapter, sets `entry.play` (`game/entry.ts`, what the start button does; null in the finished game) and keeps its save under `try-dark3:` (those of the first two trials lie untouched under `try-dark:` and `try-dark2:`). Without it nothing here is registered and the set is never built.

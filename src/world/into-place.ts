@@ -27,9 +27,28 @@ export function goInto(set: Stage, here: Place): void {
   place.now = here;
   casting.all = !!here.wholeShadow;
 }
-/** Back on the plain. */
+/** The rules of a place without a picture of its own: the plain stays drawn, only what holds there is `here`'s (null: the plain's own rules again). */
+export function setRules(here: Place | null): void {
+  comeOut();
+  place.now = here;
+  casting.all = !!here?.wholeShadow;
+}
+/** For a movie that is watched in between: out of wherever he is; what it returns puts the same things back as they were. */
+export function suspendPlace(): () => void {
+  const set = inside, here = place.now;
+  comeOut();
+  return () => {
+    if (set && here) goInto(set, here);
+    else setRules(here);
+  };
+}
+/** Back on the plain, with its own rules. */
 export function comeOut(): void {
-  if (!inside) return;
+  if (!inside) {
+    if (place.now) casting.all = false;
+    place.now = null;
+    return;
+  }
   for (const [o, home] of guests.splice(0)) home?.add(o);
   if (stage.now === inside) stage.now = null;
   inside = place.now = null;

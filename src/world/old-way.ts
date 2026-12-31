@@ -22,7 +22,7 @@ export interface WayPoint extends GP {
 export const OLD_WAY = { step: 0.6, foot: 0.2, haul: 0.31, groove: 0.35, back: 1.6, fades: 7, hop: 1.75 } as const;
 
 /** A smooth way through the points, one place each `every` m. */
-function wayThrough(p: readonly GP[], every = 0.1): WayPoint[] {
+export function wayThrough(p: readonly GP[], every = 0.1): WayPoint[] {
   const raw: GP[] = [];
   for (let i = 0; i < p.length - 1; i++) {
     const b = p[i]!, c = p[i + 1]!, a = p[i - 1] ?? b, d = p[i + 2] ?? c, n = Math.ceil(Math.hypot(c.x - b.x, c.z - b.z) / 0.05);
@@ -62,7 +62,7 @@ export const oldRest = wayThrough(TO_REST);
 /** 0..1 towards either end of a way that is lost in the soil there. */
 const fade = (s: number, all: number, first: number, last: number): number => Math.min(1, Math.max(0, s / first), Math.max(0, (all - s) / last));
 /** Left and right by turns. tired: 0..1, his steps are uneven. */
-function walk(way: readonly WayPoint[], seed: number, o: { homeward?: boolean; tired?: number; foot?: number; skip?: (p: WayPoint) => boolean; k?: (s: number) => number }): OldPrint[] {
+export function walk(way: readonly WayPoint[], seed: number, o: { homeward?: boolean; tired?: number; foot?: number; skip?: (p: WayPoint) => boolean; k?: (s: number) => number }): OldPrint[] {
   const out: OldPrint[] = [], r = mulberry32(seed), tired = o.tired ?? 0, foot = o.foot ?? OLD_WAY.foot, turn = o.homeward ? -1 : 1;
   let side = 1;
   for (let s = 0.2; s < way[way.length - 1]!.s; s += OLD_WAY.step * (1 - 0.12 * tired + (r() - 0.5) * (0.06 + 0.5 * tired)), side = -side) {

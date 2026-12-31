@@ -520,6 +520,8 @@ export const TEST_FIRE = {
 
 /** Chapter 2's time of day: the sun at azimuth 254, elevation 16 (16:57). It does not move during the chapter. */
 export const CH2 = { tau: 0.73 } as const;
+/** The evening of chapter 2 (render/lighting.ts, light.gold): it looks as if the sun stood so low (degrees). To be tuned between 8 and 12. */
+export const GOLD = { el: 9 } as const;
 
 /** Comms shapes (3.4, 9 #1): the rocket disc, relay 1's wedge (aimed from where it stands at the north rim's middle), relay 2's disc. */
 export const COMMS = {

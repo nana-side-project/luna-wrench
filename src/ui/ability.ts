@@ -39,11 +39,11 @@ export function showAbility(o: { title: string; sub: string }, ms: number = CARD
   return present(el, ms);
 }
 
-/** 「第2章　凍ったクレーター」 in the opening title's font, smaller (the number line's format is content's). */
-export function showChapterTitle(no: number, name: string, ms: number = CARDS_CH2.chapterTitle): Promise<void> {
+/** 「第2章　凍ったクレーター」 in the opening title's font, smaller (the number line's format is content's; null: without it). */
+export function showChapterTitle(no: number | null, name: string, ms: number = CARDS_CH2.chapterTitle): Promise<void> {
   const el = layer('ch2-chtitle');
   el.innerHTML = '<p></p><h2></h2>';
-  (el.querySelector('p') as HTMLElement).textContent = chapterText.chapterNo(no);
+  (el.querySelector('p') as HTMLElement).textContent = no === null ? '' : chapterText.chapterNo(no);
   (el.querySelector('h2') as HTMLElement).textContent = name;
   return present(el, ms);
 }

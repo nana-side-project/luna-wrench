@@ -89,6 +89,9 @@ const uSwept = { value: 0 };
 export function sweepTracks(r: number): void {
   uSwept.value = r;
 }
+/** How much of the prints and the groove is seen at all, 0..1 (1 but for the last picture before he sleeps, story-script 2-1). */
+const uFaint = { value: 1 };
+export const faintTracks = (k: number): void => void (uFaint.value = Math.min(1, Math.max(0, k)));
 export const sweptNow = (): number => uSwept.value;
 
 /** How much of the light a sole takes from afar: under a high sun, more under a low one, and by the light of the Earth. */
@@ -97,18 +100,18 @@ const mat = new THREE.MeshStandardMaterial({ ...reliefMaps(W, H, relief, true), 
 mat.name = 'OldTracks';
 mat.onBeforeCompile = (sh) => {
   flatShadow(sh);
-  Object.assign(sh.uniforms, combUniforms, { uDug: ironUniforms().uDug, uSwept });
+  Object.assign(sh.uniforms, combUniforms, { uDug: ironUniforms().uDug, uSwept, uFaint });
   // the drawn ground is coarser far away: each point comes a hair nearer to the eye along its own ray, which moves nothing on the screen
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vG;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvG = transformed.xz; mvPosition.xyz *= .997; gl_Position = projectionMatrix * mvPosition;');
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uComb, uDug; uniform float uSwept;')
+    .replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uComb, uDug; uniform float uSwept, uFaint;')
     .replace('#include <map_fragment>', `vec4 tread = texture2D(map, vMapUv);
       vec2 gUv = clamp(vG / ${(2 * IRON_HALF).toFixed(1)} + .5, 0., 1.);
       float gone = max(smoothstep(.10, .5, texture2D(uComb, gUv).r), smoothstep(.04, .3, texture2D(uDug, gUv).r));
       gone = max(gone, 1. - smoothstep(uSwept - 1.5, uSwept + 1.5, length(vG) + sin(atan(vG.y, vG.x) * 9.) * .8));
-      diffuseColor.a *= tread.a * (vMapUv.x < .667 ? 1. : .85 * smoothstep(6., 24., length(vViewPosition))) * (1. - gone);`)
+      diffuseColor.a *= tread.a * (vMapUv.x < .667 ? 1. : .85 * smoothstep(6., 24., length(vViewPosition))) * (1. - gone) * uFaint;`)
     // how dark the tread is: as in fx/ground-marks.ts, where the sun does most of it. From further off its bars melt into one pale
     // grey, so there the sole itself goes darker, as it lies in its own shadow when the light comes low
     .replace('#include <aomap_fragment>', `float sole = clamp((.93 - tread.r) * 9., 0., 1.) * (vMapUv.x < .334 ? 1. : .35);

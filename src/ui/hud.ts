@@ -135,10 +135,13 @@ export const glowAsk = (): void => glowOnce(D.ask);
  * Verbs of the action button from chapter 2 on. Holds read 「長押しで　拾う」, taps the bare verb (「向ける」), and
  * nothing to do reads 「…」 (chapter 1's own labels 「取り付ける」「長押しで掘る」「ミラの声」 are unchanged).
  */
-export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk' | 'throw' | 'leave' | 'raise' | 'turn' | 'take' | 'lay';
+export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk' | 'throw' | 'leave' | 'raise' | 'turn' | 'take' | 'lay' | 'mend' | 'tug' | 'hail';
 const VERBS: Record<ActVerb, string> = {
   pickup: '拾う',
   stand: '立てる',
+  mend: '直す',
+  tug: '引く',
+  hail: '手を上げる',
   put: '置く',
   trace: 'たどる',
   receive: '受け取る',
@@ -405,7 +408,7 @@ export function updateCompass(): void {
 /* ---------- status box and clock pill ---------- */
 export function updateHud(): void {
   const sh = inShadow(B.pos.x, B.pos.z), e = sunEl(), tc = e < -2 ? -170 : Math.round(-40 + Math.max(0, e - 7) * 4.2);
-  const te = D.temp, here = place.now?.cold(B.pos.x, B.pos.z);
+  const te = D.temp, here = place.now?.cold?.(B.pos.x, B.pos.z);
   te.textContent = here != null ? '−' + -here + '°C' + (here < -200 ? '（永久影）' : '') : sh ? '−231°C（永久影）' : (tc < 0 ? '−' : '+') + Math.abs(tc) + '°C';
   te.classList.toggle('freeze', here != null ? here < -200 : sh);
   if (S.p === 3) {

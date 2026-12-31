@@ -1,7 +1,7 @@
 // Light through the lunar day: colours and strengths follow the sun's height, the Earth takes over as the key light at
 // night, and the reflected environment follows the sun. world/sky.ts setSun() calls updateLighting().
 import * as THREE from 'three';
-import { LIGHTS, RENDER, SHADOW } from '../config/tuning';
+import { GOLD, LIGHTS, RENDER, SHADOW } from '../config/tuning';
 import { lerp, smooth } from '../core/math';
 import { col } from '../core/three-helpers';
 import { EARTH_DIR, SUN_DIR } from '../world/layout';
@@ -12,6 +12,8 @@ import { earthshine, hemi, keyDir, markShadowsDirty, scene, sun } from './render
 export const light = {
   day: 1, // 0 night .. 1 the sun is up
   warm: 1, // 1 gold, low sun .. 0 white, high sun
+  /** 0..1: the evening of chapter 2. The sun stands where it stands, but colours and strengths are those of a lower one (GOLD.el). world/evening.ts writes it. */
+  gold: 0,
   high: 0, // 0 low sun or night .. 1 the sun at its highest
   exposure: RENDER.exposure as number,
   /** A scene holds the whole picture back (1 = not at all), so that one light in it is seen: world/mira-lights.ts dimWorld() */
@@ -23,7 +25,8 @@ const L = LIGHTS, LOW = col(L.sun.lowColor), HIGH = col(L.sun.highColor), EARTH 
 
 export function updateLighting(): void {
   const el = THREE.MathUtils.radToDeg(Math.asin(SUN_DIR.y));
-  const day = smooth(-1.5, 3, el), warm = 1 - smooth(L.sun.goldUntil, L.sun.whiteFrom, el);
+  const look = lerp(el, GOLD.el, light.gold); // `el` for where the light comes from, `look` for how it looks
+  const day = smooth(-1.5, 3, el), warm = 1 - smooth(L.sun.goldUntil, L.sun.whiteFrom, look);
   // Between the two key lights only the shadowless earthshine is left, so the switch cannot be seen.
   const moon = smooth(-3, -9, el);
   if (day > 0) {
@@ -36,7 +39,7 @@ export function updateLighting(): void {
     sun.intensity = L.earthshine.night * moon;
   }
   // Under a high sun the lit land throws light into every shadow, most of all across a crater; a low sun leaves them dark.
-  sun.shadow.intensity = 1 - SHADOW.bounce * smooth(8, 16, el);
+  sun.shadow.intensity = 1 - SHADOW.bounce * smooth(8, 16, look);
   earthshine.intensity = lerp(L.earthshine.night * (1 - moon), L.earthshine.day, day);
   hemi.intensity = lerp(L.hemi.night, lerp(L.hemi.high, L.hemi.day, warm), day);
   scene.environmentIntensity = lerp(L.env.night, L.env.day, day);
@@ -44,11 +47,11 @@ export function updateLighting(): void {
   light.day = day;
   light.warm = warm;
   // flat ground faces a high sun: the eye closes down, first quickly, then up to noon
-  const high = lerp(lerp(RENDER.exposure, RENDER.exposureMorning, smooth(7, 17, el)), RENDER.exposureNoon, smooth(17, 40, el));
-  light.high = smooth(7, 30, el);
+  const high = lerp(lerp(RENDER.exposure, RENDER.exposureMorning, smooth(7, 17, look)), RENDER.exposureNoon, smooth(17, 40, look));
+  light.high = smooth(7, 30, look);
   light.exposure = lerp(RENDER.exposureNight, high, day);
   light.dust.copy(sun.color).multiplyScalar(0.06 * sun.intensity + 0.01).addScalar(0.03);
-  setHaze(warm * smooth(-9, 1, el), day);
+  setHaze(warm * smooth(-9, 1, look), day);
   markShadowsDirty();
 }
 
@@ -66,7 +69,7 @@ let envScene: THREE.Scene | null = null, envMat: THREE.ShaderMaterial | null = n
 
 /** Draw the environment again when the sun has climbed or sunk 4 degrees; its compass direction is only a rotation. */
 export function updateEnvironment(renderer: THREE.WebGLRenderer): void {
-  const el = THREE.MathUtils.radToDeg(Math.asin(SUN_DIR.y)), step = Math.max(-2, Math.round(el / 4));
+  const el = lerp(THREE.MathUtils.radToDeg(Math.asin(SUN_DIR.y)), GOLD.el, light.gold), step = Math.max(-2, Math.round(el / 4));
   if (step === envStep) return;
   envStep = step;
   if (!envScene || !envMat) {

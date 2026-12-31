@@ -35,6 +35,8 @@ export interface Chapter {
   hint?(): string | null;
   /** per frame while the chapter runs (real seconds) */
   update?(rdt: number, now: number): void;
+  /** it is left for a new game: whatever it has put on the screen, under his hands and round him goes. Safe at any moment, and twice. */
+  leave?(): void;
 }
 
 /** The running chapter's progress (saved through the 'puzzles' section and `checkpoint`/`seen`). */
@@ -264,6 +266,7 @@ export function chapterRecords(): { label: string; secs: number; done: boolean }
 
 /** Forget every chapter's progress (a new game). Registrations stay. */
 export function resetChapters(): void {
+  if (CH.current >= 2) currentChapter()?.leave?.();
   Object.assign(CH, { current: 1, states: {}, times: {}, flags: {} });
   Object.assign(abilities, { eye: false, headlight: false, thruster: false, retrace: false, ask: false });
   for (const ch of chapters.values()) for (const p of ch.puzzles) unregisterHints(p.key);

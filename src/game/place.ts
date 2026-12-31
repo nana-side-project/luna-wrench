@@ -1,6 +1,6 @@
 // Where he is, when that is not the plain: a place of its own can hold him inside its walls, bring its own rocks and mirrors, and let the
 // camera stand differently (world/dark/set.ts, world/round/set.ts). `now` is null on the plain, and everything is as it always was; only
-// world/into-place.ts writes it.
+// world/into-place.ts writes it. One without `ground` is only rules: it holds on the drawn plain (setRules).
 import type * as THREE from 'three';
 import type { Place as Tune } from '../audio/music/phrases';
 import type { Collider } from '../world/props';
@@ -42,9 +42,9 @@ export interface Place {
   wholeShadow?: boolean;
   /** null: nothing by itself, only what a scene asks for */
   music(): Tune | null;
-  /** °C where he stands */
-  cold(x: number, z: number): number;
-  /** the colour of the dust he throws up */
-  dust: readonly [number, number, number];
+  /** °C where he stands (left out: as on the plain) */
+  cold?(x: number, z: number): number;
+  /** the colour of the dust he throws up (left out: as on the plain) */
+  dust?: readonly [number, number, number];
 }
 export const place: { now: Place | null } = { now: null };

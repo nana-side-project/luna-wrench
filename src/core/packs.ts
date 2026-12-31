@@ -112,6 +112,13 @@ export async function needPack(name: PackName, ms: number, frame: () => Promise<
     await frame();
   }
 }
+/**
+ * Throw a pack's files away again (geometries, textures, materials); needPack() may fetch it once more, and its makers then run a second time.
+ * STUB (package flow): only the promise of it is here, nothing is freed yet.
+ */
+export function dropPack(name: PackName): void {
+  void name;
+}
 /** For the tests: forget every pack and the time played. */
 export function resetPacks(): void {
   packs.clear();

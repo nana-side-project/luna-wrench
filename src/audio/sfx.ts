@@ -5,6 +5,10 @@ import { CONTROL } from '../config/tuning';
 import { mulberry32 } from '../core/math';
 import { cueIn, reverbIn, setMixerMuted, startMixer, voiceIn, worldIn } from './mixer';
 import { speech } from '../story/speech';
+import { DARK_CUES } from './cues/dark';
+import { SHIP_CUES } from './cues/ship';
+import { SOUTH_CUES } from './cues/south';
+import { YUI_CUES } from './cues/yui';
 import { sayAgain, unsaid } from './repeat';
 import { SCALE, SR, bedLoop, bell, blank, drop, dustPuff, finish, glide, gourd, mode, murmur, note, puff, snap, wood, type Rnd } from './synth';
 import { VOICES, beatsOf, bendOf, endingAt, isSilent, newProsody, nextDegree, renderCrackle, renderRadioClick, renderSyllable, syllableOf, type Onset, type Prosody, type VoiceName, type Vowel } from './voice';
@@ -71,7 +75,7 @@ function live(must = false): AudioContext | null {
 }
 
 /* ---------- the cues ---------- */
-interface Def {
+export interface Def {
   /** Peak level, linear, at the default volume. */
   level: number;
   /** Share sent to the shared room. */
@@ -87,7 +91,7 @@ interface Def {
   /** r: chance, hz: for cues that carry a pitch, i: which variant. Long ones are generators that pause between parts, so that no single moment of idle work is long. */
   make: (r: Rnd, hz: number, i: number) => Made;
 }
-type Made = Float32Array | Generator<void, Float32Array>;
+export type Made = Float32Array | Generator<void, Float32Array>;
 /** Render into a fresh buffer of the given length and bring it to a peak of 1. */
 const into = (seconds: number, f: (d: Float32Array) => void): Float32Array => {
   const d = blank(seconds);
@@ -435,6 +439,11 @@ const CUES = {
   /* --- interface --- */
   /** One neutral tap for buttons and sliders. */
   tick: { level: 0.045, ui: true, vary: 8, make: (r) => into(0.35, (d) => wood(d, 0, note('A4'), 1, r, 0.05)) },
+  /* --- chapter 2, one file for each part of it --- */
+  ...YUI_CUES,
+  ...SHIP_CUES,
+  ...SOUTH_CUES,
+  ...DARK_CUES,
 } satisfies Record<string, Def>;
 export type CueName = keyof typeof CUES;
 const DEFS: Record<CueName, Def> = CUES;

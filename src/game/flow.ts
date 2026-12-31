@@ -612,7 +612,7 @@ export function restoreGame(raw: SaveData): void {
     B.carryMesh = { m: P.m, gl: P.gl, t: 9, from: V(0, 0, 0) };
   }
   if (lampAt()) aimLamp(lampAt(), true); // the hint was given before the page was closed
-  if (S.done) endCard();
+  if (S.done && !hasChapter(2)) endCard();
   renderGoal();
   B.pos.y = heightAt(B.pos.x, B.pos.z);
   camera.position.set(B.pos.x - 2, B.pos.y + 3, B.pos.z + 8);

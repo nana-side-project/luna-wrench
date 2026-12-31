@@ -19,4 +19,8 @@ import './bond-hooks'; // iron in the puzzles: bonds, dropBall
 import './mend-hooks'; // Bolt mends the ship: mending, mendSeek, sounds
 import './lost-hooks'; // the clock of who is lost: lost
 import './seat-hooks'; // 「いない席」 of chapter 4: ?try=seat, seat, seatAt, seatBegun
+import './from-hooks'; // chapter 2 as one run: ?from=rest|yui|prints|crack|south|relay|valley|trench|rim|dark|end, ch2, goCh2
+import './yui-hooks';
+import './ch2-ship-hooks';
+import './ch2-south-hooks';
 import './dark-hooks'; // chapter 2's dark floor: ?try=dark, dark, darkAt
