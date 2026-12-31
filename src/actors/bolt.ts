@@ -580,7 +580,12 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
     R.tipGlow.material.opacity = on ? 0.45 : 0.03;
   }
   if (c) carryPart(c, dt, t, rdt);
-  bolt.group.visible = !cam.fp || !!OP.cineCam || (!!OP.pull && OP.pull.u > 0.22);
+  const seen = !cam.fp || !!OP.cineCam || (!!OP.pull && OP.pull.u > 0.22);
+  bolt.group.visible = seen || casting.all;
+  if (casting.unseen !== (casting.all && !seen)) {
+    casting.unseen = casting.all && !seen;
+    for (const o of [R.eyes, R.beam, R.tipGlow]) o.layers.set(casting.unseen ? 31 : 0);
+  }
   updateEyeLight(dt);
 }
 

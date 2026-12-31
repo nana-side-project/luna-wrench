@@ -55,9 +55,11 @@ export function darkWord(text: string | null): void {
   void w.offsetWidth;
   w.classList.add('on');
 }
-/** A small sound seen: its word in a thin ring of light. */
-export function soundRing(text: string): void {
+/** A small sound seen: its word in a thin ring of light. at: where in the picture (0..1); null: its middle. */
+export function soundRing(text: string, at: { x: number; y: number } | null = null): void {
   const r = parts().ring;
+  r.style.left = at ? `${(at.x * 100).toFixed(1)}%` : '';
+  r.style.top = at ? `${(at.y * 100).toFixed(1)}%` : '';
   r.innerHTML = '<i></i><b></b>';
   r.lastElementChild!.textContent = text;
   r.hidden = false;

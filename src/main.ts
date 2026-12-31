@@ -27,6 +27,7 @@ import { stepOldWay } from './story/old-way-glance';
 import { updateFire } from './fx/fire';
 import { updateFrost } from './fx/frost';
 import { entry } from './game/entry';
+import { place } from './game/place';
 import { B, animateBolt, boltHooks } from './actors/bolt';
 import { addPrint } from './fx/ground-marks';
 import { moveBolt } from './actors/controller';
@@ -264,7 +265,7 @@ if (!renderer) {
       updateWidget(rdt, activePuzzles(), B.pos.x, B.pos.z, playNow() / 1000, play);
       askable = play && canAsk();
       // 7.1: by the rocket the action button reads 「ミラの声」 and asks Mira (unless the chapter offers a verb there)
-      action.dflt = askable && Math.hypot(B.pos.x, B.pos.z) < ASK_NEAR_ROCKET ? TALK : null;
+      action.dflt = askable && !place.now && Math.hypot(B.pos.x, B.pos.z) < ASK_NEAR_ROCKET ? TALK : null;
       // safe spots and the periodic save: outside cinematics only (a cinematic closed mid-way replays from its start)
       live.playing = playing && !seqState.id;
       live.grounded = B.ground && !B.carryMesh;

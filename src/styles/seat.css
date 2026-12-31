@@ -1,0 +1,8 @@
+/* 「いない席」 (chapters/ch4/seat): only the picture, the stick, the buttons, and the way to the menu. Loaded with the trial alone. */
+#stage.in-round :is(#compass,#keys,#photo,#words,#clock,#sig,.vig){display:none!important}
+#stage.in-round:not(.round-end) #goal{display:none}
+#stage.in-round #status .row{display:none}
+/* until the seat has become empty there is nothing to reach for */
+#stage.round-idle #tAct{visibility:hidden}
+#stage.in-round #tAct.round-breath{animation:round-breath 3.2s ease-in-out infinite}
+@keyframes round-breath{50%{border-color:#ffc46a;box-shadow:0 0 14px rgba(255,170,80,.35)}}
