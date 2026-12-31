@@ -91,7 +91,7 @@ function stand(spot: Spot, v: Values): THREE.Vector3 {
 /** Puts a list together: every beat goes on from where the one before has left her. site: it is not the ship he works at. */
 export function prepare(n: Play['n'], score: Score, site: Site | null = null): Play {
   work.site = site;
-  const after = [valuesAt((n - 1) as ShipStage, 1)], spots = [stand(score.from, after[0]!)], turns: Play['turns'] = [null], floats = [0];
+  const after = [score.whole ? { ...valuesAt(4, 0), dust: DUST.at[4] } : valuesAt((n - 1) as ShipStage, 1)], spots = [stand(score.from, after[0]!)], turns: Play['turns'] = [null], floats = [0];
   for (const b of score.beats) {
     const was = after.at(-1)!, is = { ...was, ...b.to }, spot = b.drive ?? b.spot;
     Object.assign(is, b.jolt);

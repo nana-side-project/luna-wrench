@@ -56,7 +56,7 @@ export const CRACK = {
   line: [[0.05, 0.27, 0], [-0.025, 0.19, 0.016], [0.055, 0.11, 0.024], [-0.05, 0.01, 0.032], [0.04, -0.075, 0.029], [-0.015, -0.16, 0.021], [0.05, -0.26, 0.005]],
   twigs: [[[0.05, 0.12, 0.01], [0.1, 0.175, 0.007], [0.145, 0.17, 0]], [[-0.045, 0.01, 0.011], [-0.11, -0.03, 0.008], [-0.165, 0, 0]], [[-0.015, -0.17, 0.009], [-0.07, -0.19, 0.006], [-0.11, -0.17, 0]]],
   frost: { az: 87, r: 2.65, size: 0.62 }, // on the soil under it
-  grains: { n: 4, secs: 4.4, out: 0.12, drift: 0.26, size: 0.075, heard: 9 },
+  grains: { n: 4, secs: 4.4, out: 0.12, drift: 0.26, size: 0.09, heard: 9 },
   // he can begin within `reach` m of `stand`; lost: s without finding it, then her windows on that side breathe, every `again` s
   stand: [73, 2.85], reach: 2.1, lost: 15, again: 9, from: [3, 4],
 } as const;
