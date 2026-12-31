@@ -33,6 +33,8 @@ interface Mixer {
   worldSend: GainNode;
   /** The parts of the room in time; each after the first sits behind a delay. */
   room: ConvolverNode[];
+  /** How much of each of them is heard. */
+  roomGates: AudioParam[];
   /** Params that follow volume, duck, pause and mute. */
   musicGains: AudioParam[];
   duckGains: AudioParam[];
@@ -139,6 +141,7 @@ function build(ctx: BaseAudioContext): Mixer {
   limiter.connect(gain(1 / makeUp(LIMIT_DB, ratio), clip));
   const bus = gain(1, limiter);
   const roomIn = ctx.createGain(), part = partSize(ctx.sampleRate) / ctx.sampleRate;
+  const gates = Array.from({ length: ROOM_PARTS }, () => gain(1, bus));
   const room = Array.from({ length: ROOM_PARTS }, (_, i) => {
     const c = ctx.createConvolver();
     if (i) {
@@ -146,7 +149,7 @@ function build(ctx: BaseAudioContext): Mixer {
       wait.delayTime.value = part * i;
       roomIn.connect(wait).connect(c);
     } else roomIn.connect(c);
-    c.connect(bus);
+    c.connect(gates[i]!);
     return c;
   });
 
@@ -155,7 +158,7 @@ function build(ctx: BaseAudioContext): Mixer {
   const music = gain(1, musicVol), musicSend = gain(1, musicWet);
   const world = gain(1, sfxVol), worldSend = gain(1, sfxWet);
   return {
-    ctx, room, music, musicSend, world, worldSend,
+    ctx, room, roomGates: gates.map((g) => g.gain), music, musicSend, world, worldSend,
     cue: gain(1, sfxVol), voice: gain(1, sfxVol), sfxSend: gain(1, sfxWet),
     musicGains: [musicVol.gain, musicWet.gain], duckGains: [music.gain, musicSend.gain],
     sfxGains: [sfxVol.gain, sfxWet.gain], gateGains: [world.gain, worldSend.gain],
@@ -201,8 +204,9 @@ export function startMixer(ctx: BaseAudioContext): void {
     return; // no such nodes in this browser: the game runs silent
   }
   roomReady = makeRoom(mx).catch(() => undefined); // without the room everything still plays, only drier
-  if (paused) mx.gateGains.forEach((p) => (p.value = 0));
-  if (ducked) mx.duckGains.forEach((p) => (p.value = DUCK));
+  if (paused || still) mx.gateGains.forEach((p) => (p.value = 0));
+  if (ducked || still) mx.duckGains.forEach((p) => (p.value = still ? 0 : DUCK));
+  mx.roomGates.forEach((p, i) => (p.value = roomGate(i)));
   onVolume(applyVolume);
   const rt = realtime(ctx);
   if (rt) {
@@ -234,7 +238,7 @@ export function reverbIn(from: 'music' | 'sfx' | 'world' = 'music'): AudioNode |
 export function duck(on: boolean): void {
   if (on === ducked) return;
   ducked = on;
-  if (mx) each(mx.duckGains, on ? DUCK : 1, on ? 0.18 : 0.9);
+  if (mx && !still) each(mx.duckGains, on ? DUCK : 1, on ? 0.18 : 0.9);
 }
 
 /** Follow the mute button (fades, then sleeps) and wake the context when it should run. */
@@ -248,5 +252,24 @@ export function setMixerMuted(m: boolean): void {
 export function setMixerPaused(p: boolean): void {
   if (p === paused) return;
   paused = p;
-  if (mx) each(mx.gateGains, p ? 0 : 1, p ? 0.06 : 0.25);
+  if (mx && !still) each(mx.gateGains, p ? 0 : 1, p ? 0.06 : 0.25);
+}
+
+let still = false, close = false;
+/** How much of each part of the room is heard: nothing in a silence, and under low walls only its first beginning. */
+const roomGate = (i: number): number => (still || (close && i > 0) ? 0 : 1);
+/** Everything falls silent at once, music, world, and what still rang in the room; only her voice could be heard. Off: it all comes back over `secs`. */
+export function setStill(on: boolean, secs = 0.1): void {
+  if (on === still) return;
+  still = on;
+  if (!mx) return;
+  each(mx.gateGains, on || paused ? 0 : 1, secs / 3);
+  each(mx.duckGains, on ? 0 : ducked ? DUCK : 1, secs / 3);
+  mx.roomGates.forEach((p, i) => glide(p, roomGate(i), secs / 3));
+}
+/** A small room: its sound dies away within half a second or so. */
+export function setCloseRoom(on: boolean): void {
+  if (on === close) return;
+  close = on;
+  mx?.roomGates.forEach((p, i) => glide(p, roomGate(i), 0.2));
 }

@@ -146,6 +146,17 @@ describe('MiraVoice queue', () => {
     expect(said).toEqual([]);
   });
 
+  it('a line whose moment is over when its turn comes is not said, and the next one follows at once', async () => {
+    let there = true;
+    void sayLine({ text: 'first', prio: 'story' });
+    const p = sayLine({ text: 'here it is', prio: 'story', fits: () => there });
+    void sayLine({ text: 'still true', prio: 'story', fits: () => true });
+    there = false;
+    await finish();
+    await p;
+    expect(said).toEqual(['first', 'still true']);
+  });
+
   it('clearVoice drops what is queued (a skipped cinematic)', async () => {
     void sayLine({ text: 'a', prio: 'story' });
     const b = sayLine({ text: 'b', prio: 'story' });

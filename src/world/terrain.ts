@@ -5,6 +5,7 @@
 // heightAt = the prototype's ground (baseH + chapter-1 craters, rilles, ruins, rabbit mound), unchanged, looked up
 // through a 32 m grid of the chapter-1 shapes near the point, then the authored area features (src/areas/*) from a
 // 32 m spatial hash (docs/ARCHITECTURE.md "World, terrain, comms and light data").
+import { place } from '../game/place';
 import { fbm2, lerp, noise2, smooth } from '../core/math';
 import { AREAS } from '../areas';
 import { BASES, CRATERS, RABBIT, RILLES, SHADOWZ, type Crater, type Rille, type ShadowZone } from './layout';
@@ -123,6 +124,7 @@ export const featureStats = (): { features: number; cells: number; entries: numb
 
 /** Ground height at (x, z): the prototype's ground plus every area feature whose footprint covers the point's cell. */
 export function heightAt(x: number, z: number): number {
+  if (place.now?.ground) return place.now.ground(x, z);
   let h = heightCh1(x, z);
   const fs = FHASH.query(x, z);
   for (let i = 0; i < fs.length; i++) h = fs[i].apply(x, z, h);

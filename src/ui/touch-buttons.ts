@@ -6,10 +6,20 @@ import { canThrow, neverThrown, outOfReach, readyToThrow, throwing } from '../ga
 import { cam } from '../camera/state';
 import { touch } from '../input/controls';
 import { D } from './dom';
+import { secondNow } from './hud';
 
-let can: boolean | null = null, ready = '';
+let can: boolean | null = null, ready = '', view = '', second: string | null = null;
 /** Once a frame. */
 export function updateTouchButtons(): void {
+  // a later chapter may do something else here for a moment (「持つ」)
+  const s = secondNow();
+  if (s !== second) {
+    second = s;
+    view ||= D.tEye.textContent ?? '';
+    D.tEye.textContent = s && s !== 'none' ? s : view;
+    D.tEye.style.visibility = s === 'none' ? 'hidden' : '';
+    D.tEye.classList.toggle('deed', !!s && s !== 'none');
+  }
   const c = canThrow(), now = iron.back >= kit.cap && throwing.lined?.kind === 'in';
   // its rim shows what he has to throw, in the ten steps of the lamps on his back; a small arrow, that he must go nearer.
   // It is lit only when a full back would go in if he let go now; its rim, from the first grain he could throw to his first throw

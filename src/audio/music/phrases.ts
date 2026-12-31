@@ -117,7 +117,7 @@ export const PHRASES: readonly Phrase[] = mark([
   ]),
 ]);
 
-export type CueName = 'dawn' | 'title' | 'earth' | 'match' | 'found' | 'installed' | 'reward' | 'fire' | 'end';
+export type CueName = 'dawn' | 'title' | 'earth' | 'match' | 'found' | 'installed' | 'reward' | 'fire' | 'end' | 'seated' | 'after';
 
 /** After her lines, what came back: the motif, one note longer with every part and left open. Only the fourth is whole, and home. */
 export const REWARDS: readonly Score[] = [
@@ -142,6 +142,9 @@ export const CUES: Readonly<Record<Exclude<CueName, 'reward'>, Score>> = {
   installed: parse('0 D3.31~A3.28~E4.29 0.45 A4.42'),
   // The engine burns for a moment: a small bloom of warmth, from the lowest string to the motif, home, and quiet.
   fire: parse('0 D2.40~A2.35~D3.34 0.7 F#3.34 1.2 A3.36 1.7 E4.40 2.2 F#4.43 3.0 A4.49 3.6 F#5.62 5.0 E5.52 5.7 B4.54 | 5.9 G2.38~D3.34~B3.34 7.2 E4.36 7.7 A4.42 8.35 D5.58 | 10.3 D2.34~A2.30~F#3.31 10.8 A5.42 12.4 F#5.33'),
+  // The round room of chapter 4: his shadow lies over somebody who sits there; and, after a long silence, one low note.
+  seated: parse('0 D3.30'),
+  after: parse('0 B2.30~F#3.24'),
   // End of the chapter: her lullaby, once through.
   end: parse('0 D3.32~A3.28 0.9 A4.41 1.5 F#5.50 2.8 E5.43 3.5 B4.46 | 5.3 G2.31~D3.27~B3.27 5.9 D4.29 6.6 E4.34 7.5 A4.42 | 9.3 E3.29~B3.27~G4.33 10.0 A4.37 11.1 B4.43 | 12.9 A2.30~E3.27~D4.29 13.7 E5.41 15.3 D5.45 | 17.3 D2.29~A2.26~F#3.27 17.9 A4.32'),
 };

@@ -9,6 +9,7 @@ import { cam } from '../camera/state';
 import { camera } from '../render/renderer';
 import { V } from '../core/three-helpers';
 import { G, OP, S, playNow, reduced, type HoldKind, type Interaction } from '../game/state';
+import { place } from '../game/place';
 import { rocketName } from '../game/names';
 import { touch } from '../input/controls';
 import { D } from './dom';
@@ -120,6 +121,12 @@ export const glowGoal = (): void => glowOnce(D.goal);
 export function showAsk(shown: boolean): void {
   if (D.ask.hidden === shown) D.ask.hidden = !shown;
 }
+/** In a place where nobody looks at the card, it stands by his thumb instead (and goes back into the card). */
+export function askNear(near: boolean): void {
+  D.ask.classList.toggle('ch2-near', near);
+  const home = near ? document.querySelector('.hud') : document.querySelector('#goal');
+  if (home && D.ask.parentElement !== home) home.append(D.ask);
+}
 export const glowAsk = (): void => glowOnce(D.ask);
 
 /* ---------- action labels (chapter2.md 1, promise 9) ---------- */
@@ -128,7 +135,7 @@ export const glowAsk = (): void => glowOnce(D.ask);
  * Verbs of the action button from chapter 2 on. Holds read 「長押しで　拾う」, taps the bare verb (「向ける」), and
  * nothing to do reads 「…」 (chapter 1's own labels 「取り付ける」「長押しで掘る」「ミラの声」 are unchanged).
  */
-export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk';
+export type ActVerb = 'pickup' | 'stand' | 'put' | 'trace' | 'receive' | 'dig' | 'install' | 'aim' | 'nod' | 'wave' | 'talk' | 'throw' | 'leave' | 'raise' | 'turn' | 'take' | 'lay';
 const VERBS: Record<ActVerb, string> = {
   pickup: '拾う',
   stand: '立てる',
@@ -141,6 +148,12 @@ const VERBS: Record<ActVerb, string> = {
   nod: 'うなずく',
   wave: '手をふる',
   talk: 'ミラの声',
+  throw: '砂を投げる',
+  leave: 'はなれる',
+  raise: '起こす',
+  turn: '回す',
+  take: '持つ',
+  lay: '置く',
 };
 const HOLD_VERBS: Partial<Record<ActVerb, number>> = {
   pickup: HOLD_CH2.pickup,
@@ -156,6 +169,12 @@ export interface ActionLabel {
   verb: ActVerb | null; // null: nothing applies here (「…」)
   /** the object, for the prompt (「長押しで　中継器を立てる」) */
   what?: string;
+  /** the word itself, from the chapter that offers it */
+  say?: string;
+  /** only on the button: it can be done anywhere, so no line stands in the picture for it */
+  quiet?: boolean;
+  /** a second thing that can be done here, with the view's button (F) */
+  also?: ActVerb | null;
   /** 0..1 progress of a hold in progress (shows the ring) */
   holdP?: number;
 }
@@ -167,14 +186,17 @@ export const action = { cur: null as ActionLabel | null, dflt: null as ActionLab
 /** The framework's 「ミラの声」 label (7.1: by the rocket the action button asks Mira, as in chapter 1). */
 export const TALK: ActionLabel = { verb: 'talk' };
 /** The label in effect: the chapter's when it offers a verb, else the framework's default, else the chapter's 「…」. */
-export const actionNow = (): ActionLabel | null => (action.cur && action.cur.verb ? action.cur : action.dflt ?? action.cur);
+export const actionNow = (): ActionLabel | null => (action.cur && (action.cur.verb || action.cur.say) ? action.cur : action.dflt ?? action.cur);
 /** Seconds a verb is held for (0 = a tap). */
 export const holdSecs = (v: ActVerb): number => HOLD_VERBS[v] ?? 0;
 /** The action button's text for a label: 「長押しで　拾う」, 「向ける」 or 「…」. */
 export function actText(l: ActionLabel | null): string {
+  if (l?.say) return l.say;
   if (!l || !l.verb) return '…';
   return holdSecs(l.verb) > 0 ? `長押しで　${VERBS[l.verb]}` : VERBS[l.verb];
 }
+/** What the view's button is just now: a verb of the chapter in its place, 'none' (nothing: it is away), or null (the view). */
+export const secondNow = (): string | null => (action.cur?.also ? VERBS[action.cur.also] : action.cur?.also === null ? 'none' : null);
 /** Set (or clear with null) what the action button and the prompt offer. */
 export function setAction(l: ActionLabel | null): void {
   action.cur = l;
@@ -211,13 +233,13 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
   }
   if (ov) {
     // chapter 2 on: the interactions say what Bolt can do here (centre bottom: 「長押しで　受け取る」, M1-10)
-    if (!ov.verb || S.phase !== 'play') {
+    if (!(ov.verb || ov.say) || ov.quiet || S.phase !== 'play') {
       pr.hidden = true;
       return;
     }
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
-    const v = ov.verb === 'talk' ? 'ミラの声を聞く' : VERBS[ov.verb], obj = ov.what ? ov.what + 'を' : '';
-    const txt = holdSecs(ov.verb) > 0 ? `${K}長押しで　${obj}${v}` : `${K}${obj}${v}`;
+    const v = ov.say ?? (ov.verb === 'talk' ? 'ミラの声を聞く' : VERBS[ov.verb!]), obj = ov.what ? ov.what + 'を' : '';
+    const txt = (ov.verb && !ov.say && holdSecs(ov.verb) > 0 ? `${K}長押しで　${obj}${v}` : `${K}${obj}${v}`) + (ov.also && K ? `　<kbd>F</kbd> ${VERBS[ov.also]}` : '');
     if (D.promptT.dataset.t !== txt) {
       D.promptT.innerHTML = txt;
       D.promptT.dataset.t = txt;
@@ -253,7 +275,7 @@ interface CItem {
   sub: HTMLElement | null;
 }
 const compassItems: CItem[] = [];
-let rkItem: CItem | null = null;
+let rkItem: CItem | null = null, stripBare = false;
 function cItem(az: number, html: string, cls?: string): CItem {
   const d = document.createElement('div');
   d.className = 'c ' + (cls || '');
@@ -344,9 +366,9 @@ function drawWays(w: number, facing: number): void {
       m.side = side;
       m.el.innerHTML = `<span>${side < 0 ? '◀ ' : ''}${t.name()}${side > 0 ? ' ▶' : ''}</span>`;
     }
-    const meets = t.clamps && rkItem && rkItem.el.style.display !== 'none' && Math.abs(x - rk.x) < 60;
-    st.opacity = meets ? (1 - rk.lit).toFixed(2) : '';
-    if (meets) rkItem!.el.style.opacity = rk.lit.toFixed(2);
+    const meets = t.clamps && rkItem && rkItem.el.style.display !== 'none' && Math.abs(x - rk.x) < 60, ship = place.now ? 0 : rk.lit; // away from the plain what he is on his way to goes before the ship
+    st.opacity = meets ? (1 - ship).toFixed(2) : '';
+    if (meets) rkItem!.el.style.opacity = ship.toFixed(2);
     // the small names of the sky step back for it
     if (t.clamps) for (const it of compassItems) if (it.sub && it !== rkItem && Math.abs(parseFloat(it.el.style.left) - x) < 56) it.sub.style.opacity = '0';
   }
@@ -357,13 +379,17 @@ export function updateCompass(): void {
   const shot = OP.cineCam || OP.release ? camera.getWorldDirection(look) : null, az = shot ? azOf(shot.x, shot.z) : (-cam.yaw * 180) / Math.PI;
   const w = D.compass.clientWidth, facing = ((az % 360) + 360) % 360, span = 150;
   if (rkItem) rkItem.az = azOf(-B.pos.x, -B.pos.z);
+  // in a place with a ground of its own it tells directions and nothing else
+  const bare = !!place.now?.ground;
+  if (bare !== stripBare) for (const it of compassItems) if (it.sub) it.sub.style.visibility = bare ? 'hidden' : '';
+  stripBare = bare;
   compassItems.forEach((it) => {
     const d = ((it.az - facing + 540) % 360) - 180;
-    const vis = Math.abs(d) < span / 2;
+    const vis = Math.abs(d) < span / 2 && !(bare && it === rkItem);
     it.el.style.display = vis ? '' : 'none';
     if (vis) it.el.style.left = w / 2 + (d / span) * w + 'px';
   });
-  if (rkItem) {
+  if (rkItem && !bare) {
     const d = ((rkItem.az - facing + 540) % 360) - 180;
     lightRocketMark(rkItem, w, d, Math.abs(d) < span / 2);
     // a small label under the mark gives way to it
@@ -379,9 +405,9 @@ export function updateCompass(): void {
 /* ---------- status box and clock pill ---------- */
 export function updateHud(): void {
   const sh = inShadow(B.pos.x, B.pos.z), e = sunEl(), tc = e < -2 ? -170 : Math.round(-40 + Math.max(0, e - 7) * 4.2);
-  const te = D.temp;
-  te.textContent = sh ? '−231°C（永久影）' : (tc < 0 ? '−' : '+') + Math.abs(tc) + '°C';
-  te.classList.toggle('freeze', sh);
+  const te = D.temp, here = place.now?.cold(B.pos.x, B.pos.z);
+  te.textContent = here != null ? '−' + -here + '°C' + (here < -200 ? '（永久影）' : '') : sh ? '−231°C（永久影）' : (tc < 0 ? '−' : '+') + Math.abs(tc) + '°C';
+  te.classList.toggle('freeze', here != null ? here < -200 : sh);
   if (S.p === 3) {
     const ct = lunarClock(sunState.tau);
     if (D.clockT.textContent !== ct) D.clockT.textContent = ct;

@@ -381,6 +381,22 @@ const CUES = {
   /** A buckle opens in the dark. */
   buckle: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.4, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.02), wood(d, 0.055, note('B5'), 0.9, r, 0.018), mode(d, 0.055, note('B5') * 1.004, 0.1, 0.1, 0.006))) },
 
+  /* --- the round room under the ground (world/round) --- */
+  /** Trodden earth between low walls: close, dull, with the knock of stone under it. */
+  stepStone: { level: 0.042, wet: 'near', n: 6, vary: 80, make: (r, _hz, i) => into(0.3, (d) => (dustPuff(d, 0, r, 0.8, 480 * jit(r, 0.12), 0.03), gourd(d, 0.008, stepNote(i), 0.45 * jit(r, 0.25), r, 0.045))) },
+  /** A lamp of long ago goes out; each a little lower. */
+  lampTick: { level: 0.02, wet: 'near', make: (r, hz) => into(0.3, (d) => (wood(d, 0, hz, 0.7, r, 0.022), mode(d, 0.004, hz / 2, 0.06, 0.3, 0.01))) },
+  /** Old iron under a load: one short grain of a creak, many of which make it groan. */
+  creak: { level: 0.05, wet: 'near', n: 8, vary: 60, make: (r, _hz, i) => into(0.42, (d) => {
+    const f = [138, 151, 163, 146, 172, 158, 143, 167][i % 8]!, len = 0.1 + 0.14 * r();
+    for (let t = 0, k = 0; t < len; t += 0.006 + 0.007 * r(), k++) {
+      const a = Math.sin((Math.PI * t) / len) * (0.6 + 0.4 * r());
+      wood(d, t, f * (1 + 0.12 * (t / len)) * (k % 2 ? 2.01 : 1), a, r, 0.012);
+      mode(d, t, f * 3.02, 0.02, 0.16 * a, 0.003);
+    }
+    gourd(d, 0, f / 2, 0.35, r, 0.07);
+  }) },
+
   /* --- interface --- */
   /** One neutral tap for buttons and sliders. */
   tick: { level: 0.045, ui: true, vary: 8, make: (r) => into(0.35, (d) => wood(d, 0, note('A4'), 1, r, 0.05)) },
@@ -437,6 +453,10 @@ const bed: Make = (r) => bedLoop(2.4, r);
 export const SAND_BANDS = [800, 1100, 1450] as const;
 /** Her hull, struck into the middle again and again: a step higher each time. */
 export const HULL_NOTES = ['A3', 'B3', 'D4', 'E4'].map(note);
+/** Heard in the round room alone: made when he comes there (prepareRound). */
+const ROUND: readonly CueName[] = ['stepStone', 'lampTick', 'creak'];
+/** Eleven lamps, one after the other. */
+export const TICK_NOTES = ['B5', 'A5', 'F#5', 'E5', 'D5', 'B4', 'A4', 'F#4', 'E4', 'D4', 'B3'].map(note);
 /** Everything the game will want, in the order it will want it, in small bites. */
 function* plan(): Generator<void> {
   const cueJobs = function* (name: CueName, hz = 0): Generator<void> {
@@ -450,7 +470,7 @@ function* plan(): Generator<void> {
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice'].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice', ...ROUND].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
   for (const hz of SCALE.slice(5, 14)) yield* cueJobs('ironLamp', hz);
@@ -486,6 +506,15 @@ function prerender(): void {
 function urgently(jobs: Generator<void>): void {
   todo.unshift(jobs);
   if (!idling) prerender();
+}
+/** He comes into the round room: its sounds are made ready. */
+export function prepareRound(): void {
+  urgently((function* () {
+    for (const n of ROUND) for (const hz of n === 'lampTick' ? TICK_NOTES : [0]) for (let i = 0; i < (DEFS[n].n ?? 1); i++) {
+      yield* job(keyOf(n, i, hz), (r) => DEFS[n].make(r, hz, i));
+      yield;
+    }
+  })());
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);
 
@@ -876,6 +905,34 @@ export function lampChordLeft(left: number, fade = 0.7): void {
 }
 export function endLampChord(fade: number): void {
   lampChordLeft(0, fade);
+}
+
+/** The round room and its lamp: two soft fifths that beat slowly against each other. One notices them when they stop. */
+const ROOM_TONE = [['A3', 0.5, 0.006], ['E3', 1, 0.003], ['A3', 1, 0.0022], ['B4', 1, 0.0007]] as const;
+let tone: { o: OscillatorNode; g: GainNode; most: number }[] = [];
+/** level 0 (gone) .. 1, reached over `secs`. */
+export function roomTone(level: number, secs: number): void {
+  const ctx = live(true);
+  if (!ctx) return;
+  told('roomTone', level, secs);
+  const t = ctx.currentTime, to = lane(ctx, 'world', 'dry');
+  if (level > 0 && !tone.length)
+    tone = ROOM_TONE.flatMap(([n, k, most], i) => [-1, 1].map((side) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = note(n) * k + side * (0.06 + 0.02 * i);
+      g.gain.setValueAtTime(0, t);
+      o.connect(g).connect(to);
+      o.onended = () => g.disconnect();
+      o.start(t);
+      return { o, g, most };
+    }));
+  for (const { g, most } of tone) {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(most * level * 0.5, t, secs / 3);
+  }
+  if (level > 0) return;
+  for (const { o } of tone) o.stop(t + secs * 2);
+  tone = [];
 }
 
 /** The view drawing back out of Bolt's eyes: one long quiet breath. */

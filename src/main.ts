@@ -26,6 +26,7 @@ import { updateGlow } from './fx/flare';
 import { stepOldWay } from './story/old-way-glance';
 import { updateFire } from './fx/fire';
 import { updateFrost } from './fx/frost';
+import { entry } from './game/entry';
 import { B, animateBolt, boltHooks } from './actors/bolt';
 import { addPrint } from './fx/ground-marks';
 import { moveBolt } from './actors/controller';
@@ -324,7 +325,7 @@ if (!renderer) {
     audioInit();
     D.cold.hidden = true;
     D.canvas.focus();
-    void runOpening();
+    void (entry.play ?? runOpening)();
   };
   D.skip.addEventListener('click', () => finishOpening(true));
   const saved = bootSave && hasProgress(bootSave) ? bootSave : null;
