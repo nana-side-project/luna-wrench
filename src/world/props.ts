@@ -17,7 +17,7 @@ import { BASES, EP2, RABBIT, RIDGE_C, ROCKF, VIEW, WALL_C, addG, type GP } from 
 import { heightAt, shadowAmt } from './terrain';
 import { beforeRender, groundAt, inView, plain } from './terrain/mesh';
 import { valleyRocks } from './valley-rocks';
-import { WALK_EDGE, onSouth, reach, southOpen } from './terrain/region';
+import { WALK_EDGE, beforeSouth, onSouth, reach, southOpen } from './terrain/region';
 import { dusty, rockMaterial, soilMaterial } from './terrain/mesh-material';
 
 /** A round obstacle. With h, Bolt can jump over it once he is more than h above its ground. */
@@ -474,29 +474,27 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
 /* ---------- the stones of the valley: three calls, once the south is open and one is near enough to tell a stone ---------- */
 {
   const sets: THREE.InstancedMesh[] = [], NEAR = { x: -14, z: 158, r: 105 } as const;
-  onSouth(() => {
-    if (southOpen() && !sets.length) {
-      const all = valleyRocks(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-      for (let k = 0; k < 3; k++) {
-        const mine = all.filter((_, i) => i % 3 === k), g = rockGeo(`Rock_${k}`).clone(), data = new Float32Array(mine.length * 4), set = new THREE.InstancedMesh(g, rockMat, mine.length), high = [0.85, 0.75, 0.48][k]!;
-        mine.forEach((r, i) => {
-          m.compose(V(r.x, r.y + r.h * 0.62, r.z), q.setFromEuler(e.set(...r.turn)), V(r.w / 0.85, r.h / high, r.w / 0.85));
-          set.setMatrixAt(i, m);
-          data.set([r.y, Math.max(r.w, r.h), 0.95 + 0.1 * hash3(i, k, 9), 0], i * 4);
-        });
-        g.setAttribute('aRock', new THREE.InstancedBufferAttribute(data, 4));
-        const big = mine.filter((r) => r.kind !== 'rubble').length;
-        set.name = 'Rocks_Valley';
-        set.castShadow = set.receiveShadow = true;
-        set.matrixAutoUpdate = false;
-        set.frustumCulled = false;
-        set.onBeforeShadow = () => (set.count = big);
-        set.onAfterShadow = () => (set.count = mine.length);
-        scene.add(set);
-        sets.push(set);
-      }
+  beforeSouth(() => {
+    const all = valleyRocks(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let k = 0; k < 3; k++) {
+      const mine = all.filter((_, i) => i % 3 === k), g = rockGeo(`Rock_${k}`).clone(), data = new Float32Array(mine.length * 4), set = new THREE.InstancedMesh(g, rockMat, mine.length), high = [0.85, 0.75, 0.48][k]!;
+      mine.forEach((r, i) => {
+        m.compose(V(r.x, r.y + r.h * 0.62, r.z), q.setFromEuler(e.set(...r.turn)), V(r.w / 0.85, r.h / high, r.w / 0.85));
+        set.setMatrixAt(i, m);
+        data.set([r.y, Math.max(r.w, r.h), 0.95 + 0.1 * hash3(i, k, 9), 0], i * 4);
+      });
+      g.setAttribute('aRock', new THREE.InstancedBufferAttribute(data, 4));
+      const big = mine.filter((r) => r.kind !== 'rubble').length;
+      set.name = 'Rocks_Valley';
+      set.castShadow = set.receiveShadow = true;
+      set.matrixAutoUpdate = false;
+      set.frustumCulled = false;
+      set.onBeforeShadow = () => (set.count = big);
+      set.onAfterShadow = () => (set.count = mine.length);
+      scene.add(set);
+      set.visible = false;
+      sets.push(set);
     }
-    for (const s of sets) s.visible = southOpen();
   });
   beforeRender((cam) => {
     if (!sets.length) return;

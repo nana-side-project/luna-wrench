@@ -5,6 +5,7 @@ import { COLLIDERS as SOUTH } from '../areas/south';
 import { CAMERA, MOVE } from '../config/tuning';
 import type { Place } from '../game/place';
 import { COLLIDERS, type Collider } from './props';
+import { prepareSouth } from './terrain/region';
 import { valleyRocks } from './valley-rocks';
 import { STEEP, alongWalls, intoValley, steepness } from './terrain/valley-walk';
 
@@ -27,6 +28,7 @@ export interface ValleyOpts {
 /** m/s down a wall he has come down on. */
 const SLIDE = 5;
 export function valleyRules(o: ValleyOpts): Place {
+  prepareSouth();
   let x0 = NaN, z0 = NaN; // where he stood a moment ago
   let loose = true; // he began where he may not be (a test address, a scene): free until he is inside
   return {

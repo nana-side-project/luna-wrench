@@ -1,5 +1,6 @@
 // The chapter-2 terrain: the chapter-1 ground is bit-identical through the spatial hashes, every authored feature is
 // exactly zero outside its footprint, and the chapter-1 places keep their heights (docs/design/chapter2.md 10 test 9).
+import { worldGround } from '../../src/world/dark/plan';
 import { describe, expect, it, vi } from 'vitest';
 import { AREAS } from '../../src/areas';
 import { compileFeature } from '../../src/world/macro';
@@ -140,11 +141,12 @@ describe('authored features', () => {
     expect(steep).toBe(0);
   });
 
-  it('the crater: floor -13, rim heights from the authored table', () => {
+  it('the crater: the dark crater\'s own ground along the edge, floor -13 beyond it, rim heights from the authored table', () => {
     const c = getFeature<CraterFeature>('south.crater');
     expect(c).toBeDefined();
     if (!c) return;
-    expect(Math.abs(heightAt(-25, 262) - -13)).toBeLessThan(0.1);
+    for (const z of [240, 244, 250, 256, 260]) expect(heightAt(-25, z), `z ${z}`).toBeCloseTo(worldGround(-25, z), 3);
+    expect(Math.abs(heightAt(-25, 274) - -13)).toBeLessThan(0.1);
     for (const [az, rim] of [[0, 15], [180, 48], [75, 24]] as const) expect(c.rimAt(az)).toBeCloseTo(rim, 6);
   });
 
