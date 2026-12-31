@@ -7,12 +7,19 @@ export const WALK_EDGE = 130;
 export const CORRIDOR = { x0: -75, x1: 45, z0: 118, z1: 252, round: 6 } as const;
 /** The square (its north-west corner, m a side) of the valley's own maps, ground_south*.jpg (art/blender/game_ground.py). */
 export const SOUTH_MAP = { x: -95, z: 114, size: 160 } as const;
-const south = { open: false, tell: [] as (() => void)[] };
+const south = { open: false, tell: [] as (() => void)[], ahead: [] as (() => void)[] };
 /** Chapter 1 never opens it, so its pictures stay as they are. */
 export function openSouth(on: boolean): void {
   if (on === south.open) return;
+  if (on) prepareSouth();
   south.open = on;
   for (const f of south.tell) f();
+}
+/** Work to be done once, before the south opens for the first time. */
+export const beforeSouth = (f: () => void): void => void south.ahead.push(f);
+/** Do it now, where nobody sees that the picture stands for a moment (world/valley-rules.ts asks for it as the evening's play begins, in the dark). */
+export function prepareSouth(): void {
+  while (south.ahead.length) south.ahead.shift()!();
 }
 /** Whoever draws something out there puts it right when the south opens or closes. */
 export const onSouth = (f: () => void): void => void south.tell.push(f);

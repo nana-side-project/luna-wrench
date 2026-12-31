@@ -6,7 +6,8 @@
 // No cracks and no popping: towards its outer edge a level's extra points slide onto the next level's surface (morph),
 // and where a finer level lies on top, the coarser one is pulled down out of sight (sink).
 import type { HeightFn } from '../../game/los';
-import { CORRIDOR, WALK_EDGE, inBox, reach, southOpen } from './region';
+import { heightAt } from '../terrain';
+import { CORRIDOR, WALK_EDGE, beforeSouth, inBox, reach, southOpen } from './region';
 import { valleyDist } from './valley-walk';
 
 export const LEVELS = 8;
@@ -32,6 +33,8 @@ const wrap = (i: number): number => ((i % STORE) + STORE) % STORE;
 export { WALK_EDGE };
 /** Round the corridor, up to where nothing is seen any more. step, wide: of the table and the mean, in m and in points each way. */
 const MEAN = { x0: CORRIDOR.x0 - 45, x1: CORRIDOR.x1 + 45, z0: 100, z1: CORRIDOR.z1 + 45, step: 2.5, wide: 2 };
+let mean: HeightFn | null = null;
+beforeSouth(() => void (mean ??= meanTable(heightAt)));
 function meanTable(h: HeightFn): HeightFn {
   const { x0, z0, step, wide } = MEAN, nx = Math.ceil((MEAN.x1 - x0) / step) + 1, nz = Math.ceil((MEAN.z1 - z0) / step) + 1;
   let a = new Float32Array(nx * nz);
@@ -57,7 +60,6 @@ function meanTable(h: HeightFn): HeightFn {
  * cliffs into saw teeth, a mean over some 10 m, so that they read as broken slopes.
  */
 export function drawnHeight(h: HeightFn): HeightFn {
-  let mean: HeightFn | null = null; // the same mean round the valley, from a table: he walks beside those walls
   return (x, z) => {
     // in the corridor of the south he walks on the floor alone: the walls beside it are smoothed too, from a step up their foot
     const r = reach(x, z), foot = southOpen() && r <= WALK_EDGE && x * x + z * z > WALK_EDGE * WALK_EDGE ? 1.5 - valleyDist(x, z) : 0, off = r > WALK_EDGE ? r - WALK_EDGE : foot - 3;
@@ -65,7 +67,7 @@ export function drawnHeight(h: HeightFn): HeightFn {
     if (foot > 0) own += ((h(x + 0.9, z) + h(x - 0.9, z) + h(x, z + 0.9) + h(x, z - 0.9)) / 4 - own) * Math.min(1, foot); // soil lies in the corner, or it would come out as a saw
     if (off <= 0) return own;
     const w = Math.min(1, off / 5);
-    if (southOpen() && x > MEAN.x0 && x < MEAN.x1 && z > MEAN.z0 && z < MEAN.z1) return own + ((mean ??= meanTable(h))(x, z) - own) * w;
+    if (southOpen() && x > MEAN.x0 && x < MEAN.x1 && z > MEAN.z0 && z < MEAN.z1) return own + ((mean ??= meanTable(heightAt))(x, z) - own) * w; // the same mean, from a table: he walks beside those walls
     let sum = own;
     for (let k = 0; k < 8; k++) sum += h(x + Math.cos(k * 0.785) * 3 * w, z + Math.sin(k * 0.785) * 3 * w) + h(x + Math.cos(k * 0.785 + 0.39) * 6.5 * w, z + Math.sin(k * 0.785 + 0.39) * 6.5 * w);
     return own + (sum / 17 - own) * w;

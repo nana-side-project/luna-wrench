@@ -17,7 +17,7 @@ import { ironUniforms, sinceLanding } from './terrain/iron-map';
 import { groundAt } from './terrain/mesh';
 import './terrain/valley-shade';
 import { SOUTH_GLSL } from './terrain/mesh-material';
-import { REACH_GLSL, WALK_EDGE, onSouth, reach, southOpen, uSouth } from './terrain/region';
+import { REACH_GLSL, WALK_EDGE, beforeSouth, onSouth, reach, southOpen, uSouth } from './terrain/region';
 import { grooveWays, rowPrints, rowWays } from './valley-rows';
 import { PROPS } from '../areas/south';
 
@@ -45,14 +45,16 @@ const relief: Relief = (x, y) => {
 
 /* ---------- the mesh ---------- */
 let pos: number[] = [], uv: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
-const ground = (x: number, z: number): number => (reach(x, z) < WALK_EDGE - 1 ? heightAt(x, z) : groundAt(x, z));
+let shared = false; // one normal for the corners of a print or a cross-section: for the long way, which is made while the game runs
+const ground = (x: number, z: number): number => (shared || reach(x, z) < WALK_EDGE - 1 ? heightAt(x, z) : groundAt(x, z));
 const n = new THREE.Vector3();
 /** A corner lying on the soil, in its colour there. bare: how much of the dark sand is left on it: it lies on top, and box and boots have carried it off. */
 function corner(x: number, z: number, u: number, v: number, a: number, bare: number): void {
   const e = 0.2, c = soilTint(x, z), iron = ironAt(x, z) * bare, k = 1 - 0.83 * iron;
   pos.push(x, ground(x, z) + 0.012, z);
   uv.push(u, v);
-  n.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize().toArray(nor, nor.length);
+  if (!shared || pos.length % 12 === 3) n.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize();
+  n.toArray(nor, nor.length);
   col.push(c.r * k * (1 + 0.12 * iron), c.g * k, c.b * k * (1 - 0.14 * iron), a);
 }
 /** A band along a way, `column` of the picture. */
@@ -99,10 +101,11 @@ const plainOnly = geometry(() => {
   prints([...outPrints, ...backPrints, ...restPrints]);
 });
 /** The three wheels: two lines a metre apart, and one between them, far older than the prints. */
-const WHEELS = { apart: 0.55, wide: 0.34, long: 1.1, k: 0.85 } as const;
+const WHEELS = { apart: 0.55, wide: 0.42, long: 1.3, k: 1.15 } as const;
 /** All the way to the crater: the rows of world/valley-rows.ts. */
 const wholeWay = (): THREE.BufferGeometry =>
   geometry(() => {
+    shared = true;
     const [near, beyond] = grooveWays() as [WayPoint[], WayPoint[]], from = (s: number): number => Math.min(1, s / 1.5), mark = PROPS.landingMark;
     for (const w of [near, beyond]) band(w, 2, STIRRED.wide, STIRRED.long, 1, from);
     band(oldBack.filter((w) => w.z < 131), 2, STIRRED.wide, STIRRED.long, 1, from);
@@ -166,5 +169,6 @@ oldTracks.matrixAutoUpdate = false;
 oldTracks.renderOrder = -1; // under everything the player does to the ground
 scene.add(oldTracks);
 sinceLanding.push(oldTracks); // not in her memories: she saw the plain before
-let whole: THREE.BufferGeometry | null = null;
-onSouth(() => void (oldTracks.geometry = southOpen() ? (whole ??= wholeWay()) : plainOnly));
+let whole: THREE.BufferGeometry = plainOnly;
+beforeSouth(() => void (whole = wholeWay()));
+onSouth(() => void (oldTracks.geometry = southOpen() ? whole : plainOnly));

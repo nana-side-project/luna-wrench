@@ -8,7 +8,7 @@ import type { HeightFn } from '../../game/los';
 import { heightDrawn } from '../terrain';
 import { CLIP_DEFINES, ClipField, LEVELS, N, STORE, cellOf, drawnHeight, levelTriangles, outsideCorridor, rimHeight, rimHorizon, seenHeight, settleRim, visibleArc } from './mesh-clip';
 import { soilMaterial } from './mesh-material';
-import { REACH_GLSL, onSouth, southOpen, uSouth } from './region';
+import { REACH_GLSL, beforeSouth, onSouth, southOpen, uSouth } from './region';
 
 type Prepare = (camera: THREE.PerspectiveCamera, x: number, z: number) => void;
 const prepares: Prepare[] = [];
@@ -237,12 +237,12 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
   const wholeIndex = new THREE.BufferAttribute(whole.index, 1);
   let openIndex: THREE.BufferAttribute | null = null, turned = false;
   rg.setIndex(wholeIndex);
+  beforeSouth(() => {
+    const left = outsideCorridor(idx.array, pos);
+    open = sectorIndex(left, (t) => cx(t, left), RIM_SECTORS);
+    openIndex = new THREE.BufferAttribute(open.index, 1);
+  });
   onSouth(() => {
-    if (southOpen() && !open) {
-      const left = outsideCorridor(idx.array, pos);
-      open = sectorIndex(left, (t) => cx(t, left), RIM_SECTORS);
-      openIndex = new THREE.BufferAttribute(open.index, 1);
-    }
     rim = southOpen() ? open! : whole;
     rg.setIndex(southOpen() ? openIndex : wholeIndex);
     field.refresh(110);

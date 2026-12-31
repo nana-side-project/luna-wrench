@@ -179,7 +179,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
           float gY = sqrt(max(.02, 1. - dot(gL, gL))), gN = dot(vec3(gL.x, gY, gL.y), (vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz);
           float gS = smoothstep(.975, .90, gY);
           graze = gS * smoothstep(.45, .15, gN);
-          dn *= 1. - .5 * graze;
+          dn *= 1. - mix(.5, .92, sK) * graze;
         #endif
         ${COMB_FRAGMENT}
         ${TRACK_FRAGMENT}

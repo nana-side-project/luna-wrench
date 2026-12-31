@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { scene } from '../../render/renderer';
 import { heightAt } from '../terrain';
-import { onSouth, southOpen } from './region';
+import { beforeSouth, onSouth, southOpen } from './region';
 
 const BOX = { x0: -80, x1: 16, z0: 118, z1: 238, step: 4, under: 0.5 } as const;
 /** The lowest ground round each point of the grid, so that no straight edge comes out of the soil. */
@@ -26,18 +26,16 @@ function skin(): THREE.BufferGeometry {
   return g;
 }
 let cliffs: THREE.Mesh | null = null;
-onSouth(() => {
-  if (southOpen() && !cliffs) {
-    const g = skin(), mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, depthWrite: false });
-    cliffs = new THREE.Mesh(g, mat);
-    cliffs.name = 'ValleyShade';
-    cliffs.castShadow = true;
-    cliffs.matrixAutoUpdate = false;
-    g.computeBoundingSphere();
-    g.setDrawRange(0, 0);
-    cliffs.onBeforeShadow = () => g.setDrawRange(0, Infinity);
-    cliffs.onAfterShadow = () => g.setDrawRange(0, 0);
-    scene.add(cliffs);
-  }
-  if (cliffs) cliffs.visible = southOpen();
+beforeSouth(() => {
+  const g = skin();
+  cliffs = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, depthWrite: false }));
+  cliffs.name = 'ValleyShade';
+  cliffs.castShadow = true;
+  cliffs.matrixAutoUpdate = cliffs.visible = false;
+  g.computeBoundingSphere();
+  g.setDrawRange(0, 0);
+  cliffs.onBeforeShadow = () => g.setDrawRange(0, Infinity);
+  cliffs.onAfterShadow = () => g.setDrawRange(0, 0);
+  scene.add(cliffs);
 });
+onSouth(() => void (cliffs!.visible = southOpen()));
