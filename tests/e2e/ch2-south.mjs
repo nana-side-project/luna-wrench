@@ -1,8 +1,8 @@
 // 2-4 from the ship to the rim of the crater, played with thumbs on the glass, on a clock that is moved on by hand (clock.mjs).
-// LW_RUN=skilled: up the hill, the relay, along the groove, over the trench, the last look back. LW_RUN=lost: every wrong try once on the
-// way (on the plain, in the saddle, from a jump, on the hill's side; the bright gully, round the stone, down in the trench), and the page
-// loaded anew in every row of the table of saves. LW_RUN=skip: every watched scene left after half a second must end as the watched one.
-// None: all three.
+// LW_RUN=skilled: up the hill, the relay, along the groove, over the trench, the last look back. LW_RUN=lost: every wrong try with the
+// relay once (on the plain, in the saddle, from a jump, on the hill's side). LW_RUN=astray: the bright gully, round the stone, down in the
+// trench. In both the page is loaded anew in every row of the table of saves. LW_RUN=skip: every watched scene left after half a second must end as the watched one.
+// None: all four.
 //   LW_URL=http://localhost:4755/ node tests/e2e/ch2-south.mjs [folder for pictures]
 // With LW_MADE=1 the feel under his boots is the debug hook's made-up one.
 import fs from 'node:fs';
@@ -248,8 +248,13 @@ if (!only || only === 'lost') await run('lost', async (t) => {
   await t.until((s) => s.mast === 'stood' && south(t), 'the relay stands', 20);
   await t.again();
   t.ok(t.s.mast === 'stood' && t.s.bolt[2] < 120 && !t.s.photo, 'loaded: beside the mast');
-  // the valley: the wide bright way, then round the stone
-  await t.along([...saddle(plain), [-9, 136], [-10, 148], [2, 152.5], [14, 152]]);
+});
+
+if (!only || only === 'astray') await run('astray', async (t) => {
+  await t.start('?tier=phone&from=valley');
+  await t.until(() => south(t), 'he stands', 5);
+  // the wide bright way, then round the stone
+  await t.along([[-9, 136], [-10, 148], [2, 152.5], [14, 152]]);
   await t.step(1, true);
   await t.shot('gully');
   t.ok(t.s.haul === 0, 'no string on the wheels');
