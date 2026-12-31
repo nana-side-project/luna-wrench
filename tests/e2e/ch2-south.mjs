@@ -217,11 +217,12 @@ if (!only || only === 'lost') await run('lost', async (t) => {
   await t.go(10, 30, 1.5);
   await attempt('100', 'on the plain');
   await t.until((s) => s.kept.line >= 2, 'two lines', 25);
-  t.ok(!t.s.goal, 'no goal before she has said why');
+  t.ok(!!t.s.goal && t.s.kept.line < 5, 'the goal stands with the button, before she has said all');
   await t.step(6, true);
   await t.shot('photo');
+  const left = t.s.bolt;
   await t.again();
-  t.ok(t.s.mast === 'back' && t.s.kept.line >= 2 && Math.hypot(t.s.bolt[0] - 1.5, t.s.bolt[2] - 12) < 1, 'loaded on the way: the mast on his back, by the ship, her lines not from the beginning');
+  t.ok(t.s.mast === 'back' && t.s.kept.line >= 2 && Math.hypot(t.s.bolt[0] - left[0], t.s.bolt[2] - left[2]) < 1.5, 'loaded on the way: the mast on his back, where he was, her lines not from the beginning');
   await t.go(12, 40, 2);
   await t.until((s) => s.kept.line === 5, 'the rest of her lines', 40);
   t.ok(!!t.s.goal, 'the goal stands');
@@ -239,9 +240,10 @@ if (!only || only === 'lost') await run('lost', async (t) => {
   for (let i = 0; i < 60; i++) { await t.step(1); most = Math.max(most, t.s.sees.n); if (i === 16) t.ok(!t.s.ground && t.s.offer === null, 'in the air nothing is offered'); if (t.s.ground && i > 20) break; }
   t.ok(most >= 2 && t.s.kept.jumped, `at the top of the jump ${most} lamps`);
   await t.go(18, 103, 0.8);
+  await t.until((s) => s.ground && s.act === '立ててみる', 'he is down from his jump', 4, 1);
   await attempt('101', 'on the side of the hill');
   // the edge of her voice
-  await t.go(40, 122, 1, (s) => s.toast !== '').catch(() => {});
+  await t.go(43, 130, 1, (s) => s.toast !== '').catch(() => {});
   t.ok(/通信/.test(t.s.toast), 'the edge of her voice');
   await t.go(...HILL);
   await t.tap('#tAct');
