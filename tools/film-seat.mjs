@@ -43,7 +43,7 @@ if (!tease) {
 }
 const all = await P.page.evaluate(() => window.__lw.sounds(false));
 await b.close();
-const secs = shot / fps, heard = [...mix, ...all.map(([t, k, o]) => [t - from, k, o])].filter(([t]) => t >= 0 && t < secs).sort((x, y) => x[0] - y[0]);
+const secs = shot / fps, heard = [...mix, ...all.map(([t, k, o]) => [k === 'long:roomTone' ? Math.max(0, t - from) : t - from, k, o])].filter(([t]) => t >= 0 && t < secs).sort((x, y) => x[0] - y[0]);
 const sound = await soundOf(heard, secs, path.join(out, name), opt('gain', 0));
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(dir, '%04d.jpg'), ...sound, '-c:v', 'libx264', '-crf', '18', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, name + '.mp4')]);
 fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify(heard, null, 1));

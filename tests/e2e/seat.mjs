@@ -21,6 +21,8 @@ const PARTS = {
     await P.page.evaluate(() => window.__lw.sounds(true));
     let s = await P.start();
     ok(s.in && s.round.lamp < 0.05, 'it begins in the dark, in the round room');
+    const dark = await P.light();
+    ok(dark.mean < 12, `and the picture is dark too, with no flash in it (${dark.mean.toFixed(1)})`);
     ok(s.act === null && s.card === null && s.prompt === null && !s.ask, 'no button for it, no card, no line, no hint');
     await pic('dark');
     // the first thing his thumb does: ahead, to the wall

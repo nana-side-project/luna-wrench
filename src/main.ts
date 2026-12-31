@@ -208,7 +208,8 @@ if (!renderer) {
       requestAnimationFrame(frame);
       return;
     }
-    const ms = now - last, rdt = Math.min(lw.maxStep, ms / 1000), dt = Math.min(0.05, rdt);
+    // a picture's time is when it was asked for: after the long work of loading that lies before `last`, and time must not run backwards
+    const ms = Math.max(0, now - last), rdt = Math.min(lw.maxStep, ms / 1000), dt = Math.min(0.05, rdt);
     last = now;
     if (isPaused()) {
       // the pause menu: no game logic, but the piano plays on; the picture is redrawn now and then (a resize clears the canvas)
