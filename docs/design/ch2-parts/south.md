@@ -252,7 +252,7 @@ These are estimates; measure in the first trial. Files: about 0.75 MB more (maps
 |---|---|
 | before the look back | W(−0.6,−38), standing, the scene not yet made |
 | crack open | beside the ship, W(3,−4) |
-| crack closed, relay not placed | W(1.5,−12), mast on his back; the unspoken lines go on from the first unspoken one |
+| crack closed, relay not placed | where he was on the way (more than 6 m from the ship, inside the reach of her voice), else beside the ship; mast on his back; the unspoken lines go on from the first unspoken one |
 | relay placed | on the hill beside the mast, facing south; solved scenes are not repeated |
 | valley | last safe spot of: mouth W(−8,−130), slit W(−22,−161), before the trench W(−32,−188), after it W(−30,−204) |
 | rim | W(−24.5,−226) |

@@ -97,7 +97,7 @@ Then only the way he came to lie down is drawn (second-waking.md).
 
 - **Goal panel**: hidden in rest, yui, prints (`goal()` returns `{ t: '', p: '' }`; check that an empty goal draws no empty box). South and dark give theirs.
 - **Asking Mira**: one row 「ミラに聞く」 「聞く」 for the whole chapter: move `dark-ask` out of the crater's `menuHooks.extra` into `ch2/index.ts`;
-  it calls `hintTarget()`'s ladder, else `chapter.hint()`. On the play screen the button comes only for who is lost: `askNear(true)` after 90 s
+  it calls `hintTarget()`'s ladder, else `chapter.hint()`. On the play screen the button comes only for who is lost: `askNear(true)` after 90 s, near the ship 45 s,
   without a `progress()` (A), gone at the next progress. The key `h` works always. In `prints` there is no ladder and no row.
 - **Memories (思い出を見る)**: + 「ユイの工房」 (A: title), only after seen. Recall inside chapter 2 must bring the world back as it was: `play()` in
   `movies/index.ts` restores `tau` but sets `stage.now = null` and `setSun(0)`. Before: remember `stage.now`, `light.gold`, `B.pos`, `B.face`,
@@ -172,7 +172,7 @@ Measured in the old trial build (wt13, phone tier, software drawing, so times ar
 
 ### The joints
 1. **rest → yui**: his eye lamps go out, picture goes dark over 1.2 s, 0.8 s black, the screen 「BOLT-7 記録 #0001」.
-2. **yui → prints**: last line 「次に目がさめたときも、ちゃんと、だれかいるからね。」, dark; the black stays; 2 s silence; 「画面をタップして 目を開ける」.
+2. **yui → prints**: last line 「次に目がさめたときも、ちゃんと、だれかいるからね。」, dark; the black stays; short silence (`WAKE.dark`; from the last picture to the words about 2.5 s); 「画面をタップして 目を開ける」.
 3. **prints → south**: no cut. South begins by itself after 「……あの山へは、まだ行ってないわよね。」 and 3 s of silence (A).
 4. **plain → valley**: he walks through. The main world cannot draw the ground there: a camera at the valley mouth shows torn slabs and holes
    (`plan/flow/mouth.png`), and the 128 m limit stops him. South owns this joint.
