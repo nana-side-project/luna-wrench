@@ -16,3 +16,5 @@ export const REST = 4;
 /** The two scenes at the old mirror: his face, and the hand. m, s, degrees. */
 export const FACE = { up: 1.52, ahead: 0.72, right: 0.1, lamp: 0.35, tilt: 900, first: 500, second: 600, rest: 900 } as const;
 export const FIT = { lens: 40, back: 0.5, side: -0.45, up: 0.14, reach: 1100, lay: 0.7, line: 2600, after: 800, off: 40, dist: 3.4, eye: 1.2, rock: 0.5, lift: 3, rest: 300, lamp: 0.6 } as const;
+/** For each level of the basket: how much further out than on his bare pack a mirror or the globe rides, and how much higher, so that it stands on the rim of the basket and not in its wall (m; the sizes are those of actors/bolt-load.ts). */
+export const RIDES = [[0, 0], [0.29, 0], [0.31, 0.05], [0.34, 0.14], [0.36, 0.23]] as const;

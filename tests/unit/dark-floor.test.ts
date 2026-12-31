@@ -7,6 +7,7 @@ import { GOAL, HINTS, HOW, MENU, SAY, TITLE } from '../../src/chapters/ch2/dark/
 import { normalOf } from '../../src/world/dark/beams';
 import { HAND, START, at, solveLight, targets, turned, turnedRim, type LightState } from '../../src/world/dark/light';
 import { BLADES, DOWN, PLAN as P, RAD, apart, azOf, faceOf, azOfFace, flat, fromWorld, goesDown, groundAt, isDown, keepByGlass, keepFeet, keepIn, slips, stand, toWorld, type Spot } from '../../src/world/dark/plan';
+import { RIDES } from '../../src/config/ch2-dark';
 import { heightAt } from '../../src/world/terrain';
 
 const put = (o: Partial<{ A: LightState['A']; B: number; C: Spot & { az?: number }; G: Spot; him: Spot }>): LightState => {
@@ -297,5 +298,17 @@ describe('the hard places (tried by somebody who wants to break it)', () => {
       expect(clearOfIce(v.eye)).toBeGreaterThan(0.8);
       expect(v.at.v).toBeGreaterThan(-20);
     }
+  });
+});
+describe('as a part of the run', () => {
+  it('says the seven lines of the script (2-5), and one more only to whoever is lost', () => {
+    expect([...SAY.frost, ...SAY.face, ...SAY.hand, ...SAY.alone, ...SAY.end]).toEqual(['……霜。何十億年も、ここで光を待ってたのかな。', '……あなた？', 'ふふ。そんな顔、してたのね。', '……その手の、あと。', '……ひとりで、ここまで。', '……ぜんぶ、ともった。', 'ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。']);
+    expect(Object.keys(SAY).sort()).toEqual(['alone', 'end', 'face', 'frost', 'hand', 'lost']);
+    expect(GOAL.done).toEqual({ t: '', p: '' });
+  });
+  it('a greater basket carries mirror and globe further out, never lower', () => {
+    expect(RIDES.length).toBe(5);
+    expect(RIDES[0]).toEqual([0, 0]);
+    for (let i = 1; i < RIDES.length; i++) expect(RIDES[i]![0] > RIDES[i - 1]![0] && RIDES[i]![1] >= RIDES[i - 1]![1]).toBe(true);
   });
 });

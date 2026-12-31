@@ -253,19 +253,19 @@ Light goes on from what it meets (rim) → it needs a clear way, *also through i
 
 ## 6. Words
 
-### Mira: seven occasions, none while he is turning something, none about what to do
+### Mira: the seven lines of the script (2-5), in this order whatever way he plays
 
 | When, after it has been seen | Line |
 |---|---|
-| In the fall, below h 20 | 「……霜。何十億年も、ここで光を待ってたのかな。」 既存 |
-| His face stands in any mirror for 0.8 s; he can walk away | 「……あなた？」「ふふ。そんな顔、してたのね。」 既存 |
-| The vein stands lit for 1 s | 「わ……足もとを、光が。」 案 |
-| The globe on his back is lit for the first time | 「ふふ。あなたが、明かりみたい。」 案 |
-| His fingers lie in the print (first 持つ), or have just left it (はなれる) | 「……その手の、あと。」 案 |
-| First blade lit from inside, in the bowl | 「……きれい。ひとつ、起きた。」 案 |
-| The end | 「……ぜんぶ、ともった。」 案 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 既存 「この景色……前にも、見た。」 既存 |
+| In the fall, below h 20 | 「……霜。何十億年も、ここで光を待ってたのかな。」 |
+| The first time he stands at the old mirror with free hands (2.6 m), or before his first 回す, 持つ or 引く there: a scene of its own, seen by his eyes, his round face in the glass (`old-mirror.ts`: `faceScene`) | 「……あなた？」「ふふ。そんな顔、してたのね。」 |
+| His fingers lie in the print: the scene of the first 持つ of the freed mirror (`handScene`); then he lifts it on his back, three seconds, and is seen doing it | 「……その手の、あと。」 |
+| 0.5 s after, while he walks on | 「……ひとりで、ここまで。」 |
+| The end | 「……ぜんぶ、ともった。」 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 |
 
-A line whose moment has passed is dropped. First Bolt is 「あなた」, never 「だれか」: the new opening of chapter 2 has told it by then. The camp, the scratches and the snow get no line. **When the first blade answers she says nothing**: a line there (「いま……奥で、何か光った。」) told him where to look before he had looked.
+Both scenes happen once in a game and can be left; what they change is done all the same. Without the old mirror nothing ends, so nobody comes to the end without having heard all of it.
+The lines of the trial about the vein, the globe and the first blade are gone: they said what the picture shows. The camp, the scratches, the snow and the first answering blade get no line.
+While he has carried the old mirror once, `state.hand` of the chapter is set: 「ボルトの記録」 may be looked at.
 
 ### Card
 
@@ -274,7 +274,7 @@ A line whose moment has passed is dropped. First Bolt is 「あなた」, never 
 | From the start | 「凍ったクレーター」 | none |
 | After the tip or a blade has answered | 〃 | 「あの氷を、根もとまで光らせたい」 案 |
 | After a blade has woken from inside, in the bowl | 〃 | 「七枚の氷、ぜんぶに光を」 案 |
-| After the end (trial only) | 「氷に、光がともった」 案 | 「試遊はここまで。このまま歩けます」 |
+| After the end | none | none |
 
 First 回す: 「スティックで、光が動く」 案 (keys: 「<kbd>A</kbd><kbd>D</kbd>で、光が動く」), gone after the first movement. The strip under the sky shows directions only, no marks.
 
@@ -284,9 +284,9 @@ The clock counts seconds without a **new** sight (a thing lit for the first time
 
 | After | |
 |---|---|
-| 75 s | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words |
-| 120 s | 「ミラに聞く」 comes up softly **right over his thumb's buttons** (he never found it in the card). She stays silent |
-| 165 s | One line about light, never about a thing: 「光って、まっすぐしか行けないのね。」 案 (once in the whole crater) |
+| 45 s (20 s while no light has come down yet) | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words |
+| 80 s (45 s) | 「ミラに聞く」 comes up softly **right over his thumb's buttons** (he never found it in the card). She stays silent |
+| 120 s (75 s) | One line about light, never about a thing: 「光って、まっすぐしか行けないのね。」 案 (once in the whole crater) |
 
 When he asks (also from the pause menu, always), by the first of these that is still unseen:
 
@@ -323,14 +323,14 @@ Condition: all seven blades have light (each at least 15 % of its clear side) fo
 | 3.5 to 13 | The view goes slowly back and up between two bars and turns with the light: his shadow runs from his feet over the bowl and up the wall |
 | 4 to 12 | Frost lets go of all blades and rises straight up, gold in the bars, blue between them |
 | | He stands where all of his shadow, hand and all, falls on the wall between the ice, and the view where it can be seen past him |
-| 6 | He notices the shadow. He lifts a hand. High on the wall a hand is lifted |
-| 8 | 「……ぜんぶ、ともった。」 |
-| 14 | 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 |
-| 23 | From the floor of the ring straight up, 24 m of ice, grains against the stars |
-| 27 | 「この景色……前にも、見た。」 (in the chapter the grains become the steam of 「出発の朝」) |
-| 38 | Behind him again. The stick is his. Everything still turns, blades sing, the walls stay readable |
+| 6 | He notices the shadow |
+| 13 | The view rests. Everything is off the screen but one button: **「手を上げる」**. Pressed, or by itself after 9 s, his hand goes up, and in the same picture a hand is lifted high on the wall; it stays up 5 s |
+| 15 | 「……ぜんぶ、ともった。」 |
+| 17 | From the floor of the ring straight up, 24 m of ice, grains against the stars |
+| 20 | 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 |
+| 32 | Behind him again. The stick is his. Everything still turns, blades sing, the walls stay readable. After 4 s of rest `enter()` resolves: the chapter's card may come |
 
-Hold to skip, as now. Reduced motion: the camera stays, exposure opens over 0.6 s; the path of light is complete at once all the same, and blades change at most three times a second.
+It can be left at any moment, with the same light behind it. Reduced motion: the camera stays, exposure opens over 0.6 s; the path of light is complete at once all the same, and blades change at most three times a second.
 
 ## 8. Story in the place: two marks, no more
 
@@ -352,7 +352,7 @@ One puzzle, key **`c2-light`**, instead of `c2-reflectors` and `c2-mirrors`. The
   over: boolean }
 ```
 
-Saved on every 置く, on letting go of a mirror, when C comes free, at the end; and as usual when the page is left. The frost he has drawn on is not saved (it starts fresh; only C's foot matters). If all seven were lit but the scene had not run through, it begins on return at its frame 0. No step number exists anywhere.
+Saved on every 置く, on letting go of a mirror, when C comes free, at the end; and as usual when the page is left. The frost he has drawn on is not saved (it starts fresh; only C's foot matters). If all seven were lit but the scene had not run through, it begins on return at its frame 0. A save of a trial in which he had carried the mirror counts as one that has seen both scenes at it. No step number exists anywhere.
 
 ## 10. Cost
 

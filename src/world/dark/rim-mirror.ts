@@ -28,7 +28,7 @@ function sunInIt(N = 64): THREE.DataTexture {
   return t;
 }
 
-/** A new one each time; its foot is at its origin and it is turned as it stands when he first comes (`Glass`: the glass alone). Dispose of it with disposeOf(). */
+/** A new one each time; its foot is at its origin and it is turned as it stands when he first comes (`Glass`: the glass alone). Whoever takes it away disposes of its geometries and materials. */
 export function mirrorAModel(): THREE.Group {
   const g = new THREE.Group(), plate = new THREE.Group(), post = P.A.h - groundAt(P.A.u, P.A.v), shape = mirrorShape(post, HALF_A);
   const iron = new THREE.MeshStandardMaterial({ color: 0x7d808a, roughness: 0.62, metalness: 0.35 });

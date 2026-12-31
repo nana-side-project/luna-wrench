@@ -1,129 +1,123 @@
-// The trial of chapter 2, the dark crater, played from the start button until light stands in all seven blades, once with keys and once
-// with two thumbs on the glass (LW_BY=keys or touch: only that). He finds the great mirror from the rim, goes down the dust, turns that
-// all the way round and sees the ice answer, stands lost for a while, frees the old mirror from the snow (with keys by his lamp alone, with
-// thumbs by the light), carries it into the light under the ice, wakes one blade after the other, and brings the globe into the ring. On the way the page is loaded anew five times, once in the middle of the last scene.
-// Then it looks that a save of the first trial does no harm, and that the finished game knows nothing of all this.
-//   LW_URL=http://localhost:4173/ node tests/e2e/dark-floor.mjs [folder for pictures]
-// The page's clock is moved on by hand (clock.mjs), so a slow machine plays at the pace of a real one, and the time told at the end is the
+// The dark crater as a part of the run (docs/design/dark-crater.md), in six parts of a minute each: rim, floor, scenes, bowl, end, leave. Each has a
+// page of its own at `?from=dark` and begins where it needs to; between them he goes the whole way, with two thumbs on the glass.
+//   LW_URL=http://localhost:4173/ node tests/e2e/dark-floor.mjs [--part rim,floor] [folder for pictures]
+// LW_VIEW=667x375: the size of the screen; LW_REDUCED=1: he has asked for less movement (the parts scenes, end and leave).
+// The page's clock is moved on by hand (clock.mjs), so a slow machine plays at the pace of a real one, and the times told are the
 // player's. Where the crater has its places is read from the page; which way the light has to go this script knows, as a player who has found it.
 import fs from 'node:fs';
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
-const URL = process.env.LW_URL || 'http://localhost:4173/', shots = process.argv[2], RAD = Math.PI / 180;
+const args = process.argv.slice(2), at = args.indexOf('--part'), only = at < 0 ? null : args.splice(at, 2)[1].split(',');
+const URL = process.env.LW_URL || 'http://localhost:4173/', shots = args[0], RAD = Math.PI / 180, PAGE = '?tier=phone&from=dark', KEEP = 'from:lw-save-v2';
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const A = { u: 12, v: 46 }, B = { u: -6, v: 6 }, M = { u: 4, v: -4 }, FLOWER = { u: 3, v: -35 }, OLD = { u: -19.5, v: -4.5 }, G = { u: -34, v: -2 };
 const azOf = (a, b) => (Math.atan2(b.u - a.u, b.v - a.v) / RAD + 360) % 360, apart = (a, b) => ((a - b + 540) % 360) - 180;
-// LW_VIEW=667x375: the size of the screen; LW_REDUCED=1: he has asked for less movement
 const [WIDE, HIGH] = (process.env.LW_VIEW || '844x390').split('x').map(Number), motion = process.env.LW_REDUCED ? 'reduce' : 'no-preference';
 const b = await chromium.launch({ executablePath: process.env.LW_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const errors = [];
+/** Everything she says in the crater, in this order, letter for letter (story-script.md 2-5). */
+const SCRIPT = ['……霜。何十億年も、ここで光を待ってたのかな。', '……あなた？', 'ふふ。そんな顔、してたのね。', '……その手の、あと。', '……ひとりで、ここまで。', '……ぜんぶ、ともった。', 'ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。'];
+// how far he had come: as the save has it
+const START = { a: [198, -37.6], b: 257, c: [-19.5, -4.5, 280], free: 0, g: [-34, -2, 20], carried: null, seen: [], over: false };
+const TO_B = [204.228, -39.686], DOWN = { ...START, a: TO_B, seen: ['how', 'down', 'say:frost', 'B lit'] };
+const FREE = { ...DOWN, b: azOf(B, M), free: 1, seen: [...DOWN.seen, 'blade', 'vein', 'thaw', 'free'] };
+const FIT = { ...FREE, seen: [...FREE.seen, 'face', 'say:face', 'fit', 'took:C', 'say:alone'] };
+/** All seven stand in the light: the small mirror before the vein, the globe in the ring. */
+const ALL = { ...FIT, c: [2, -23.55, 174.3], g: [3, -35, 20] };
 
-const last = {};
-async function play(by) {
-  const ctx = await b.newContext({ viewport: { width: WIDE, height: HIGH }, hasTouch: true, reducedMotion: motion });
+async function part(name, body, o = {}) {
+  const t0 = Date.now(), errors = [], ctx = await b.newContext({ viewport: { width: WIDE, height: HIGH }, hasTouch: true, reducedMotion: o.motion ?? motion });
   await ctx.addInitScript(heldClock);
-  // what the first two trials left behind on his phone
-  await ctx.addInitScript(() => { if (!localStorage.getItem('try-dark2:lw-save-v2')) localStorage.setItem('try-dark2:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, puzzles: { 'c2-light': { state: 'active', data: { a: [204, -39.7], b: 257, c: [-22, -8.5, 20], free: 0, g: [-25, 0, 20], seen: ['vein'] } } }, bolt: { x: -50, z: 280, face: 0 } })); });
-  await ctx.addInitScript(() => { if (!localStorage.getItem('try-dark:lw-save-v2')) localStorage.setItem('try-dark:lw-save-v2', JSON.stringify({ v: 2, chapter: 2, puzzles: { 'c2-mirrors': { state: 'solved', data: { near: 0, far: -1.57, linked: true } } }, bolt: { x: -20, z: 262, face: 0 } })); });
-  let page, cdp, secs = 0, pics = 0, now = '';
-  const ok = (yes, what) => { if (!yes) throw new Error('not so: ' + what + ' ' + now); console.log(`  ${by}  ${secs.toFixed(0).padStart(4)} s  ${what}`); };
-  async function open(q, button) {
+  if (o.store) await ctx.addInitScript((store) => { for (const k in store) if (localStorage.getItem(k) === null) localStorage.setItem(k, store[k]); }, o.store);
+  let page, cdp, secs = 0, pics = 0, now = '', heard = [], saying = '', finger = null;
+  const ok = (yes, what) => { if (!yes) throw new Error('not so: ' + what + ' ' + now); console.log(`  ${name.padEnd(6)} ${secs.toFixed(0).padStart(4)} s  ${what}`); };
+  const open = async (button, q = PAGE) => {
     await page?.close();
     page = await ctx.newPage();
     cdp = await ctx.newCDPSession(page);
     finger = null;
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.stack || e.message));
     await page.goto(URL + q, { timeout: 120000 });
     await page.waitForFunction(() => window.__lw?.frames > 1, null, { timeout: 240000, polling: 100 });
     await page.evaluate(() => { window.__film.hold(); window.__film.timers = true; });
     if (button) await page.evaluate((s) => document.querySelector(s).click(), button);
-  }
-  /** n steps of 1/20 s; every one is worked out, only the last is drawn if asked for. Promises run between the steps, as they do in a game. */
-  /** The second line of the card as it can be read on this very screen ('' if none, or if the styles hide it). */
-  const cardLine = () => page.evaluate(() => [...document.querySelectorAll('#goal p, #goalLead')].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(''));
-  const step = async (n = 1, draw = false) => {
+  };
+  /** n steps of 1/20 s; every one is worked out, none is drawn. What she says is written down. */
+  const step = async (n = 1) => {
     secs += n / 20;
-    const s = await page.evaluate(async ([n, draw]) => {
+    const [s, subs] = await page.evaluate(async (n) => {
+      const subs = [];
       for (let i = 0; i < n; i++) {
-        window.__film.blind = !(draw && i === n - 1);
+        window.__film.blind = true;
         window.__film.step(50);
         for (let k = 0; k < 8; k++) await 0;
+        subs.push(document.querySelector('#sub').textContent);
       }
-      return { ...window.__lw.visit(), sub: document.querySelector('#sub').textContent, ask: !document.querySelector('#ask').hidden, act: document.querySelector('#tAct').textContent, eye: document.querySelector('#tEye').textContent };
-    }, [n, draw]);
-    now = JSON.stringify({ him: s.him, hand: s.hand, carried: s.carried, deed: s.deed, light: s.light, on: s.on, phase: s.phase });
+      return [{ ...window.__lw.visit(), sub: subs.at(-1), ask: !document.querySelector('#ask').hidden, act: document.querySelector('#tAct').textContent, eye: document.querySelector('#tEye').textContent }, subs];
+    }, n);
+    for (const x of subs) if (x !== saying) { if (saying && !x.startsWith(saying)) heard.push(saying); saying = x; }
+    now = JSON.stringify({ him: s.him, hand: s.hand, carried: s.carried, deed: s.deed, light: s.light, on: s.on, phase: s.phase, busy: s.busy, sub: s.sub });
     return s;
   };
-  const until = async (f, what, most = 60, n = 4) => { for (let i = 0; i < (most * 20) / n; i++) { const s = await step(n); if (f(s)) return s; } throw new Error(`timed out: ${what} ${JSON.stringify(await step())}`); };
-  const shot = async (name) => {
-    if (!shots) return;
-    await step(1, true);
-    await page.evaluate(() => { const g = document.querySelector('#gl'), c = document.createElement('canvas'); c.id = 'copy'; c.width = g.width; c.height = g.height; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; window.__film.blind = false; window.__film.step(16); c.getContext('2d').drawImage(g, 0, 0); g.after(c); });
-    await page.screenshot({ path: `${shots}/${by}-${String(++pics).padStart(2, '0')}-${name}.png`, timeout: 120000 });
+  const until = async (f, what, most = 60, n = 4) => { for (let i = 0; i < (most * 20) / n; i++) { const s = await step(n); if (f(s)) return s; } await step(); throw new Error(`timed out: ${what} ${now}`); };
+  /** The picture as he sees it; mean light of its brightest 8 % too: there is no white in here. */
+  const shot = async (what) => {
+    const top = await page.evaluate(async () => {
+      window.__film.blind = false;
+      window.__film.step(50);
+      for (let k = 0; k < 8; k++) await 0;
+      const g = document.querySelector('#gl'), c = document.createElement('canvas'), x = c.getContext('2d');
+      c.id = 'copy'; c.width = g.width; c.height = g.height; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+      x.drawImage(g, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data, l = [];
+      for (let i = 0; i < d.length; i += 16) l.push((d[i] + d[i + 1] + d[i + 2]) / 3);
+      l.sort((a, b) => b - a);
+      g.after(c);
+      const n = Math.floor(l.length * 0.08);
+      return l.slice(0, n).reduce((a, b) => a + b, 0) / n;
+    });
+    if (shots) await page.screenshot({ path: `${shots}/${name}-${String(++pics).padStart(2, '0')}-${what}.png`, timeout: 120000 });
     await page.evaluate(() => document.querySelector('#copy').remove());
+    ok(top < 250, `picture ${what}: nothing white (${top.toFixed(0)})`);
   };
-  last[by] = () => shot('fail');
   // ---- his hands: a stick (x to the right, y ahead) and two buttons
-  let finger = null, held = [];
   const middle = async (id) => page.evaluate((id) => { const r = document.querySelector(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
-  const points = (list) => list.map((p) => ({ x: p.x, y: p.y, id: p.id }));
-  async function stick(x, y) {
-    if (by === 'keys') {
-      const want = [x > 0.3 ? 'd' : x < -0.3 ? 'a' : null, y > 0.3 ? 'w' : y < -0.3 ? 's' : null].filter(Boolean);
-      for (const k of held) if (!want.includes(k)) await page.keyboard.up(k);
-      for (const k of want) if (!held.includes(k)) await page.keyboard.down(k);
-      held = want;
-      return;
-    }
+  const stick = async (x, y) => {
     if (!x && !y) {
       if (finger) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       finger = null;
       return;
     }
     const m = await middle('#joy');
-    if (!finger) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points([(finger = { ...m, id: 1 })]) });
+    if (!finger) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [(finger = { ...m, id: 1 })] });
     finger = { x: m.x + x * 46, y: m.y - y * 46, id: 1 };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points([finger]) });
-  }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [finger] });
+  };
   /** which: the great button, or the one beside it */
-  async function press(which) {
-    if (by === 'keys') {
-      const k = which === 'act' ? 'e' : 'f';
-      await page.keyboard.down(k);
-      await step(1);
-      await page.keyboard.up(k);
-      return step(1);
-    }
+  const press = async (which = 'act') => {
     const id = which === 'act' ? '#tAct' : '#tEye', p = await middle(id);
     await page.evaluate((id) => { window.__tapped = new Promise((r) => document.querySelector(id).addEventListener('pointerup', () => r(1), { once: true })); }, id);
     await page.touchscreen.tap(p.x, p.y);
     await Promise.race([page.evaluate(() => window.__tapped), new Promise((r) => setTimeout(r, 1500))]);
     return step(2);
-  }
+  };
+  const look = (az) => page.evaluate((az) => window.__lw.cam({ yaw: -az * Math.PI / 180 }), az);
   /** He goes there: the view turns to it, the stick is pushed ahead. stop: what ends the walk before. */
-  async function go(u, v, near = 0.7, stop = null) {
+  const go = async (u, v, near = 0.7, stop = null) => {
     await stick(0, 1);
     let s;
     for (let i = 0; ; i++) {
       s = await step(2);
       if (Math.hypot(u - s.him.u, v - s.him.v) < near || stop?.(s)) break;
-      if (i > 700) throw new Error(`does not get to ${u}, ${v}: ${JSON.stringify(s.him)}`);
-      await page.evaluate((az) => window.__lw.cam({ yaw: -az * Math.PI / 180 }), azOf(s.him, { u, v }));
+      if (i > 500) throw new Error(`does not get to ${u}, ${v}: ${now}`);
+      await look(azOf(s.him, { u, v }));
     }
     await stick(0, 0);
     return step(3);
-  }
-  /** He turns on the spot to look that way. */
-  async function face(az) {
-    await page.evaluate((az) => window.__lw.cam({ yaw: -az * Math.PI / 180 }), az);
-    await stick(0, 1);
-    await step(1);
-    await stick(0, 0);
-    return step(3);
-  }
+  };
+  const face = async (az) => { await look(az); await stick(0, 1); await step(1); await stick(0, 0); return step(3); };
   const way = (s) => (s.hand === 'G' ? s.cage : s.light[s.hand].az);
   /** The stick held until the light goes that way; let go near it, the glass comes to rest by itself. */
-  async function aim(to, off = 1.4) {
+  const aim = async (to, off = 1.4) => {
     let s = await step(), was = 0;
     for (let i = 0; i < 1500; i++) {
       const d = apart(to, way(s));
@@ -134,309 +128,318 @@ async function play(by) {
     }
     await stick(0, 0);
     return step(24);
+  };
+  /** As if the page had been opened with this in the save: without loading the page. */
+  const from = async (data, u, v, az = 180) => { heard = []; saying = ''; await page.evaluate(([d, u, v, az]) => window.__lw.darkFrom(d, u, v, az), [data, u, v, az]); return step(4); };
+  /** The page is closed and opened again. */
+  const again = async () => { await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await open('#continue'); return until((s) => s.phase !== 'title' && s.chapter === 2, 'the game goes on', 20); };
+  const cardLine = () => page.evaluate(() => [...document.querySelectorAll('#goal p, #goalLead')].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(''));
+  const kit = { ok, open, step, until, shot, stick, press, go, face, aim, from, again, cardLine, look, page: () => page, secs: () => secs, heard: () => heard };
+  try {
+    await body(kit);
+    if (errors.length) throw new Error('errors on the page');
+    console.log(`dark crater, ${name}: ok (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  } catch (e) {
+    console.log(`FAIL ${name}`, e.message, errors.join(' | '));
+    await shot('fail').catch(() => {});
+    process.exitCode = 1;
   }
-  const sum = (s) => `${s.on.join('')} blades ${Object.keys(s.blades).join('')}`;
+  await ctx.close();
+}
+const START_BUTTON = '#start';
 
-  // ---------- the rim
-  await open('?tier=phone&try=dark', '#start');
-  let s = await until((s) => s.phase === 'play' && s.chapter === 2 && s.deed, 'the rim');
-  ok(s.lamp === 0 && sum(s) === ' blades ' && s.legs.length === 1 && s.goal.t === '凍ったクレーター' && !(await cardLine()), 'he stands on the rim, the lamp out; the light lies on the dust below, beside a glint; the card names no thing to do');
-  await shot('the-rim');
-  ok(s.deed.do === 'turn' && s.deed.w === 'A', 'the mirror up here can be turned from the first second');
-  await step(10); // the very first moment after the start takes no press yet
-  await press('act');
-  await step(30);
-  await shot('the-rim-mirror');
-  // flung round, the glass takes him between itself and the lip: he once slid off there with his hand on it, and hung for good
-  const was = way(s = await step()), stuck = [];
-  for (const u of [10.8, 11.3, 12, 12.8, 13.3]) {
-    await page.evaluate((u) => void window.__lw.darkAt(u, 45.25), u);
+const PARTS = {
+  // ---------- the rim, and down from it
+  async rim({ ok, open, step, until, shot, stick, press, go, aim, from, again, cardLine, page }) {
+    await open(START_BUTTON);
+    let s = await step(1);
+    await shot('first-picture');
+    s = await until((s) => s.phase === 'play', 'the first picture', 4, 1);
+    ok(s.lamp === 0 && !s.on.length && s.legs.length === 1 && !(await cardLine()) && !s.sub, 'the lamp out; the light lies on the dust below; the card names no thing to do, nobody speaks');
+    s = await step(2); // the next picture has the stick
+    const p0 = s.him;
+    await stick(-1, 0);
+    s = await step(12);
+    await stick(0, 0);
+    ok(Math.hypot(s.him.u - p0.u, s.him.v - p0.v) > 0.5, 'after the first picture the stick is his at once');
+    s = await go(6, 48.5, 0.5);
+    await page().evaluate(() => window.__lw.cam({ yaw: 0 }));
+    await stick(0, 1);
+    s = await until((s) => s.edge < 0, 'the far edge', 12, 2);
+    await stick(0, 0);
+    ok(s.him.v < 50 && !s.sub, 'pushed on against the far edge he stands and looks back, without a word');
+    await step(16);
+    await shot('looks-back');
+    await step(24);
+    s = await go(A.u - 0.6, A.v + 1.4, 0.4);
+    ok(s.deed?.w === 'A' && s.deed.do === 'turn', 'the mirror up here can be turned');
+    await press();
     s = await step(20);
-    if (s.hand !== 'A' || s.deed?.do !== 'leave' || s.down) { stuck.push(u); break; }
-  }
-  ok(!stuck.length, `between the glass and the lip he keeps his feet, and 「はなれる」 is there${stuck.length ? ' (not at ' + stuck + ')' : ''}`);
-  await press('act');
-  s = await step(30);
-  ok(!s.hand && !s.down && s.deed?.w === 'A', 'and he lets go of it, and stands where he stood');
-  await press('act');
-  s = await aim(was);
-  // a plain push to the side finds the great mirror
-  const from = secs, side = Math.sign(apart(azOf(A, B), way(s)));
-  await stick(side, 0);
-  for (let i = 0; i < 80 && !s.on.includes('B'); i++) s = await step(1);
-  await stick(0, 0);
-  s = await step(24);
-  ok(s.on.includes('B') && secs - from < 5, `a push to the side, and below the great mirror answers (${(secs - from - 1.2).toFixed(1)} s)`);
-  ok(s.legs[1]?.self === 'B' && s.legs[1].on === 'wall' && s.airs[1] > 0.2, 'it throws the light on, against the rock: seen from up here');
-  await shot('B-answers');
-  await stick(-side, 0);
-  let blade = false;
-  for (let i = 0; i < 60; i++) { s = await step(1); blade ||= Object.keys(s.blades).length > 0; }
-  await stick(0, 0);
-  ok(sum(s) === ' blades ', 'turned away, and in the same picture everything below is dark');
-  s = await aim(azOf(A, FLOWER));
-  await stick(0, 1);
-  for (let i = 0; i < 160; i++) { s = await step(1); blade ||= Object.keys(s.blades).length > 0; }
-  await stick(0, 0);
-  ok(!blade && !s.seen.blade && !s.on.length, 'towards the far ice, all the way up: from here no light gets there');
-  // back to the great mirror: left and right, up and down
-  s = await aim(azOf(A, B), 0.8);
-  for (let i = 0; i < 300 && !s.on.includes('B'); i++) { const e = (1.6 - 38) / Math.hypot(A.u - B.u, A.v - B.v) - s.light.A.slope; await stick(0, e > 0 ? 1 : -1); s = await step(1); }
-  await stick(0, 0);
-  s = await step(30);
-  ok(s.on.includes('B'), 'the light lies on it again');
-  await press('act');
-  s = await step(60);
-  ok(!s.sub && !(await cardLine()), 'nobody says what it is good for');
-  // ---------- down
-  await go(8, 46.2, 0.5);
-  await go(1.6, 27, 1.5, (s) => s.down === 'chute' && s.him.h < 14);
-  s = await step(1);
-  ok(s.down === 'chute' && s.lamp > 0.3, 'down through the dust, the lamp on');
-  await shot('the-fall');
-  s = await until((s) => !s.down, 'the floor', 10);
-  s = await step(16);
-  await shot('the-floor');
-  await until((s) => !s.sub && s.seen['say:frost'], 'her line of the frost', 20);
-  await go(-6.5, 7.6, 0.4);
-  await press('act');
-  s = await step(20);
-  ok(s.hand === 'B', 'at the lower mirror');
-  await stick(1, 0);
-  const seen = new Set();
-  let turned = 0, warm = 0, others = 0;
-  for (let i = 0; i < 500 && turned < 380; i++) { const w = way(s); s = await step(1); turned += apart(way(s), w); for (const x of s.on) seen.add(x); warm = Math.max(warm, s.warm); others += s.burns.filter((m, i) => i !== 3 && m).length; }
-  await stick(0, 0);
-  ok(turned >= 380 && ['M', 'C', 'G'].every((x) => seen.has(x)) && s.hand === 'B', `it goes all the way round (${[...seen].join(' ')} answer on the way), and never stops by itself`);
-  ok(s.seen.blade && !others, 'far back over the ridge a black tip has answered, no other');
-  ok(warm === 1 && s.free > 0.05 && s.free < 1, `and where the light passed over the heap of snow, some of it is gone (${s.free.toFixed(2)})`);
-  s = await aim(168);
-  ok('3' in s.blades && s.blades[3] < 0.5 && s.burns[3] > 0.5, `the tip burns while light lies on it: ${s.burns[3].toFixed(1)} m of it`);
-  ok((await cardLine()) === 'あの氷を、根もとまで光らせたい', 'the card says what that ice wants, not how');
-  const top = await page.evaluate(() => { const c = window.__lw.darkSet().camera, p = c.position.clone().set(-28, -34 + 12.2, 285.2 + 39.7).project(c); return { y: ((1 - p.y) / 2) * innerHeight, sky: document.querySelector('#goal').getBoundingClientRect().top + 46 }; });
-  ok(top.y > top.sky && top.y < HIGH * 0.5, `and it stands free in the picture, below the strip of the sky (${top.y.toFixed(0)} of ${HIGH})`);
-  await shot('the-tip-answers');
-  s = await aim(azOf(B, M));
-  ok(s.on.includes('M') && s.legs.at(-1).self === 'T', 'the light goes into the ice at the knob, and out of it below in the bowl');
-  await shot('the-vein');
-  await press('act');
-  s = await until((s) => s.sub.includes('足もと'), 'her line of the vein', 8);
-  ok(!s.over, 'she only wonders');
-  // ---------- loaded anew
-  await step(10);
-  await open('?tier=phone&try=dark', '#continue');
-  s = await until((s) => s.phase === 'play', 'the game goes on');
-  ok(s.on.includes('M') && s.seen.vein && s.him.h < 1, 'loaded anew: the light still stands');
-  // ---------- lost
-  s = await until((s) => s.lost > 40, 'he stands about', 60);
-  s = await until((s) => s.signs === 1, 'a sign of the world', 60);
-  ok(!s.ask && !s.sub, 'after a while something glints, without a word');
-  s = await until((s) => s.ask, 'she may be asked', 60);
-  ok(!s.sub, 'then she may be asked; she says nothing by herself');
-  const askAt = await page.evaluate(() => { const r = document.querySelector('#ask').getBoundingClientRect(), g = document.querySelector('#goal').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, card: g.bottom, w: innerWidth, high: innerHeight }; });
-  ok(askAt.y > askAt.card && askAt.x > askAt.w * 0.6 && askAt.y < askAt.high, `「ミラに聞く」 stands by his thumb, not in the card (${askAt.x.toFixed(0)}, ${askAt.y.toFixed(0)})`);
-  await shot('she-may-be-asked');
-  await page.evaluate(() => document.querySelector('#ask').click());
-  s = await until((s) => s.sub, 'her answer', 6);
-  ok(s.sub.startsWith('雪の'), 'asked, she tells what she sees: ' + s.sub);
-  await until((s) => !s.sub, 'she has said it', 20);
-  // ---------- 暗さ
-  await page.keyboard.press('Escape');
-  await step(2);
-  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-extra]')].filter((r) => !r.hidden).map((r) => r.textContent.trim()));
-  ok(rows.length === 2 && rows[0].startsWith('暗さ'), 'the pause menu has 暗さ and ミラに聞く: ' + rows.join(' / '));
-  await page.evaluate(() => document.querySelector('[data-extra="dark"] [data-v="2"]').click());
-  ok((await page.evaluate(() => window.__lw.visit().bright)) === 2, 'あかるめ holds at once');
-  await shot('menu');
-  await page.evaluate(() => document.querySelector('[data-extra="dark-ask"] button').click());
-  s = await until((s) => s.phase === 'play' && s.sub, 'the menu closes, she answers', 8);
-  ok(s.sub.length > 0, 'asked from there she says what light does: ' + s.sub);
-  await until((s) => !s.sub, 'she has said it', 20);
-  // ---------- the old mirror in the snow
-  await go(-14.5, -3);
-  await go(OLD.u + 1.5, OLD.v + 0.9, 0.35);
-  s = await face(azOf((await step()).him, OLD));
-  await shot('the-snow');
-  const deep = s.free;
-  ok(s.deed.w === 'C' && s.eye === '持つ', 'at it: 回す and 持つ');
-  await press('two');
-  s = await step(10);
-  ok(s.carried === null && !s.light.C.free && s.free > deep + 0.03, 'it rocks and stays, and a little of the snow has come off');
-  await step(30);
-  s = await step(60);
-  ok(s.warm > 0 && s.free > deep + 0.1, `his lamp on it: slowly, slowly it goes (${s.free.toFixed(2)})`);
-  const half = s.free;
-  await open('?tier=phone&try=dark', '#continue');
-  s = await until((s) => s.phase === 'play', 'the game goes on');
-  ok(s.free > half - 0.21 && s.free < 1, `loaded anew with the snow half gone: it is still half gone (${s.free.toFixed(2)})`);
-  if (by === 'keys') {
-    s = await face(azOf((await step()).him, OLD));
-    s = await until((s) => s.free === 1, 'his lamp alone frees it', 40);
-    ok(s.light.C.free && !s.on.includes('C'), 'whoever just stays there with his lamp frees it too: no hidden way that ends');
-    await go(-14.5, -3);
+    const side = Math.sign(apart(azOf(A, B), s.light.A.az));
+    await stick(side, 0);
+    for (let i = 0; i < 80 && !s.on.includes('B'); i++) s = await step(1);
+    await stick(0, 0);
+    s = await step(24);
+    ok(s.on.includes('B'), 'a push to the side, and below the great mirror answers');
+    ok(s.legs[1]?.self === 'B' && s.legs[1].on === 'wall' && s.airs[1] > 0.2, 'it throws the light on: seen from up here');
+    await shot('B-answers');
+    await press();
+    await step(20);
+    // ---------- down; the page is closed in the fall
+    await go(8, 46.2, 0.5);
+    s = await go(1.6, 27, 1.5, (s) => s.down === 'chute' && s.him.h < 20);
+    ok(s.down === 'chute' && s.lamp > 0.3, 'down through the dust, the lamp on');
+    await shot('the-fall');
+    s = await again();
+    ok(s.phase === 'play' && s.on.includes('B') && s.him.h < 40, 'closed in the fall: he goes on, and the light stands as he left it');
+    // ---------- 1 s after he is down the great mirror stands in the picture, whatever the phone, lit or dark
+    for (const [w, h] of [[844, 390], [667, 375]]) for (const lit of [true, false]) {
+      await page().setViewportSize({ width: w, height: h });
+      await from({ ...START, a: lit ? TO_B : START.a, seen: ['how'] }, 8, 46.2, 195);
+      await go(1.6, 27, 1.5, (s) => !!s.down);
+      s = await until((s) => s.down === 'chute', 'down', 3, 1);
+      s = await until((s) => !s.down, 'the floor', 12, 1);
+      s = await step(20);
+      const at = await page().evaluate(() => { const c = window.__lw.darkSet().camera, on = (x, y, z) => { const p = c.position.clone().set(x, y, z).project(c); return [(p.x + 1) / 2, (1 - p.y) / 2]; }, bar = document.querySelector('#compass, #strip, .compass')?.getBoundingClientRect(); return { mid: on(-37, -32.4, 279.2), top: on(-37, -31.3, 279.2), bar: bar ? bar.bottom / innerHeight : 0 }; });
+      const [x, y] = at.mid;
+      ok(x > 0.25 && x < 0.75 && y > 0.18 && y < 0.55 && at.top[1] > at.bar, `${w}x${h}, ${lit ? 'lit' : 'dark'}: 1 s after he is down the great mirror stands at ${(100 * x).toFixed(0)} %, ${(100 * y).toFixed(0)} % of the picture, clear of the strip`);
+      ok(s.shown, 'and he with it');
+      await shot(`landed-${w}-${lit ? 'lit' : 'dark'}`);
+    }
+  },
+
+  // ---------- the lower mirror, the snow
+  async floor({ ok, open, step, until, shot, stick, press, go, aim, from, again, cardLine, page, secs }) {
+    await open(START_BUTTON);
+    await until((s) => s.phase === 'play', 'the first picture', 4);
+    let s = await from(DOWN, 1, 22, 200);
     await go(-6.5, 7.6, 0.4);
-  } else {
-    await go(-14.5, -3);
-    await go(-6.5, 7.6, 0.4);
-    await press('act');
+    await press();
+    s = await step(20);
+    ok(s.hand === 'B', 'at the lower mirror');
+    await stick(1, 0);
+    const seen = new Set();
+    let turned = 0, warm = 0, others = 0;
+    for (let i = 0; i < 500 && turned < 380; i++) { const w = s.light.B.az; s = await step(1); turned += Math.abs(apart(s.light.B.az, w)); for (const x of s.on) seen.add(x); warm = Math.max(warm, s.warm); others += s.burns.filter((m, i) => i !== 3 && m).length; }
+    await stick(0, 0);
+    ok(turned >= 380 && ['M', 'C', 'G'].every((x) => seen.has(x)) && s.hand === 'B', `it goes all the way round (${[...seen].join(' ')} answer on the way), and never stops by itself`);
+    ok(s.seen.blade && !others, 'far back over the ridge a black tip has answered, no other');
+    ok(warm === 1 && s.free > 0.05 && s.free < 1, `and where the light passed over the heap of snow, some of it is gone (${s.free.toFixed(2)})`);
+    s = await aim(168);
+    ok('3' in s.blades && s.blades[3] < 0.5 && s.burns[3] > 0.5, `the tip burns while light lies on it: ${s.burns[3].toFixed(1)} m of it`);
+    ok((await cardLine()) === 'あの氷を、根もとまで光らせたい', 'the card says what that ice wants, not how');
+    const top = await page().evaluate(() => { const c = window.__lw.darkSet().camera, p = c.position.clone().set(-28, -34 + 12.2, 285.2 + 39.7).project(c); return { y: ((1 - p.y) / 2) * innerHeight, sky: document.querySelector('#goal').getBoundingClientRect().top + 46 }; });
+    ok(top.y > top.sky && top.y < HIGH * 0.5, `and it stands free in the picture (${top.y.toFixed(0)} of ${HIGH})`);
+    await shot('the-tip-answers');
+    s = await aim(azOf(B, M));
+    ok(s.on.includes('M') && s.legs.at(-1).self === 'T', 'the light goes into the ice at the knob, and out of it below in the bowl');
+    await shot('the-vein');
+    await press();
+    s = await step(60);
+    ok(!s.sub, 'nobody says what it is good for');
+    // ---------- lost
+    s = await until((s) => s.signs === 1, 'a sign of the world', 70);
+    ok(!s.ask && !s.sub, 'after a while something glints, without a word');
+    s = await until((s) => s.signs === 2, 'she may be asked', 60);
+    ok(!s.sub, 'then she may be asked; she says nothing by herself');
+    // ---------- 暗さ
+    await page().keyboard.press('Escape');
+    await step(2);
+    const rows = await page().evaluate(() => [...document.querySelectorAll('[data-extra]')].filter((r) => !r.hidden).map((r) => r.textContent.trim()));
+    ok(rows.some((r) => r.startsWith('暗さ')), 'the pause menu has 暗さ: ' + rows.join(' / '));
+    await page().evaluate(() => document.querySelector('[data-extra="dark"] [data-v="2"]').click());
+    ok((await page().evaluate(() => window.__lw.visit().bright)) === 2, 'あかるめ holds at once');
+    await page().evaluate(() => document.querySelector('[data-extra="dark"] [data-v="1"]').click());
+    await page().keyboard.press('Escape');
+    await until((s) => s.phase === 'play', 'the menu closes', 4);
+    // ---------- the snow: his lamp alone, slowly; the page closed when it is half gone; then the light
+    s = await from({ ...DOWN, b: azOf(B, M), seen: [...DOWN.seen, 'face', 'say:face'] }, OLD.u + 1.7, OLD.v + 0.9, 240);
+    const free0 = s.free;
+    ok(s.deed?.w === 'C' && s.eye === '引く', 'in the snow it says 引く');
+    await press('two');
+    s = await step(10);
+    ok(s.carried === null && s.free > free0 + 0.03 && !s.busy, 'it rocks and stays, and a little of the snow has come off');
+    s = await step(200);
+    ok(s.warm > 0 && s.free > free0 + 0.2, `his lamp on it: slowly, slowly it goes (${s.free.toFixed(2)})`);
+    const half = s.free;
+    s = await again();
+    ok(s.free > half - 0.21 && s.free < 1, `closed with the snow half gone: it is still half gone (${s.free.toFixed(2)})`);
+    s = await from({ ...DOWN, b: azOf(B, OLD) + 12, seen: [...DOWN.seen, 'face', 'say:face'] }, -6.5, 7.6, 200);
+    await press();
     await step(20);
     s = await aim(azOf(B, OLD));
     ok(s.on.includes('C') || s.free === 1, 'the light of the great mirror on it');
-    await shot('the-snow-goes');
     s = await until((s) => s.free === 1, 'the snow is gone', 6);
-    ok(s.light.C.free, 'and it stands free');
-    ok(s.on.includes('G'), 'and throws the light on to the old lamp, which shines to all sides');
-    s = await aim(azOf(B, M));
-    await press('act');
-    await step(20);
-  }
-  ok((await step()).on.includes('M'), 'the light goes into the ice');
-  // ---------- the old mirror, down the ice
-  await go(-14.5, -3);
-  await go(OLD.u + 0.9, OLD.v + 1.2, 0.35);
-  s = await face(azOf((await step()).him, OLD));
-  if (by === 'keys') { // lifted without being turned: first he steps behind it and his hand lies in the print
+    ok(s.light.C.free && s.on.includes('G'), 'it stands free, and throws the light on to the old lamp');
+    await shot('free');
+  },
+
+  // ---------- the two scenes at the old mirror, and every line of the script in its order
+  async scenes({ ok, open, step, until, shot, press, face, from, again, page, heard }) {
+    await open(START_BUTTON);
+    let s = await until((s) => s.phase === 'play', 'the first picture', 4);
+    const sides = [[1.35, 0.9], [-1.2, 1.1], [1.1, -1.2], [-1.3, -0.8]];
+    let i = 0;
+    for (const free of [0, 1]) for (const [du, dv] of sides) {
+      const first = i++ % 2 ? 'act' : 'two', u = OLD.u + du, v = OLD.v + dv;
+      if (!(await page().evaluate(([u, v, az]) => window.__lw.darkAt(u, v, az).stand, [u, v, azOf({ u, v }, OLD)]))) { console.log(`         (no room at ${du}, ${dv})`); continue; }
+      await from({ ...FREE, free, seen: free ? FREE.seen : DOWN.seen }, u, v, azOf({ u, v }, OLD));
+      let faces = 0, hands = 0, was = '', order = [];
+      const watch = async (n) => { for (let k = 0; k < n; k++) { s = await step(2); const at = s.seq ?? ''; if (at !== was) { if (at === 'c2-dark-face') faces++, order.push('face'); if (at === 'c2-dark-hand') hands++, order.push('hand'); was = at; } if (s.phase === 'play' && !s.busy && k > 6) break; } };
+      await watch(150);
+      if (free) { // his hand: by 持つ, first or after he has turned it
+        if (first === 'act') { await press(); await step(20); ok(s.phase === 'play' && !s.carried, '回す first: it only turns'); await press(); await step(20); }
+        s = await step(2);
+        if (s.deed?.w !== 'C') await face(azOf(s.him, OLD));
+        await press('two');
+        await watch(260);
+        s = await step(6);
+        ok(faces === 1 && hands === 1 && order.join() === 'face,hand' && s.carried === 'c', `free, from ${du}, ${dv}: first his face, then his hand, once each, and it is on his back`);
+      } else {
+        await press(first);
+        await watch(40);
+        ok(faces === 1 && !hands && !s.carried, `in the snow, from ${du}, ${dv}: his face, once, and nothing more`);
+      }
+    }
+    // ---------- closed in the first scene; in the second, before and after it is on his back
+    const near = [OLD.u + 0.9, OLD.v + 1.2, 217];
+    await from(FREE, ...near);
+    s = await until((s) => s.busy && s.sub, 'his face', 6);
+    await shot('his-face');
+    s = await again();
+    s = await until((s) => s.busy, 'his face again', 6);
+    ok(true, 'closed while he looks at himself: he sees himself anew');
+    await until((s) => s.phase === 'play' && !s.busy, 'seen', 14);
+    await face(azOf((await step()).him, OLD));
     await press('two');
-    s = await until((s) => s.palm > 0.9, 'his hand on it', 4, 1);
-    ok(s.carried === null && s.grab >= 0, 'he steps behind it, and his hand lies on it');
-    await shot('his-hand');
-    s = await until((s) => s.sub.includes('手の'), 'her line', 3, 1);
-    ok(s.carried === null, 'she speaks while it lies there');
-    s = await until((s) => s.carried, 'he takes it', 4);
-  } else {
-    await press('act');
-    s = await step(60);
-    ok(s.hand === 'C', 'it can be turned');
-    await shot('his-hand');
-    await press('act');
+    s = await until((s) => s.busy, 'his hand', 3, 1);
     await step(10);
+    await shot('the-print');
+    s = await until((s) => s.palm > 0.95, 'his hand lies in it', 4, 1);
+    await shot('and-his-hand');
+    s = await again();
+    ok(s.carried === null && !s.seen.fit, 'closed before the glass is on his back: it still stands, and nothing is lost');
+    await face(azOf((await step()).him, OLD));
+    s = await until((s) => s.deed?.w === 'C', 'at it', 3);
+    await press('two');
+    s = await until((s) => s.lift > 0.35, 'he lifts it', 10, 1);
+    await shot('lifted');
+    s = await until((s) => s.carried === 'c', 'on his back', 6, 1);
+    s = await again();
+    ok(!s.carried && s.seen.fit && s.light.C.free, 'closed after it: it stands beside him, the scene is not seen twice');
+    s = await until((s) => s.sub.startsWith('……ひ'), 'her line', 6);
+    // ---------- one run, and all she says in it
+    await from(START, 7.8, 45.6, 198);
+    await page().evaluate((a) => { const l = window.__lw.dark({}).light; l.A = { az: a[0], slope: Math.tan((a[1] * Math.PI) / 180) }; window.__lw.darkAt(7.45, 44.6, 198, 35); }, TO_B);
+    await until((s) => !s.down && s.him.h < 1, 'the floor', 14);
+    await until((s) => s.seen['say:frost'] && !s.sub, 'the frost', 20);
+    await page().evaluate((az) => { window.__lw.dark({}).light.B.az = az; }, azOf(B, M));
+    await step(60);
+    await page().evaluate(([u, v, az]) => void window.__lw.darkAt(u, v, az), near);
+    await until((s) => s.busy, 'his face', 5);
+    await until((s) => !s.busy && s.phase === 'play', 'seen', 14);
+    await page().evaluate(() => { const d = window.__lw.dark({ free: 1 }); d.light.C.free = true; });
+    await step(4);
+    await face(azOf((await step()).him, OLD));
+    await press('two');
+    await until((s) => s.carried === 'c' && !s.busy, 'on his back', 16);
+    await step(100);
+    await page().evaluate((o) => { const d = window.__lw.dark({ carried: null }); Object.assign(d.light.C, { u: o.c[0], v: o.c[1], az: o.c[2] }); Object.assign(d.light.G, { u: o.g[0], v: o.g[1], h: -12 + 1.3 }); d.light.B.az = 135; window.__lw.darkAt(6, -31, 230); }, ALL);
+    await until((s) => s.wish === 1, 'the last scene waits for him', 30);
+    await shot('waits-for-his-hand');
+    await press();
+    await until((s) => s.phase === 'play' && s.over, 'the end', 40);
+    await step(20);
+    const all = heard().join('');
+    ok(all === SCRIPT.join(''), 'all she has said, from the rim to the end, is the script, letter for letter: ' + heard().join(' | '));
+  },
+
+  // ---------- the bowl, with the small mirror; up again, and the globe
+  async bowl({ ok, open, step, until, shot, stick, press, go, face, aim, from, again, cardLine, page }) {
+    await open(START_BUTTON);
+    let s = await until((s) => s.phase === 'play', 'the first picture', 4);
+    s = await from(FIT, OLD.u + 0.9, OLD.v + 1.2, 217);
     await press('two');
     s = await step(12);
-  }
-  ok(s.carried === 'c', 'he takes it');
-  s = await until((s) => s.sub.includes('手の'), 'her line', 8);
-  ok(s.sub === '……その手の、あと。' || '……その手の、あと。'.startsWith(s.sub), 'she says that, and no more');
-  s = await step(6);
-  ok(s.carried === 'c', 'the small mirror comes along');
-  await step(10);
-  await open('?tier=phone&try=dark', '#continue');
-  s = await until((s) => s.phase === 'play', 'the game goes on');
-  ok(!s.carried && s.light.C.free && s.bright === 2, 'loaded anew: what he carried stands beside him, and the dark is as he chose it');
-  await go(s.light.C.u, s.light.C.v, 1.7);
-  await face(azOf((await step()).him, s.light.C));
-  s = await step();
-  ok(s.deed.w === 'C', 'at it');
-  await press('two');
-  s = await step(6);
-  ok(s.carried === 'c', 'the small mirror on his back again');
-  await go(-26, 0.5);
-  await go(-31, -3.8, 1);
-  await go(-34.4, -5.2);
-  await go(-21.5, -27, 2, (s) => s.down === 'slide');
-  s = await step(10);
-  ok(s.down === 'slide', 'down the smooth ice on his boots');
-  await shot('the-slide');
-  await go(-14, -27, 1.5);
-  s = await go(-3, -24.4, 1.2);
-  await shot('the-bowl');
-  await go(3.4, -21.9, 0.4);
-  await face(190);
-  await press('act');
-  s = await step(30);
-  ok(s.hand === 'C' && s.on.includes('C'), 'put down by the light, it slides into it, and is in his hand');
-  s = await step(30);
-  ok(s.palm > 0.8, `his right hand lies on its upright (${s.palm.toFixed(2)})`);
-  const woke = new Set();
-  let hold = 0;
-  await stick(1, 0);
-  for (let i = 0; i < 160; i++) { s = await step(1); hold += +(s.palm > 0.5) / 160; for (const k in s.blades) woke.add(k); if (Object.keys(s.blades).length > 1) throw new Error('two at a time'); }
-  await stick(0, 0);
-  ok(hold > 0.4, `and lies there most of the time while he turns it (${hold.toFixed(2)})`);
-  ok(woke.size >= 2, `one blade after the other wakes: ${[...woke].join(' ')}`);
-  s = await aim(azOf(s.light.C, FLOWER));
-  ok('3' in s.blades && s.blades[3] > 0.7, 'the tall one, all of it');
-  await shot('one-blade');
-  await press('act');
-  s = await until((s) => s.sub.includes('ひとつ'), 'her line', 8);
-  ok((await cardLine()) === '七枚の氷、ぜんぶに光を', 'and the card says how many want light');
-  await step(20);
-  // ---------- inside the ring he looks round: ice and snow never stand between him and the eye
-  const eyes = await page.evaluate(async () => {
-    const out = [], was = window.__lw.visit().him;
-    for (let az = 0; az < 360; az += 45) {
-      window.__lw.darkAt(3, -35.5, az);
-      for (let i = 0; i < 20; i++) { window.__film.blind = true; window.__film.step(50); for (let k = 0; k < 8; k++) await 0; }
-      const c = window.__lw.darkSet().camera.position, u = c.x + 31, v = 285.2 - c.z, r = Math.hypot(u - 3, v + 35), a = Math.abs((Math.atan2(u - 3, v + 35) * 180) / Math.PI);
-      if (r > 5.2 && a > 30) out.push(`${az}: ${r.toFixed(1)}`);
-    }
-    window.__lw.darkAt(was.u, was.v, 90);
-    return out;
-  });
-  ok(!eyes.length, 'inside the ring the eye stays inside, whichever way he looks ' + eyes.join(' '));
-  // ---------- up the cleft, for the globe
-  await go(16, -25, 1);
-  await go(31, -27, 1.5);
-  await go(38, -16, 1.5);
-  s = await go(33, -4, 1.2);
-  ok(s.him.h > -1, 'up through the cleft');
-  await shot('the-cleft');
-  await go(20, 6, 1.2);
-  await go(-10, 9, 1.2);
-  await go(-22, 5, 1.2);
-  await go(G.u + 1.5, G.v + 0.4, 0.4);
-  await face(azOf((await step()).him, G));
-  await shot('the-old-lamp');
-  await press('two');
-  s = await step(6);
-  ok(s.carried === 'g', 'the globe on his back again');
-  await go(-34.4, -4.6);
-  await go(-21.5, -27, 2, (s) => s.down === 'slide');
-  await until((s) => !s.down, 'the bowl', 12);
-  await go(-10, -24, 1.2);
-  await go(-2, -26, 1);
-  s = await go(FLOWER.u, FLOWER.v + 1, 0.4, (s) => s.busy || s.phase !== 'play');
-  s = await until((s) => s.phase === 'cine' && s.busy, 'all of it, at once', 5, 1);
-  ok(Object.keys(s.blades).length === 7 && s.all, 'light stands in all seven');
-  const told = secs;
-  await shot('all-at-once');
-  await step(50);
-  // ---------- the page is closed in the middle of it
-  await open('?tier=phone&try=dark', '#continue');
-  s = await until((s) => s.phase === 'cine' && s.busy, 'the last scene, from its beginning', 20);
-  ok(!s.over, 'closed in the last scene: it is there again when he comes back');
-  s = await until((s) => s.hail > 0.95, 'he lifts a hand', 40);
-  ok(s.all && s.lamp === 0, 'his lamp out, his shadow on the wall, he lifts a hand');
-  s = await step(20);
-  ok(Math.hypot(s.him.u - s.light.G.u, s.him.v - s.light.G.v) < 5.9 && s.shown, 'and he stands in the picture before the lamp');
-  await shot('his-shadow');
-  await until((s) => s.sub.includes('この景色'), 'her last line', 60);
-  await shot('up-the-blade');
-  s = await until((s) => s.phase === 'play', 'the stick is his again', 60);
-  ok(s.over && s.all && s.state === 'solved', 'the light stays');
-  await step(50);
-  await shot('after');
-  // he may turn it all off, and on again, without a new scene
-  await open('?tier=phone&try=dark', '#continue');
-  s = await until((s) => s.phase === 'play', 'the game goes on');
-  ok(s.over && s.all && (await step(40)).phase === 'play', 'loaded anew: light still stands in the ice, and no scene begins');
-  await page.evaluate(() => window.__lw.visitDo('finale'));
-  await step(30);
-  await page.keyboard.press('Enter');
-  await step(24);
-  await page.keyboard.press('Enter');
-  s = await until((s) => s.phase === 'play', 'the scene left', 6);
-  ok(s.all, 'the last scene can be left, and leaves the same light behind');
-  const store = await page.evaluate(() => Object.keys(localStorage));
-  ok(store.every((k) => k.startsWith('try-dark')) && (await page.evaluate(() => localStorage.getItem('try-dark:lw-save-v2').includes('c2-mirrors') && localStorage.getItem('try-dark2:lw-save-v2').includes('-25,0,20'))), "neither the player's own game nor the saves of the first two trials are touched");
-  if (by === 'keys') {
-    // turned round close under the rock, with frames as uneven as on a phone: he once shook there, held between his wish and the wall
+    ok(s.carried === 'c' && !s.busy, 'the second time he just takes it');
+    s = await again();
+    ok(!s.carried && s.light.C.free, 'closed with it on his back: it stands beside him');
+    await face(azOf((await step()).him, s.light.C));
+    await press('two');
+    s = await step(12);
+    ok(s.carried === 'c', 'on his back again');
+    await go(-26, 0.5);
+    await go(-31, -3.8, 1);
+    await go(-34.4, -5.2);
+    await go(-21.5, -27, 2, (s) => s.down === 'slide');
+    s = await step(10);
+    ok(s.down === 'slide', 'down the smooth ice on his boots');
+    await go(-14, -27, 1.5);
+    await go(-3, -24.4, 1.2);
+    await shot('the-bowl');
+    await go(3.4, -21.9, 0.4);
+    await face(190);
+    await press();
+    s = await step(60);
+    ok(s.hand === 'C' && s.on.includes('C') && s.palm > 0.8, 'put down by the light, it slides into it, and is in his hand');
+    const woke = new Set();
+    await stick(1, 0);
+    for (let i = 0; i < 160; i++) { s = await step(1); for (const k in s.blades) woke.add(k); if (Object.keys(s.blades).length > 1) throw new Error('two at a time'); }
+    await stick(0, 0);
+    ok(woke.size >= 2, `one blade after the other wakes: ${[...woke].join(' ')}`);
+    s = await aim(azOf(s.light.C, FLOWER));
+    ok('3' in s.blades && s.blades[3] > 0.7, 'the tall one, all of it');
+    await shot('one-blade');
+    await press();
+    s = await step(40);
+    ok((await cardLine()) === '七枚の氷、ぜんぶに光を' && !s.sub, 'the card says how many want light; she says nothing');
+    const mirror = s.light.C;
+    // ---------- inside the ring he looks round: ice and snow never stand between him and the eye
+    const eyes = await page().evaluate(async () => {
+      const out = [];
+      for (let az = 0; az < 360; az += 45) {
+        window.__lw.darkAt(3, -35.5, az);
+        for (let i = 0; i < 20; i++) { window.__film.blind = true; window.__film.step(50); for (let k = 0; k < 8; k++) await 0; }
+        const c = window.__lw.darkSet().camera.position, u = c.x + 31, v = 285.2 - c.z, r = Math.hypot(u - 3, v + 35), a = Math.abs((Math.atan2(u - 3, v + 35) * 180) / Math.PI);
+        if (r > 5.2 && a > 30) out.push(`${az}: ${r.toFixed(1)}`);
+      }
+      return out;
+    });
+    ok(!eyes.length, 'inside the ring the eye stays inside, whichever way he looks ' + eyes.join(' '));
+    await page().evaluate(() => void window.__lw.darkAt(9, -23, 100));
+    await go(16, -25, 1);
+    await go(31, -27, 1.5);
+    await go(38, -16, 1.5);
+    s = await go(33, -4, 1.2);
+    ok(s.him.h > -1, 'up through the cleft');
+    await page().evaluate(() => void window.__lw.darkAt(-30, 1, 240));
+    await go(G.u + 1.5, G.v + 0.4, 0.4);
+    await face(azOf((await step()).him, G));
+    await press('two');
+    s = await step(12);
+    ok(s.carried === 'g', 'the globe on his back');
+    s = await again();
+    ok(!s.carried && Math.hypot(s.light.G.u - G.u, s.light.G.v - G.v) < 5 && Math.hypot(s.light.C.u - mirror.u, s.light.C.v - mirror.v) < 0.1, 'closed with it on his back: it stands beside him, the mirror below is where he left it');
+    await face(azOf((await step()).him, s.light.G));
+    await press('two');
+    await step(12);
+    await go(-34.4, -4.6);
+    await go(-21.5, -27, 2, (s) => s.down === 'slide');
+    await until((s) => !s.down, 'the bowl', 12);
+    await go(-10, -24, 1.2);
+    await go(-2, -26, 1);
+    s = await go(FLOWER.u, FLOWER.v + 1, 0.4, (s) => s.busy || s.phase !== 'play');
+    s = await until((s) => s.phase === 'cine' && s.busy, 'all of it, at once', 5, 1);
+    ok(Object.keys(s.blades).length === 7 && s.all, 'light stands in all seven');
+    await shot('all-at-once');
+    // ---------- turned round close under the rock, with frames as uneven as on a phone: he once shook there
     for (const [u, v] of [[-22, -8.5], [-12, -8.4]]) {
-      await page.evaluate(([u, v]) => { const d = window.__lw.dark({ hand: null }); Object.assign(d.light.C, { u, v, az: 20, free: true }); window.__lw.darkAt(u, v + 1.35, 180); }, [u, v]);
+      await from({ ...FIT, c: [u, v, 20] }, u, v + 1.35, 180);
       await step(10);
-      await press('act');
+      await press();
       await step(30);
       await stick(1, 0);
-      const o = await page.evaluate(async () => {
+      const o = await page().evaluate(async () => {
         const T = [16, 8, 17, 34, 16, 11, 25, 8, 33, 16, 16, 9, 28, 17, 12, 34, 8, 22], set = window.__lw.darkSet();
         let root = set.scene.getObjectByName('Bolt_Head');
         while (root.parent !== set.scene) root = root.parent;
@@ -456,32 +459,117 @@ async function play(by) {
         return { back, fast, eye };
       });
       await stick(0, 0);
-      await press('act');
       ok(o.back < 6 && o.fast < 2.8 && o.eye < 7.6, `turned under the rock at ${u}, ${v}: he goes round without shaking (${o.back} times back, ${o.fast.toFixed(1)} m/s, the eye ${o.eye.toFixed(1)} m/s)`);
     }
-  }
-  if (by === 'keys') { // the finished game
-    await open('?tier=phone');
-    s = await step(2);
-    ok(s.state === 'locked' || s.state === undefined, 'the finished game knows no such chapter');
-    ok(!(await page.evaluate(() => document.querySelector('[data-extra]'))), 'nor such rows in its menu');
-    await page.evaluate(() => document.querySelector('#start').click());
+  },
+
+  // ---------- the last scene
+  async end({ ok, open, step, until, shot, press, from, again, page }) {
+    await open(START_BUTTON);
+    let s = await until((s) => s.phase === 'play', 'the first picture', 4);
+    const wait = async () => { s = await until((s) => s.wish === 1, 'it waits for his hand', 25, 2); s = await step(1); };
+    await from(ALL, 6, -31, 230);
+    await wait();
+    ok(s.act === '手を上げる' && s.lamp < 0.1 && s.all && s.shown, 'his lamp out, his shadow on the wall, and one button');
+    const shown = await page().evaluate(() => ['#joy', '#tEye', '#tJump', '#goal', '#compass'].filter((q) => { const e = document.querySelector(q); return e && e.getClientRects().length && +getComputedStyle(e).opacity > 0.05 && getComputedStyle(e).visibility !== 'hidden'; }));
+    ok(!shown.length, 'nothing else stands in the picture ' + shown.join(' '));
+    await press();
+    s = await until((s) => s.hail > 0.95, 'he lifts it', 3, 1);
+    ok(true, 'pressed at once: his hand goes up');
+    await shot('his-shadow');
+    // ---------- never: he does it by himself; the page closed while it waits
+    await from(ALL, 6, -31, 230);
+    await wait();
+    s = await step(100);
+    ok(s.wish === 1 && s.hail === 0, 'it waits');
+    s = await again();
+    ok(!s.over, 'closed while it waited: it is all there again');
+    await wait();
+    s = await until((s) => s.hail > 0.95, 'by himself', 12, 2);
+    ok(true, 'never pressed: after a while he does it by himself');
+    s = await until((s) => s.phase === 'play' && s.over, 'the stick is his again', 40);
+    ok(s.all && s.state === 'solved' && s.hail === 0 && !s.busy, 'the light stays');
+    await step(40);
+    await shot('after');
+    s = await again();
+    s = await step(40);
+    ok(s.over && s.all && s.phase === 'play', 'closed under the card: light still stands in the ice, and no scene begins');
+    // ---------- left at three moments
+    for (const [what, secs] of [['at its beginning', 0.7], ['while his hand is asked for', 0], ['at her last line', -1]]) {
+      await from(ALL, 6, -31, 230);
+      s = await until((s) => s.phase === 'cine' && s.busy, 'the last scene', 4, 1);
+      if (secs > 0) await step(secs * 20);
+      if (secs <= 0) await wait();
+      if (secs < 0) { await press(); await until((s) => s.sub.startsWith('ここに'), 'her last line', 14, 2); }
+      await page().evaluate(() => window.__lw.visitDo('skip'));
+      s = await until((s) => s.phase === 'play' && s.over && !s.busy, 'left', 4, 1);
+      ok(s.all && s.hail === 0 && !s.carried && (await page().evaluate(() => !document.querySelector('#stage').classList.contains('dark-hail'))), `left ${what}: the same light, the same place`);
+    }
+  },
+
+  // ---------- away from it, at any moment
+  async leave({ ok, open, step, until, shot, press, face, from, again, page }) {
+    // a game with a full basket goes there, carries the globe behind it, and has all its iron afterwards
+    await open('#continue');
+    let s = await until((s) => s.phase === 'play' && s.chapter === 2 && s.him.h > 30, 'the first picture', 8);
+    const kept = () => page().evaluate(() => window.__lw.gather());
+    const iron0 = await kept();
+    s = await from(FIT, G.u + 1.5, G.v + 0.4, 240);
+    await face(azOf(s.him, G));
+    await press('two');
     s = await step(20);
-    ok(s.chapter === 1 && s.phase !== 'play', 'its start button begins chapter 1');
-  }
-  await ctx.close();
-  return told;
-}
-const which = process.env.LW_BY ? [process.env.LW_BY] : ['keys', 'touch'];
-await Promise.all(which.map(async (by) => {
-  try {
-    const t = await play(by);
-    if (errors.length) throw new Error('errors on the page: ' + errors.join(' | '));
-    console.log(`dark crater by ${by}: ok, ${(t / 60).toFixed(1)} minutes to the light, knowing the way`);
-  } catch (e) {
-    console.log(`FAIL ${by}`, e.message, errors.join(' | '));
-    await last[by]?.().catch(() => {});
-    process.exitCode = 1;
-  }
-}));
+    ok(s.carried === 'g', 'the globe on his back, and the basket with it');
+    await shot('globe-and-basket');
+    s = await again();
+    const iron1 = await kept(), lost = Object.keys(iron0).filter((k) => typeof iron0[k] === 'number' && ['ship', 'back', 'given', 'old'].includes(k) && iron0[k] !== iron1[k]);
+    ok(iron1.back === 100 && iron1.ship === 100 && !lost.length, `100 iron in his basket and 100 in the ship, before and after ${lost.join(' ')}`);
+    const out = async (what) => {
+      await page().evaluate(() => { window.__lw.visitDo('leave'); window.__lw.visitDo('leave'); });
+      await step(6);
+      const left = await page().evaluate(() => window.__lw.darkLeft());
+      ok(!left.in && !left.stage && !left.work && !left.down && !left.palm && !left.hail && !left.lamp && !left.gaze && !left.lock && !left.hand && Math.abs(left.fov - 50) < 20, `away ${what}: nothing is left over ${JSON.stringify(left)}`);
+      return left.fov;
+    };
+    const fov = await out('from the rim');
+    await from(START, A.u - 0.5, A.v + 1.3, 200);
+    await press();
+    s = await step(20);
+    ok(s.hand === 'A', 'his hand on the upper mirror');
+    ok((await out('while he turns it')) === fov, 'the lens too');
+    s = await from(FIT, OLD.u + 0.9, OLD.v + 1.2, 217);
+    await press('two');
+    s = await step(12);
+    ok(s.carried === 'c', 'the small one on his back');
+    await out('while he carries it');
+    await from(START, 7.8, 45.6, 198);
+    await page().evaluate(() => void window.__lw.darkAt(7.45, 44.6, 198, 35));
+    s = await until((s) => s.down, 'down', 4, 1);
+    await out('in the fall');
+    s = await from(FREE, OLD.u + 0.9, OLD.v + 1.2, 217);
+    s = await until((s) => s.busy, 'his face', 5);
+    await step(16);
+    await out('while he looks at himself');
+    s = await from({ ...FREE, seen: [...FREE.seen, 'face', 'say:face'] }, OLD.u + 0.9, OLD.v + 1.2, 217);
+    await press('two');
+    s = await until((s) => s.lift > 0.3, 'he lifts it', 10, 1);
+    ok((await out('while he lifts it')) === fov, 'the lens too');
+    await from(ALL, 6, -31, 230);
+    await until((s) => s.wish === 1, 'the last scene', 25);
+    await out('while the last scene waits for his hand');
+    s = await step(100);
+    ok(!s.busy && s.phase !== 'cine', 'and nothing of it comes later');
+    // and back at once into the first picture
+    await from(ALL, 6, -31, 230);
+    await step(60);
+    await from(START, 10.5, 46.7, 186);
+    s = await until((s) => s.phase === 'play' && !s.busy, 'the rim again', 6);
+    ok(s.him.v > 45, 'left and come again at once: he stands on the rim');
+  },
+};
+/** A game that has done chapter 1, with the greatest basket and iron in it and in the ship. */
+const done = { state: 'solved', flags: {}, hintStep: 0, hintClock: 0, time: 0 };
+const HAD = { iron: { v: 1, back: 100, ship: 100, given: 2400, dug: 2600, scoops: 30, pours: 9, hits: 3, shorts: 0, old: 0, id: 'abc', toolAt: 12 }, tools: { v: 1, up: true, visits: 5, lv: { basket: 4, width: 2 } } };
+const OLD_SAVE = { v: 2, chapter: 2, ch1: { p: 4, phase: 'play', opened: true, matched: false, found: false, carry: false, done: true, hints: 0, times: [80, 90, 70, 60], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 4, y: 0, z: 9 }, el: 400, tau: 0.6, rw: false }, seen: ['ch1-A', 'ch1-B', 'ch1-C'], puzzles: { 'c2-crack': done, 'c2-relay': done, 'c2-trail': done }, bolt: { x: -20.5, z: 238.5, face: 3 }, ext: { ...HAD, ch2: { at: 'dark', clean: true, hand: false, missed: false } } };
+const STORE = { leave: { [KEEP]: JSON.stringify(OLD_SAVE) } };
+for (const name of only ?? Object.keys(PARTS)) await part(name, PARTS[name], { store: STORE[name] });
 await b.close();
