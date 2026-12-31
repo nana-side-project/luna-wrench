@@ -515,7 +515,7 @@ function hearRoom(now: number): void {
     run.ticks = n;
     if (a !== heap) cue('receiver', { level: a === chest || a === ship || a === post ? 0.6 : 1, pan: a === ship ? -0.2 : 0.25 });
   }
-  if (now - run.room < 3900 || !run.loud) return;
+  if (now - run.room < 2100 || !run.loud) return;
   run.room = now;
   cue(a === ship ? 'hullNight' : 'planks', { level: a === chest ? 0.7 : 1 });
 }

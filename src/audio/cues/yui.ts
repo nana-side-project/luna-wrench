@@ -20,7 +20,7 @@ export const YUI_CUES = {
   }) },
   /** A pencil on a planed board: one stroke of a little over a second. */
   pencil: { level: 0.045, wet: 'near', must: true, n: 2, vary: 40, make: (r) => into(1.4, (d) => {
-    for (let t = 0; t < 1.2; t += 0.045 + 0.02 * r()) puff(d, t, r, 800, 1500, 0.02, 0.02, 0.03, (0.5 + 0.5 * Math.sin((Math.PI * t) / 1.2)) * jit(r, 0.3));
+    for (let t = 0; t < 1.2; t += 0.045 + 0.02 * r()) puff(d, t, r, 700, 1150, 0.02, 0.02, 0.03, (0.5 + 0.5 * Math.sin((Math.PI * t) / 1.2)) * jit(r, 0.3));
   }) },
   /** Her hand on cloth and wood: a sleeve that moves. */
   sleeve: { level: 0.02, wet: 'near', n: 3, vary: 60, make: (r) => into(0.7, (d) => (puff(d, 0, r, 220, 800 * jit(r, 0.2), 0.16, 0.08, 0.16, 1), puff(d, 0.2, r, 300, 1000, 0.08, 0.04, 0.1, 0.4))) },
@@ -34,14 +34,14 @@ export const YUI_CUES = {
     }
   }) },
   /** The room at night: a breath of wind in the planks, the stove under it. Long and soft; one after another they are the silence of the place. */
-  planks: { level: 0.012, wet: 'mid', must: true, n: 3, vary: 50, make: (r) => into(5, (d) => {
-    puff(d, 0, r, 110, 420 * jit(r, 0.2), 1.3, 0.7, 1, 1);
-    puff(d, 0.9, r, 200, 700, 0.9, 0.3, 0.8, 0.3);
-    for (let i = 0; i < 3; i++) gourd(d, 0.6 + 3 * r(), note('D4') * jit(r, 0.05), 0.05 + 0.06 * r(), r, 0.02);
+  planks: { level: 0.012, wet: 'mid', must: true, n: 3, vary: 50, make: (r) => into(3.2, (d) => {
+    puff(d, 0, r, 110, 420 * jit(r, 0.2), 1.1, 0.3, 0.55, 1);
+    puff(d, 0.6, r, 200, 700, 0.8, 0.2, 0.45, 0.3);
+    for (let i = 0; i < 3; i++) gourd(d, 0.5 + 1.8 * r(), note('D4') * jit(r, 0.05), 0.05 + 0.06 * r(), r, 0.02);
   }) },
   /** ... and inside the ship: lower, and closer. */
-  hullNight: { level: 0.011, wet: 'mid', must: true, n: 2, vary: 30, make: (r) => into(5, (d) => {
-    mode(d, 0, note('D3') / 2, 1.6, 0.5, 1.2);
-    puff(d, 0, r, 80, 260, 1.4, 0.6, 1.1, 0.9);
+  hullNight: { level: 0.011, wet: 'mid', must: true, n: 2, vary: 30, make: (r) => into(3.2, (d) => {
+    mode(d, 0, note('D3') / 2, 0.9, 0.5, 1);
+    puff(d, 0, r, 80, 260, 1.1, 0.3, 0.6, 0.9);
   }) },
 } satisfies Record<string, Def>;
