@@ -64,12 +64,12 @@ try {
   }
   if (FROM === 0) for (const [name, when] of EARLY) {
     await again();
-    const t = Date.now();
-    while (!(await page.evaluate(when))) {
-      if (Date.now() - t > 120000) throw new Error('timed out waiting for: ' + name);
-      if (name !== 'his eyes') await page.evaluate(() => { if (!document.querySelector('#cue').hidden) window.__lw.op().press = true; });
-    }
-    await page.evaluate(() => document.querySelector('#skip').click());
+    // watched, and skipped, from inside the page: asked from outside, on a slow machine, a moment of one second goes by between two questions
+    await until(([when, press]) => {
+      if (new Function('return (' + when + ')()')()) return document.querySelector('#skip').click(), true;
+      if (press && !document.querySelector('#cue').hidden) window.__lw.op().press = true;
+      return false;
+    }, [String(when), name !== 'his eyes'], name);
     await until(() => window.__lw.S().phase === 'play', null, 'play');
     await page.waitForTimeout(1200);
     const s = await page.evaluate(() => ({ shot: window.__lw.spaceNow().shot ?? window.__lw.landingNow().shot, unseen: window.__lw.plainState().unseen, night: window.__lw.nightNow() != null || window.__lw.nightTraces().join() !== '0,0,1' || window.__lw.plainState().focus != null || window.__lw.plainState().tau % 1 !== 0, veil: window.__lw.movie().veil, lids: document.querySelector('#lids').className, cine: !!window.__lw.op().cineCam, pull: !!window.__lw.op().pull, sub: document.querySelector('#sub').textContent, fp: window.__lw.bolt().fp, fov: window.__lw.bolt().fov, phase: window.__lw.S().phase }));
