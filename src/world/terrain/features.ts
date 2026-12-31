@@ -5,6 +5,7 @@
 // Pure: no DOM, no three.js. Coordinates are world metres (x east, z = -north); heights are world y
 // (the plain around the rocket is about 0, the chapter-2 crater floor is -13).
 import { noise2, smooth } from '../../core/math';
+import { worldGround } from '../dark/plan';
 import type { Circle } from './hash';
 
 export interface Feature {
@@ -601,92 +602,6 @@ export function crater(k: CraterSpec): CraterFeature {
   };
 }
 
-/* ---------------------------------------------------------------- shelf: a sloped road (the crater ramp), carve and fill */
-
-export interface ShelfSpec {
-  id: string;
-  /** top end (world) and its height (world y) */
-  ax: number;
-  az: number;
-  ay: number;
-  /** bottom end and its height */
-  bx: number;
-  bz: number;
-  by: number;
-  /** half-width of the flat road (m) */
-  halfW: number;
-  /** cut and fill slope on the open side (deg) */
-  sideDeg: number;
-  /** side of the road (sign of cross(a->b, p-a)) that rests against the wall: the fill there stays flat for `wallExt` m */
-  wallSide: 1 | -1;
-  wallExt: number;
-}
-
-export interface ShelfFeature extends Feature {
-  /** road height (world y) at parameter t (0 = top, 1 = bottom) */
-  yAt(t: number): number;
-}
-
-export function shelf(k: ShelfSpec): ShelfFeature {
-  const tS = Math.tan(k.sideDeg * DEG);
-  const reach = k.halfW + k.wallExt + Math.abs(k.ay - k.by) / tS + 1;
-  return {
-    id: k.id,
-    bounds: polyBounds([{ x: k.ax, z: k.az }, { x: k.bx, z: k.bz }], reach),
-    yAt: (t) => k.ay + (k.by - k.ay) * t,
-    apply(x, z, h) {
-      const d2 = segDist2(x, z, k.ax, k.az, k.bx, k.bz, tmpT);
-      if (d2 >= reach * reach) return h;
-      const t = tmpT.t, y = k.ay + (k.by - k.ay) * t, d = Math.sqrt(d2);
-      const cr = (k.bx - k.ax) * (z - k.az) - (k.bz - k.az) * (x - k.ax);
-      const onWall = (cr >= 0 ? 1 : -1) === k.wallSide && t > 0 && t < 1;
-      const e = Math.max(0, d - k.halfW);
-      const eFill = onWall ? Math.max(0, e - k.wallExt) : e;
-      const lower = y - eFill * tS, upper = y + e * tS;
-      return Math.min(Math.max(h, lower), upper);
-    },
-  };
-}
-
-/* ---------------------------------------------------------------- pit: a round cold trap (carve) */
-
-export interface PitSpec {
-  id: string;
-  x: number;
-  z: number;
-  /** the ground height around it (world y) */
-  rimY: number;
-  depth: number;
-  /** radius where the cone meets rimY (m) */
-  radius: number;
-  /** bottom rounding (m) and rim rounding (smooth-min band, m) */
-  round: number;
-  rimK: number;
-}
-
-/** How fast a pit's cone bends up beyond its rim (m per m squared). */
-const PIT_BEND = 0.6;
-
-export function pit(k: PitSpec): Feature {
-  const b = k.round, denom = Math.sqrt(k.radius * k.radius + b * b) - b;
-  const reach = k.radius * 2.2;
-  return {
-    id: k.id,
-    bounds: [{ x: k.x, z: k.z, r: reach }],
-    apply(x, z, h) {
-      const dx = x - k.x, dz = z - k.z, dd = dx * dx + dz * dz;
-      if (dd >= reach * reach) return h;
-      // beyond the rim the cone bends up (so where the pit meets a steep wall it cuts a short face into it, not a
-      // notch that ends in a cliff at the fade below)
-      const out = Math.max(0, Math.sqrt(dd) - k.radius);
-      const cone = k.rimY - k.depth + (k.depth * (Math.sqrt(dd + b * b) - b)) / denom + PIT_BEND * out * out;
-      const v = smin(h, cone, k.rimK);
-      // fade the rounding band out before the bound so the edge is exact
-      return h + (v - h) * smooth(reach, reach * 0.8, Math.sqrt(dd));
-    },
-  };
-}
-
 /* ---------------------------------------------------------------- flat: an oriented rectangle levelled to a height */
 
 export interface FlatSpec {
@@ -838,6 +753,30 @@ export function cap(k: CapSpec): Feature {
       if (h <= y) return h;
       const w = smooth(half + k.edge, half, across) * smooth(-k.edge, 0, along) * smooth(L + k.edge, L, along);
       return h - (h - y) * w;
+    },
+  };
+}
+
+/* ---------------------------------------------------------------- edge: the crater's own ground, where the plain meets it */
+
+export interface EdgeSpec {
+  id: string;
+  /** the box (world) in which the ground is that of world/dark/plan.ts, and how far it goes over into the plain's round it (m) */
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  margin: number;
+}
+
+export function edge(k: EdgeSpec): Feature {
+  const x = (k.x0 + k.x1) / 2, z = (k.z0 + k.z1) / 2, reach = Math.hypot(k.x1 - k.x0, k.z1 - k.z0) / 2 + k.margin;
+  return {
+    id: k.id,
+    bounds: [{ x, z, r: reach }],
+    apply(px, pz, h) {
+      const o = Math.hypot(Math.max(k.x0 - px, 0, px - k.x1), Math.max(k.z0 - pz, 0, pz - k.z1));
+      return o >= k.margin ? h : h + (worldGround(px, pz) - h) * smooth(k.margin, 0, o);
     },
   };
 }
