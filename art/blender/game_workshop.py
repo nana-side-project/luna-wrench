@@ -8,8 +8,6 @@ Args: res=2048 spp=12 (texture bake), maps=dir (use the maps an earlier run left
 import os, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-if not os.path.exists(os.path.join(sys.path[0], 'lib_game.py')):   # trial copy outside the repo
-    sys.path.insert(1, os.environ.get('LUNA_BLENDER', '/home/user/luna-wrench/art/blender'))
 from lib_set import *
 import lib_hard as LH
 from lib_workshop_paint import *

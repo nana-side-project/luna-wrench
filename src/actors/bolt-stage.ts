@@ -33,6 +33,12 @@ export const actor = {
   squeeze: 0,
   /** he is not to be seen in this look */
   gone: false,
+  /** he sits: how his thighs, shins and feet are turned (degrees) */
+  sit: null as { thigh: number; shin: number; spread: number } | null,
+  /** seen through his own eyes: his head is not drawn */
+  headless: false,
+  /** he lies or leans: how he is turned as a whole, in place of `yaw` */
+  turn: null as THREE.Quaternion | null,
 };
 const hands: Record<Side, Reach> = { L: newReach(), R: newReach() };
 function newReach(): Reach {
@@ -62,7 +68,7 @@ cabinCast.rehearse = (): void => {
 
 /** Take him off the plain and stand him at `pos` in the set. */
 export function putBolt(set: THREE.Object3D, pos: THREE.Vector3, yaw: number, mood: Mood = 'calm'): void {
-  Object.assign(actor, { on: true, yaw, mood, lean: 0, squeeze: 0, gone: false, look: { yaw: 0, pitch: 0 } });
+  Object.assign(actor, { on: true, yaw, mood, lean: 0, squeeze: 0, gone: false, sit: null, headless: false, turn: null, look: { yaw: 0, pitch: 0 } });
   for (const h of Object.values(hands)) h.k = h.want = 0;
   leaning = 0;
   clock = 1;
@@ -74,6 +80,32 @@ export function putBolt(set: THREE.Object3D, pos: THREE.Vector3, yaw: number, mo
   anim = new BoltAnim(() => 0);
   for (let i = 0; i < 90; i++) pose(1 / 60); // he has stood there for a while when the picture opens
 }
+/** Stand, seat or lay him in a set as a memory has him: without his tools and what he wears since, his arms where they are wanted. */
+export function poseBolt(set: THREE.Object3D, o: { at: THREE.Vector3; yaw?: number; turn?: THREE.Quaternion; sit?: typeof actor.sit; headless?: boolean; L?: readonly number[]; R?: readonly number[] }): void {
+  putBolt(set, o.at, o.yaw ?? 0);
+  Object.assign(actor, { sit: o.sit ?? null, headless: !!o.headless, turn: o.turn ?? null });
+  for (const [side, a] of [['L', o.L], ['R', o.R]] as const) {
+    if (!a) continue;
+    reach(side, V(a[0]!, a[1]!, a[2]!), 0.01, a[3] ?? 0.3);
+    hands[side].k = 1;
+  }
+  bare(true);
+}
+/** What he wears since he came to the Moon: off for a memory, on again after it. By layer, because the things themselves are shown and hidden by those who made them. */
+const worn: THREE.Object3D[] = [];
+let memory = false;
+const OWN = new Set<THREE.Object3D>([bolt.skin, bolt.eyes, bolt.beam, bolt.tipGlow]);
+function bare(on: boolean): void {
+  memory = on;
+  for (const o of worn.splice(0)) o.layers.set(0);
+  if (!on) return;
+  bolt.group.traverse((o) => {
+    if (OWN.has(o) || o.name.startsWith('Bolt_') || o.parent?.name === 'Workshop' || !(o as THREE.Mesh).isMesh || !o.layers.isEnabled(0)) return;
+    for (let p = o.parent; p && p !== bolt.group; p = p.parent) if (p.name === 'Chest') return; // his chest of that time is part of the picture
+    worn.push(o);
+    o.layers.disableAll();
+  });
+}
 /** Back to the plain. Safe to call when he is there already. */
 export function returnBolt(): void {
   if (!actor.on) return;
@@ -81,6 +113,9 @@ export function returnBolt(): void {
   bolt.group.visible = true;
   boltRoot.add(bolt.group);
   bolt.group.rotation.set(0, 0, 0);
+  bare(false);
+  Object.assign(actor, { sit: null, headless: false, turn: null });
+  for (const n of ['Bolt_Head', 'Bolt_Antenna', 'Bolt_Wrench', 'Bolt_Torch']) bolt.group.getObjectByName(n)!.scale.setScalar(1);
   carryAnchor.visible = true;
 }
 /** A hand goes to a place (his own frame) over `secs`, or back to his side with null. */
@@ -125,6 +160,21 @@ function arm(side: Side): void {
   put(`Fingers${side}`, p, q.copy(mid.q).multiply(CURL.setFromAxisAngle(hinge.set(0, 0, 1), -s * 0.5 * actor.squeeze * e)));
 }
 const CURL = new THREE.Quaternion();
+const X = V(1, 0, 0), UP = V(0, 1, 0), spread = new THREE.Quaternion(), RAD = Math.PI / 180;
+/** His legs as he sits on the edge of something. */
+function legs({ thigh, shin, spread: out }: NonNullable<typeof actor.sit>): void {
+  const J = anim.joints;
+  for (const [d, s] of [['L', 1], ['R', -1]] as const) {
+    spread.setFromAxisAngle(UP, s * out);
+    const T = J[`Thigh${d}`], S = J[`Shin${d}`], F = J[`Foot${d}`];
+    T.p.set(s * 0.235, 0.625, 0);
+    T.q.copy(spread).multiply(q.setFromAxisAngle(X, thigh * RAD));
+    S.p.set(0, -0.24, 0).applyQuaternion(T.q).add(T.p);
+    S.q.copy(spread).multiply(q.setFromAxisAngle(X, shin * RAD));
+    F.p.set(0, -0.25, 0).applyQuaternion(S.q).add(S.p);
+    F.q.copy(spread);
+  }
+}
 
 function pose(dt: number): void {
   clock += dt;
@@ -134,13 +184,15 @@ function pose(dt: number): void {
   I.look = actor.look;
   I.tilt = 0;
   leaning += (actor.lean - leaning) * (1 - Math.exp(-2.6 * dt));
-  mark.rotation.y = actor.yaw;
+  if (actor.turn) mark.quaternion.copy(actor.turn);
+  else mark.rotation.set(0, actor.yaw, 0);
   anim.update(I);
   for (const s of ['L', 'R'] as const) {
     const h = hands[s];
     h.k += Math.max(-dt / h.secs, Math.min(dt / h.secs, h.want - h.k));
     arm(s);
   }
+  if (actor.sit) legs(actor.sit);
 }
 
 /** Once a frame, after animateBolt(). */
@@ -152,6 +204,10 @@ export function updateActor(rdt: number): void {
     const name = j.o.name.slice(5) as JointName;
     j.o.position.copy(A.joints[name].p);
     j.o.quaternion.copy(A.joints[name].q);
+  }
+  if (memory) {
+    const none = actor.headless ? 1e-4 : 1; // a joint of no size draws nothing
+    for (const [n, k] of [['Bolt_Head', none], ['Bolt_Antenna', none], ['Bolt_Wrench', 1e-4], ['Bolt_Torch', 1e-4]] as const) bolt.group.getObjectByName(n)!.scale.setScalar(k);
   }
   bolt.group.visible = !actor.gone;
   bolt.group.rotation.set(0, 0, reduced() ? 0 : leaning);

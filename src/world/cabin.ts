@@ -15,7 +15,8 @@ import { getRenderer } from '../render/renderer';
 import type { Stage } from '../render/stage';
 import { speech } from '../story/speech';
 import { reduced } from '../game/state';
-import { SCREEN_DARK, buildWiring, screenCanvas, wiringAt } from './memory-loss';
+import { holeRing, roundThing } from './notch';
+import { SCREEN_DARK, buildWiring, screenCanvas, wiringAt, wiringIn } from './memory-loss';
 
 /** What the movies switch on and off; everything else always stands there. */
 export const PROPS = ['Seed_Box', 'Straps_On', 'Straps_Off', 'Tag', 'Tag_Written', 'Harness_On', 'Harness_Off', 'Core', 'Socket_Cover', 'Scuff', 'Lifeline', 'Charm', 'Door'] as const;
@@ -37,10 +38,12 @@ export interface CabinShot {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x010204);
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 400);
-const stars = makeStars();
+const stars = nightStars();
 const key = new THREE.SpotLight(0xffdcb6, 0, 7, 1.15, 0.9, 1.4);
 const fill = new THREE.PointLight(0xffc890, 0, 5, 1.5);
 const hemi = new THREE.HemisphereLight(0xe8dccb, 0x4a3526, 0);
+/** For a set that borrows the room (world/ship-night.ts) and lights it itself, after each update(). */
+export const cabinLights = { key, fill, hemi };
 
 const lamps = { now: new Float32Array(LAMPS), want: new Float32Array(LAMPS), rate: 1, tex: null as THREE.DataTexture | null, at: [] as THREE.Vector3[] };
 /** The key light by hand (null: it follows the lamps). k: how far it has got there. */
@@ -58,7 +61,8 @@ let time = 0;
 export const cabin: Stage = { scene, camera, look: { exposure: 1, amber: 0, bloom: 0.3, bloomThreshold: 1.6 }, update };
 export const cabinNode = (name: string): THREE.Object3D => getNode(getModel('cabin'), name);
 
-function makeStars(): THREE.Points {
+/** The stars of a set that has a window; each set keeps its own. */
+export function nightStars(): THREE.Points {
   const n = 2600, r = mulberry32(5), p = new Float32Array(n * 3), c = new Float32Array(n * 3), v = V(0, 0, 0);
   for (let i = 0; i < n; i++) {
     v.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(180).toArray(p, i * 3);
@@ -72,9 +76,35 @@ function makeStars(): THREE.Points {
 }
 
 /* ---------- getting ready, in steps ---------- */
+/**
+ * The hole in the pillar with its one notch (world/notch.ts), in place of the plain ring of the model: the triangles of the old one are
+ * taken out of the wall, so that nothing of it stands inside the new one. The core that fills it is the same round thing as in his chest.
+ */
+function notchedHole(model: THREE.Object3D): void {
+  model.updateMatrixWorld(true);
+  const wall = getNode<THREE.Mesh>(model, 'Cabin_Static'), hole = getNode(model, 'Socket');
+  if (hole.getObjectByName('Hole_Ring')) return; // made ready again with the same files
+  const g = wall.geometry, p = g.attributes.position!, ix = g.index!, keep: number[] = [], m = new THREE.Matrix4().copy(hole.matrixWorld).invert().multiply(wall.matrixWorld);
+  const v = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)], far = (q: THREE.Vector3): number => Math.hypot(q.x, q.y);
+  for (let i = 0; i < ix.count; i += 3) {
+    v.forEach((q, k) => q.fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(m));
+    const z = (v[0]!.z + v[1]!.z + v[2]!.z) / 3, x = (v[0]!.x + v[1]!.x + v[2]!.x) / 3, y = (v[0]!.y + v[1]!.y + v[2]!.y) / 3;
+    if (Math.hypot(x, y) < 0.1 && z > -0.15 && z < 0.02 && Math.max(...v.map(far)) < 0.101) continue;
+    keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
+  }
+  g.setIndex(keep);
+  hole.add(holeRing());
+  const core = getNode(model, 'Core'), now = roundThing().group;
+  now.position.copy(core.worldToLocal(hole.localToWorld(V(0, 0, -0.002))));
+  now.quaternion.copy(core.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(hole.getWorldQuaternion(new THREE.Quaternion()));
+  for (const n of ['Core_Body_Mesh', 'Core_Glow_Mesh']) getNode(model, n).visible = false;
+  core.add(now);
+}
 function build(): void {
   const model = getModel('cabin');
+  for (const o of [...scene.children]) if (o !== wiringIn()) scene.remove(o); // fetched a second time: what was made from the first goes
   shrinkTextures(model, 1024, 512);
+  notchedHole(model);
   scene.add(model, stars, key, key.target, fill, hemi);
   const basic = (name: string, m: THREE.MeshBasicMaterialParameters): void => {
     getNode<THREE.Mesh>(model, name).material = new THREE.MeshBasicMaterial(m);
@@ -106,18 +136,24 @@ function build(): void {
   write([]);
   update(0);
 }
+let mirrored: THREE.WebGLRenderTarget | null = null;
 /** What the room itself throws back: one picture of it with all lamps lit, made once; its strength follows the lamps. */
 function reflections(): void {
   const r = getRenderer(), pm = new THREE.PMREMGenerator(r);
   lightLamps(ALL, 0);
   update(0);
-  scene.environment = pm.fromScene(scene, 0.02, 0.1, 100, { position: V(-0.3, 1.5, 0.75) }).texture;
+  mirrored?.dispose();
+  scene.environment = null;
+  mirrored = pm.fromScene(scene, 0.02, 0.1, 100, { position: V(-0.3, 1.5, 0.75) });
+  scene.environment = mirrored.texture;
+  pm.dispose();
   lightLamps(null, 0);
   update(0);
 }
 /** The room's cast, set by actors/bolt-stage.ts: what else needs its shaders built ahead, and one frame of it all, drawn unseen. */
 export const cabinCast = { shaders: [] as THREE.Object3D[], rehearse: (): void => {} };
-function steps(): PackStep[] {
+/** What makes the pack ready once its files are there. May run again after dropPack(). */
+export function readyCabin(): PackStep[] {
   const maps = new Set<THREE.Texture>();
   const upload = [0, 1, 2].map((i): PackStep => () => {
     getModel('cabin').traverse((o) => {
@@ -140,13 +176,16 @@ function steps(): PackStep[] {
     () => cabinCast.rehearse(), // his shadow's shaders are built only by drawing it
   ];
 }
-onPack('cabin', steps);
+onPack('cabin', readyCabin);
 
 /* ---------- what a movie asks for ---------- */
 const ALL = Array.from({ length: LAMPS }, (_, i) => i);
+/** The ring of the hole. It is wider than the plate that covers it, so it is away while the plate is on. */
+export const showHole = (on: boolean): void => void (cabinNode('Hole_Ring').visible = on);
 /** Show exactly these movable things. */
 export function showProps(names: readonly Prop[]): void {
   for (const n of PROPS) cabinNode(n).visible = names.includes(n);
+  showHole(!names.includes('Socket_Cover'));
 }
 /** Which ceiling lamps are lit (null = none), and how many seconds one takes to come or go. */
 export function lightLamps(list: readonly number[] | null, secs = 0.9): void {
