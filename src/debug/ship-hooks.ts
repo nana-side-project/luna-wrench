@@ -3,11 +3,12 @@
 // __lw.shipPose() what is wrong with her now (world/ship-stance.ts, Hurt), the parts on her, her dust.
 // __lw.shipSoil(bone) how high what hangs on a bone is above the soil: the lowest point in every quarter of a metre [x, z, m].
 // __lw.shipBone(name, { deg, axis, x, y, z }) turn or move one bone from its rest, __lw.shipShow({ torn: false }) groups of parts,
-// __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.plates(bits) the plates on her, and exactly these,
+// __lw.pastShip(x, y, z) the ship of the memories stood on the Moon beside her (null: away). __lw.testFire() the scene of the test fire from where Bolt stands. __lw.boltSeen() how far left and right he reaches in the picture (-1..1: its edges). __lw.plates(bits) the plates on her, and exactly these,
 // __lw.closePlate(hole) one more, __lw.plateInFlight(n, t) one t seconds after it left, __lw.tearSpeak(how) the torn line. How Bolt mends her: mend-hooks.ts.
 import * as THREE from 'three';
 import type { ShipStage } from '../config/ship';
-import { markShadowsDirty, scene } from '../render/renderer';
+import { B } from '../actors/bolt';
+import { camera, markShadowsDirty, scene } from '../render/renderer';
 import { igniteCine } from '../story/test-fire';
 import { applyPower, rocket, setRepaired, ship } from '../world/rocket';
 import { partList, type Bone, type Group } from '../world/ship-parts';
@@ -66,6 +67,7 @@ addHooks({
   plateInFlight,
   tearSpeak,
   testFire: (): void => void igniteCine(),
+  boltSeen: (): number[] => [-0.6, 0.6].map((d) => new THREE.Vector3(d, 0, 0).applyQuaternion(camera.quaternion).add(B.pos).setY(B.pos.y + 1).project(camera).x),
   plates: (bits?: number): number => {
     if (bits != null) setPlates(bits);
     return plates.bits;

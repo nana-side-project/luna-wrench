@@ -1,7 +1,7 @@
 // The test fire after the igniter is installed: Bolt steps back, Mira counts down in her control voice, all her windows but one sink
 // together while the igniter takes her power, the engine burns, the ground shakes, the windows come back one by one, and Bolt hops for joy.
 // Nobody speaks between 「1……」 and 「……動いた。」: that it needs all she has is seen, not said (docs/design/story-script.md, `fire`). It stands still while the page is hidden. The player watches, and may leave it (ui/watch.ts). Ends with S.phase = 'reward' (the caller shows the reward).
-import { OLD_TRACKS, TEST_FIRE as T } from '../config/tuning';
+import { CAMERA, OLD_TRACKS, TEST_FIRE as T } from '../config/tuning';
 import { RM } from '../core/env';
 import { rad } from '../core/math';
 import { V } from '../core/three-helpers';
@@ -17,6 +17,7 @@ import { setDust } from '../world/ship-pose';
 import { B } from '../actors/bolt';
 import { cineShot } from '../camera/rig';
 import { cam } from '../camera/state';
+import { camera } from '../render/renderer';
 import { OP, S, reduced } from '../game/state';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
@@ -52,6 +53,12 @@ export async function igniteCine(): Promise<void> {
 }
 /** She steers the ship: in blocks, on one note, as the ship's alarm did, and as an old machine will in chapter 4. */
 const ORDERS = [['イグナイター、', '接続', '確認。'], ['……点火', 'シーケンス、', '開始。']] as const;
+/** How near the eye may come on a screen of this shape, so that all of him (T.room wide) stays in the picture (m from her). */
+function howNear(aspect: number): number {
+  const c = rad(-T.camAngle), half = Math.atan(Math.tan(rad(CAMERA.fov / 2)) * aspect);
+  for (let d: number = T.near[0]; d < T.camDist; d += 0.1) if (Math.atan2(T.standOff * Math.sin(c) + T.room, d - T.standOff * Math.cos(c)) - Math.atan2(T.beside, d) < half) return d;
+  return T.camDist;
+}
 /** left: the player has gone; then nothing of it goes on. */
 async function fire(left: () => boolean): Promise<void> {
   hideHint();
@@ -68,8 +75,9 @@ async function fire(left: () => boolean): Promise<void> {
   cam.dist = 7.5;
   OP.snap = true;
   const ca = a + rad(T.camAngle), r0 = heightAt(0, 0);
-  const at = (dist: number, look: number): { pos: ReturnType<typeof V>; look: ReturnType<typeof V> } => ({ pos: V(Math.sin(ca) * dist, r0 + 3.2, Math.cos(ca) * dist), look: V(0, r0 + look, 0) });
-  const wide = at(T.camDist, 3.9), near = at(T.near[0], T.near[1]);
+  // the eye looks a little past her, to his side: he watches with the player, also on a screen that is less wide; there it does not come so near
+  const at = (dist: number, look: number): { pos: ReturnType<typeof V>; look: ReturnType<typeof V> } => ({ pos: V(Math.sin(ca) * dist, r0 + 3.2, Math.cos(ca) * dist), look: V(Math.cos(ca) * T.beside, r0 + look, -Math.sin(ca) * T.beside) });
+  const wide = at(T.camDist, 3.9), near = at(howNear(camera.aspect), T.near[1]);
   OP.cineCam = wide; // her tip is in the picture: there the dust begins to fall; the workbench stands beside her fire, not before it
   await seenDelay(T.before);
   if (left()) return;

@@ -495,7 +495,9 @@ export const OLD_TRACKS = {
 /* ---------- the test fire (story/test-fire.ts) ---------- */
 export const TEST_FIRE = {
   standOff: 10, camAngle: -28, camDist: 17, // m, degrees
-  near: [14.4, 5], // m from her, and how high over the ground the eye looks, while the windows sink
+  near: [14.4, 5], // m from her, and how high over the ground the eye looks, while the windows sink ...
+  room: 0.9, // ... but only so near that this much (m) beside Bolt's middle is still in the picture: on a tablet it stays further off
+  beside: 1, // m past her middle, to Bolt's side, where the eye looks
   before: 700, count: 900, burn: 4700, sputter: 1300, after: 600, roar: 4.6,
   // all her electricity goes into the igniter (ms): her windows shine, the picture held back a little; they sink together, one stays; a breath; the fire
   shine: 0.75, // how bright they are at 「1」, as when she speaks

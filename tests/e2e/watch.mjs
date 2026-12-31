@@ -127,6 +127,30 @@ async function fireWhole() {
   await g.close();
 }
 
+/** He watches with the player: also in the dark before the fire, when the eye has come nearer, on a phone and on a tablet, all of him is in the picture. */
+async function fireSeen() {
+  const g = await open(carried(4));
+  await g.start();
+  await g.hold();
+  for (const [width, height] of [[W, H], [667, 375], [1024, 768]]) {
+    await g.page.setViewportSize({ width, height });
+    await g.step(0.1, 5);
+    await g.lw(() => (window.__lw.testFire(), 0));
+    let most = -9;
+    for (let i = 0; !(await g.lw(() => window.__lw.ignite().on)); i++) {
+      if (i > 300) fail('it never came: the fire');
+      await g.step(0.1);
+      if (i > 25) most = Math.max(most, ...(await g.lw(() => window.__lw.boltSeen())));
+    }
+    must(most < 1, `${width}x${height}: Bolt stays in the picture until the fire comes (${most.toFixed(2)} of 1)`);
+    await g.tap(width / 2, height / 2);
+    await g.step(0.1, 6);
+    await g.tap(...(await g.word()).at);
+    await g.step(0.1, 3);
+  }
+  await g.close();
+}
+
 /** Left at its first word, in the countdown, in the dark before it, in the flame, and while he hops: nothing of it comes later. */
 async function fireLeft(at) {
   const g = await open(carried(4));
@@ -241,6 +265,7 @@ const parts = {
   },
   async leaveFire() {
     await fireWhole();
+    await fireSeen();
     for (const at of ['word', 'count', 'dark', 'flame', 'hop']) await fireLeft(at);
   },
   /** He hands in with his thumbs on the screen; the plates close the tear; and when he has control again they still lie there. */
