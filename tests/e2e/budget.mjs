@@ -283,7 +283,7 @@ PARTS.dark = async () => {
     }
   };
   await at('as he finds it', {}, { lampWant: 1, burst: 100 }, [[10.5, 46.7], [0, 20], [-8, 8], [-30, 0], [-21.5, -6.5], [12, -4], [33, -5], [-14, -28], [3, -22]]);
-  await at('all seven', { B: { az: 135 }, C: { u: 2, v: -23.55, az: 174.3, free: true }, G: { u: 3, v: -35, h: -10.7 } }, { lampWant: 1, free: 1, burst: 100, great: 20 }, [[-8, 8], [10, -4], [-14, -28], [3, -21], [3.6, -30], [16, -34]]);
+  await at('all seven', { A: { az: 204.228, slope: -0.8298 }, B: { az: 135 }, C: { u: 2, v: -23.55, az: 174.3, free: true }, G: { u: 3, v: -35, h: -10.7 } }, { lampWant: 1, free: 1, burst: 100, great: 20 }, [[-8, 8], [10, -4], [-14, -28], [3, -21], [3.6, -30], [16, -34]]);
   if (worst.tris > DARK.tris) { console.log('FAIL heavier than it was made to be:', worst.tris); process.exitCode = 1; }
 };
 
