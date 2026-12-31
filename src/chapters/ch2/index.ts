@@ -1,18 +1,30 @@
 // Chapter 2, from the test fire's last picture to the light in the crater: its stations in their order, and which one is on.
-// docs/design/ch2-run.md. The finished game does not know it yet: registerCh2() is called by debug/from-hooks.ts (`?from=`) alone,
-// and by main.ts once all packages have joined.
-import { registerChapter } from '../../game/chapters';
-import { hintCfg } from '../../game/hints';
-import { wantPack } from '../../core/packs';
-import { writeNow } from '../../game/save';
+// docs/design/ch2-run.md. main.ts calls registerCh2() before the menu is built. What belongs to no single station is here: the files that are
+// fetched and thrown away, the crater that is built while he walks, the clock of 「ミラに聞く」, the rows of the menu, what is taken back when all is left.
+import { RUN_CH2 } from '../../config/tuning';
+import { endTones } from '../../audio/sfx';
+import { zoomCam } from '../../camera/rig';
+import { CH, abilities, onChapterEvent, puzzleState, registerChapter } from '../../game/chapters';
+import { hintTarget } from '../../game/flow';
+import { saveGround } from '../../game/gather';
+import { ask, hintCfg } from '../../game/hints';
+import { dropPack, onPack, packFrom, packPhase, wantPack } from '../../core/packs';
+import { requestSave, writeNow } from '../../game/save';
+import { S } from '../../game/state';
 import { setShadowReach } from '../../render/renderer';
 import { light } from '../../render/lighting';
-import { addMovie, playMovie } from '../../story/movies';
+import { addMovie, bringPacks, playMovie } from '../../story/movies';
 import { yui } from '../../story/movies/e-yui';
 import { seqState, skipSequence } from '../../story/sequencer';
 import { pdelay } from '../../story/timing';
+import { clearCards, showChapterTitle } from '../../ui/ability';
 import { D } from '../../ui/dom';
-import { veil } from '../../ui/movie-ui';
+import { askNear, renderGoal, setAction } from '../../ui/hud';
+import { menuHooks } from '../../ui/menu';
+import { breathe, darkWord, lids, veil, veilNow } from '../../ui/movie-ui';
+import { scenes } from '../../ui/watch';
+import { cleanStrip } from '../../world/clean-strip';
+import { prepareCrater } from '../../world/dark/set';
 import { evening } from '../../world/evening';
 import { setRules } from '../../world/into-place';
 import { valleyRules } from '../../world/valley-rules';
@@ -20,14 +32,87 @@ import { EVENING_TRACKS, faintTracks } from '../../world/old-tracks';
 import { darkPuzzle, darkStation } from './dark/station';
 import { endStation } from './end';
 import { crackPuzzle, crackStation } from './ship/crack';
+import { MENU, TITLE } from './lines';
 import { restStation } from './ship/rest';
 import { printsStation } from './ship/wake';
 import { southAt, southPuzzles, southStation, type SouthStep } from './south/station';
 import { ORDER, sayEdge, type At, type Station } from './station';
 import { keepState, resetState, state } from './state';
 
-/** The movie between his sleep and his waking: from dark to dark. */
-const yuiStation: Station = { at: 'yui', enter: () => playMovie(yui), leave: () => {} };
+/* ---------- the movie between his sleep and his waking: from dark to dark ---------- */
+/** What it is made of. Without the workshop there is no movie; without the cabin it leaves one shot out. */
+const FILES = ['workshop', 'cabin'] as const;
+const show = { no: 0 };
+const yuiStation: Station = {
+  at: 'yui',
+  enter: async () => {
+    const no = ++show.no;
+    S.phase = 'cine';
+    veil(1, 0);
+    const there = await bringPacks(FILES);
+    if (no !== show.no) return;
+    if (there) {
+      await pdelay(RUN_CH2.still, RUN_CH2.still);
+      if (no !== show.no) return;
+      await playMovie(yui);
+      if (no !== show.no) return;
+    }
+    S.phase = 'cine';
+    state.missed = !there; // it did not come in time: he wakes without it, and it stands among the memories
+    requestSave();
+    FILES.forEach(dropPack);
+    await pdelay(30, 30);
+    if (no === show.no) buildCrater();
+  },
+  leave: () => void show.no++,
+};
+
+/* ---------- the crater, built a little at a time while he walks ---------- */
+/** left: steps still to do (null: nobody has begun); ms: the longest that one took; n: how many are done. */
+export const crater = { it: null as Iterator<void> | null, over: false, n: 0, ms: 0 };
+function buildCrater(): void {
+  if (crater.over) return;
+  const t = performance.now();
+  try {
+    crater.it ??= prepareCrater();
+    crater.over = !!crater.it.next().done;
+  } catch (e) {
+    console.error(e); // the station of the crater builds it itself, and says so in its own way
+    crater.over = true;
+  }
+  crater.n++;
+  crater.ms = Math.max(crater.ms, performance.now() - t);
+}
+/** One step in this frame? While he only walks, and while a scene on the way south is watched. */
+const mayBuild = (s: Station): boolean =>
+  s.at !== 'rest' && s.at !== 'yui' && s.at !== 'dark' && s.at !== 'end' && veilNow() < 0.01 && (s.calm?.() === true || (s.at === 'south' && !!seqState.id && !seqState.again));
+
+/* ---------- who is lost ---------- */
+const lost = { t: 0, look: 0, goal: '' };
+/** Something Mira could answer just now. */
+const answerable = (): boolean => hintTarget() !== null || !!run.on?.hint?.();
+function found(): void {
+  lost.t = 0;
+  if (CH.current !== 2 || !run.on || run.on.ownAsk || run.on.at === 'end' || !abilities.ask) return;
+  abilities.ask = false;
+}
+function stepLost(s: Station, rdt: number): void {
+  if (s.ownAsk || s.at === 'end' || S.phase !== 'play' || seqState.id || document.hidden || veilNow() > 0.01) return;
+  lost.t += rdt;
+  if ((lost.look -= rdt) > 0) return;
+  lost.look = 1;
+  const want = lost.t >= RUN_CH2.lost && answerable();
+  if (want === abilities.ask) return;
+  abilities.ask = want;
+  if (want) askNear(true);
+}
+/** The goal panel follows what the station says, also when it changes its mind by itself. */
+function stepGoal(s: Station): void {
+  const g = s.goal?.(), now = `${s.at} ${g?.t} ${g?.p}`;
+  if (now === lost.goal) return;
+  lost.goal = now;
+  renderGoal();
+}
 export const STATIONS: Readonly<Record<At, Station>> = {
   rest: restStation, yui: yuiStation, prints: printsStation, crack: crackStation, south: southStation, dark: darkStation, end: endStation,
 };
@@ -40,6 +125,7 @@ function leaveAll(): void {
   if (seqState.id && !seqState.again) skipSequence(); // a scene of theirs that still runs would put its last word on what comes now
   on?.leave();
   below?.leave();
+  clearCards();
 }
 /** The station that is on, until it has come to its end or given up. */
 let playing: Promise<unknown> = Promise.resolve();
@@ -48,6 +134,12 @@ let playing: Promise<unknown> = Promise.resolve();
  * same rules as later in the south (no phrase of the music by itself, the ridge is no way). South and the crater set their own.
  */
 function setting(at: At): void {
+  if (!state.clean && (at === 'rest' || at === 'prints')) {
+    cleanStrip();
+    saveGround();
+    state.clean = true;
+    requestSave();
+  }
   if (at === 'yui') return;
   const k = at === 'rest' ? 0 : 1;
   evening(k);
@@ -71,7 +163,7 @@ export async function play(at: At, fresh: boolean): Promise<void> {
     await Promise.race([before, pdelay(1000, 1000)]); // it tidies up behind itself first
     if (no !== run.no) return;
   }
-  if (ORDER.indexOf(at) <= ORDER.indexOf('yui')) for (const p of ['workshop', 'cabin'] as const) wantPack(p); // 22 s of `rest` to bring them in
+  if (ORDER.indexOf(at) <= ORDER.indexOf('yui')) for (const p of FILES) wantPack(p); // 22 s of `rest` to bring them in
   const from = ORDER.indexOf(at), under = from > 0 ? STATIONS[ORDER[from - 1]!] : null;
   if (under?.stays) {
     run.below = under;
@@ -84,9 +176,14 @@ export async function play(at: At, fresh: boolean): Promise<void> {
     else was?.leave();
     run.on = s;
     state.at = next;
-    writeNow();
+    lost.t = 0;
+    if (next !== 'end') abilities.ask = false; // `end` goes on in the crater, whose own clock runs
+    if (!s.ownAsk && next !== 'end') askNear(false);
     setting(next);
-    if (!(await part(s, fresh, no))) return;
+    writeNow();
+    const over = part(s, fresh, no);
+    if (next === 'dark' && fresh) void showChapterTitle(null, TITLE, RUN_CH2.title); // over its first picture, down from the rim
+    if (!(await over)) return;
     fresh = true;
   }
 }
@@ -101,11 +198,28 @@ export function askFrom(step: SouthStep | null): void {
 export function registerCh2(): void {
   hintCfg.nudges = false; // 「……ボルト？　いるよね。」 belongs to the end of the story
   keepState();
-  addMovie(yui);
+  addMovie(Object.assign(yui, { packs: FILES, listed: () => state.missed }));
+  if (packPhase('workshop') === 'none') onPack('workshop', () => []); // nobody has said how it is made ready: at least its files come
+  packFrom('workshop', () => CH.current === 1 && S.p >= 4);
+  packFrom('cabin', () => CH.current === 1); // later on only for who asks for it: play() below, and a memory
+  for (const e of ['progress', 'solved', 'active'] as const) onChapterEvent(e, found);
+  // black: nothing of the game stands on it, no stick and no panel
+  scenes.push({ on: () => CH.current === 2 && veilNow() > 0.99 });
+  const other = (key: string): boolean => menuHooks.extra.some((r) => r.key === key && r.on()); // the crater by itself (`?try=dark`) has a row of its own
+  menuHooks.extra.push(
+    { key: 'ch2-ask', name: MENU.ask, on: () => CH.current === 2 && S.phase === 'play' && !seqState.id && answerable() && !other('dark-ask'), opts: [['ask', MENU.askNow]], now: () => null, set: () => {
+      hintCfg.enabled = true;
+      ask();
+      return true;
+    } },
+    { key: 'ch2-record', name: MENU.record, on: () => CH.current === 2 && state.hand, opts: [['see', MENU.recordNow]], now: () => null, set: () => {}, page: () => MENU.records },
+  );
   registerChapter({
     id: 2,
-    title: '凍ったクレーター',
+    title: TITLE,
     order: 'free',
+    opens: true,
+    answers: true,
     puzzles: [crackPuzzle, ...southPuzzles, darkPuzzle],
     begin: () => {
       resetState();
@@ -122,12 +236,18 @@ export function registerCh2(): void {
       if (step) southAt(step);
       void play(state.at, fresh);
     },
-    recap: () => null,
+    // '' : her first line alone. Where he only watches, wakes or has nothing left to do she says nothing
+    recap: () => (!asked.fresh && (['crack', 'south', 'dark'] as At[]).includes(state.at) && puzzleState(darkPuzzle.key) !== 'solved' ? '' : null),
     goal: () => run.on?.goal?.() ?? { t: '', p: '' },
     hint: () => run.on?.hint?.() ?? null,
     update: (rdt, now) => {
-      run.on?.update?.(rdt, now);
-      run.below?.update?.(rdt, now);
+      const { on, below } = run;
+      on?.update?.(rdt, now);
+      below?.update?.(rdt, now);
+      if (!on) return;
+      if (mayBuild(on)) buildCrater();
+      stepLost(on, rdt);
+      stepGoal(on);
     },
     leave: () => {
       run.no++;
@@ -135,7 +255,16 @@ export function registerCh2(): void {
       setRules(null);
       light.gold = 0;
       faintTracks(1);
+      setShadowReach(false);
+      setAction(null);
+      askNear(false);
+      zoomCam(null, 0);
+      endTones();
+      breathe(false);
+      darkWord(null);
+      lids(null);
       veil(0, 0);
+      lost.t = 0;
       resetState();
     },
   });

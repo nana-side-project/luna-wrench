@@ -1,5 +1,5 @@
-// Chapter 2 as one run (docs/design/ch2-run.md): what its save holds up to, where the south is open, and that the finished game does not know it yet.
-import { describe, expect, it } from 'vitest';
+// Chapter 2 as one run (docs/design/ch2-run.md): what its save holds up to, where the south is open, the strip he sleeps on, the fuel, and that the finished game knows it before its menu is built.
+import { describe, expect, it, vi } from 'vitest';
 import { ORDER, loadState, resetState, setHand, state } from '../../src/chapters/ch2/state';
 import { WALK_EDGE } from '../../src/world/terrain/mesh-clip';
 import { edgeDist, inWalk, openSouth } from '../../src/world/terrain/region';
@@ -11,8 +11,16 @@ import { SUN_DIR } from '../../src/world/layout';
 import { rad } from '../../src/core/math';
 import { CH2 } from '../../src/config/tuning';
 import { sunAzEl } from '../../src/world/terrain/sun';
+import { cleanStrip } from '../../src/world/clean-strip';
+import { combCover } from '../../src/world/comb-lines';
+import { combedAt, dug, dugAt, rakeOut, resetDug } from '../../src/world/iron-dug';
+import { AFTER_FIRE, fuel, fuelAfterFire, loadFuel, resetFuel } from '../../src/game/fuel';
+import { gauge } from '../../src/world/ship-gauge';
+import { S } from '../../src/game/state';
 import main from '../../src/main.ts?raw';
 
+const { clearMarks } = vi.hoisted(() => ({ clearMarks: vi.fn() }));
+vi.mock('../../src/fx/ground-marks', () => ({ clearMarks })); // drawn things: no page here
 describe('the state of chapter 2', () => {
   it('takes any value a save may hold', () => {
     for (const v of [undefined, null, 7, 'x', [], {}, { at: 'nowhere' }, { at: 3, hand: 'yes' }]) {
@@ -80,5 +88,50 @@ describe('sun and shade in the evening', () => {
     SUN_DIR.copy(was);
   });
 });
-// Joining (docs/design/ch2-run.md, "Joining"): main.ts calls registerCh2(), and this test goes.
-it('the finished game does not know chapter 2 before it has joined', () => expect(main).not.toMatch(/registerCh2|chapters\/ch2/));
+describe('the ground where he lies down', () => {
+  it('is smoothed, and nothing beside it', () => {
+    resetDug();
+    rakeOut(-8, 35, 8, 35, 1.5);
+    const was = dug.version;
+    dug.dirty = false;
+    expect(combedAt(0, 35)).not.toBeNull();
+    cleanStrip();
+    expect(clearMarks).toHaveBeenCalledWith(-4.5, 24, 3, 46);
+    for (let x = -4.4; x < 3; x += 0.3) for (let z = 24.1; z < 46; z += 0.7) {
+      expect(combedAt(x, z)).toBeNull();
+      expect(dugAt(x, z)).toBe(0);
+      expect(combCover(x, z)).toBe(0);
+    }
+    expect(combedAt(-7, 35)).not.toBeNull();
+    expect(combedAt(6, 35)).not.toBeNull();
+    expect(dug.dirty).toBe(true);
+    expect(dug.version).toBeGreaterThan(was);
+    dug.dirty = false;
+    cleanStrip();
+    expect(dug.dirty).toBe(false); // smooth already: nothing to write
+    resetDug();
+  });
+});
+describe('the fuel', () => {
+  it('is nothing before the test fire and three percent after it, also in an old save', () => {
+    const done = S.done;
+    resetFuel();
+    expect([fuel.percent, gauge.small]).toEqual([0, false]);
+    S.done = true;
+    for (const v of [0, undefined, null, 'x', NaN]) {
+      loadFuel(v);
+      expect(fuel.percent).toBe(AFTER_FIRE);
+    }
+    loadFuel(250);
+    expect(fuel.percent).toBe(100);
+    loadFuel(7);
+    fuelAfterFire();
+    expect([fuel.percent, gauge.percent, gauge.small, gauge.big]).toEqual([7, 7, true, false]);
+    S.done = done;
+    resetFuel();
+  });
+});
+it('the game knows chapter 2 before its menu is built', () => {
+  expect(main.indexOf('registerCh2()')).toBeGreaterThan(0);
+  expect(main.indexOf('registerCh2()')).toBeLessThan(main.indexOf('initMenu()'));
+});

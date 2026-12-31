@@ -46,7 +46,7 @@ import { updateTouchButtons } from './ui/touch-buttons';
 import { iron, pour } from './game/iron';
 import { talkHooks, updateInteract } from './game/interact';
 import { clearSave, hasProgress, makeSlopeSafe, probeStorage, readSave, requestSave, saveCur, setSafePredicate, tickSave, type SaveLive } from './game/save';
-import { abilities, activePuzzles, chapterRecords, currentChapter, inLaterChapter, tickChapter } from './game/chapters';
+import { abilities, activePuzzles, chapterRecords, currentChapter, hasChapter, inLaterChapter, tickChapter } from './game/chapters';
 import { ask, canAsk, hintCfg, hintOut, inPlay, tickHints } from './game/hints';
 import { recordTrail } from './game/trail';
 import { IN, touch } from './input/controls';
@@ -73,6 +73,7 @@ import { initSight } from './story/sight-things';
 import { firstListen } from './story/first-word';
 import { initMovies, updateMovies } from './story/movies';
 import { updateSpeech } from './story/speech';
+import { registerCh2 } from './chapters/ch2';
 import { registerCommonLines } from './chapters/common/lines';
 import { registerGatherText } from './chapters/ch1/gather-text';
 import { initRakeFeel, stepRakeFeel } from './fx/rake-feel';
@@ -101,6 +102,7 @@ D.stage.classList.toggle('ch2-rm', SETTINGS.reducedMotion);
 function initFramework(): void {
   registerCommonLines();
   registerGatherText();
+  if (!hasChapter(2)) registerCh2(); // before the menu is built: it has rows of its own (a page made for the crater alone has put its own there already, debug/dark-hooks.ts)
   setSafePredicate(makeSlopeSafe(heightAt));
   initWidget();
   initChecklist();
@@ -243,12 +245,15 @@ if (!renderer) {
     updateInteract(rdt);
     stepThrow(rdt);
     updatePuzzle(rdt, now);
-    stepGather(rdt);
-    stepLine(rdt);
-    stepRakeFeel(dt, rdt);
-    stepThrowFeel(dt, rdt);
-    stepSandEars(rdt);
-    stepGatherFeel(rdt);
+    const plain = !place.now?.ground; // in a place with a ground of its own nobody sees the plain, the ship or the iron: they stand still
+    if (plain) {
+      stepGather(rdt);
+      stepLine(rdt);
+      stepRakeFeel(dt, rdt);
+      stepThrowFeel(dt, rdt);
+      stepSandEars(rdt);
+      stepGatherFeel(rdt);
+    }
     // chapter 2 on: the chapter, hints, the widget slot and the save clock
     const later = inLaterChapter();
     if (later !== ch2On) {
@@ -261,11 +266,11 @@ if (!renderer) {
     const play = inPlay(S.phase, document.hidden, seqState.id, seqState.playing);
     let askable = false;
     if (later) {
-      hintCfg.enabled = abilities.ask;
-      tickChapter(rdt, now, play);
-      tickHints(rdt, play);
+      hintCfg.enabled = abilities.ask || !!currentChapter()?.answers;
+      if (!seqState.again) tickChapter(rdt, now, play); // a memory watched in between: the chapter waits as it stands
+      tickHints(rdt, play && abilities.ask);
       updateWidget(rdt, activePuzzles(), B.pos.x, B.pos.z, playNow() / 1000, play);
-      askable = play && canAsk();
+      askable = play && abilities.ask && canAsk();
       // 7.1: by the rocket the action button reads 「ミラの声」 and asks Mira (unless the chapter offers a verb there)
       action.dflt = askable && !place.now && Math.hypot(B.pos.x, B.pos.z) < ASK_NEAR_ROCKET ? TALK : null;
       // safe spots and the periodic save: outside cinematics only (a cinematic closed mid-way replays from its start)
@@ -284,19 +289,21 @@ if (!renderer) {
     stepWatch(rdt);
     updateIgnite(rdt);
     updateFire(rdt);
-    stepOldWay(rdt);
+    if (plain) stepOldWay(rdt);
     stepPool(dust, dt, false);
     stepPool(sparks, dt, true);
-    stepFilings(dt);
+    if (plain) stepFilings(dt);
     followBolt(dt, rdt);
     followScene(ms / 1000);
     fadeFlash(dt);
     updateFrost(T);
     updateGlow(T);
-    updateSky(T);
-    updateRocketGlow(T);
-    updateMiraLights(rdt);
-    stepShip(rdt);
+    if (plain) {
+      updateSky(T);
+      updateRocketGlow(T);
+      updateMiraLights(rdt);
+      stepShip(rdt);
+    }
     updateMovies(rdt);
     updateHud();
     updateAmounts(rdt);

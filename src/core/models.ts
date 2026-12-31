@@ -56,8 +56,35 @@ export const packInBuild = (name: PackName): boolean => Object.values<string>(PA
 export async function loadPackModels(name: PackName): Promise<void> {
   const gltf = newLoader();
   await Promise.all(Object.entries<string>(PACKS[name]).map(async ([n, url]) => {
-    if (!models.has(n)) models.set(n, (await loadGlb(gltf, url)).scene);
+    if (models.has(n)) return;
+    const { scene } = await loadGlb(gltf, url);
+    if (!models.has(n)) models.set(n, scene); // asked for twice, and the other answer was quicker
   }));
+}
+
+/** Forget the models of a later pack and give back what they hold: geometries, materials, textures, and the reflections a set of its own drew of them. */
+export function dropPackModels(name: PackName): void {
+  for (const n of Object.keys(PACKS[name])) {
+    const root = models.get(n);
+    if (!root) continue;
+    models.delete(n);
+    const set = root.parent as THREE.Scene | null;
+    if (set?.isScene && set.environment) {
+      const drawn = set.environment as THREE.Texture & { renderTarget?: { dispose(): void } | null };
+      (drawn.renderTarget ?? drawn).dispose();
+      set.environment = null;
+    }
+    root.removeFromParent();
+    root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      m.geometry?.dispose();
+      m.skeleton?.dispose();
+      for (const mat of m.material ? [m.material].flat() : []) {
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+        mat.dispose();
+      }
+    });
+  }
 }
 
 /** Load everything in the manifest. onStep(done, total) runs after each file. */

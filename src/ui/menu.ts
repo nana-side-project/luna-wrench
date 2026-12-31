@@ -50,6 +50,8 @@ export interface MenuRow {
   opts: [value: string, label: string][];
   now(): string | null;
   set(v: string): boolean | void;
+  /** a page of the menu that the choice opens: a name and what is said of it, line by line (instead of now/set) */
+  page?(): [name: string, text: string][];
 }
 
 const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, wordRow: null as HTMLElement | null, words: null as HTMLElement | null, nosave: null as HTMLElement | null };
@@ -144,6 +146,7 @@ export function initMenu(): void {
 
 function applySetting(k: string, v: string): void {
   const own = menuHooks.extra.find((x) => x.key === k);
+  if (own?.page) return showPage(own.page());
   if (own?.set(v)) return closeMenu();
   if (k === 'hint') SETTINGS.hintSpeed = v as HintSpeed;
   else if (k === 'sound') {
@@ -207,6 +210,21 @@ function showRecords(on: boolean): void {
     dom.recList.append(dt, dd);
     (dom.rec.querySelector('button') as HTMLButtonElement | null)?.focus();
   } else (dom.rows.querySelector('button') as HTMLButtonElement | null)?.focus();
+}
+
+/** A chapter's own page (MenuRow.page), drawn like きろく. */
+function showPage(rows: [string, string][]): void {
+  if (!dom.rows || !dom.rec || !dom.recList) return;
+  dom.rows.hidden = true;
+  dom.rec.hidden = false;
+  dom.recList.replaceChildren(...rows.flatMap(([name, text]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = text;
+    dd.className = 'said';
+    return [dt, dd];
+  }));
+  dom.rec.querySelector('button')?.focus();
 }
 
 /** One button for each movie that may be watched again. */

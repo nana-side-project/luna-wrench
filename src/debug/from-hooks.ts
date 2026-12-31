@@ -1,21 +1,21 @@
 // Chapter 2 as one run, from any of its stations: `?from=rest|yui|prints|crack|south|relay|valley|trench|rim|dark|end` puts it behind the
-// start button. It keeps its own save (`from:`), so the player's game is as it was afterwards. Until chapter 2 has joined the finished
-// game this is the only way in. __lw.ch2(): how it stands. __lw.goCh2(station, fresh?): there now.
+// start button. It keeps its own save (`from:`), so the player's game is as it was afterwards. __lw.ch2(): how it stands. __lw.goCh2(station, fresh?): there now. ch2Try(goal, hint): words to try the frame with.
 import { B } from '../actors/bolt';
-import { STATIONS, askFrom, play, registerCh2, run } from '../chapters/ch2';
+import { STATIONS, askFrom, crater, play, run } from '../chapters/ch2';
 import { state } from '../chapters/ch2/state';
 import { ORDER, type At } from '../chapters/ch2/station';
 import { SOUTH_STEPS, type SouthStep } from '../chapters/ch2/south/station';
-import { CH, hasChapter, puzzleState } from '../game/chapters';
+import { CH, abilities, hasChapter, puzzleState } from '../game/chapters';
 import { entry } from '../game/entry';
 import { continueGame } from '../game/flow';
+import { fuel } from '../game/fuel';
 import { place } from '../game/place';
 import { emptySave, useStorage, type PuzzleSave } from '../game/save';
 import { S } from '../game/state';
 import { packPhase } from '../core/packs';
 import { light } from '../render/lighting';
 import { stage } from '../render/stage';
-import { veilNow } from '../ui/movie-ui';
+import { darkWord, veil, veilNow } from '../ui/movie-ui';
 import { sunState } from '../world/sky';
 import { addHooks } from './hooks';
 
@@ -35,11 +35,10 @@ if (at) {
   } catch {
     useStorage(null);
   }
-  registerCh2();
   const [, x, z, done] = WAY.find((w) => w[0] === at)!;
   entry.play = () => {
     askFrom(step);
-    return continueGame({ ...emptySave(), chapter: 2, bolt: { x, z, face: Math.PI }, puzzles: Object.fromEntries(done.map((k) => [k, { ...solved }])), ext: { ch2: { at, clean: false, hand: at === 'end' } } });
+    return continueGame({ ...emptySave(), chapter: 2, fuel: 3, bolt: { x, z, face: Math.PI }, puzzles: Object.fromEntries(done.map((k) => [k, { ...solved }])), ext: { ch2: { at, clean: false, hand: at === 'end' } } });
   };
 }
 
@@ -47,8 +46,17 @@ addHooks({
   ch2: () => ({
     known: hasChapter(2), chapter: CH.current, at: state.at, on: run.on?.at ?? null, below: run.below?.at ?? null, run: run.no, kept: { ...state }, phase: S.phase, tau: sunState.tau, gold: light.gold,
     veil: veilNow(), rules: !!place.now, stage: !!stage.now, workshop: packPhase('workshop'), bolt: B.pos.toArray(), calm: run.on?.calm?.() ?? false, goal: run.on?.goal?.() ?? null,
+    crater: { steps: crater.n, over: crater.over, longest: crater.ms }, fuel: fuel.percent, ask: abilities.ask,
     puzzles: Object.fromEntries(['c2-crack', 'c2-relay', 'c2-trail', 'c2-light'].map((k) => [k, puzzleState(k)])),
   }),
+  /** The station that is on says this in the goal panel, and answers that when she is asked, and he is free: to try the frame round it. */
+  ch2Try: (goal: string, hint: string | null): void => {
+    if (!run.on) return;
+    Object.assign(run.on, { goal: () => ({ t: goal, p: '' }), hint: () => hint });
+    S.phase = 'play';
+    veil(0, 0);
+    darkWord(null);
+  },
   goCh2: (to: At, fresh = true): void => {
     if (to in STATIONS && CH.current === 2) void play(to, fresh);
   },

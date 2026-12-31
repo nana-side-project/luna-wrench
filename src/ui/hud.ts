@@ -87,6 +87,7 @@ export function renderGoal(): void {
   const g = goalSource.get();
   let p = g.p;
   if (touch.mode) p = p.replace('E を押すと', '「取り付ける」を押すと').replace('E を長押し', '「掘る」を長押し');
+  D.goal.classList.toggle('bare', !g.t); // nothing to say: no empty box
   D.goalT.textContent = g.t;
   D.goalP.textContent = p;
   D.goalLead.hidden = !g.lead;

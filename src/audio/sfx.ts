@@ -970,9 +970,28 @@ export function endLampChord(fade: number): void {
 
 /** The still tone of a place: fifths, each of two voices that beat slowly against each other; level 0 (gone) .. 1, reached over `secs`. */
 type Voice = readonly [name: string, octave: number, most: number];
+/** The tones of all places, and the level each is wanted at. While a memory is watched they are held at nothing. */
+const tones = { held: false, all: [] as { want: number; set(level: number, secs: number): void }[] };
+/** A movie is watched in between: the tone of the place goes for so long; what it returns brings it back as it is wanted by then. */
+export function holdTones(secs = 0.8): () => void {
+  tones.held = true;
+  for (const t of tones.all) if (t.want > 0) t.set(0, secs);
+  return () => {
+    tones.held = false;
+    for (const t of tones.all) if (t.want > 0) t.set(t.want, 3);
+  };
+}
+/** No place has a tone any more. */
+export function endTones(secs = 0.6): void {
+  tones.held = false;
+  for (const t of tones.all) {
+    if (t.want > 0) t.set(0, secs);
+    t.want = 0;
+  }
+}
 const stillTone = (name: string, voices: readonly Voice[], send: 'dry' | 'far', beat: number, more: number): ((level: number, secs: number) => void) => {
   let on: { o: OscillatorNode; g: GainNode; most: number }[] = [];
-  return (level, secs) => {
+  const set = (level: number, secs: number): void => {
     const ctx = live(true);
     if (!ctx) return;
     told(name, level, secs);
@@ -994,6 +1013,12 @@ const stillTone = (name: string, voices: readonly Voice[], send: 'dry' | 'far', 
     if (level > 0) return;
     for (const { o } of on) o.stop(t + secs * 2);
     on = [];
+  };
+  const tone = { want: 0, set };
+  tones.all.push(tone);
+  return (level, secs) => {
+    tone.want = level;
+    if (!tones.held) set(level, secs);
   };
 };
 /** The round room and its lamp: soft fifths. One notices them when they stop. */
