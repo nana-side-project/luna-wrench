@@ -131,6 +131,11 @@ export function dimWorld(k: number, secs: number): void {
   Object.assign(dim, { from: light.hold, to: k, t: 0, dur: secs });
   if (secs <= 0) light.hold = k;
 }
+/** For one look from very far away: the halo that stands for the ring is so many times as bright and somewhat larger (1: as always). */
+export function farHalo(k: number): void {
+  far.k = k;
+}
+const far = { k: 1 };
 /** A scene is over or was skipped: the usual windows, no light of its own. */
 export function resetWindows(): void {
   script.boost = script.to = script.dur = script.back = 0;
@@ -187,12 +192,12 @@ export function updateMiraLights(rdt: number): void {
   glass.instanceColor!.needsUpdate = glow.instanceColor!.needsUpdate = true;
   // the halo hangs between the ring and the camera, so that the hull does not hide it
   rocket.inner.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)).sub(ringAt);
-  const d = eye.length(), far = Math.max(0, Math.min(1, (d - M.band.from) / (M.band.full - M.band.from)));
-  band.material.opacity = far * (M.band.rest + M.band.level * level) * (lit > 0 ? M.band.few + ((1 - M.band.few) * lit) / PANES : 0);
+  const d = eye.length(), away = Math.max(0, Math.min(1, (d - M.band.from) / (M.band.full - M.band.from)));
+  band.material.opacity = Math.min(1, far.k * away * (M.band.rest + M.band.level * level) * Math.min(1, lit) * (M.band.few + ((1 - M.band.few) * lit) / PANES));
   band.visible = band.material.opacity > 0.002;
   if (band.visible) {
     band.position.copy(ringAt).addScaledVector(eye, M.band.toCamera / d);
-    band.scale.setScalar(M.band.size * Math.max(1, d / M.band.full)); // beyond that it keeps its size on the screen
+    band.scale.setScalar(M.band.size * Math.max(1, d / M.band.full) * Math.sqrt(far.k)); // beyond that it keeps its size on the screen
   }
   uGround.value = M.ground * level * Math.min(1, lit / 3);
   ground.visible = uGround.value > 0.002;
