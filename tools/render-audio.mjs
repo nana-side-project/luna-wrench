@@ -22,7 +22,7 @@ async function render(name) {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   Date.now = () => 1700000000005;
   const at = (p) => import('/src/' + p + '.ts');
-  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, NIGHT: N, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { FAILS }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'world/memory-unit'].map(at));
+  const [sfx, mix, music, { note }, { speech }, { TEXT, OPENING: O, NIGHT: N, FIRST_WORD: W, TEST_FIRE: F, REWARD_PACE: R, MOVIE: MV }, { HOLDS }, { MENDS }, { clockOf, prepare }, { SPACE_SHOTS }, { LANDING_SHOTS: LD, DOWN }, { LOSS, PICTURE_NOTES }] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music', 'audio/synth', 'story/speech', 'config/tuning', 'config/line', 'config/mend', 'story/mend-score', 'config/space', 'config/landing', 'config/memory'].map(at));
   const ev = [], marks = [], st = { place: 'rocket', time: 'dawn', phase: 'play', moving: false, speaking: false, carrying: false };
   let end = 0;
   const on = (t, f, m) => (ev.push([t, f]), m && marks.push([t, m]), (end = Math.max(end, t)));
@@ -281,7 +281,12 @@ async function render(name) {
     on(t + DOWN.hop, () => (sfx.cue('touchDown', { level: 0.6 }), sfx.dragging(DOWN.blow - DOWN.hop - 0.1)), 'B: she drags');
     t += DOWN.blow;
     on(t, () => sfx.cue('blow'), 'B: the blow');
-    FAILS.forEach((at, i) => at < 9 && on(t + 0.7 + at, () => sfx.cue('cellOut', { hz: [1174.7, 987.8, 880, 740, 659.3][i % 5], level: 1 - at * 0.15 }), i ? '' : 'B: the memory unit fails'));
+    t += 0.7; // the same blow inside: a short, and her pictures go
+    on(t + LOSS.short, () => (sfx.cue('short'), sfx.lampChordLeft(0, 1.2)), 'B: the short');
+    LOSS.pictures.forEach((at, i) => on(t + Math.max(at, LOSS.near), () => sfx.cue('pictureOut', { hz: PICTURE_NOTES[i], level: 0.8 }), i ? '' : 'B: her pictures'));
+    LOSS.catches.forEach(([at], i) => on(t + at, () => sfx.cue('pictureOut', { hz: PICTURE_NOTES[4], level: 0.62 - 0.17 * i }), i ? '' : 'B: the last one slips'));
+    on(t + LOSS.dark, () => sfx.cue('relay'));
+    t += LOSS.secs - 3.6;
     on(t + 3.6, () => sfx.endLampChord(0.6));
     t = say(t + 14, '……着陸、あまり上手じゃなかったわね。', 100, 2);
     t = say(t + 3.5, '帰り道、だったのね。……わたしたち。', 100, 2);

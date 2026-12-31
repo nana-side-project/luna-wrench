@@ -1,6 +1,6 @@
 // Movie B 「あと3日」, after puzzle 2: a memory. Bolt and the box ride home, three days from the Earth; a small stone touches
 // the tail, and the stars begin to turn. Mira does all she can to bring him down safely: lamp by lamp she gives her power away to
-// stop the turning, flies, looks for flat ground, turns his side away from the blow. The blow damages her memory unit (docs/design/landing.md).
+// stop the turning, flies, looks for flat ground, turns his side away from the blow. The blow tears a cable, and the short damages her memory (docs/design/landing.md).
 // Then now: the furrows, the mended antenna finds the Earth, and Mira finds half of what she lost.
 import { actor, putBolt, reach } from '../../actors/bolt-stage';
 import { burning, cue, dragging, endLampChord, lampChord, lampChordLeft } from '../../audio/sfx';
@@ -10,13 +10,14 @@ import { G, playNow, reduced } from '../../game/state';
 import { bars, darkWord, soundRing, veil } from '../../ui/movie-ui';
 import { knockRing } from '../../ui/knock';
 import { DOWN, LANDING_SHOTS, type LandingShot, type LandingShotName } from '../../config/landing';
+import { LOSS, PICTURE_NOTES } from '../../config/memory';
 import { MOVIE, PACK } from '../../config/tuning';
 import { BRAKE, SPACE_SHOTS, STONE } from '../../config/space';
 import { spaceHole, spaceReady, spaceShot, space } from '../../world/space';
-import { cabin, cabinNode, cabinShot, exposeCabin, lightLamps, memoryUnit, shakeCabin, showProps, spin, swingCharm, write } from '../../world/cabin';
+import { cabin, cabinNode, cabinShot, exposeCabin, lightLamps, memoryIs, shakeCabin, showProps, spin, swingCharm, write } from '../../world/cabin';
 import { landingReady, landingShot, leaveLanding } from '../../world/landing';
-import { leaveMemoryAlone, readyMemoryAlone, showMemoryAlone } from '../../world/memory-alone';
-import { FAILS } from '../../world/memory-unit';
+import { aloneShot, leaveMemoryAlone, readyMemoryAlone, showMemoryAlone } from '../../world/memory-alone';
+import { readyPictures } from '../../world/memory-loss';
 import { turnDish } from '../../world/dish';
 import { EARTH_DIR } from '../../world/layout';
 import { lightWindows } from '../../world/mira-lights';
@@ -40,10 +41,6 @@ const GRIP = V(0.5, 2.02, 0.1);
 const LAMPS = { pos: V(-0.9, 0.4, 0.2), at: V(0.07, 2.3, 0.28), fov: 82 } as const;
 /** Where the knock is seen: on the bare wall beside the screen. */
 const KNOCK_AT = V(1.33, 1.47, 0.31);
-/** How long the memory unit is seen (ms). */
-const UNIT_MS = 2900;
-/** What the cells of the memory unit sing as they fail (Hz). */
-const CELL_NOTES = [1174.7, 987.8, 880, 740, 659.3] as const;
 
 /** From outside it is less a memory's amber than inside. */
 const FAR = 0.3;
@@ -51,9 +48,13 @@ const FAR = 0.3;
 const INSIDE = { lamps: 7, gap: 330, first: 250, secs: 2700 } as const;
 /** She has caught the ship: he sits in his belt under his one lamp, and the room swings level. */
 const HELD = { pos: V(0.84, 1.02, 0.98), at: V(0.64, 1.6, -0.5), fov: 78 } as const;
-/** The memory unit, close. */
-const UNIT = { pos: V(0.6, 1.56, 0.45), at: V(1.45, 1.56, 0.25), fov: 50 } as const;
-/** His whole face, and the whole memory unit beside it, past Mira's column. */
+/** The cover on the wall, from low down; then along the cables to the head of her column. So low that nobody sees whether his seat is empty (chapter 4). */
+const COVER = { pos: V(0.72, 1.24, 1.05), at: V(1.24, 2, 0.2), fov: 38 } as const, HEAD = V(-0.08, 2.27, 0);
+/** Both in one look, for whoever wants less movement. */
+const CABLES = { pos: V(0.3, 1.05, 1.05), at: V(0.72, 2.16, 0.05), fov: 56 } as const;
+/** Her screen, close, straight on. */
+const HERS = { pos: V(0.74, 1.71, -0.135), at: V(1.254, 1.715, -0.244), fov: 40 } as const;
+/** His whole face; beside it her dark screen and the torn cable, past her column. */
 const FACE = { pos: V(0.52, 1.5, 0.94), at: V(0.96, 1.52, -0.1), fov: 55 } as const;
 /** The room while she catches the ship: thrown over, too far back, level; then the engine shakes it. */
 const caught = (t: number): { roll: number; shake: number } => ({
@@ -109,7 +110,7 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     veil(0, 0);
     actor.mood = 'worry';
     actor.look = { yaw: 0.1, pitch: -0.2 };
-    cabin.look.amber = FAR; // from here on her amber lamps and the blue of the memory unit are told apart
+    cabin.look.amber = FAR;
     lightLamps([BOLT_PANE], 0);
     exposeCabin(2.3, 0);
     cabinShot({ ...HELD, toPos: V(0.81, 1.04, 0.92), secs: 5.5, sway: caught });
@@ -156,23 +157,36 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     await q.hold(2000);
     cue('blow');
   }
-  // the same blow inside: it bends the memory unit, and its lights fail
+  // the same blow inside: a cable is torn out of the wall, one short, it runs to her; and she cannot hold her pictures
+  const cut = seen ? cabinShot : aloneShot, [run, there] = LOSS.run, wall = reduced() ? CABLES : COVER;
   if (seen) {
     goCabin();
-    veil(0, 0);
     write([]);
-    memoryUnit('struck');
+    memoryIs('struck');
     lightLamps([BOLT_PANE], 0);
     exposeCabin(2.6, 0);
     actor.mood = 'worry';
-    cabinShot({ ...UNIT, toPos: V(0.76, 1.57, 0.41), secs: 3, sway: struck });
-  } else {
-    showMemoryAlone(FAR, struck); // without the cabin it is seen by itself
-    veil(0, 0);
-  }
+    actor.gone = true;
+  } else showMemoryAlone(FAR); // without the cabin it is seen by itself
+  cut({ ...wall, sway: struck });
+  veil(0, 0);
   if (on) cue('touchDown', { level: 0.5 });
-  FAILS.forEach((at, i) => at < 9 && cue('cellOut', { at, hz: CELL_NOTES[i % CELL_NOTES.length], level: 1 - at * 0.15 }));
-  await q.hold(UNIT_MS);
+  cue('short', { at: LOSS.short });
+  await q.hold(LOSS.short * 1000);
+  if (seen) exposeCabin(1.4, 0.05); // the lamp sinks with it
+  lampChordLeft(0, 1.2);
+  await q.hold((run - LOSS.short) * 1000);
+  if (seen) exposeCabin(2.3, 0.5);
+  // the eye follows it to her
+  if (!reduced()) cut({ ...wall, toAt: HEAD, secs: there - run + 0.1, sway: (t) => ({ ...struck(t + run), roll: struck(t + run).roll * (1 - 1.35 * smooth(0, there - run + 0.1, t)) }) }); // looking another way, the lean of the ship is another
+  await q.hold((LOSS.near - run) * 1000);
+  if (seen) exposeCabin(1.7, 0);
+  cut({ ...HERS, toPos: V(0.77, 1.71, -0.141), secs: 5, sway: (t) => ({ roll: -13, shake: 0.1 * Math.exp(-3 * t) }) });
+  const later = LOSS.near;
+  LOSS.pictures.forEach((at, i) => cue('pictureOut', { at: Math.max(0, at - later), hz: PICTURE_NOTES[i], level: 0.8 }));
+  LOSS.catches.forEach(([at], i) => cue('pictureOut', { at: at - later, hz: PICTURE_NOTES[4], level: 0.62 - 0.17 * i }));
+  cue('relay', { at: LOSS.dark - later });
+  await q.hold((LOSS.secs - later) * 1000);
   veil(1, 0.12);
   endLampChord(0.6);
   await q.hold(700);
@@ -187,8 +201,9 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
   if (seen) {
     // he is whole; and he looks for her
     goCabin();
-    memoryUnit('broken');
-    exposeCabin(2.2, 0);
+    actor.gone = false;
+    exposeCabin(2.2, 0); // the cable still swings
+
     actor.mood = 'worry';
     actor.look = { yaw: 0.4, pitch: 0.03 };
     cabinShot({ ...FACE, toPos: V(0.52, 1.5, 0.89), secs: 5, sway: () => ({ roll: -9, shake: 0 }) });
@@ -215,6 +230,7 @@ async function holdOn(q: SeqCtx, over: () => boolean): Promise<void> {
 
 async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): Promise<void> {
   G.mlv = 3; // her voice as it was, whole
+  void readyPictures(); // should they not be there yet
   lampChord(2.6);
   bars(MOVIE.bars, 0);
   if (out) {
@@ -229,7 +245,7 @@ async function memory(q: SeqCtx, seen: boolean, out: boolean, plain: boolean): P
   if (seen) {
     showProps(['Seed_Box', 'Straps_On', 'Tag', 'Harness_On', 'Socket_Cover', 'Charm', 'Door']);
     write(SCREEN);
-    memoryUnit('whole');
+    memoryIs('whole');
     lightLamps(ALL, 0);
     cabin.look.amber = 0.72;
     exposeCabin(1, 0);

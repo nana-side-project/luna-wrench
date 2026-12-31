@@ -367,8 +367,17 @@ const CUES = {
     mode(d, 0.4, note('A3') / 2, 0.6, 0.2, 0.05);
     puff(d, 0.3, r, 140, 520, 0.2, 0.3, 0.5, 0.1);
   }) },
-  /** One light of the memory unit fails: a small glassy note that stumbles and is gone. */
-  cellOut: { level: 0.03, wet: 'mid', must: true, make: (r, hz) => into(0.6, (d) => (puff(d, 0, r, 300, 1000, 0.004, 0, 0.006, 0.25), drop(d, 0.01, hz, 0.8, 0.04), drop(d, 0.085, hz * 0.995, 0.5, 0.05), mode(d, 0.085, hz / 2, 0.16, 0.2, 0.01))) },
+  /** A circuit shorts behind the wall: one dry tick, crumbs of static after it, and something heavy lets go. */
+  short: { level: 0.042, wet: 'near', must: true, make: (r) => into(0.7, (d) => {
+    wood(d, 0, note('B5'), 1, r, 0.012);
+    puff(d, 0, r, 500, 2100, 0.004, 0.004, 0.012, 0.8);
+    for (let i = 0; i < 7; i++) puff(d, 0.05 + 0.32 * r(), r, 400, 1700, 0.004, 0, 0.005, 0.16 + 0.3 * r());
+    mode(d, 0.02, note('D3'), 0.14, 0.45, 0.012);
+  }) },
+  /** A picture goes through Mira: a small glassy note that stumbles and is gone. */
+  pictureOut: { level: 0.03, wet: 'mid', must: true, make: (r, hz) => into(0.6, (d) => (puff(d, 0, r, 300, 1000, 0.004, 0, 0.006, 0.25), drop(d, 0.01, hz, 0.8, 0.04), drop(d, 0.085, hz * 0.995, 0.5, 0.05), mode(d, 0.085, hz / 2, 0.16, 0.2, 0.01))) },
+  /** Her screen has gone dark: a relay lets go. */
+  relay: { level: 0.02, wet: 'near', must: true, make: (r) => into(0.3, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.014), wood(d, 0.03, note('A4'), 0.5, r, 0.02))) },
   /** A buckle opens in the dark. */
   buckle: { level: 0.055, wet: 'near', must: true, make: (r) => into(0.4, (d) => (wood(d, 0, note('D5'), 0.8, r, 0.02), wood(d, 0.055, note('B5'), 0.9, r, 0.018), mode(d, 0.055, note('B5') * 1.004, 0.1, 0.1, 0.006))) },
 

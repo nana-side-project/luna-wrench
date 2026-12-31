@@ -9,14 +9,12 @@ import { reduced, OP, playNow } from '../../game/state';
 import { camera, scene } from '../../render/renderer';
 import { stage } from '../../render/stage';
 import { cabin, resetCabin } from '../../world/cabin';
-import { nameMemoryUnit } from '../../world/memory-unit';
 import { rocket } from '../../world/rocket';
 import { heightAt } from '../../world/terrain';
 
 const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
 /** Behind the dark: the cabin takes the Moon's place. False when it cannot (not in this build, or late): the movie then tells itself in words. */
 export async function enterCabin(): Promise<boolean> {
-  nameMemoryUnit('記憶装置');
   if (!(await needPack('cabin', PACK.late, frame, playNow))) return false;
   resetCabin();
   goCabin();

@@ -5,7 +5,8 @@ import { DOWN, FALL_TAU, LANDING_SHOTS, type LandingShot } from '../../src/confi
 import p3 from '../../src/puzzles/p3-shadow.ts?raw';
 import { downAt, lying, wingAt } from '../../src/world/landing-path';
 import { STOP, alongAt, footAt, hopAt, lineZ, turnAt } from '../../src/world/landing-way';
-import { FAILS, cellLight } from '../../src/world/memory-unit';
+import { LOSS, PICTURE_NOTES } from '../../src/config/memory';
+import { screenAt } from '../../src/world/memory-fade';
 
 const near = (a: THREE.Matrix4, b: THREE.Matrix4, digits: number): void => a.elements.forEach((x, i) => expect(x).toBeCloseTo(b.elements[i]!, digits));
 describe('her way over the ground', () => {
@@ -54,15 +55,34 @@ describe('the shots on the plain', () => {
     }
   });
 });
-describe('the memory unit', () => {
-  it('fails cell by cell, unevenly, until three are left, faint', () => {
-    expect(FAILS).toHaveLength(12);
-    expect(FAILS.filter((t) => t === Infinity)).toHaveLength(3);
-    FAILS.forEach((t, i) => {
-      expect(cellLight(i, -1)).toBe(1);
-      const after = cellLight(i, 60);
-      if (t === Infinity) expect(after > 0.02 && after < 0.06).toBe(true);
-      else expect(after).toBeLessThan(0.001);
-    });
+describe('the loss of her memory', () => {
+  const at = (t: number): NonNullable<ReturnType<typeof screenAt>> => screenAt(t)!, P = LOSS.pictures;
+  it('has one short, whose current comes to her before anything is seen on her screen', () => {
+    expect(LOSS.short).toBeLessThan(LOSS.run[0]);
+    expect(LOSS.run[0]).toBeLessThan(LOSS.run[1]);
+    expect(LOSS.run[1]).toBeLessThan(P[0]);
+    expect(LOSS.secs).toBeLessThan(6);
+    for (const t of [-1, 0, LOSS.short, LOSS.run[1], LOSS.dark, 99, Infinity]) expect(screenAt(t), String(t)).toBeNull();
+  });
+  it('shows five pictures, each long enough to read, the first and the last longest, never more than three in a second', () => {
+    expect(PICTURE_NOTES).toHaveLength(P.length);
+    const clear = P.map(() => 0);
+    for (let t = LOSS.near; t < LOSS.slips; t += 0.01) if (at(t).noise < 0.2) clear[at(t).pic]! += 0.01;
+    for (const c of clear) expect(c).toBeGreaterThan(0.2);
+    expect(Math.min(clear[0]!, clear.at(-1)!)).toBeGreaterThan(Math.max(...clear.slice(1, -1)));
+    for (let i = 1; i < P.length; i++) expect(P[i]! - P[i - 1]!).toBeGreaterThan(0.34);
+    expect(at(P[1] - 0.02).noise).toBeGreaterThan(0.85); // the first goes as the noise that the player was given
+  });
+  it('and she cannot hold the last one: she gets less of it back each time', () => {
+    let whole = 1, light = 1;
+    for (const [t] of LOSS.catches) {
+      expect(at(t - 0.01).slip).toBeGreaterThan(0.5);
+      const s = at(t + 0.01);
+      expect(s.pic).toBe(P.length - 1);
+      expect(s.slip).toBe(0);
+      expect(s.whole).toBeLessThan(whole);
+      expect(s.light).toBeLessThan(light);
+      ({ whole, light } = s);
+    }
   });
 });

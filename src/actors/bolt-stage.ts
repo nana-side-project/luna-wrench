@@ -31,6 +31,8 @@ export const actor = {
   lean: 0,
   /** 0..1: how hard the hand closes */
   squeeze: 0,
+  /** he is not to be seen in this look */
+  gone: false,
 };
 const hands: Record<Side, Reach> = { L: newReach(), R: newReach() };
 function newReach(): Reach {
@@ -60,7 +62,7 @@ cabinCast.rehearse = (): void => {
 
 /** Take him off the plain and stand him at `pos` in the set. */
 export function putBolt(set: THREE.Object3D, pos: THREE.Vector3, yaw: number, mood: Mood = 'calm'): void {
-  Object.assign(actor, { on: true, yaw, mood, lean: 0, squeeze: 0, look: { yaw: 0, pitch: 0 } });
+  Object.assign(actor, { on: true, yaw, mood, lean: 0, squeeze: 0, gone: false, look: { yaw: 0, pitch: 0 } });
   for (const h of Object.values(hands)) h.k = h.want = 0;
   leaning = 0;
   clock = 1;
@@ -76,6 +78,7 @@ export function putBolt(set: THREE.Object3D, pos: THREE.Vector3, yaw: number, mo
 export function returnBolt(): void {
   if (!actor.on) return;
   actor.on = false;
+  bolt.group.visible = true;
   boltRoot.add(bolt.group);
   bolt.group.rotation.set(0, 0, 0);
   carryAnchor.visible = true;
@@ -150,7 +153,7 @@ export function updateActor(rdt: number): void {
     j.o.position.copy(A.joints[name].p);
     j.o.quaternion.copy(A.joints[name].q);
   }
-  bolt.group.visible = true;
+  bolt.group.visible = !actor.gone;
   bolt.group.rotation.set(0, 0, reduced() ? 0 : leaning);
   bolt.beam.visible = false;
   carryAnchor.visible = false; // what he carries on the plain stays there

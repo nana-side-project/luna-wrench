@@ -12,7 +12,7 @@ import { cabin, cabinShot, cabinState, memoryFails } from '../world/cabin';
 import { landingNow } from '../world/landing';
 import { spaceNow } from '../world/space';
 import { B } from '../actors/bolt';
-import { reached } from '../actors/bolt-stage';
+import { actor, reached } from '../actors/bolt-stage';
 import { veilNow } from '../ui/movie-ui';
 import { cleanShare, nameShown } from '../world/ship-name';
 import { playNow } from '../game/state';
@@ -21,8 +21,8 @@ import { addHooks } from './hooks';
 addHooks({
   memory: memoryFails,
   movie: () => ({
-    id: seqState.id, t: seqState.id ? (playNow() - seqState.t0) / 1000 : 0, movie: seqState.movie, canSkip: canSkip(), pack: packPhase('cabin'), cabin: stage.now === cabin, space: spaceNow().shot, plain: landingNow().shot, unit: memoryAloneNow() ? 'unit' : null, veil: veilNow(), name: { on: nameShown(), clean: cleanShare() }, carries: !!B.carryMesh?.m.visible,
-    hand: reached('L'), ...cabinState(), camera: (stage.now?.camera ?? moonCamera).position.toArray(),
+    id: seqState.id, t: seqState.id ? (playNow() - seqState.t0) / 1000 : 0, movie: seqState.movie, canSkip: canSkip(), pack: packPhase('cabin'), cabin: stage.now === cabin, space: spaceNow().shot, plain: landingNow().shot, alone: memoryAloneNow() ? 'alone' : null, veil: veilNow(), name: { on: nameShown(), clean: cleanShare() }, carries: !!B.carryMesh?.m.visible,
+    hand: reached('L'), gone: actor.gone, ...cabinState(), camera: (stage.now?.camera ?? moonCamera).position.toArray(),
     seen: [...seen], started: [...started], all: MOVIES.map((m) => m.id),
   }),
   cabinView: (p: number[], at: number[], fov: number): void => cabinShot({ pos: V(p[0]!, p[1]!, p[2]!), at: V(at[0]!, at[1]!, at[2]!), fov }),

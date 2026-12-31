@@ -52,7 +52,7 @@ const next = async (ready = true) => {
 const inPlay = (p) => until((p) => window.__lw.S().phase === 'play' && window.__lw.S().p === p && !window.__lw.movie().id, p, `play at puzzle ${p}`);
 
 /** Every shot from outside the ship that comes by, in order. */
-const watchSpace = () => lw(() => { const seen = (window.__shots = []); clearInterval(window.__shotT); window.__shotT = setInterval(() => { const m = window.__lw.movie(), n = m.space ?? m.plain ?? m.unit; if (n && n !== seen.at(-1)) seen.push(n); }, 20); });
+const watchSpace = () => lw(() => { const seen = (window.__shots = []); clearInterval(window.__shotT); window.__shotT = setInterval(() => { const m = window.__lw.movie(), n = m.space ?? m.plain ?? m.alone; if (n && n !== seen.at(-1)) seen.push(n); }, 20); });
 const parts = {
   async play() {
     await from(1, true);
@@ -82,7 +82,9 @@ const parts = {
     await until(() => window.__lw.movie().plain === 'L5', null, 'she slides over the plain');
     must((await lw(() => window.__lw.plainState())).unseen > 10, 'nothing of what came later is in that picture');
     await until(() => window.__lw.movie().cabin && window.__lw.memory() !== null, null, 'the blow, inside');
-    must((await movie()).lamps === 1, 'his lamp goes on burning while the memory unit fails');
+    must((await movie()).lamps === 1, 'his lamp goes on burning while she loses her memory');
+    must((await movie()).gone, 'and nobody sees that he is not in his seat (chapter 4)');
+    await until(() => window.__lw.movie().cabin && !window.__lw.movie().gone, null, 'he is whole, afterwards');
     await inGather(page, 3);
     must((await lw(() => window.__shots.join())) === 'B0,B2,B5,L1,L2,L3,L4,L5,L6' && !(await movie()).space && !(await movie()).plain, 'she was seen coming down, and the Moon is back');
     must((await movie()).seen.includes('ch1-B'), 'movie B goes on to its end');
@@ -322,7 +324,7 @@ const parts = {
     await watchSpace();
     await until(() => document.querySelector('.mv-word')?.classList.contains('on'), null, 'the words of movie B in the dark');
     await inGather(page, 3);
-    must((await lw(() => window.__shots.join())) === 'B0,B2,B5,L1,L2,L3,L4,L5,unit,L6', 'without the cabin movie B still shows what happened outside, and the memory unit break');
+    must((await lw(() => window.__shots.join())) === 'B0,B2,B5,L1,L2,L3,L4,L5,alone,L6', 'without the cabin movie B still shows what happened outside, and how her memory was damaged');
     await page.unroute('**/cabin-*.glb');
   },
 };

@@ -15,7 +15,7 @@ import { getRenderer } from '../render/renderer';
 import type { Stage } from '../render/stage';
 import { speech } from '../story/speech';
 import { reduced } from '../game/state';
-import { buildMemoryUnit, memoryAt } from './memory-unit';
+import { SCREEN_DARK, buildWiring, screenCanvas, wiringAt } from './memory-loss';
 
 /** What the movies switch on and off; everything else always stands there. */
 export const PROPS = ['Seed_Box', 'Straps_On', 'Straps_Off', 'Tag', 'Tag_Written', 'Harness_On', 'Harness_Off', 'Core', 'Socket_Cover', 'Scuff', 'Lifeline', 'Charm', 'Door'] as const;
@@ -46,13 +46,12 @@ const lamps = { now: new Float32Array(LAMPS), want: new Float32Array(LAMPS), rat
 /** The key light by hand (null: it follows the lamps). k: how far it has got there. */
 const aim = { pos: V(0, 0, 0), at: V(0, 0, 0), k: 0, want: 0, secs: 1 };
 const view = { shot: null as CabinShot | null, t: 0, shake: 0, dip: 0 };
-/** Seconds since the blow that broke the memory unit (Infinity: long ago; -1: not yet), and whether they run. */
+/** Seconds since the blow that damaged Mira's memory (Infinity: long ago; -1: not yet), and whether they run. */
 const memory = { t: Infinity, on: false };
 /** Turning stars: radians a second now and wanted, and where the sky stands. */
 export const spin = { v: 0, want: 0, ease: 1.2, angle: 0 };
 const charm = { q: new THREE.Quaternion(), a: 0, v: 0, want: 0 };
 const exposure = { from: 1, to: 1, t: 0, secs: 0 };
-let screen: { g: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null = null;
 let time = 0;
 
 /** The set for render/stage.ts. */
@@ -93,15 +92,9 @@ function build(): void {
   basic('Lamps', { map: lamps.tex });
   lamps.at = Array.from({ length: LAMPS }, (_, i) => getNode(model, 'Lamp_' + String(i).padStart(2, '0')).position.clone());
   basic('Lamp_Red_Mesh', { color: new THREE.Color(0.1, 0.01, 0.008) });
-  const c = document.createElement('canvas');
-  c.width = 510;
-  c.height = 270;
-  screen = { g: c.getContext('2d')!, tex: new THREE.CanvasTexture(c) };
-  screen.tex.flipY = false;
-  screen.tex.colorSpace = THREE.SRGBColorSpace;
-  basic('Screen_Mesh', { map: screen.tex, color: new THREE.Color(1.9, 1.9, 1.9) });
+  basic('Screen_Mesh', { map: screenCanvas().tex, color: new THREE.Color(1.9, 1.9, 1.9) });
   charm.q.copy(getNode(model, 'Charm').quaternion);
-  buildMemoryUnit(scene);
+  buildWiring(scene);
   key.castShadow = true;
   key.shadow.mapSize.set(tier.shadow, tier.shadow);
   key.shadow.bias = -0.0035;
@@ -163,12 +156,12 @@ export function lightLamps(list: readonly number[] | null, secs = 0.9): void {
     if (secs <= 0) lamps.now[i] = lamps.want[i]!;
   }
 }
-/** The memory unit: whole, struck now, or as it has been since. */
-export function memoryUnit(how: 'whole' | 'struck' | 'broken'): void {
+/** What Mira's memory hangs on: whole, struck now, or as it has been since. */
+export function memoryIs(how: 'whole' | 'struck' | 'broken'): void {
   Object.assign(memory, { t: how === 'broken' ? Infinity : how === 'whole' ? -1 : 0, on: how === 'struck' });
-  memoryAt(memory.t);
+  wiringAt(memory.t);
 }
-/** Seconds since the blow, while the unit fails; null when it stands still. */
+/** Seconds since the blow, while she loses it; null when all is still. */
 export const memoryFails = (): number | null => (memory.on ? memory.t : null);
 export const lampsLit = (): number => lamps.want.reduce((a, b) => a + b, 0);
 /** The shadow light goes to `pos` and shines at `at` over `secs`; null: back under the lit lamps. */
@@ -206,9 +199,8 @@ export function swingCharm(angle: number, now = false): void {
 }
 /** The wall screen: a small line over a large one (none: it glows without words). */
 export function write(lines: readonly string[]): void {
-  if (!screen) return;
-  const { g, tex } = screen, w = g.canvas.width, h = g.canvas.height;
-  g.fillStyle = '#120a04';
+  const { g, tex } = screenCanvas(), w = g.canvas.width, h = g.canvas.height;
+  g.fillStyle = SCREEN_DARK;
   g.fillRect(0, 0, w, h);
   g.textAlign = 'center';
   g.fillStyle = '#ffb45c';
@@ -236,7 +228,7 @@ export function resetCabin(): void {
   Object.assign(aim, { k: 0, want: 0 });
   view.shake = view.dip = 0;
   swingCharm(0, true);
-  memoryUnit('broken');
+  memoryIs('broken');
   cabin.look.amber = 0;
   time = 0;
 }
@@ -314,7 +306,7 @@ function place(rdt: number): void {
 function update(rdt: number): void {
   time += rdt;
   light(rdt);
-  if (memory.on) memoryAt((memory.t += rdt));
+  if (memory.on) wiringAt((memory.t += rdt));
   if (exposure.t < exposure.secs) {
     exposure.t += rdt;
     cabin.look.exposure = exposure.from + (exposure.to - exposure.from) * smooth(0, 1, exposure.t / exposure.secs);
