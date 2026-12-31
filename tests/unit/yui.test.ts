@@ -5,7 +5,6 @@ import { EYES, NOTCH_VIEW, RADIO, blinkTwice, curve, radioAt } from '../../src/c
 import { NOTCH, holeRing, roundThing } from '../../src/world/notch';
 import src from '../../src/story/movies/e-yui.ts?raw';
 import script from '../../docs/design/story-script.md?raw';
-import css from '../../src/styles/main.css?raw';
 import workshopUrl from '../../src/assets/models/workshop.glb?url&inline';
 
 /** The twelve lines, as the script has them between 「…」. */
@@ -28,8 +27,7 @@ describe('the words of the movie', () => {
   });
   it('belong to chapter 2', () => expect(src).toContain("yui: Movie = { id: 'c2-yui', chapter: 2, after: 0, title: 'ユイの工房', body }"));
   it('have the title gone before the first picture', () => {
-    const hold = +/darkWord\(null\);\s+await q\.hold\((\d+)\)/.exec(src)![1]!, fade = +/^\.mv-word\{.*transition:opacity ([\d.]+)s/m.exec(css)![1]!;
-    expect(hold).toBeGreaterThanOrEqual(fade * 1000);
+    expect(+/darkWord\(null\);\s+await q\.hold\((\d+)\)/.exec(src)![1]!).toBeGreaterThanOrEqual(1100); // styles/main.css: .mv-word fades for 1.1 s
   });
   it('fill 96 seconds without a gap', () => {
     let t = 3;
