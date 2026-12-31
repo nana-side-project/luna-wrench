@@ -21,10 +21,10 @@ import { BY_STATION, openPicture, sayEdge, type Station } from '../station';
 import { handHim, letHim, onHisWay, putHim } from './body';
 import { photoIn, photoOut, relayCard, stepPhoto } from './card';
 import { SPOTS, TOP, kept, loadRelay, loadTrail, resetKept, saveRelay, saveTrail, type Spot } from './kept';
-import { GOAL, RELAY_HELP, TITLE, TRAIL_HELP, WAY } from './lines';
+import { GOAL, RELAY_HELP, TITLE, WAY } from './lines';
 import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, facesSouth, mayStand, onBack, pressStand, reach, relay, standThere, stepReach, stepRelay } from './relay';
 import { EDGE, afterLook, atTheEdge, endState, lookBack, loadAt, resetRim, rimGaze, rimView, stepRim } from './rim';
-import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, lostHeld, lowGaze, lowView, stepTrail } from './trail';
+import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, lostHeld, lowGaze, lowView, stepTrail, trailHelp } from './trail';
 import { allSaid, resetWords, sayRest, stepWords, takeMast } from './way';
 
 export type SouthStep = 'way' | 'relay' | 'valley' | 'trench' | 'rim';
@@ -37,7 +37,7 @@ export const relayPuzzle: ChapterPuzzle = {
 };
 export const trailPuzzle: ChapterPuzzle = {
   key: TRAIL_KEY, title: TITLE.trail, requires: [BY_STATION], goal: () => ({ t: GOAL.trail, p: '' }),
-  hints: { profile: 'normal', lines: [TRAIL_HELP.which, TRAIL_HELP.stone, TRAIL_HELP.dark] },
+  hints: { profile: 'normal', lines: [() => trailHelp(0), () => trailHelp(1), () => trailHelp(2)] },
   progress: () => lostHeld(), save: saveTrail, load: loadTrail,
 };
 export const southPuzzles: readonly ChapterPuzzle[] = [relayPuzzle, trailPuzzle];
