@@ -104,7 +104,7 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     gaze.at = null;
     sendHim(EDGE.x + 0.01, EDGE.z, Math.PI, 0.9);
     await q.hold(1000);
-    // from out over the dark, looking home past him; when her light has come the view goes to it
+    // from out over the dark, looking home past him; the view goes to the ship, and there her light comes
     lightWindows([], 0);
     farHalo(...HALO);
     zoomCam(42, 0);
@@ -114,12 +114,12 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     q.shot(eye, past, { cut: true });
     OP.cineCam = { pos: eye, look: past, move: { t0: 0, dur: 0, from: eye, fromLook: past } };
     await q.hold(1500);
-    cue('farWindow');
-    lightWindows(window1(), 0.9);
-    await q.hold(900);
     zoomCam(26, 2400);
     cineShot(eye, home, 2400);
-    await q.hold(2400 + 1600);
+    await q.hold(2400 + 500); // the eye is there, and rests; only then she answers, or nobody sees it
+    cue('farWindow');
+    lightWindows(window1(), 0.9);
+    await q.hold(900 + 1700);
   });
   if (mine()) end(); // runSequence lets the shot go: the last picture stays until the crater's first
 }

@@ -177,9 +177,9 @@ No corridor is ever closed, and nothing counts mistakes.
 
 Seconds. Skilled 40–60 s (one look, perhaps one wrong way), unskilled 3–4 min (gully, ring, back at the fork, slit).
 
-**The trench** (n −192 to −201, 9 m wide, 3 m deep, wall to wall): the prints stop at the edge. The far edge is in shade; the lamp's cone (14 m) shows, on the other side, one **deep landing print**, a square dent beside it, and the groove going on.
-He jumps: 9 m of a reach of 23 m, no run-up needed. Falls in: soft landing, two gentle ways out (30°) on the north side at x −47.8 and −9.3, at most 22 m away; he may also jump straight out: the top is 2.25 m of 3 m, so not by jump alone.
-Landing on the far side with both feet in the deep print is not asked for. Hint only after 40 s: 案「ここで、跳んだのね。」
+**The trench** (n −192 to −201, 9 m wide, 1.8 m deep, wall to wall): the prints stop at the edge. The far edge is in shade; the lamp's cone (14 m) shows, on the other side, one **deep landing print**, a square dent beside it, and the groove going on.
+He jumps: 9 m of a reach of 23 m, no run-up needed. Falls in: soft landing, and one ordinary jump (2.25 m) gets him out on either side, anywhere along it. On foot nobody gets out or round it. (It was 3 m deep with two ramps far off to the sides: a trap for whoever fell in.)
+Landing on the far side with both feet in the deep print is not asked for. Hint only after 40 s before it: 案「ここで、跳んだのね。」 Never while he is down in it: there, after 8 s, 案「……跳べば、出られそう。」 「ミラに聞く」 answers for the place where he stands: the ladder above at the fork, 3. in the slit, the two of the trench there, behind it 案「溝、もっと先まで続いてる。」
 
 ## 7. `rim`, and over into the crater
 
@@ -208,7 +208,7 @@ Landing on the far side with both feet in the deep print is not asked for. Hint 
 - Fragment samplers of the soil shader rise from about 12 to 15 of 16 (3 new). **Count them first** (`gl.getProgramParameter`), on the phone tier. If over 16: put the sun map into the blue channel of `ground_south_nrm`.
 - After every change of a feature: `npm run bake`, `rim.glb`, the maps, then the ch2 unit tests. Do the two new features (gully, notch) in **one** go.
 - Rules: `evening.ts` gives a `Place` without a stage. `keep(x,z)`: before the relay stands the disc 128 m, after it disc ∪ valley floor (polygon from `VALLEY_STATIONS` half widths + stray bay + gully to x 19 + rim band x −28..−17.5 to n −239.5).
-  Steepness (controller has none today): a step whose ground rises more than 42° is refused along the slope's direction; on ground steeper than 42° `carry` lets him slide down. Route: at most 14°, hill 21°, trench ways out 30°: all free.
+  Steepness (controller has none today): a step whose ground rises more than 42° is refused along the slope's direction; on ground steeper than 42° `carry` lets him slide down. Route: at most 14°, hill 21°: all free. Out of the trench he jumps; with his toes at the foot of a wall he stands, he does not slide.
 - Order of work: this section **first**, as a two-day trial of only the ground, with pictures at mouth, fork, slit, trench, rim (phone view, 844×390). If the clip grid shows cracks at the walls, the fallback is a fixed mesh for walls only
   (from `heightAt`, 1 m, ≤ 40k triangles, 2 calls), floor still by the clip grid. The rest of this plan does not change.
 
@@ -264,7 +264,7 @@ Two saves can disagree about iron or tools: nothing here depends on them.
 
 - Unit: `relaySees` at the 5 places of the table; all-three cells 50–90 and all within 10 m of the top; the saddle at s 113–116.5 sees neither ship nor valley; a jump there shows all three at s 117–120.
 - Unit: prompt ⇔ act: for 2000 random spots the button's word 「立てる」 ⇔ the act solves (the lesson of chapter 1's 「ここを掘る」).
-- Unit: glint seen from the hill; window seen from the closing eye with the notch, not without it; rows ≥ 0.9 m apart; no route point over 21° outside the trench; flood fill with the 42° rule: plain and valley joined only by the saddle, both trench ways out reach the fork side, no way over the walls, none out of the gully.
+- Unit: glint seen from the hill; window seen from the closing eye with the notch, not without it; rows ≥ 0.9 m apart; no route point over 21° outside the trench; flood fill with the 42° rule: plain and valley joined only by the saddle, the trench keeps its two sides apart on foot and lets him out with one jump, no way over the walls, none out of the gully.
 - Unit: `inWalk` closed = today's radius rules, value for value; `rover3` ends under the heap.
 - `tests/e2e/ch2-south.mjs` (`?tier=phone`, held clock, touch only): a skilled run to the rim; an unskilled run with every wrong try once; reload in each row of the table of section 10; skip each scene at 0.5 s.
 - Pictures for the eye: boot in the print, look back, crack, saddle, hill top with the glint, fork, slit with lamp, trench, two rows, last shot. Put beside `link-prints`, `south-crack`, `south-relay`, `south-valley`.
