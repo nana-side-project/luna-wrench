@@ -10,11 +10,12 @@ import { dust, emit } from '../fx/particles';
 import { addHole } from '../fx/ground-marks';
 import { aimLamp } from '../world/lamp';
 import { heightAt } from '../world/terrain';
-import { B } from '../actors/bolt';
+import { B, turnBolt } from '../actors/bolt';
 import { IN } from '../input/controls';
 import { D } from '../ui/dom';
 import { actionNow, actText, hideHint, renderGoal, toast, updatePrompt } from '../ui/hud';
 import { bench, benchHere, pressBench } from './bench';
+import { faceTo, handAt, reach, within } from './dig-rules';
 import { giveSecs, needOf, newPress, scooped } from './holds';
 import { line } from './line';
 import { sealLack } from './line-rules';
@@ -28,7 +29,7 @@ import { canGather, gather, gatherText, gathering, leadStep, scoopAt } from './g
 import { beginPour, endPour, iron, isFull, kit, pour, stepPour } from './iron';
 import { amounts } from './patching';
 import { plating } from './plating';
-import { G, OP, S, type Interaction } from './state';
+import { G, OP, S, type HoldKind, type Interaction } from './state';
 import { throwing } from './throwing';
 
 const NOTHING = ['何もなかった', '出てきたのは、ただの石ころ', 'さらさらの砂だけ', '何もない。掘った跡だけが残った'];
@@ -39,11 +40,12 @@ const REACT = { now: true, brief: true } as const;
 /**
  * The button of the hold under way. down: he has dug dark sand with it and it is still held, so he digs on wherever his
  * hand comes over more of it; let: it was let go, but what he has begun comes to its least end (never an empty press).
+ * here: it began where 「ここを掘る」 stood, so it finds the part, also if he slides a step on meanwhile or has yet to turn to it.
  */
-const press = { down: false, let: false };
+const press = { down: false, let: false, here: false };
 
 /** Where his hand goes into the ground. */
-const hand = (): { x: number; z: number } => ({ x: B.pos.x + Math.sin(B.face) * 0.8, z: B.pos.z + Math.cos(B.face) * 0.8 });
+const hand = (): { x: number; z: number } => handAt(B.pos, B.face);
 
 export function findInteract(): Interaction | null {
   if (S.done || line.seen || gather.calm || plating.on) return null; // the view is on the ship, or he is up at his plates
@@ -72,8 +74,15 @@ export function findInteract(): Interaction | null {
 }
 function digHere(iron: boolean): Interaction {
   if (gathering()) return { type: 'dig', iron }; // of the next part nobody has spoken yet
-  const P = curPart();
-  return { type: 'dig', iron, near: Math.hypot(B.pos.x - P.home.x, B.pos.z - P.home.z) < 12 };
+  if (G.holdKind === 'dig' && press.here) return { type: 'dig', iron: !!G.inter?.iron, here: true };
+  const P = curPart(), at = reach(B.pos, B.face, P.home, P.hit);
+  // he turns round for it only on pale soil: on dark sand he digs where his hand is, for iron
+  return { type: 'dig', iron, here: at === 'hand' || (at === 'turn' && !iron) };
+}
+/** The button is down on something that is held. */
+function beginHold(i: Interaction): void {
+  G.holdKind = i.type as HoldKind;
+  press.here = i.type === 'dig' && !!i.here;
 }
 
 /** E pressed (or the touch action button). */
@@ -94,7 +103,7 @@ export function actDown(): void {
     return;
   }
   newPress();
-  G.holdKind = G.inter.type;
+  beginHold(G.inter);
 }
 /** E released. */
 export function actUp(): void {
@@ -122,7 +131,13 @@ function talkMira(): void {
 /** A part lies within reach of his hand there. */
 function partAt(x: number, z: number): boolean {
   const P = curPart();
-  return !gathering() && Math.hypot(x - P.home.x, z - P.home.z) < P.hit;
+  return !gathering() && within({ x, z }, P.home, P.hit);
+}
+
+/** He looks at what he digs up, if his hand would miss it otherwise. */
+function turnToPart(): void {
+  const { home, hit } = curPart();
+  if (reach(B.pos, B.face, home, hit) !== 'hand') turnBolt(faceTo(B.pos, home));
 }
 
 function finishDig(held: boolean): void {
@@ -135,7 +150,7 @@ function finishDig(held: boolean): void {
   }
   const d = Math.hypot(hx - P.home.x, hz - P.home.z), dark = darkUnder(hx, hz);
   addHole(hx, hz, dark && canGather());
-  if (partAt(hx, hz)) {
+  if (press.here || partAt(hx, hz)) {
     hideHint(); // whatever it still said about the search
     S.found = true;
     S.times[S.p - 1] = (performance.now() - S.t0) / 1000;
@@ -195,7 +210,7 @@ function digFeel(u0: number, u1: number, iron: boolean): void {
   cue('digTick', { hz: note(second ? 'D5' : 'A4'), at: 0.06 });
   const { x, z } = hand(), y = heightAt(x, z) + 0.05;
   for (let i = 0; i < (second ? 5 : 9); i++) emit(dust, x, y, z, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 1.6, 1.1, 0.75, 0.72, 0.66);
-  if (second && partAt(x, z)) cue('tapIron', { hz: note('A5'), at: 0.12 });
+  if (second && (press.here || partAt(x, z))) cue('tapIron', { hz: note('A5'), at: 0.12 });
 }
 
 /** What the button on a touch screen reads. */
@@ -203,7 +218,7 @@ const LABEL: Record<Interaction['type'], (i: Interaction) => string> = {
   talk: () => `${rocketName()}の声`,
   install: () => '取り付ける',
   // with a full back there is nothing to dig for, unless a part may lie here
-  dig: (i) => (isFull() && (gathering() || (i.iron && !i.near)) ? '…' : i.iron ? gatherText.digButton : '長押しで掘る'),
+  dig: (i) => (isFull() && (gathering() || (i.iron && !i.here)) ? '…' : i.iron ? gatherText.digButton : '長押しで掘る'),
   give: () => gatherText.giveButton,
   bench: (i) => (i.raise ? gatherText.benchRaiseButton : gatherText.benchOpenButton),
 };
@@ -223,7 +238,7 @@ export function updateInteract(dt: number): void {
       // he came to her with the button held
       void finishInstall();
       G.inter = null;
-    } else if (inter.type === 'give' || (inter.type === 'dig' && B.ground)) G.holdKind = inter.type;
+    } else if (inter.type === 'give' || (inter.type === 'dig' && B.ground)) beginHold(inter);
   }
   if (press.let && G.holdKind === 'give' && pour.out > 0 && pour.t >= IRON.pourLeast) G.holdKind = null;
   if (!G.holdKind) press.let = false;
@@ -240,6 +255,7 @@ export function updateInteract(dt: number): void {
     }
   }
   if (G.holdKind === 'dig') {
+    if (press.here && B.moveAmt < 0.1) turnToPart();
     const need = needOf(!!inter?.iron), u0 = G.holdT / need;
     G.holdT += dt;
     digFeel(u0, G.holdT / need, !!inter?.iron && !isFull());

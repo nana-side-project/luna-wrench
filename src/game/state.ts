@@ -127,7 +127,8 @@ export const G = {
 export interface Interaction {
   /** give: hand in the sand on his back; bench: open the workbench, or (raise) put it together */
   type: 'talk' | 'install' | 'dig' | 'give' | 'bench';
-  near?: boolean;
+  /** dig: begun here, it finds the part (「ここを掘る」; the same rule as the find itself: game/dig-rules.ts) */
+  here?: boolean;
   /** dig: dark sand that gives iron lies before him */
   iron?: boolean;
   /** bench: it is still a wreck, and the ship has iron enough for it */
