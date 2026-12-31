@@ -247,6 +247,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .cold .in{display:grid;gap:14px;justify-items:center;text-align:center;padding-inline:16px}
 .cold .btn{justify-self:center}
 .cold p{margin:0;color:var(--muted);font-size:13px}
+/* no 3D here: only the words are seen, not the lids of his closed eyes, nor buttons of a game that is not there */
+#stage.no-gl>:not(#nogl){display:none!important}
+#nogl a{color:inherit;display:inline-block;margin-top:14px;padding:10px 14px}
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;color:var(--muted);text-align:center}
 
 @media (max-width:640px){

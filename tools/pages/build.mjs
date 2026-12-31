@@ -18,7 +18,7 @@ function game(from, to, attr = '') {
   cpSync(from, join(out, to), { recursive: true, filter: (f) => !f.endsWith('.map') });
   const page = join(out, to, 'index.html'), html = readFileSync(page, 'utf8');
   if (!html.includes('<html lang="ja">') || !html.includes('<title>')) throw new Error('the page has changed: ' + page);
-  writeFileSync(page, html.replace('<html lang="ja">', `<html lang="ja"${attr}>`).replace('<title>', HEAD + '<title>'));
+  writeFileSync(page, html.replace('<html lang="ja">', `<html lang="ja"${attr}>`).replace('<title>', HEAD + '<title>').replace('<!--menu-->', '<br><a href="../">メニューへもどる</a>'));
   for (const f of readdirSync(join(out, to, 'assets')).filter((n) => n.endsWith('.js'))) {
     const p = join(out, to, 'assets', f);
     writeFileSync(p, readFileSync(p, 'utf8').replace(/\n\/\/# sourceMappingURL=.*\s*$/, '\n'));
