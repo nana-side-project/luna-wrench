@@ -1,6 +1,6 @@
 // The short movies of chapter 1: they play after the reward, play by themselves and may be left (ui/watch.ts), survive a reload in the middle,
 // can be watched again from the pause menu, never start by themselves in a save that is past them, and do without the
-// cabin when it does not come. LW_URL as in run-all.mjs; LW_SHOTS: the shots in which `down` leaves (L2,L5); LW_ONLY: comma list of parts (play, grip, reload, skip, down, shut, cut, wipe, wiped, again, held, away, end, past, late).
+// cabin when it does not come. LW_URL as in run-all.mjs; LW_SHOTS: the shots, or seconds after the blow, in which `down` leaves (L2,L5,0.5,3); LW_ONLY: comma list of parts (play, grip, reload, skip, down, shut, cut, wipe, wiped, again, held, away, end, past, late).
 import { leaveScene } from './leave-helper.mjs';
 import { askNext, inGather } from './gather-helper.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -126,13 +126,14 @@ const parts = {
     await inPlay(3);
     await until(() => window.__lw.movie().pack === 'ready' && window.__lw.landingNow().state === 'ready', null, 'the cabin and the landing, made ready in play');
     const before = await lw(() => JSON.stringify(window.__lw.plainState()));
-    for (const shot of (process.env.LW_SHOTS || 'L2,L5').split(',')) {
+    // a number: so many seconds after the blow, while Mira loses her memory
+    for (const shot of (process.env.LW_SHOTS || 'L2,L5,0.5,3').split(',')) {
       await lw(() => window.__lw.recall('ch1-B'));
-      await until((s) => window.__lw.movie().plain === s, shot, shot);
+      await until((s) => (+s ? window.__lw.memory() >= +s : window.__lw.movie().plain === s), shot, shot);
       await leaveScene(page, () => !window.__lw.movie().id);
       await inPlay(3);
       const after = await lw(() => JSON.stringify(window.__lw.plainState()));
-      must(after === before && !(await movie()).plain, `left in ${shot}: the plain, its ship and its sun are as before` + (after === before ? '' : `: ${before} -> ${after}`));
+      must(after === before && !(await movie()).plain && !(await movie()).cabin && !(await movie()).gone && (await lw(() => window.__lw.memory())) === null, `left in ${shot}: the plain, its ship and its sun are as before` + (after === before ? '' : `: ${before} -> ${after}`));
     }
   },
   /** The page is put away or closed while she comes down: the save keeps the hour of the game, not that of the fall (it is the answer of puzzle 3). */

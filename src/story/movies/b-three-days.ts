@@ -50,8 +50,8 @@ const INSIDE = { lamps: 7, gap: 330, first: 250, secs: 2700 } as const;
 const HELD = { pos: V(0.84, 1.02, 0.98), at: V(0.64, 1.6, -0.5), fov: 78 } as const;
 /** The cover on the wall, from low down; then along the cables to the head of her column. So low that nobody sees whether his seat is empty (chapter 4). */
 const COVER = { pos: V(0.72, 1.24, 1.05), at: V(1.24, 2, 0.2), fov: 38 } as const, HEAD = V(-0.08, 2.27, 0);
-/** Both in one look, for whoever wants less movement. */
-const CABLES = { pos: V(0.3, 1.05, 1.05), at: V(0.72, 2.16, 0.05), fov: 56 } as const;
+/** Both in one look, for whoever wants less movement; his empty seat is under the picture. */
+const CABLES = { pos: V(0.3, 1.12, 1.05), at: V(0.7, 2.36, 0.05), fov: 52 } as const;
 /** Her screen, close, straight on. */
 const HERS = { pos: V(0.74, 1.71, -0.135), at: V(1.254, 1.715, -0.244), fov: 40 } as const;
 /** His whole face; beside it her dark screen and the torn cable, past her column. */
@@ -203,7 +203,6 @@ async function down(q: SeqCtx, seen: boolean, on: boolean): Promise<void> {
     goCabin();
     actor.gone = false;
     exposeCabin(2.2, 0); // the cable still swings
-
     actor.mood = 'worry';
     actor.look = { yaw: 0.4, pitch: 0.03 };
     cabinShot({ ...FACE, toPos: V(0.52, 1.5, 0.89), secs: 5, sway: () => ({ roll: -9, shake: 0 }) });

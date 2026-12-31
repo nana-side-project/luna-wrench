@@ -77,7 +77,7 @@ export function putBolt(set: THREE.Object3D, pos: THREE.Vector3, yaw: number, mo
 /** Back to the plain. Safe to call when he is there already. */
 export function returnBolt(): void {
   if (!actor.on) return;
-  actor.on = false;
+  actor.on = actor.gone = false;
   bolt.group.visible = true;
   boltRoot.add(bolt.group);
   bolt.group.rotation.set(0, 0, 0);

@@ -1,7 +1,7 @@
 // Takes the pictures that go through Mira while she loses them (movie B, src/world/memory-loss.ts) with the game's own models and light, and
 // writes them side by side, grey, into src/assets/textures/memories.jpg; the amber is put on when they are shown. Run it again when a model in them changes.
 //   node tools/memory-pictures.mjs [--look <folder>: also each in colour] [--only 1,5]
-// The hill and the one who waves (picture 5) stand only here; chapter 2's movie of that morning should look like it.
+// The heap and the one who waves (picture 5) are painted only here, after the picture of that morning in the plan of chapter 2.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -60,47 +60,109 @@ const take = (n) => page.evaluate(async ([n, W, H]) => {
     e.position.set(-2.95, 0.95, 12.7);
     extra.add(e);
     stand(-0.36, 1.02, 30, 'calm', 0.05, -0.1);
-    see([0.62, 1.86, -0.62], [-0.04, 1.62, 1.5], 36, 1);
+    see([0.62, 1.84, 0.02], [-0.02, 1.56, 1.5], 50, 1);
   } else if (n === 4) {
     see([0.42, 1.1, 0.52], [1.24, 0.72, 0.12], 45, 1.35);
   } else if (n === 5) {
-    // a grey morning: the sea, a hill with grass on it, and someone small under an umbrella, one arm up. From above: no face
-    const z = 20, sky = shade(new THREE.PlaneGeometry(60, 40), 0.62, 0, 6, 60);
-    sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute([0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25], 3));
-    sky.material.vertexColors = true;
-    shade(new THREE.PlaneGeometry(60, 25), 0.3, 0, -10.9, 58);
-    const hill = new THREE.Shape(), top = (x) => -1.6 - 0.035 * (x + 0.4) ** 2 - 0.03 * Math.sin(x * 2.1);
-    hill.moveTo(-14, -12);
-    for (let x = -14; x <= 14; x += 0.06) hill.lineTo(x, top(x) + 0.05 * Math.abs(Math.sin(x * 57.3) * Math.sin(x * 23.1)));
-    hill.lineTo(14, -12);
-    shade(new THREE.ShapeGeometry(hill), 0.085, 0, 0, z);
-    const who = new THREE.Group(), part = (g, c, x, y, d = 0) => { const m = shade(g, c, x, y, d); who.add(m); return m; }, dark = 0.022;
-    part(new THREE.CylinderGeometry(0.13, 0.36, 0.95, 14), dark, 0, 0.72); // a raincoat
-    for (const x of [-0.12, 0.12]) part(new THREE.CylinderGeometry(0.085, 0.1, 0.36, 8), dark, x, 0.14);
-    part(new THREE.SphereGeometry(0.17, 14, 10), dark, 0, 1.32);
-    const limb = (a, c, r) => { const p = V(...a), q = V(...c), m = part(new THREE.CylinderGeometry(r, r, p.distanceTo(q), 8), dark, 0, 0); m.position.copy(p).lerp(q, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), q.sub(p).normalize()); return m; };
-    limb([-0.12, 1.1, 0], [-0.6, 1.3, 0], 0.055);
-    limb([-0.58, 1.29, 0], [-0.86, 1.78, 0], 0.052); // it waves
-    limb([0.12, 1.08, 0], [0.4, 1.12, 0], 0.055);
-    const stick = [V(0.42, 1.0, 0), V(0.24, 2.14, 0)];
-    limb(stick[0].toArray(), stick[1].toArray(), 0.02);
-    const brolly = new THREE.Group(), N = 8, R = 0.86, pos = [], col = [];
-    for (let i = 0; i < N; i++) for (let k = 0; k < 6; k++) for (let j = 0; j < 6; j++) {
-      const p = (u, v) => { const a = ((i + v) / N) * 2 * Math.PI, r = R * Math.sin(u * 1.35) / Math.sin(1.35), sag = 1 - 0.1 * u * Math.sin(Math.PI * v); return [Math.sin(a) * r * sag, 0.5 * Math.cos(u * 1.35) - 0.1 + 0.05 * u * Math.sin(Math.PI * v), Math.cos(a) * r * sag]; };
-      const [u0, u1, v0, v1] = [k / 6, (k + 1) / 6, j / 6, (j + 1) / 6], c = 0.13 + 0.09 * (i % 2) + 0.07 * Math.cos(((i + 0.5) / N) * 2 * Math.PI + 2.4);
-      for (const q of [p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v0), p(u1, v1), p(u0, v1)]) (pos.push(...q), col.push(c, c, c));
+    // a grey morning: the sea, an old lighthouse, a heap of scrap, and on it someone small with an umbrella, one arm up. From above: no face.
+    // Painted flat, as far things in the rain are
+    const c = document.createElement('canvas'), g = c.getContext('2d'), K = 1200, grey = (v) => `rgb(${v},${v},${v})`;
+    c.width = c.height = K;
+    let seed = 7;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const sky = g.createLinearGradient(0, 0, 0, 640);
+    sky.addColorStop(0, grey(168));
+    sky.addColorStop(1, grey(236));
+    g.fillStyle = sky;
+    g.fillRect(0, 0, K, K);
+    g.filter = 'blur(16px)';
+    for (let i = 0; i < 34; i++) {
+      g.fillStyle = `rgba(110,110,110,${0.05 + 0.09 * r()})`;
+      g.beginPath();
+      g.ellipse(K * r(), 60 + 380 * r(), 90 + 200 * r(), 10 + 20 * r(), 0.1 * (r() - 0.5), 0, 7);
+      g.fill();
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const cloth = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    brolly.add(cloth);
-    brolly.position.copy(stick[1]);
-    brolly.rotation.set(-0.16, 0.2, 0.28);
-    who.add(brolly);
-    who.scale.setScalar(2.9);
-    who.position.set(-0.5, top(-0.5) - 0.05, z - 0.2);
-    extra.add(who);
+    g.filter = 'none';
+    const sea = g.createLinearGradient(0, 640, 0, 1000);
+    sea.addColorStop(0, grey(186));
+    sea.addColorStop(1, grey(120));
+    g.fillStyle = sea;
+    g.fillRect(0, 640, K, K);
+    for (let i = 0; i < 70; i++) {
+      const y = 646 + 300 * r() ** 1.6;
+      g.fillStyle = `rgba(${r() < 0.5 ? '225,225,225' : '95,95,95'},0.22)`;
+      g.fillRect(K * r(), y, 20 + (y - 600) * 0.5 * r(), 1 + (y - 640) * 0.012);
+    }
+    // far off: a headland, its lighthouse out
+    g.fillStyle = grey(150);
+    const shape = (...q) => { g.beginPath(); g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 4) g.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); g.fill(); };
+    const poly = (...q) => { g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); g.fill(); };
+    shape(730, 642, 850, 604, 960, 612, 1080, 620, 1200, 642);
+    poly(868, 616, 874, 518, 892, 518, 898, 616);
+    g.fillRect(868, 510, 30, 7);
+    poly(873, 510, 873, 494, 883, 484, 893, 494, 893, 510);
+    // the heap
+    const ink = grey(26), top = (x) => 806 + 175 * (1 - Math.exp(-(((x - 560) / 260) ** 2))) + 0.1 * Math.abs(x - 560) + 4 * Math.sin(x * 0.05);
+    g.fillStyle = grey(44);
+    g.beginPath();
+    g.moveTo(0, K);
+    for (let x = 0; x <= K; x += 4) g.lineTo(x, top(x));
+    g.lineTo(K, K);
+    g.fill();
+    for (let i = 0; i < 90; i++) {
+      const x = 120 + 940 * r(), low = r() ** 2 * 170, w = 10 + 30 * r(), h = 5 + 11 * r();
+      if (Math.abs(x - 560) < 60 && low < 24) continue;
+      g.save();
+      g.translate(x, top(x) + low);
+      g.rotate(2.4 * (r() - 0.5));
+      g.fillStyle = grey(18 + 58 * r());
+      g.fillRect(-w / 2, -h / 2, w, h);
+      g.restore();
+    }
+    // she: boots, a coat that the wind takes, hair to the collar, a sleeve and a hand that waves
+    g.fillStyle = g.strokeStyle = ink;
+    g.lineCap = g.lineJoin = 'round';
+    const line = (w, ...q) => { g.lineWidth = w; g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke(); };
+    line(17, 547, 752, 545, 775, 545, 800), line(17, 575, 752, 578, 775, 579, 800), line(12, 541, 803, 536, 804, 532, 805), line(12, 581, 803, 587, 804, 591, 805);
+    shape(541, 596, 560, 586, 581, 596, 590, 640, 588, 668, 594, 720, 616, 760, 580, 772, 548, 765, 530, 766, 514, 757, 530, 715, 534, 668, 530, 630, 541, 596);
+    g.beginPath();
+    g.ellipse(561, 556, 23, 26, 0, 0, 7); // her hair, blown to one side
+    g.fill();
+    shape(539, 550, 532, 578, 541, 592, 560, 598, 582, 590, 600, 586, 606, 574, 592, 572, 583, 548);
+    line(17, 578, 606, 610, 604, 630, 574), line(14, 630, 574, 646, 548, 650, 520); // it waves
+    g.beginPath();
+    g.ellipse(652, 506, 8.5, 10, 0.2, 0, 7);
+    g.fill();
+    for (const [x, y] of [[640, 492], [648, 486], [657, 486], [665, 491], [666, 507]]) line(4.6, 652, 506, 652, 504, x, y);
+    line(17, 545, 606, 518, 616, 500, 588), line(15, 500, 588, 494, 576, 490, 562); // and the umbrella, held up into the wind
+    line(5, 497, 590, 482, 520, 462, 440);
+    g.save();
+    g.translate(464, 446);
+    g.rotate(-0.24);
+    const R = 142, ribs = [-1, -0.62, -0.16, 0.34, 0.76, 1];
+    for (let i = 0; i < 5; i++) {
+      const [a, z] = [ribs[i] * R, ribs[i + 1] * R], y = (x) => 6 - 12 * (1 - (x / R) ** 2);
+      g.fillStyle = grey([92, 122, 104, 84, 66][i]);
+      g.beginPath();
+      g.moveTo(0, -84);
+      g.bezierCurveTo(a * 0.55, -84, a * 0.96, -50, a, y(a));
+      g.quadraticCurveTo((a + z) / 2, y((a + z) / 2) - 15, z, y(z));
+      g.bezierCurveTo(z * 0.96, -50, z * 0.55, -84, 0, -84);
+      g.fill();
+    }
+    g.fillStyle = ink;
+    g.fillRect(-2.5, -98, 5, 16);
+    g.restore();
+    // thin rain
+    g.strokeStyle = 'rgba(250,250,250,.3)';
+    for (let i = 0; i < 150; i++) {
+      const x = K * r(), y = 1000 * r(), l = 14 + 26 * r();
+      line(1.4, x, y, x - l * 0.04, y + l / 2, x - l * 0.08, y + l);
+    }
+    const view = shade(new THREE.PlaneGeometry(19, 19), 1, -0.9, 1.9, 20), map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    view.material.map = map;
+    view.rotation.y = Math.PI;
     cab.exposeCabin(1, 0);
     see([0.03, 1.66, 0.74], [-0.02, 1.7, 1.6], 43, 1);
   }

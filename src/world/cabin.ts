@@ -219,6 +219,7 @@ export function write(lines: readonly string[]): void {
 }
 /** The movie is over: its shadow map, the largest thing the room keeps in memory, goes (it is made again when next drawn). */
 export function leaveCabin(): void {
+  memory.on = false;
   key.shadow.map?.dispose();
   key.shadow.map = null;
 }
@@ -270,6 +271,8 @@ function light(rdt: number): void {
   scene.environmentIntensity = 0.04 + 0.96 * k * lift;
 }
 
+/** The shots are composed for a wide picture: a narrow one keeps their width. */
+export const shotFov = (fov: number, aspect: number): number => Math.min(96, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, 1.5 / aspect))));
 function place(rdt: number): void {
   const s = view.shot;
   if (!s) return;
@@ -295,8 +298,7 @@ function place(rdt: number): void {
   camera.position.copy(from);
   camera.lookAt(to);
   if (sway) camera.rotateZ(THREE.MathUtils.degToRad(sway.roll));
-  // the shots are composed for a wide picture: a narrow one keeps their width
-  const wide = Math.tan(THREE.MathUtils.degToRad(s.fov / 2)), fov = Math.min(96, 2 * THREE.MathUtils.radToDeg(Math.atan(wide * Math.max(1, 1.5 / camera.aspect))));
+  const fov = shotFov(s.fov, camera.aspect);
   if (Math.abs(camera.fov - fov) > 0.01) {
     camera.fov = fov;
     camera.updateProjectionMatrix();

@@ -7,7 +7,7 @@ import { rad, smooth } from '../core/math';
 import { reduced } from '../game/state';
 import { buildShaders } from '../render/post';
 import { stage, type Stage } from '../render/stage';
-import type { CabinShot } from './cabin';
+import { shotFov, type CabinShot } from './cabin';
 import { buildWiring, screenCanvas, takeWiring, wiringAt, wiringIn } from './memory-loss';
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 20);
@@ -59,7 +59,7 @@ const set: Stage = {
     camera.position.y += Math.sin(t * 57 + 1) * a;
     camera.lookAt(look.copy(shot.at).lerp(shot.toAt ?? shot.at, k));
     camera.rotateZ(rad(s?.roll ?? 0));
-    camera.fov = shot.fov;
+    camera.fov = shotFov(shot.fov, camera.aspect);
     camera.updateProjectionMatrix();
   },
 };
