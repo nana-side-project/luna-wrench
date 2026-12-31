@@ -2,6 +2,7 @@
 // start button. It keeps its own save (`from:`), so the player's game is as it was afterwards. __lw.ch2(): how it stands. __lw.goCh2(station, fresh?): there now. ch2Try(goal, hint): words to try the frame with.
 import { B } from '../actors/bolt';
 import { STATIONS, askFrom, crater, play, run } from '../chapters/ch2';
+import { load } from '../chapters/ch2/dark/visit';
 import { state } from '../chapters/ch2/state';
 import { ORDER, type At } from '../chapters/ch2/station';
 import { SOUTH_STEPS, type SouthStep } from '../chapters/ch2/south/station';
@@ -60,6 +61,8 @@ addHooks({
     darkWord(null);
   },
   goCh2: (to: At, fresh = true): void => {
-    if (to in STATIONS && CH.current === 2) void play(to, fresh);
+    if (!(to in STATIONS) || CH.current !== 2) return;
+    if (to === 'end' && puzzleState('c2-light') !== 'solved') load(LIT); // the end lies over a crater where all is done
+    void play(to, fresh);
   },
 });

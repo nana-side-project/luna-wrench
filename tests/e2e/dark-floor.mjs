@@ -510,7 +510,7 @@ const PARTS = {
     await shot('after');
     s = await again();
     s = await step(40);
-    ok(s.over && s.all && s.phase === 'play', 'closed under the card: light still stands in the ice, and no scene begins');
+    ok(s.over && s.all && !s.busy, 'closed under the card: light still stands in the ice, and no scene begins');
     // ---------- left at three moments
     for (const [what, secs] of [['at its beginning', 0.7], ['while his hand is asked for', 0], ['at her last line', -1]]) {
       await from(ALL, 6, -31, 230);

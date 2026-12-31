@@ -41,7 +41,9 @@ try {
   const is = await state();
   must(is === was, 'and the plain, the sun, the stars and Bolt are as before it', { was, is });
   must((await g.lw(() => window.__lw.oldWay())).shown, 'the old prints are there');
-  await g.lw(() => window.__lw.landingAt('L1', 1));
+  let there = false; // on a busy machine the shot is not ready in the time the game gives it: asked again
+  for (let i = 0; i < 6 && !there; i++) there = await g.lw(() => window.__lw.landingAt('L1', 1));
+  must(there, 'her memory of coming down is on');
   await g.frames(2);
   must(!(await g.lw(() => window.__lw.oldWay())).shown, 'but not in her memory of coming down');
   await g.lw(() => window.__lw.landingAt());

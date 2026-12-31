@@ -18,11 +18,12 @@ import { actHooks, standStill } from '../input/controls';
 import { U } from '../world/dark/shade';
 import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
+import { play, run as chapter } from '../chapters/ch2';
 import { enter, load, registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
 import { CH, puzzleState } from '../game/chapters';
-import { emptySave, saveCur, useStorage } from '../game/save';
+import { emptySave, safe, saveCur, useStorage } from '../game/save';
 import { seqState, skipSequence } from '../story/sequencer';
 import { addHooks } from './hooks';
 
@@ -96,13 +97,20 @@ addHooks({
     };
   },
   visitDo: (what: 'finale' | 'letGo' | 'lay' | 'leave' | 'skip') => (what === 'skip' ? skipSequence() : void visit[what]()),
-  /** As if the page had been closed with this in the save, and opened again: he stands at (u, v). The station's own promise is not told. */
-  darkFrom: (data: unknown, u: number, v: number, az = 180) => {
+  /** As if the page had been closed with this in the save, and opened again: he stands at (u, v). In the run of chapter 2 the station begins again as it does from a save; the trial alone just enters. */
+  darkFrom: async (data: unknown, u: number, v: number, az = 180): Promise<void> => {
     const p = toWorld({ u, v, h: 0 }), at = { x: p.x, z: p.z, face: faceOf(az) };
+    const whole = chapter.on !== null;
+    chapter.no++; // the run that was on does not take his leaving for the end of the station
     visit.leave();
     load(data);
+    B.pos.set(p.x, groundAt(u, v) + ORIGIN.y, p.z); // the run writes him down where he is before the station begins
+    B.face = at.face;
+    B.ground = true;
+    safe.spots.splice(0, safe.spots.length, { ...at, t: 0 } as (typeof safe.spots)[number]);
     if (saveCur.save) saveCur.save.bolt = at;
-    void enter(false);
+    void (whole ? play('dark', false) : enter(false));
+    for (let i = 0; i < 20 && !place.now; i++) await Promise.resolve(); // play() begins a breath later
     B.face = at.face;
     cam.yaw = B.face + Math.PI;
   },

@@ -183,7 +183,8 @@ async function wake(k) {
 }
 async function mend(k) {
   await k.along([[5, 18], [8, 8]]);
-  await k.go(4.0, -0.2, 0.5, (s) => s.act === '直す');
+  // a jump over something in his way may land him beyond it: he comes again
+  for (let i = 0; i < 4 && k.s.act !== '直す'; i++) (await k.go(4.0 - i * 0.2, -0.2, 0.3, (s) => s.act === '直す'), await k.step(10));
   await k.until((s) => s.act === '直す', 'the word', 3);
   k.ok(k.s.puzzles['c2-crack'] === 'active', 'he finds the crack');
   await k.tap('#tAct');
