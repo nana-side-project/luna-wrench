@@ -20,9 +20,9 @@ import { wakeBlur } from '../../ui/robot-view-timing';
 import { D as DOM } from '../../ui/dom';
 import { HEADLAMP } from '../../world/headlamp';
 import { cabin, cabinNode, resetCabin } from '../../world/cabin';
-import { enterShip, holeAt, leaveShip, shipLook, shipMoment, shipNight, shipStage, WAY } from '../../world/ship-night';
+import { enterShip, STAND, holeAt, leaveShip, shipLook, shipMoment, shipNight, shipStage, WAY } from '../../world/ship-night';
 import {
-  beam, coreGlow, drawLine, glow, leaveWorkshop, lineTip, moonAt, part, radioLamp, readyWorkshop, resetWorkshop, rig, shipWindow, showParts, story, wipeSoot, workshopLight, workshopLook, workshopStage,
+  beam, coreGlow, drawLine, flicker, glow, leaveWorkshop, lineTip, moonAt, part, radioLamp, readyWorkshop, resetWorkshop, rig, shipWindow, showParts, story, wipeSoot, workshopLight, workshopLook, workshopStage,
 } from '../../world/workshop';
 import type { SeqCtx } from '../sequencer';
 import type { Movie } from './index';
@@ -96,7 +96,9 @@ const piano = (notes: string) => (): void => void pianoNotes(notes);
 const CLOTH = 'Cloth_Closed';
 
 /* ---------- the shots ---------- */
-/** Y1: a slit of night, low in the heap; a lantern comes, and somebody knocks on him. */
+/** Her hand shut round something thin that lies across the roots of her fingers. */
+const FIST: NonNullable<HandPose['grip']> = { fold: [65, 95, 60], thumb: [[25, -10, 0], [30, -25, 0], [35, -20, 0]] };
+/** Y1: a slit of night, low in the heap; a lantern is lifted over it, and somebody knocks on him. */
 const heap: Act = {
   id: 'Y1', at: 3, secs: 5.5, set: workshopStage, exposure: 1.8,
   lines: [[2.8, '……いた。']],
@@ -108,7 +110,14 @@ const heap: Act = {
   frame(t) {
     look(EYES.heap);
     const k = smooth(0, 1.2, t) * (0.94 + 0.06 * Math.sin(t * 7) * Math.sin(t * 4.3));
-    part('Lantern').position.set(-6.75, 0.5 + 0.22 * smooth(0, 1.4, t) + (reduced() ? 0 : 0.02 * Math.sin(t * 1.6)), -13.3);
+    // her arm comes from below, and at her word the light is held a little nearer to him
+    const up = way(t, -0.4, 1.4), near = way(t, 2.5, 4), sway = reduced() ? 0 : Math.sin(t * 2.3) * (0.05 + 0.1 * Math.exp(-0.7 * t)), l = part('Lantern');
+    l.position.set(-6.58 + 0.13 * up, 0.24 + 0.42 * up + 0.07 * near, -13.08 + 0.1 * up + 0.12 * near);
+    const top = l.position.clone().add(V(0, 0.365, 0));
+    l.rotation.set(0, 1, sway, 'YXZ');
+    l.position.copy(top).sub(V(0, 0.365, 0).applyQuaternion(l.quaternion)); // it swings from her hand
+    handIs({ p: [0, 0, 0], dir: [-0.7, 0.6, 0.2], back: [0.5, 0.8, 0], curl: 0, grip: FIST, elbow: [10, 0, 0] }, t);
+    bringHand(top, [0, -0.028, 0.075]);
     glow('Lantern_Glow', 3.2 * k);
     fill([-6.7, 1.2, -13.2], 0xffa050, 3 * k, 7);
     lidsIn(t, 0.46 - 0.1 * smooth(0.8, 2.6, t));
@@ -238,6 +247,7 @@ const window_: Act = {
 };
 
 /** Y6: the post with the children's names, and a line for him. */
+const WRITING: NonNullable<HandPose['grip']> = { fold: [[50, 45, 25], [60, 55, 30], [70, 70, 40], [75, 80, 45]], thumb: [[0, -15, -20], [0, -25, 0], [0, -20, 0]] };
 const LINE = { from: 2, to: 3.3, seven: 3.6, done: 4.6 } as const;
 const post: Act = {
   id: 'Y6', at: 34, secs: 8.6, set: workshopStage,
@@ -259,9 +269,9 @@ const post: Act = {
       part('Pencil').visible = false;
       return;
     }
-    const u = V(-0.62, -0.3, -0.7).normalize(), tip = lineTip(line, t < LINE.to ? 0 : seven || 1e-3).add(V(-0.25 * off - 0.2 * come, -0.4 * off - 0.35 * come, -0.18 * off - 0.12 * come)).addScaledVector(u, up);
-    handIs({ p: [0, 2, 2], dir: [0.8, 0.36, 0.46], back: [-0.1, 0.75, -0.62], curl: [0.55, 0.62, 0.72, 0.85, 0.95], wrist: [-10, 0, 0], elbow: [55, 0, -20] }, t);
-    bringPinch(tip.clone().addScaledVector(u, 0.042));
+    const u = V(-0.2, 0.7, -0.7).normalize(), tip = lineTip(line, t < LINE.to ? 0 : seven || 1e-3).add(V(-0.25 * off - 0.2 * come, -0.4 * off - 0.35 * come, -0.18 * off - 0.12 * come)).addScaledVector(u, up);
+    handIs({ p: [0, 2, 2], dir: [0.65, 0.05, 0.7], back: [-0.5, 0.75, -0.2], curl: 0, grip: WRITING, elbow: [30, 0, -10] }, t);
+    bringPinch(tip.clone().addScaledVector(u, 0.04));
     const p = part('Pencil');
     p.visible = true;
     p.position.copy(tip);
@@ -302,7 +312,7 @@ const ship: Act = {
   frame(t) {
     const n = shipNight(), press = way(t, 0.6, 1.9), sink = way(t, 2.4, 3.3), tap = (s: number): number => (reduced() ? 0 : Math.max(0, 1 - Math.abs(t - s) / 0.13)), taps = Math.max(tap(TAP[0]), tap(TAP[1]));
     const pose = mixBody(FITTING, RESTING, sink), arm = pose.ArmL!, fore = pose.ForearmL!;
-    n.yui.position.copy(WAY).multiplyScalar(0.7 + 0.03 * press).setY(0.22);
+    n.yui.position.copy(WAY).multiplyScalar(STAND + 0.03 * press).setY(0.22);
     n.yui.rotation.set(0, Math.atan2(WAY.x, WAY.z), 0);
     poseBody(n.yui, { ...pose, ArmL: [arm[0], arm[1], arm[2] + 5 * sink], ForearmL: [fore[0] - 9 * taps, fore[1], fore[2]] }, t);
     shipMoment({ lantern: LANTERN.clone().add(V(0, -0.37, 0)), ring: 20 * press, near: press, glow: t < ANSWER ? 0 : curve(blinkTwice, t - ANSWER), far: 1 - smooth(HOLE.from, HOLE.from + 0.9, t) + smooth(HOLE.up - 0.4, HOLE.up, t) });
@@ -333,12 +343,13 @@ const moon: Act = {
     const c = part(CLOTH);
     c.scale.x = 0.4;
     c.position.x = 0.36;
+    c.position.z -= 0.03; // off the plant on the sill
     moonAt(V(-10.4, 9, -22), 0.95);
   },
   frame(t) {
     look(EYES.moon);
-    const sink = way(t, 4.1, 5.3);
-    bodyAt([0.62, 0, -2.3], 180, { ArmL: [-104 + 20 * sink, 0, 34 - 4 * sink], ForearmL: [-12 - 8 * sink, 0, 0], ArmR: [4, 0, -5], ForearmR: [-10, 0, 0], Head: [-10, -24, 0] }, t);
+    const up = way(t, 0.3, 1.6), sink = way(t, 4.1, 5.5); // her hand goes up to the moon, stays there, and sinks to the sill
+    bodyAt([0.62, 0, -2.3], 180, { ArmL: [-104 - 48 * up + 56 * sink, 0, 32 - 8 * up + 6 * sink], ForearmL: [-14 + 12 * up - 16 * sink, 0, 0], ArmR: [4, 0, -5], ForearmR: [-10, 0, 0], Head: [-12 - 4 * up, -24, 0] }, t);
   },
 };
 
@@ -364,8 +375,8 @@ const spot: Act = {
     look(eye);
     beam(v3(SPOT.from), at, SPOT.color, SPOT.k, SPOT.angle, SPOT.soft);
     const tilt = Math.max(-1, Math.min(1, (at.x + 0.5) / 1.1));
-    handIs({ p: P(0.33, -0.15, 0.62), dir: Q(-0.62, 0.35 - 0.12 * tilt, 0.55), back: Q(0.55, 0.35 + 0.14 * tilt, -0.7), curl: [0.5, 0.62, 0.64, 0.66, 0.7] }, t);
-    holdIn('Hand_Mirror', [0, -0.03, 0.085], [0, 90, 0]);
+    handIs({ p: P(0.33, -0.17, 0.6), dir: Q(-0.85, 0.12 - 0.1 * tilt, 0.35), back: Q(0.35, 0.1 + 0.14 * tilt, 0.85), curl: 0, grip: FIST, elbow: [10, 0, 0] }, t);
+    holdIn('Hand_Mirror', [0.105, -0.03, 0.075], [60, 0, -90]);
   },
 };
 
@@ -378,23 +389,24 @@ const charm: Act = {
   begin() {
     showParts([CLOTH, 'Wrench']);
     workshopLight('night', { key: 0.45 });
-    fill([1.7, 1.75, 0.5], 0xffd0a0, 0.9);
+    fill([1.7, 1.75, 0.5], 0xffd0a0, 0.6);
   },
   frame(t) {
     look(EYES.charm);
-    const come = way(t, 0.1, 1.5), hit = (s: number): number => (reduced() ? 0 : Math.max(0, 1 - Math.abs(t - s) / (t < s ? 0.2 : 0.16))), down = Math.max(hit(BENCH[0]), hit(BENCH[1]));
+    const come = way(t, -0.3, 1.3), idle = reduced() ? 0 : 1, hit = (s: number): number => (reduced() ? 0 : Math.max(0, 1 - Math.abs(t - s) / (t < s ? 0.2 : 0.16))), down = Math.max(hit(BENCH[0]), hit(BENCH[1]));
     const w = part('Wrench');
-    w.position.set(1.2 + 0.2 * (1 - come), 1.19 - 0.36 * (1 - come) - 0.035 * down, -0.1 - 0.12 * (1 - come));
-    w.quaternion.setFromUnitVectors(V(0, 0, 1), V(-0.16, 0.1 + 0.1 * (1 - come), 0.9).normalize());
+    w.position.set(1.25 - 0.1 * (1 - come), 1.19 + 0.42 * (1 - come) - 0.03 * down + 0.003 * idle * Math.sin(t * 1.1), -0.15);
+    w.quaternion.setFromUnitVectors(V(0, 0, 1), V(-0.22, 0.24 - 0.13 * down - 0.2 * (1 - come) + 0.006 * idle * Math.sin(t * 0.8 + 1), 0.9).normalize());
     w.updateMatrixWorld(true);
-    // it lies across her open palm: a hand that shuts round something so near his eyes would not look like one
-    handIs({ p: [1, 1, 1], dir: [-0.62, 0.68, 0.36], back: [-0.7, -0.68, 0.1], curl: [0.12, 0.2, 0.22, 0.24, 0.28], spread: 0.6, elbow: [22, 0, 0] }, 0);
-    bringHand(w.localToWorld(V(0, -0.03, 0.14)), [0, -0.02, 0.035]);
+    // she holds it from above: her palm on the flat of the shaft, the fingers down its near side and under it, the thumb against them
+    const across = V(1, 0, 0).applyQuaternion(w.quaternion), flat = V(0, 1, 0).applyQuaternion(w.quaternion);
+    handIs({ p: [1, 1, 1], dir: across.toArray(), back: flat.toArray(), curl: 0, grip: { fold: [74, 80, 50], thumb: [[10, 5, 0], [15, 0, 0], [45, 0, 0]] }, wrist: [-50, 0, 0], elbow: [-14, 0, 0] }, 0);
+    bringHand(w.localToWorld(V(0, 0, 0.24)), [0, -0.036, 0.06]);
   },
 };
 
 /** Y11: the lamp goes out, and the light on his forehead comes on for the first time. */
-const LIT_AT = 4.4;
+const LIT_AT = 3.9; // the dark is long enough to be felt, and no longer
 const headlight = (t: number): number => (t < LIT_AT ? 0 : t < LIT_AT + 0.08 ? 0.3 : t < LIT_AT + 0.3 ? 0 : smooth(LIT_AT + 0.3, LIT_AT + 0.8, t));
 const HEAD = { from: V(1.8, 1.95, 0), floor: V(-0.35, 0, -0.1), door: V(-1.7, 0.25, 2.2) } as const;
 const OUT = 0.25;
@@ -405,15 +417,15 @@ function darkness(on: boolean): void {
 }
 const dark: Act = {
   id: 'Y11', at: 77.4, secs: 9.6, set: workshopStage,
-  lines: [[0.6, '暗いところは、こわい？'], [5.6, 'これで、暗くても、ちゃんと帰ってこられる。']],
-  marks: [[0.3, hear('lampClick')], [LIT_AT, () => cue('lightOn', { level: 0.5, hz: 293.66 })], [5.8, piano('0 D3.34 0.7 A3.36')]],
+  lines: [[0.6, '暗いところは、こわい？'], [5.1, 'これで、暗くても、ちゃんと帰ってこられる。']],
+  marks: [[0.3, hear('lampClick')], [LIT_AT, () => cue('lightOn', { level: 0.5, hz: 293.66 })], [5.3, piano('0 D3.34 0.7 A3.36')]],
   begin() {
     showParts([CLOTH]);
     isDark = true;
     darkness(false);
   },
   frame(t) {
-    const go = way(t, 5.4, 7) - way(t, 7.5, 9), k = headlight(t);
+    const go = way(t, 4.9, 6.6) - way(t, 7.3, 8.9), k = headlight(t);
     const at = HEAD.floor.clone().lerp(HEAD.door, 0.62 * go);
     look({ ...EYES.dark, at: v3(EYES.dark.at).lerp(V(-1.3, 0.75, 1.6), 0.5 * go).toArray() });
     darkness(t > 0.3 + OUT * 0.6);
@@ -495,7 +507,10 @@ function tell(): void {
   if (!a) return;
   const now = playNow(), t = run.pin !== null ? run.pin - a.at : (now - run.t0) / 1000, ms = run.pin !== null ? run.pin * 1000 : now - run.first;
   drift = reduced() || run.pin !== null ? 0 : 0.004 * Math.sin(((now - run.first) / 5000) * 2 * Math.PI);
-  if (a.set === workshopStage) radioLamp(radioAt(ms));
+  if (a.set === workshopStage) {
+    radioLamp(radioAt(ms));
+    if (!reduced()) flicker(ms / 1000);
+  }
   a.frame(t);
   if (ringAt) placeRing(ringAt());
   let shut = run.slit; // a blink: shut before the shot's end, open after its begin
@@ -575,12 +590,12 @@ async function body(q: SeqCtx): Promise<void> {
     Object.assign(run, { first: playNow(), ticks: 0, room: -1e9, pin: null });
     await q.hold(200);
     darkWord(TITLE);
-    await q.hold(1800);
+    await q.hold(1900);
     run.room = playNow();
     cue('planks');
-    await q.hold(700);
+    await q.hold(300);
     darkWord(null);
-    await q.hold(500);
+    await q.hold(1150); // it has gone out before the first picture (styles/main.css, .mv-word)
     bars(MOVIE.bars, 0);
     story.beforeDraw = tell;
     const acts = ACTS.filter((a) => inShip || a !== ship);

@@ -1,5 +1,9 @@
 > One of the four papers behind `../ch2-run.md`. **Where they differ, `ch2-run.md` and the TypeScript signatures in the tree win.**
 
+> **As built after the player's test (2026-12-31), where the shots below say otherwise:** Y1: her arm lifts the lantern over the heap. Y4 and Y7: the round thing glows orange from within; his chest light is off for the whole memory.
+> Y6: the held picture has the seventh line, the sign こどもべや and ユイ whole. Y7: the round window lies in the wall, which leans inwards. Y8: her hand goes up to the moon. Y9: she holds the mirror by its handle, its face to him.
+> Y10: she holds the wrench from above, fingers and thumb round the shaft (`grip` in `actors/yui.ts`). Y11: the light comes 0.5 s sooner. The title is gone before the first picture. The fire in the stove flickers.
+
 # MOVIE: what is watched (`rest` 22 s, `yui` 96 s)
 
 S = a working folder outside this repository; `t1.mjs` and `t2.mjs` are in `tools/ch2-poses/`, S/workshop/view/batch.js in `art/pending/workshop/`. Paths of code are in this repository. Lines are copied from docs/design/story-script.md and must not change by a letter.
