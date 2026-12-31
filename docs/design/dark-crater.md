@@ -332,7 +332,7 @@ Condition: all seven blades have light (each at least 15 % of its clear side) fo
 | 20 | 「ここに光が当たるのは、何十億年ぶりかな。……もしかしたら、はじめてかも。」 |
 | 32 | Behind him again. The stick is his. Everything still turns, blades sing, the walls stay readable. After 4 s of rest `enter()` resolves: the chapter's card may come |
 
-It can be left at any moment, with the same light behind it. Reduced motion: the camera stays, exposure opens over 0.6 s; the path of light is complete at once all the same, and blades change at most three times a second.
+It can be left at any moment, with the same light behind it. Reduced motion: no travel, one cut to where his shadow is seen and one back; exposure opens over 0.6 s; the path of light is complete at once all the same, and blades change at most three times a second.
 
 ## 8. Story in the place: two marks, no more
 

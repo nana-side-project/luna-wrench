@@ -796,7 +796,7 @@ async function finale(again = false): Promise<void> {
         travel(7.5, here(), ...round, { pos: eye2, look: far });
         await q.hold(1500);
       }
-    } else if (!still) travel(8, here(), ...round, { pos: eye2, look: far });
+    } else travel(still ? 0 : 8, ...(still ? [] : [here(), ...round]), { pos: eye2, look: far }); // with less movement: one cut
     await q.hold(1700);
     // he notices the shadow, as soon as he has come to where he stands
     scene.face = Math.atan2(far.x - B.pos.x, far.z - B.pos.z);

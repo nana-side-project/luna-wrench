@@ -354,6 +354,7 @@ const PARTS = {
     await step(100);
     await page().evaluate((o) => { const d = window.__lw.dark({ carried: null }); Object.assign(d.light.C, { u: o.c[0], v: o.c[1], az: o.c[2] }); Object.assign(d.light.G, { u: o.g[0], v: o.g[1], h: -12 + 1.3 }); d.light.B.az = 135; window.__lw.darkAt(6, -31, 230); }, ALL);
     await until((s) => s.wish === 1, 'the last scene waits for him', 30);
+    await step(8);
     await shot('waits-for-his-hand');
     await press();
     await until((s) => s.phase === 'play' && s.over, 'the end', 40);
@@ -478,6 +479,8 @@ const PARTS = {
     const wait = async () => { s = await until((s) => s.wish === 1, 'it waits for his hand', 25, 2); s = await step(6); };
     await from(ALL, 6, -31, 230);
     await wait();
+    const wall = await page().evaluate(() => { const c = window.__lw.darkSet().camera, d = c.getWorldDirection(c.position.clone()), h = window.__lw.visit().him; return { north: -d.z, before: 285.2 - c.position.z < h.v }; });
+    ok(wall.north > 0.5 && wall.before, 'he is seen from behind the lamp, the wall with his shadow before him');
     ok(s.act === '手を上げる' && s.lamp < 0.1 && s.all && s.shown, 'his lamp out, his shadow on the wall, and one button');
     await new Promise((r) => setTimeout(r, 1400)); // styles fade in real time
     const shown = await page().evaluate(() => ['#joy', '#tEye', '#tJump', '#goal', '#compass'].filter((q) => {
