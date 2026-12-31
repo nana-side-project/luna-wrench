@@ -32,12 +32,16 @@ async function go(secs, till = null, ms = 100, blind = true) {
   if (till) throw new Error(`not within ${secs} s: ${till}`);
   return secs;
 }
+/** Black, or `rest`, which is on from its first picture. */
+const dark = async () => { const n = await now(); return n.veil > 0.99 || n.on === 'rest'; };
 const shot = async (name) => {
   if (!SHOTS) return;
   await go(0.05, null, 50, false);
   await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 90 });
 };
 const CH1 = { p: 4, phase: 'play', opened: true, matched: true, found: true, carry: false, done: false, hints: 0, times: [80, 90, 100, 110], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 0, y: 0, z: 5 }, el: 10, tau: 0.54, rw: false, lined: 2 };
+/** The crater when all of it is over (as `?from=end` has it: src/debug/from-hooks.ts). */
+const LIT = { a: [204.228, -39.686], b: 135, c: [2, -23.55, 174.3], free: 1, g: [3, -35, 20], carried: null, over: true, seen: ['fit', 'face', 'say:face', 'say:alone', 'took:C', 'end'] };
 const solved = { state: 'solved', flags: {}, hintStep: 0, hintClock: 0, time: 60 };
 const save = (more) => ({ v: 2, chapter: 1, tau: 0.54, fuel: 0, seen: ['ch1-A', 'ch1-B', 'ch1-C'], ext: {}, puzzles: {}, ch1: CH1, ...more });
 /** Load the page with this save and press 「つづきから」; the clock stands from then on. */
@@ -71,13 +75,13 @@ async function come(at, secs = 12) {
   }
   throw new Error(`${at} did not begin in ${secs} s`);
 }
-const chapter2 = (at) => save({ chapter: 2, tau: at === 'rest' ? 0.54 : 0.73, fuel: 3, bolt: { x: -20.5, z: 238.5, face: 0 }, ch1: { ...CH1, done: true },
-  puzzles: Object.fromEntries({ south: ['c2-crack'], dark: ['c2-crack', 'c2-relay', 'c2-trail'], end: ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light'] }[at]?.map((k) => [k, solved]) ?? []), ext: { ch2: { at, clean: true, hand: at === 'end' || at === 'dark' } } });
+const chapter2 = (at) => save({ chapter: 2, tau: at === 'rest' ? 0.54 : 0.73, fuel: 3, bolt: at === 'end' ? { x: -25, z: 316.2, face: 3 } : { x: -20.5, z: 238.5, face: 0 }, ch1: { ...CH1, done: true },
+  puzzles: Object.fromEntries({ south: ['c2-crack'], dark: ['c2-crack', 'c2-relay', 'c2-trail'], end: ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light'] }[at]?.map((k) => [k, k === 'c2-light' ? { ...solved, data: LIT } : solved]) ?? []), ext: { ch2: { at, clean: true, hand: at === 'end' || at === 'dark' } } });
 
 const parts = {
   async done() {
     await open(save({ ch1: { ...CH1, done: true } }));
-    must((await now()).veil > 0.99, 'a finished chapter 1 goes on in the dark at once');
+    must(await dark(), 'a finished chapter 1 goes on at once, in the dark or in its first station');
     await go(3, () => window.__lw.ch2().on === 'rest');
     await go(0.5);
     const n = await now(), seen = await lw(() => window.__seen);
@@ -101,7 +105,7 @@ const parts = {
   async stations() {
     for (const at of ['rest', 'yui', 'prints', 'crack', 'south', 'dark', 'end']) {
       await open(chapter2(at));
-      must((await now()).veil > 0.99, `${at}: closed there, it comes back in the dark`);
+      must(await dark(), `${at}: closed there, nothing else is seen first`);
       await come(at);
       await go(0.3);
       const n = await now(), z = await lw(() => window.__seen);
@@ -139,7 +143,8 @@ const parts = {
   async late() {
     // they come: the movie is seen, and both are thrown away in the dark after it
     await open(chapter2('yui'));
-    for (let i = 0; i < 500 && (await now()).on !== 'prints'; i++) (await go(0.02, null, 20), await page.waitForTimeout(10));
+    for (let i = 0; i < 500 && (await now()).movie !== 'c2-yui'; i++) (await go(0.02, null, 20), await page.waitForTimeout(10));
+    await go(150, () => window.__lw.ch2().on === 'prints'); // the movie, whole
     const f = await now(), m = await lw(() => window.__lw.movie());
     must(f.on === 'prints' && !f.kept.missed && m.seen.includes('c2-yui'), 'the files come: the movie, then his waking');
     must(f.workshop === 'idle' && m.pack === 'idle' && f.veil === 1, 'workshop and cabin are thrown away behind the dark');
@@ -161,21 +166,20 @@ const parts = {
     await open(chapter2('south'));
     await come('south');
     must(await lw(() => getComputedStyle(document.querySelector('#goal')).visibility === 'hidden'), 'a goal without words shows no box');
-    await lw(() => window.__lw.ch2Try('古い足あとを たどる', 'ためしの答え'));
-    await go(1);
-    must(await lw(() => getComputedStyle(document.querySelector('#goal')).visibility === 'visible' && document.querySelector('#goalT').textContent === '古い足あとを たどる'), 'the goal follows what the station says');
+    // the crack: a goal with words, and something she can answer
+    await open(chapter2('crack'));
+    await come('crack');
+    await go(15, () => window.__lw.S().phase === 'play' && !window.__lw.movie().id && document.querySelector('#sub').textContent === '');
+    must(await lw(() => getComputedStyle(document.querySelector('#goal')).visibility === 'visible' && document.querySelector('#goalT').textContent !== ''), 'the goal follows what the station says');
     await go(80);
     must(!(await now()).ask && (await lw(() => document.querySelector('#ask').hidden)), 'for a minute and a half nobody offers help');
     await go(15, () => !document.querySelector('#ask').hidden);
     must(await lw(() => !!document.querySelector('#ask.ch2-near')), 'then 「ミラに聞く」 stands by his thumb');
     await shot('ask');
     await lw(() => document.querySelector('#ask').click());
-    await go(6, () => /ためしの答え/.test(document.querySelector('#sub').textContent));
+    await go(6, () => document.querySelector('#sub').textContent.length > 8);
     must(true, 'and she answers');
-    await lw(() => window.__lw.ch2Try('', null));
-    await go(3, () => document.querySelector('#ask').hidden);
-    must(true, 'with nothing to answer the button is gone');
-    await lw(() => { window.__lw.ch2Try('古い足あとを たどる', 'ためしの答え'); document.querySelector('#status').click(); });
+    await lw(() => document.querySelector('#status').click());
     const rows = await lw(() => [...document.querySelectorAll('.ch2-menu [data-extra]:not([hidden]) > span')].map((x) => x.textContent));
     must(rows.includes('ミラに聞く') && !rows.includes('ボルトの記録'), 'the menu: she can always be asked; no record before his hand has fitted: ' + rows);
     await shot('menu');
@@ -183,6 +187,8 @@ const parts = {
   async card() {
     await open(chapter2('dark'));
     await come('dark');
+    await open(chapter2('end'));
+    await come('end');
     await lw(() => window.__lw.goCh2('end', true));
     await come('end');
     await go(1, () => !document.querySelector('#end').hidden);

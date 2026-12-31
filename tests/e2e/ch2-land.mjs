@@ -13,7 +13,10 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
 const fail = (what) => { console.log('FAIL', what); process.exitCode = 1; };
 const until = (fn, what, arg) => page.waitForFunction(fn, arg, { timeout: 120000, polling: 30 }).catch(() => { throw new Error('timed out: ' + what); });
-await page.addInitScript(() => localStorage.setItem('lw-save-v1', JSON.stringify({ phase: 'play', opened: true, p: 4, done: true, metRocket: true, times: [100, 200, 300, 400], hints: 3, tau: 0.54, B: { x: 0.5, y: 0, z: 12 }, el: 10 })));
+const CH1 = { p: 4, phase: 'play', opened: true, matched: true, found: true, carry: false, done: true, hints: 0, times: [80, 90, 100, 110], hintLv: 0, talkN: 0, fHint: false, metRocket: true, heard: true, echoHint: false, waited: false, wHint: false, tMatch: 0, waiting: false, t0: 0, B: { x: 0, y: 0, z: 5 }, el: 10, tau: 0.54, rw: false, lined: 2 };
+const SOLVED = { state: 'solved', flags: {}, hintStep: 0, hintClock: 0, time: 60 };
+// everything of chapter 2 behind him but the crater; the land itself is put there by __lw.land
+await page.addInitScript((s) => localStorage.setItem('lw-save-v2', JSON.stringify(s)), { v: 2, chapter: 2, tau: 0.73, fuel: 3, seen: ['ch1-A', 'ch1-B', 'ch1-C', 'c2-yui'], ext: { ch2: { at: 'south', clean: true } }, puzzles: { 'c2-crack': SOLVED }, bolt: { x: 1.5, z: 12, face: 0 }, ch1: CH1 });
 await page.goto(url + '?tier=phone');
 await until(() => window.__lw?.frames > 1, 'the page');
 await page.evaluate(() => document.querySelector('#continue').click());

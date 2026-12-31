@@ -19,11 +19,13 @@ import { darkWord, veil, veilNow } from '../ui/movie-ui';
 import { sunState } from '../world/sky';
 import { addHooks } from './hooks';
 
+/** What `end` finds in the crater: all seven in the light, both scenes at the old mirror and the last one seen. */
+const LIT = { a: [204.228, -39.686], b: 135, c: [2, -23.55, 174.3], free: 1, g: [3, -35, 20], carried: null, over: true, seen: ['hand:A', 'how', 'B lit', 'down', 'say:frost', 'floor', 'hand:B', 'C lit', 'thaw', 'free', 'blade', 'vein', 'pocket', 'face', 'say:face', 'fit', 'took:C', 'say:alone', 'took:G', 'end'] };
 const solved: PuzzleSave = { state: 'solved', flags: {}, hintStep: 0, hintClock: 0, time: 0 };
 /** Where he stands at each beginning (his stations put him down themselves), and which puzzles are behind him. */
 const WAY: [At, number, number, string[]][] = [
   ['rest', 0, 38, []], ['yui', -0.6, 38, []], ['prints', -0.6, 38, []], ['crack', 1, 27, []], ['south', 1.5, 12, ['c2-crack']],
-  ['dark', -20.5, 238.5, ['c2-crack', 'c2-relay', 'c2-trail']], ['end', -20.5, 238.5, ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light']],
+  ['dark', -20.5, 238.5, ['c2-crack', 'c2-relay', 'c2-trail']], ['end', -25, 316.2, ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light']],
 ];
 const from = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('from');
 const step = SOUTH_STEPS.includes(from as SouthStep) && from !== 'way' ? (from as SouthStep) : null, at: At | null = step ? 'south' : ORDER.includes(from as At) ? (from as At) : null;
@@ -38,7 +40,7 @@ if (at) {
   const [, x, z, done] = WAY.find((w) => w[0] === at)!;
   entry.play = () => {
     askFrom(step);
-    return continueGame({ ...emptySave(), chapter: 2, fuel: 3, bolt: { x, z, face: Math.PI }, puzzles: Object.fromEntries(done.map((k) => [k, { ...solved, data: k === 'c2-crack' ? { closed: true } : undefined }])), ext: { ch2: { at, clean: false, hand: at === 'end' } } });
+    return continueGame({ ...emptySave(), chapter: 2, fuel: 3, bolt: { x, z, face: Math.PI }, puzzles: Object.fromEntries(done.map((k) => [k, { ...solved, data: k === 'c2-crack' ? { closed: true } : k === 'c2-light' ? LIT : undefined }])), ext: { ch2: { at, clean: false, hand: at === 'end' } } });
   };
 }
 

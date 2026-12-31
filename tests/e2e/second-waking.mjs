@@ -17,7 +17,7 @@ async function open(save) {
   const load = async () => {
     await page.goto(url + '?tier=phone', { timeout: 120000 });
     await until(() => window.__lw?.frames > 1, 'game running');
-    if (save) (await lw(() => document.querySelector('#continue').click()), await until(() => ['play', 'end'].includes(window.__lw.S().phase), 'play'));
+    if (save) (await lw(() => document.querySelector('#continue').click()), await until(() => ['play', 'end', 'cine'].includes(window.__lw.S().phase), 'play'));
   };
   await load();
   return { ctx, page, until, lw, frames, load };

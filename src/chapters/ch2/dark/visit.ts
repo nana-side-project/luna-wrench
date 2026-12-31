@@ -1028,6 +1028,7 @@ export async function enter(first: boolean): Promise<void> {
   if (first) fresh();
   life.begun = true;
   activate(KEY);
+  if (puzzleState(KEY) === 'solved') run.over = true; // whatever else the save says: nobody waits here for an end that has been
   if (!hooks) hooks = { down: actHooks.down, second: actHooks.second };
   dark.work = turn;
   actHooks.down = press;

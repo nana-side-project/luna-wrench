@@ -267,7 +267,7 @@ async function crater(k) {
   await k.step(16);
   // the old mirror: his face, his hand
   await go(-12, -1.2, 1);
-  await go(OLD.u + 1.7, OLD.v + 1.3, 0.8, () => !walks(k.s));
+  await go(OLD.u + 1.7, OLD.v + 1.3, 0.35, () => !walks(k.s));
   await until((s) => s.busy, 'his face', 6);
   await until((s) => !s.busy && s.phase === 'play', 'seen', 16);
   await face(azOf((await v()).him, OLD));
