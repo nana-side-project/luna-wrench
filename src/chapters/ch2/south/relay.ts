@@ -7,7 +7,7 @@ import { RELAY_NOTES } from '../../../audio/cues/south';
 import { hushMusic, pianoNotes } from '../../../audio/music';
 import { B, bolt } from '../../../actors/bolt';
 import { cam } from '../../../camera/state';
-import { cineShot, releaseCine } from '../../../camera/rig';
+import { cineShot, releaseCine, zoomCam } from '../../../camera/rig';
 import { RELAY } from '../../../config/relay';
 import { getNode } from '../../../core/models';
 import { lerp, smooth } from '../../../core/math';
@@ -26,7 +26,7 @@ import { GLINT, lampAt, makeMast, type Mast } from '../../../world/relay-mast';
 import { camera, scene } from '../../../render/renderer';
 import { heightAt } from '../../../world/terrain';
 import { onHisWay, putHim, sendHim } from './body';
-import { blinkLamp, photoOut, showLamps } from './card';
+import { blinkLamp, photoOut, showLamps, showReady } from './card';
 import { kept, type Stand } from './kept';
 import { ACT, REACHED } from './lines';
 
@@ -71,6 +71,7 @@ export function dropRelay(): void {
   relay.mast = null;
   relay.is = 'away';
   relay.offer = null;
+  showReady(false);
   if (mirror) {
     mirror.removeFromParent();
     mirror.traverse((o) => {
@@ -88,14 +89,13 @@ const hangs = (p: THREE.Vector3, r: THREE.Quaternion): void => {
   body.updateWorldMatrix(true, false);
   m4.multiplyMatrices(body.matrixWorld, ONBACK).decompose(p, r, scl);
 };
-/** On his back: beside the basket, its ears over his shoulder. x, y, z from the ground under him, and its lean. */
-export const HANG = { x: 0.36, y: 0.2, z: -0.5, back: 0.1, side: -0.1 };
-function setHang(): void {
-  body.updateWorldMatrix(true, false);
-  bolt.group.updateWorldMatrix(true, false);
-  // from his body's own frame, worked out once from how he stands
-  const e = new THREE.Euler(HANG.back, 0, HANG.side);
-  ONBACK.copy(body.matrixWorld).invert().multiply(m4.compose(bolt.group.localToWorld(V(HANG.x, HANG.y, HANG.z)), bolt.group.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromEuler(e)), V(1, 1, 1)));
+/** On his back: beside the basket, its ears over his shoulder. x, y, z in his own frame as he stands, and its lean. */
+export const HANG = { x: 0.52, y: 0.5, z: -0.46, back: 0.07, side: -0.07 };
+bolt.group.updateMatrixWorld(true);
+/** His body in his own frame, before he has ever moved. */
+const REST = new THREE.Matrix4().copy(bolt.group.matrixWorld).invert().multiply(body.matrixWorld).invert();
+export function setHang(): void {
+  ONBACK.compose(V(HANG.x, HANG.y, HANG.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(HANG.back, 0, HANG.side)), V(1, 1, 1)).premultiply(REST);
 }
 const stands = (s: Stand, p: THREE.Vector3, r: THREE.Quaternion): void => {
   p.set(s.x, heightAt(s.x, s.z) - 0.01, s.z);
@@ -182,6 +182,7 @@ export function pressStand(right: () => void): boolean {
 /** The end of a line: its aim, or the rock that stops it. */
 const lineEnd = (s: Sees, i: number, o: THREE.Vector3): THREE.Vector3 => {
   const h = s.hit[i]!;
+  if (i === 2 && relay.is !== 'try' && relay.is !== 'back') return o.set(MIRROR.x, MIRROR.glass, MIRROR.z); // the picture leads on to what stands there
   return h.clear ? o.copy(aim[i]!) : o.set(h.x, Math.max(h.y, heightAt(h.x, h.z)) + 0.15, h.z);
 };
 /** The line of one ear runs out: k 0..1 of its way. Then it rings, or it ends in a few sparks. */
@@ -189,7 +190,7 @@ function runLine(i: number, k: number): void {
   const s = relay.tried, h = s.hit[i]!;
   ran[i] = k;
   if (k > 0 && !shown[i]) cue('lineOut');
-  if (k > 0) shown[i] = 1;
+  if (k > 0 && !shown[i]) shown[i] = 1;
   if (k < 1 || rung[i] || ended[i]) return;
   if (h.clear) {
     rung[i] = true;
@@ -268,7 +269,7 @@ export function stepRelay(rdt: number, now: number): void {
     lineEnd(relay.tried, i, b);
     m.line(i, b, ran[i]!, shown[i]! * (relay.is === 'try' || relay.is === 'right' || relay.is === 'stood' ? 1 : 0), lift(relay.tried.hit[i]!));
     if (ends[i]! > 0) ends[i] = Math.max(0, ends[i]! - rdt / 1.1);
-    m.mote(4 + i, b, 0.5, END, ends[i]!, 0.02);
+    m.mote(4 + i, b, 0.6, END, Math.min(1, ends[i]! * 1.6), 0.028, 0.02);
   }
   a.set(0, 2.02, 0);
   m.root.localToWorld(a);
@@ -276,11 +277,12 @@ export function stepRelay(rdt: number, now: number): void {
   // the glint at the far end: once it has been reached it answers the sun every few seconds
   if (relay.is === 'stood') glint.t += rdt;
   const g = relay.is === 'stood' ? Math.max(0, 1 - Math.abs((glint.t % RELAY.glint.every) - 0.5) / 0.5) ** 1.5 * smooth(RELAY.glint.from * 0.6, RELAY.glint.from, camera.position.z < MIRROR.z ? camera.position.distanceTo(a.set(MIRROR.x, MIRROR.glass, MIRROR.z)) : 0) : glint.k;
-  m.mote(GLINT, a.set(MIRROR.x, MIRROR.glass, MIRROR.z), 0.5, SUNNY, g, 0.05);
+  m.mote(GLINT, a.set(MIRROR.x, MIRROR.glass, MIRROR.z), 0.5, SUNNY, g, relay.is === 'stood' ? 0.045 : 0.075, 0.02);
   m.step(now / 1000);
+  showReady(back && bits === 7);
   if (back && mayStand()) {
     relay.offer = s;
-    setAction({ verb: 'stand', say: allThree(s) ? ACT.set : ACT.try, quiet: !allThree(s) });
+    setAction({ verb: 'stand', say: allThree(s) ? ACT.set : ACT.try, quiet: true });
   } else if (relay.is !== 'stood') {
     relay.offer = null;
     setAction(null);
@@ -289,6 +291,14 @@ export function stepRelay(rdt: number, now: number): void {
 const glint = { t: 0, k: 0 };
 
 /* ---------- it is reached ---------- */
+/** From a relay there: between the mouth, where he goes next, and the glint behind it. */
+export const facesSouth = (s: { x: number; z: number }): number => Math.atan2(-14 - s.x, 172 - s.z);
+/** Beside the mast, on its right as one looks that way, a step back: he and it stand next to each other in the picture. */
+function beside(look: number, side = 1): void {
+  const st = relay.stand;
+  putHim(st.x - Math.cos(look) * 1.15 * side - Math.sin(look) * 0.35, st.z + Math.sin(look) * 1.15 * side - Math.cos(look) * 0.35, look);
+  B.pos.y = heightAt(B.pos.x, B.pos.z);
+}
 /**
  * Watched, about nine seconds. unsaid(): what she has still to say about why they go there; it is said over the picture of him standing
  * the mast up. Then the line goes home and her windows answer; then the others go down to the mouth, along the valley, to a glint.
@@ -305,10 +315,9 @@ export async function reach(unsaid: () => Promise<void>, mine: () => boolean): P
     glint.k = 0;
     glint.t = RELAY.glint.every - 0.6;
     resetWindows();
-    const south = Math.atan2(-8 - st.x, 132 - st.z), look = south;
-    // at last the mast stands beside him on the right, and he looks down to the mouth
-    putHim(st.x - Math.sin(look) * 1.1 - Math.cos(look) * 1.0, st.z - Math.cos(look) * 1.1 + Math.sin(look) * 1.0, look);
-    B.pos.y = heightAt(B.pos.x, B.pos.z);
+    zoomCam(null, 900);
+    const look = facesSouth(st);
+    beside(look);
     Object.assign(cam, { yaw: look + Math.PI, pitch: 0.2, fp: false });
   };
   const ended = await runSequence({ id: 'c2-relay-set', skipFirst: true, checkpoint: false, onSkip: () => (finish(), releaseCine(0)) }, async (q0) => {
@@ -327,20 +336,25 @@ export async function reach(unsaid: () => Promise<void>, mine: () => boolean): P
     m.open(1);
     await unsaid();
     await q0.hold(250);
+    photoOut();
     // A: home over the plain
-    q0.shot({ x: st.x + st.x * 0.03 + 1.3, y: y + 2.7, z: st.z + 4.2 }, { x: st.x * 0.55, y: 4.2, z: st.z * 0.5 }, { cut: true });
+    const n = V(-st.x, 0, -st.z).normalize(), d = V(MIRROR.x - st.x, 0, MIRROR.z - st.z).normalize();
+    beside(Math.atan2(n.x, n.z), -1);
+    q0.shot({ x: st.x - n.x * 5.4 - n.z * 1.7, y: y + 2.55, z: st.z - n.z * 5.4 + n.x * 1.7 }, { x: 0, y: 5.5, z: 0 }, { cut: true });
     await q0.hold(350);
     line.go(0, 0.85);
     await q0.until(() => rung[0]!);
     await q0.hold(1650);
-    // B: over the mast to the south
-    const to = V(-14, 0, 190), d = to.clone().sub(V(st.x, 0, st.z)).setY(0).normalize();
-    q0.shot({ x: st.x - d.x * 5.2 - d.z * 1.3, y: y + 2.75, z: st.z - d.z * 5.2 + d.x * 1.3 }, { x: to.x, y: 3.2, z: to.z }, { cut: true });
+    // B: over the mast to the south; the picture goes along with the line
+    beside(Math.atan2(d.x, d.z), -1);
+    shown[0] = 0.4;
+    q0.shot({ x: st.x - d.x * 5.2 - d.z * 1.5, y: y + 2.7, z: st.z - d.z * 5.2 + d.x * 1.5 }, { x: lerp(st.x, MIRROR.x, 0.6), y: lerp(y + 1.5, MIRROR.glass, 0.6) + 0.4, z: lerp(st.z, MIRROR.z, 0.6) }, { cut: true });
     await q0.hold(450);
     line.go(1, 0.7);
     await q0.until(() => rung[1]!);
     await q0.hold(150);
     line.go(2, 0.9);
+    zoomCam(36, 2600);
     await q0.until(() => rung[2]!);
     glint.k = 1;
     pianoNotes('0 D3.38 0 A3.36 0.03 F#4.36 0.06 D5.34');

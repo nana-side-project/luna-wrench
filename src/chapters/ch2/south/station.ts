@@ -23,7 +23,7 @@ import { handHim, letHim, onHisWay, putHim } from './body';
 import { photoIn, photoOut, relayCard, stepPhoto } from './card';
 import { SPOTS, TOP, kept, loadRelay, loadTrail, resetKept, saveRelay, saveTrail, type Spot } from './kept';
 import { GOAL, RELAY_HELP, TITLE, TRAIL_HELP, WAY } from './lines';
-import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, mayStand, onBack, pressStand, reach, relay, standThere, stepReach, stepRelay } from './relay';
+import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, facesSouth, mayStand, onBack, pressStand, reach, relay, standThere, stepReach, stepRelay } from './relay';
 import { EDGE, afterLook, atTheEdge, endState, lookBack, loadAt, resetRim, rimGaze, rimView, stepRim } from './rim';
 import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, lostHeld, lowGaze, lowView, stepTrail } from './trail';
 import { allSaid, resetWords, sayRest, stepWords, takeMast } from './way';
@@ -120,9 +120,9 @@ export const southStation: Station = {
     // ---- where he is
     if (kept.relay) {
       standThere(kept.relay);
-      const r = kept.relay, face = Math.atan2(-8 - r.x, 132 - r.z), s = SPOTS[kept.spot];
+      const r = kept.relay, face = facesSouth(r), s = SPOTS[kept.spot];
       if (s) stand(s.x, s.z, s.face);
-      else stand(r.x - Math.cos(face) * 1 - Math.sin(face) * 1.1, r.z + Math.sin(face) * 1 - Math.cos(face) * 1.1, face);
+      else stand(r.x - Math.cos(face) * 1.15 - Math.sin(face) * 0.35, r.z + Math.sin(face) * 1.15 - Math.cos(face) * 0.35, face);
       free();
     } else if (kept.mast) {
       const at = from ?? { x: 1.5, z: 12, face: 0 };

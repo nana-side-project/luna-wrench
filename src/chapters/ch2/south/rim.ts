@@ -26,6 +26,8 @@ export const EDGE = { x: -20.5, z: 238.5, face: 0 } as const;
 export const EYE = { x: -21, y: 7.2, z: 246 } as const;
 /** Where that last look goes: past him, over the valley's wall, to the ring of her windows. */
 const HOME = { x: -4.5, y: 9.4, z: 60 };
+/** How bright and how large the halo of her one window is there: a point of light, no glow in the sky. */
+const HALO = [2.5, 0.42] as const;
 const run = { seen: 0, after: -1, k: 0 };
 export const rim = run;
 export const resetRim = (): void => void Object.assign(run, { seen: 0, after: -1, k: 0 });
@@ -81,7 +83,7 @@ export async function lookBack(mine: () => boolean): Promise<void> {
   const window1 = (): number[] => facing(eye, 1);
   const end = (): void => {
     if (!mine()) return;
-    farHalo(2.5);
+    farHalo(...HALO);
     lightWindows(window1(), 0);
     zoomCam(30, 0);
     endState();
@@ -90,7 +92,7 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     // he comes up to the edge and looks down: his lamp finds nothing there
     sendHim(EDGE.x, EDGE.z, 0, 1.1);
     gaze.at = V(EDGE.x - 0.3, -9, EDGE.z + 9);
-    cineShot(V(EDGE.x + 2.7, heightAt(EDGE.x, EDGE.z) + 1.75, EDGE.z - 3.1), V(EDGE.x - 0.5, heightAt(EDGE.x, EDGE.z) + 0.55, EDGE.z + 2.4), 1500);
+    cineShot(V(EDGE.x - 2.3, heightAt(EDGE.x, EDGE.z) + 3.0, EDGE.z - 3.4), V(EDGE.x + 0.1, heightAt(EDGE.x, EDGE.z) - 0.6, EDGE.z + 2.6), 1500);
     await q.hold(2700);
     await q.say(DARK_IS_FINE);
     await q.hold(500);
@@ -98,16 +100,21 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     gaze.at = null;
     sendHim(EDGE.x + 0.01, EDGE.z, Math.PI, 0.9);
     await q.hold(1000);
+    // from out over the dark, looking home past him; when her light has come the view goes to it
     lightWindows([], 0);
-    farHalo(2.5);
-    zoomCam(30, 0);
+    farHalo(...HALO);
+    zoomCam(42, 0);
     B.face = Math.PI;
-    q.shot(eye, home, { cut: true });
-    OP.cineCam = { pos: eye, look: home, move: { t0: 0, dur: 0, from: eye, fromLook: home } };
+    const past = V(EDGE.x + 0.4, 3.75, EDGE.z - 7);
+    q.shot(eye, past, { cut: true });
+    OP.cineCam = { pos: eye, look: past, move: { t0: 0, dur: 0, from: eye, fromLook: past } };
     await q.hold(1500);
     cue('farWindow');
     lightWindows(window1(), 0.9);
-    await q.hold(900 + 2500);
+    await q.hold(900);
+    zoomCam(30, 2400);
+    cineShot(eye, home, 2400);
+    await q.hold(2400 + 1600);
   });
   if (mine()) end(); // runSequence lets the shot go: the last picture stays until the crater's first
 }

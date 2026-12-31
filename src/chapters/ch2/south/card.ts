@@ -1,7 +1,7 @@
 // Two small things on the glass: the three lamps of the relay (under the compass), and the photo she cannot place.
 import '../../../styles/ch2-south.css';
 import type { WidgetSpec } from '../../../game/puzzle';
-import { reduced } from '../../../game/state';
+import { S, reduced } from '../../../game/state';
 import { cue } from '../../../audio/sfx';
 import { floorPhoto } from '../../../world/dark/floor-photo';
 import { LABEL } from './lines';
@@ -28,6 +28,11 @@ export function showLamps(on: number): void {
   was = on;
   lamps.forEach((el, i) => el.classList.toggle('on', !!(on & (1 << i))));
 }
+/** All three at once: the card and the button breathe together, and that is all that is said about it. */
+export function showReady(on: boolean): void {
+  if (on !== ready) document.querySelector('#stage')?.classList.toggle('c2-ready', (ready = on));
+}
+let ready = false;
 /** One of them answers: its line has got there, or he stands at the edge of her voice (then only the ship's). */
 export function blinkLamp(i: number, how: 'rings' | 'edge' = 'rings'): void {
   const el = lamps[i];
@@ -63,7 +68,8 @@ export function photoIn(small = false): void {
   large = small ? 0 : LARGE;
   photo.classList.toggle('big', !small);
   if (!small && !reduced()) photo.classList.add('in');
-  document.querySelector('.hud')?.append(photo);
+  // in a watched picture the glass is away, but this belongs to what she says there
+  document.querySelector(S.phase === 'cine' ? '#stage' : '.hud')?.append(photo);
 }
 /** rdt: real seconds; he walks on: a card he has opened himself does not stay in his way for ever. */
 export function stepPhoto(rdt: number, walks: boolean): void {
