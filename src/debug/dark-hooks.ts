@@ -1,0 +1,83 @@
+// The dark crater, before chapter 2 is there to lead to it: `?try=dark`, or `<html data-try="dark">` in a
+// page made for it (a single file is opened without an address of its own), puts the visit behind the start button
+// (chapters/ch2/dark/), and keeps the player's own save out of it. The hooks below set the place by hand for pictures and tests.
+import { B } from '../actors/bolt';
+import { cam } from '../camera/state';
+import { OP, S } from '../game/state';
+import { setSun } from '../world/sky';
+import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
+import { DARK_TAU, anew, dark, darkSet, him, enterDark, leaveDark } from '../world/dark/set';
+import { U } from '../world/dark/shade';
+import { air } from '../world/dark/air';
+import { GLOW } from '../world/dark/things';
+import { registerDark, visit } from '../chapters/ch2/dark/visit';
+import { continueGame } from '../game/flow';
+import { entry } from '../game/entry';
+import { CH, puzzleState } from '../game/chapters';
+import { emptySave, useStorage } from '../game/save';
+import { addHooks } from './hooks';
+
+/** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. The first trial kept its own under `try-dark:`, the second, with its things in other places, under `try-dark2:`; none knows of the others. */
+const asked = (): boolean =>
+  typeof location !== 'undefined' && (new URLSearchParams(location.search).get('try') === 'dark' || document.documentElement.dataset.try === 'dark');
+if (asked()) {
+  const own = (k: string): string => 'try-dark3:' + k;
+  try {
+    const l = localStorage;
+    useStorage({ getItem: (k) => l.getItem(own(k)), setItem: (k, v) => l.setItem(own(k), v), removeItem: (k) => l.removeItem(own(k)) });
+  } catch {
+    useStorage(null);
+  }
+  registerDark();
+  const at = toWorld({ ...PLAN.start, h: 0 });
+  entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: at.x, z: at.z, face: faceOf(PLAN.start.az) } });
+}
+
+addHooks({
+  /** Go there (or back with null) and change anything of `dark`. */
+  dark: (o: Partial<typeof dark> | null = {}) => {
+    if (!o) return leaveDark();
+    setSun(DARK_TAU);
+    enterDark();
+    Object.assign(dark, o);
+    anew();
+    return dark;
+  },
+  /** Stand at (u, v) of the plan and look along `az` (degrees from north). */
+  darkAt: (u: number, v: number, az = 0, h = groundAt(u, v)) => {
+    const p = toWorld({ u, v, h });
+    B.pos.set(p.x, p.y, p.z);
+    B.vel.set(0, 0, 0);
+    B.face = faceOf(az);
+    B.lie = B.lieTarget = 0;
+    cam.fp = OP.lock = false;
+    cam.yaw = B.face + Math.PI;
+    OP.snap = true;
+    return { ...p, phase: S.phase, stand: stand(u, v) };
+  },
+  darkU: (o: Record<string, number[] | number>) => {
+    for (const [k, v] of Object.entries(o)) {
+      const u = (U as unknown as Record<string, { value: { fromArray(a: number[]): void } | number }>)[k]!;
+      if (typeof v === 'number') u.value = v;
+      else (u.value as { fromArray(a: number[]): void }).fromArray(v);
+    }
+  },
+  darkSet: () => darkSet(),
+  /** How far the visit has come, and what the light does. */
+  visit: () => {
+    const l = dark.lit, eye = darkSet().camera, head = B.pos.clone().setY(B.pos.y + 1.5).project(eye);
+    return {
+      /** he is in the picture (rocks and ice are not asked) */
+      shown: Math.abs(head.x) < 0.95 && Math.abs(head.y) < 0.95 && head.z < 1,
+      ...visit.run, seen: { ...visit.run.seen }, chapter: CH.current, phase: S.phase, state: puzzleState('c2-light'), deed: visit.deed(), goal: visit.goal(), him: him(), face: B.face,
+      light: { A: { ...dark.light.A }, B: { ...dark.light.B }, C: { ...dark.light.C }, G: { ...dark.light.G } }, on: l ? [...l.on] : [], blades: l ? Object.fromEntries(l.blades) : {}, all: !!l?.all, thaw: !!l?.thaw,
+      legs: l ? l.legs.map((x) => ({ self: x.self, on: x.on, t: x.t, az: x.az, slope: x.slope })) : [],
+      // how clearly every way of the light shows in the air
+      airs: [...air.shown.value],
+      free: dark.free, warm: dark.warm, palm: B.palm.k, carried: dark.carried, down: dark.down, great: dark.great, lamp: dark.lamp, sees: dark.sees, bright: dark.bright, hail: B.hail, cage: dark.cage,
+      // metres of every blade that burn, as the ice itself is told
+      burns: BLADES.map((b, i) => (GLOW.value[i]!.x > 0.1 ? Math.max(0, ORIGIN.y + b.top - Math.max(GLOW.value[i]!.y, ORIGIN.y + DOWN)) : 0)),
+    };
+  },
+  visitDo: (what: 'finale' | 'letGo' | 'lay') => void visit[what](),
+});

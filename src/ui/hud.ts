@@ -171,7 +171,7 @@ export interface ActionLabel {
   what?: string;
   /** the word itself, from the chapter that offers it */
   say?: string;
-  /** only on the button: it can be done anywhere, so no line stands in the picture for it (with keys there is no button: there the line is all) */
+  /** only on the button: it can be done anywhere, so no line stands in the picture for it (with keys there is no button: a word of its own, `say`, is written there all the same, or nobody would know of it) */
   quiet?: boolean;
   /** a second thing that can be done here, with the view's button (F) */
   also?: ActVerb | null;
@@ -233,7 +233,7 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
   }
   if (ov) {
     // chapter 2 on: the interactions say what Bolt can do here (centre bottom: 「長押しで　受け取る」, M1-10)
-    if (!(ov.verb || ov.say) || (ov.quiet && touch.mode) || S.phase !== 'play') {
+    if (!(ov.verb || ov.say) || (ov.quiet && (touch.mode || !ov.say)) || S.phase !== 'play') {
       pr.hidden = true;
       return;
     }

@@ -1,5 +1,6 @@
 // Where he is, when that is not the plain: a place of its own can hold him inside its walls, bring its own rocks and mirrors, and let the
-// camera stand differently (world/dark/set.ts). `now` is null on the plain, and everything is as it always was.
+// camera stand differently (world/dark/set.ts, world/round/set.ts). `now` is null on the plain, and everything is as it always was; only
+// world/into-place.ts writes it.
 import type * as THREE from 'three';
 import type { Place as Tune } from '../audio/music/phrases';
 import type { Collider } from '../world/props';
@@ -37,6 +38,8 @@ export interface Place {
   step(x: number, z: number): 'stepFrost' | 'stepStone' | null;
   /** the ground is too hard for his boots to leave prints */
   hard?: boolean;
+  /** it lives by his shadow: every part of him casts it, also while he himself is not drawn (first person) */
+  wholeShadow?: boolean;
   /** null: nothing by itself, only what a scene asks for */
   music(): Tune | null;
   /** °C where he stands */

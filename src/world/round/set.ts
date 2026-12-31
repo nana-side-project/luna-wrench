@@ -1,17 +1,16 @@
 // The round room under the ground as a set of its own (render/stage.ts): the wall, the floor, the lamp and its shadow, the view that goes
 // round with him, and the way he walks in here. What is on the wall is drawing.ts, how it moves is past.ts, what happens is the chapter's.
 import * as THREE from 'three';
-import { B, boltRoot, casting } from '../../actors/bolt';
+import { B } from '../../actors/bolt';
 import { cam } from '../../camera/state';
 import { CAMERA } from '../../config/tuning';
 import { lerp, smooth } from '../../core/math';
 import { V, glowSprite } from '../../core/three-helpers';
-import { dust, sparks } from '../../fx/particles';
-import { place } from '../../game/place';
 import { OP, reduced } from '../../game/state';
 import { IN } from '../../input/controls';
-import { camera as mainEye, flash } from '../../render/renderer';
-import { stage, type Stage } from '../../render/stage';
+import { camera as mainEye } from '../../render/renderer';
+import type { Stage } from '../../render/stage';
+import { comeOut, goInto, isIn } from '../into-place';
 import { cabin } from './drawing';
 import { glowMesh, linesMesh } from './lines-mesh';
 import { PACE, RAD, ROOM, VIEW, viewFov, eyeAt, keepIn, paceRadial, paceRound, place2, polar, wrap, type Eye } from './plan';
@@ -36,8 +35,7 @@ export const round = {
   lean: false,
 };
 let set: RoundSet | null = null;
-const guests: [THREE.Object3D, THREE.Object3D | null][] = [];
-export const inRound = (): boolean => set !== null && stage.now === set;
+export const inRound = (): boolean => isIn(set);
 
 /* ---------- wall, floor, lamp ---------- */
 const LAMP_COLOUR = new THREE.Color(1, 0.5, 0.2), LAMP_POWER = 8.6;
@@ -276,13 +274,6 @@ function moveEye(c: THREE.PerspectiveCamera, dt: number): void {
 export const roundSet = (): RoundSet => (set ??= build());
 export function enterRound(phi: number, d: number): void {
   const s = roundSet();
-  if (stage.now !== s) {
-    for (const o of [boltRoot, dust.obj, sparks.obj, flash]) {
-      guests.push([o, o.parent]);
-      s.scene.add(o);
-    }
-    stage.now = s;
-  }
   const p = place2(phi, d);
   B.pos.set(p.x, 0, p.z);
   B.vel.set(0, 0, 0);
@@ -296,8 +287,7 @@ export function enterRound(phi: number, d: number): void {
   cam.yaw = B.face + Math.PI;
   view.yaw = cam.yaw;
   view.pitch = cam.pitch;
-  casting.all = true;
-  place.now = {
+  goInto(s, {
     ground: () => 0,
     colliders: [],
     keep: keepIn,
@@ -311,15 +301,12 @@ export function enterRound(phi: number, d: number): void {
     hard: true,
     music: () => null,
     cold: () => -20,
+    wholeShadow: true,
     dust: [0.2, 0.13, 0.08],
-  };
+  });
 }
 export function leaveRound(): void {
-  if (!inRound()) return;
-  for (const [o, home] of guests.splice(0)) home?.add(o);
-  stage.now = null;
-  place.now = null;
-  casting.all = false;
+  if (inRound()) comeOut();
 }
 /** Once a frame, before anything is drawn: from his eyes he looks where he stood turned. */
 export function stepRound(): void {

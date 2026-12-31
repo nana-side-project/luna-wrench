@@ -32,7 +32,7 @@ import { heightAt } from '../world/terrain';
 import { D } from '../ui/dom';
 import { hideHint } from '../ui/hud';
 import { scenes } from '../ui/watch';
-import { CLING, HEART, PLATE_CLAP, boltAt, clockOf, hurtOf, isBlow, isPull, leaveAt, onShip, place, platesOf, prepare, tail, valuesOf, viewAt, viewOf, type Clock, type Play, type Values } from './mend-score';
+import { CLING, HEART, PLATE_CLAP, boltAt, clockOf, hurtOf, isBlow, isPull, leaveAt, onShip, place, platesOf, prepare, tail, valuesOf, viewAt, viewOf, work as task, type Clock, type Play, type Site, type Values } from './mend-score';
 import { VOICES, billow, home, lowFoot, puffAt, shed } from './ship-feel';
 import { fastText } from './timing';
 
@@ -73,7 +73,14 @@ export interface Ends {
   still?: () => boolean;
   /** S.phase meanwhile; 'cine' (else) is saved as fitted, so what is no repair (a plate) must stay in 'play' */
   phase?: 'cine' | 'play';
+  /** what he works at is not the ship: `site` says where it stands, and `shown` puts it into every state */
+  site?: Site;
+  shown?: (v: Values) => void;
 }
+/** From the sums (round 0, 0) to where he works. */
+const there = (p: THREE.Vector3): THREE.Vector3 => (task.site ? p.set(p.x + task.site.x, p.y, p.z + task.site.z) : p);
+const put = (at: readonly [number, number, number], joint: Joint | undefined, v: Values): THREE.Vector3 => there(onShip(at, joint, v));
+const middle = (): { x: number; z: number } => task.site ?? { x: 0, z: 0 };
 let run: Run | null = null;
 /** Read by the save, the button and the tests. */
 export const mending = {
@@ -86,7 +93,7 @@ export const mending = {
   },
 };
 const standAt = (p: Play): THREE.Vector3 => {
-  const g = place(...p.score.end);
+  const g = there(place(...p.score.end));
   return g.setY(heightAt(g.x, g.z));
 };
 
@@ -104,7 +111,7 @@ function leave(r: Run): void {
   cue('tapIron', { hz: note('D5'), level: 0.8, at: 0.3 });
   cue('shipSeat', { level: 0.6, at: 0.32 });
   for (const n of r.p.score.plates ?? []) r.later.push({ at: r.t + LEAVE.ease, run: () => seatPlate(n) });
-  r.later.push({ at: r.t + LEAVE.ease, run: () => (sing(r), shed(5)) });
+  r.later.push({ at: r.t + LEAVE.ease, run: () => (sing(r), task.site || shed(5)) });
 }
 scenes.push({ on: () => !!run, can: () => run!.c.left === Infinity, leave: () => run && leave(run) });
 
@@ -139,9 +146,9 @@ function strike(p: THREE.Vector3, n: number): void {
 function moment(r: Run, i: number): void {
   const b = r.p.score.beats[i]!, at = r.c.at[i]!, calm = reduced();
   if (b.do === 'set') seat(r);
-  if (isBlow(b.do) && !isPull(b.do) && b.aim) strike(onShip(b.aim.at, b.aim.joint, r.p.after[i]!), b.do === 'kan' ? 16 : b.do === 'tap' ? 5 : 11);
-  if (b.do === 'heave' && b.aim) r.later.push({ at: at + (b.shut ?? 0), run: () => strike(onShip(b.aim!.at, b.aim!.joint, r.p.after[i + 1]!), 11) });
-  const soilAt = (): THREE.Vector3 => (b.at ? place(...b.at) : lowFoot());
+  if (isBlow(b.do) && !isPull(b.do) && b.aim) strike(put(b.aim.at, b.aim.joint, r.p.after[i]!), b.do === 'kan' ? 16 : b.do === 'tap' ? 5 : 11);
+  if (b.do === 'heave' && b.aim) r.later.push({ at: at + (b.shut ?? 0), run: () => strike(put(b.aim!.at, b.aim!.joint, r.p.after[i + 1]!), 11) });
+  const soilAt = (): THREE.Vector3 => (b.at ? there(place(...b.at)) : lowFoot());
   for (const [s, n, v, clouds] of b.soil ?? []) r.later.push({ at: at + s, run: () => { const p = soilAt(); p.y = heightAt(p.x, p.z); puffAt(p, n, v); billow(p, clouds, v * 0.7); } });
   if (b.plate?.to === 0) r.later.push({ at: at + PLATE_CLAP, run: () => seatPlate(b.plate!.n) });
   if (b.shed) r.later.push({ at: at + 0.05, run: () => shed(b.shed!) });
@@ -176,12 +183,12 @@ function show(r: Run, dt: number): void {
   const { p, c, t } = r, still = reduced(), v = valuesOf(p, c, t, still), said = Object.values(v).map((x) => x.toFixed(4)).join();
   if (said !== r.said) {
     r.said = said;
-    pose(hurtOf(v));
-    setDust(v.dust);
+    if (task.site) r.ends.shown?.(v);
+    else (pose(hurtOf(v)), setDust(v.dust));
     if (p.score.seat) partOut(p.n, p.score.seat.az, v.part);
     if (p.score.seat) wake(p.n, v.sleep);
   }
-  dressed(r);
+  if (!task.site) dressed(r);
   // new steel snaps round her, glows, and once more in the wide picture
   const last = c.at.at(-1)!;
   let nth = 0;
@@ -203,6 +210,7 @@ function show(r: Run, dt: number): void {
   }
   showBolt(r, dt, still, v);
   const { pos, look } = viewAt(p, c, t, still);
+  (there(pos), there(look));
   OP.tween = OP.release = null;
   OP.cineCam = shot = { pos, look, move: { t0: 0, dur: 0, from: pos, fromLook: look } };
 }
@@ -224,6 +232,7 @@ function dressed(r: Run): void {
 const yaw = new THREE.Quaternion(), hang = new THREE.Quaternion(), LIFT = 0.55;
 function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), n = Math.min(r.n, beats.length), v = beats[n]?.ride ? now : p.after[n]!, last = c.at.at(-1)!;
+  there(b.at);
   const jump = !r.was || dt <= 0 || !!(beats[n - 1]?.cut && r.was.distanceTo(b.at) > 0.8);
   // his feet and his way
   if (b.way >= 0 && !jump && !still) B.vel.set((b.at.x - r.was!.x) / dt, 0, (b.at.z - r.was!.z) / dt);
@@ -250,7 +259,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   B.pos.copy(b.at);
   B.moveAmt = Math.min(1, Math.hypot(B.vel.x, B.vel.z) / 7);
   // his body faces what he works at; on the way he is half turned to where he goes
-  const work = beats[b.body]!, eyes = beats[b.i]!, face = work.aim && onShip(work.aim.at, work.aim.joint, v);
+  const work = beats[b.body]!, eyes = beats[b.i]!, face = work.aim && put(work.aim.at, work.aim.joint, v);
   if (b.turn) {
     // he climbs with his face to her
     const f = Math.atan2(-b.at.x, -b.at.z);
@@ -264,7 +273,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   B.hang = b.turn ? hang.copy(yaw).slerp(b.turn, p.turns[n] && !b.sinks ? 1 : b.cling) : null;
   // his hands
   inv.copy(frame.compose(B.pos, B.hang ?? yaw, ONE)).invert();
-  const inHis = (at: readonly [number, number, number], joint: Joint | undefined, o: THREE.Vector3): THREE.Vector3 => o.copy(rocket.inner.localToWorld(joint ? pol(...at).applyMatrix4(joints[joint]) : pol(...at))).applyMatrix4(inv);
+  const inHis = (at: readonly [number, number, number], joint: Joint | undefined, o: THREE.Vector3): THREE.Vector3 => task.site ? put(at, joint, v).applyMatrix4(inv) : o.copy(rocket.inner.localToWorld(joint ? pol(...at).applyMatrix4(joints[joint]) : pol(...at))).applyMatrix4(inv);
   const h = beats[b.hand]!, a = h.aim;
   M.cut = jump;
   M.work = b.work;
@@ -297,8 +306,8 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   if (s) M.partUp.set(...(s.up ?? ([0, 1, 0] as const))).transformDirection(rocket.inner.matrixWorld).transformDirection(inv);
   // his eyes: on the piece; while he climbs, up to where he goes; when it is done, up to her
   const over = t > last + 0.4 || t > c.left + 0.2;
-  if (over || !eyes.aim) pt.set(0, heightAt(0, 0) + (p.score.gaze ?? 7), 0).applyMatrix4(inv);
-  else pt.copy(onShip(eyes.aim.at, eyes.aim.joint, v)).applyMatrix4(inv);
+  if (over || !eyes.aim) pt.set(middle().x, heightAt(middle().x, middle().z) + (p.score.gaze ?? 7), middle().z).applyMatrix4(inv);
+  else pt.copy(put(eyes.aim.at, eyes.aim.joint, v)).applyMatrix4(inv);
   M.look = [Math.max(-0.55, Math.min(0.5, -Math.atan2(pt.y - 1.55, Math.hypot(pt.x, pt.z)))), Math.max(-1, Math.min(1, Math.atan2(pt.x, pt.z)))];
   B.mend = M;
   B.proud = t > last + 0.95 && B.ground;
@@ -348,6 +357,7 @@ const hand0 = (): Run['hand'] => ({ i: -1, t: -9, aim: V(0, 0, 0), dir: V(0, 0, 
 export function play(p: Play, ends: Ends): Promise<boolean> {
   return new Promise((done) => {
     S.phase = ends.phase ?? 'cine';
+    task.site = ends.site ?? null;
     run = { p, c: clockOf(p), n: 0, t: 0, seated: false, ordered: -1, sung: false, later: [], was: null, air: false, said: '', shown: '', hand: hand0(), ends, done };
     if (!p.score.plates) hideHint(); // else it steps back with the rest of the screen (styles/watch.css) and is there again afterwards
     D.prompt.hidden = true;
@@ -399,8 +409,9 @@ function finish(r: Run): void {
   B.ground = true;
   if (r.p.score.goesOn) return r.done(true); // the next scene makes the cut, with the next picture
   B.pos.copy(standAt(r.p));
-  B.face = Math.atan2(-B.pos.x, -B.pos.z);
-  Object.assign(cam, { fp: false, yaw: -rad(azOf(-B.pos.x, -B.pos.z)), pitch: 0.16, dist: 7.5 });
+  const dx = middle().x - B.pos.x, dz = middle().z - B.pos.z;
+  B.face = Math.atan2(dx, dz);
+  Object.assign(cam, { fp: false, yaw: -rad(azOf(dx, dz)), pitch: 0.16, dist: 7.5 });
   OP.cineCam = null;
   OP.snap = true;
   r.done(true);

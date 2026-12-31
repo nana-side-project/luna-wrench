@@ -402,6 +402,35 @@ const CUES = {
     }
     gourd(d, 0, f / 2, 0.35, r, 0.07);
   }) },
+  /* --- the dark crater floor (world/dark) --- */
+  /** His lamp comes on in the dark: a small click, and the breath of a glowing wire. */
+  lampClick: { level: 0.05, wet: 'mid', must: true, make: (r) => into(1.4, (d) => (wood(d, 0, note('A4'), 0.7, r, 0.02), mode(d, 0.03, note('D4'), 0.5, 0.45, 0.06), puff(d, 0.02, r, 200, 600, 0.08, 0.04, 0.16, 0.3))) },
+  /** Something out there answers a light: a drop of glass, far off. */
+  darkPing: { level: 0.03, wet: 'far', make: (_r, hz) => into(1.2, (d) => (drop(d, 0, hz, 1, 0.05), bell(d, 0.01, hz, 0.4, 0.2))) },
+  /** A mirror turns by a little on its old post. */
+  mirrorTick: { level: 0.022, wet: 'near', n: 4, vary: 40, make: (r) => into(0.3, (d) => (gourd(d, 0, note('D4'), 0.7, r, 0.03), puff(d, 0, r, 200, 800, 0.006, 0, 0.012, 0.5))) },
+  /** He pulls at a foot that is frozen in: old ice creaks, and a little of it trickles. */
+  iceTug: { level: 0.05, wet: 'near', n: 2, vary: 40, make: (r) => into(0.9, (d) => { gourd(d, 0, note('A3'), 0.7, r, 0.05); for (let i = 0; i < 7; i++) drop(d, 0.12 + 0.55 * r() ** 1.4, note(i % 2 ? 'A5' : 'D6'), 0.12 + 0.12 * r(), 0.02); }) },
+  /** Light stands in a blade of ice: it swells out of nothing. */
+  lightOn: { level: 0.085, wet: 'far', must: true, make: (r, hz) => into(3.2, (d) => {
+    mode(d, 0, hz / 4, 1.3, 0.5, 0.35);
+    mode(d, 0, hz / 2, 1.1, 0.42, 0.22);
+    bell(d, 0.16, hz, 0.75, 0.8);
+    mode(d, 0.3, hz * 1.5, 0.8, 0.18, 0.2);
+    puff(d, 0, r, 250, 1200, 0.24, 0.05, 0.4, 0.14);
+  }) },
+  /** The ball of sand bursts in the dark, and what was hidden shimmers. */
+  sandBurst: { level: 0.055, wet: 'mid', n: 2, vary: 30, make: (r) => into(1.8, (d) => (dustPuff(d, 0, r, 0.9, 700, 0.12), gourd(d, 0, note('D4'), 0.5, r))) },
+  sandGold: { level: 0.04, wet: 'far', must: true, make: (r) => into(2.8, (d) => (['A4', 'D5', 'F#5', 'A5'].forEach((n, i) => bell(d, 0.09 * i, note(n), 0.75 - 0.12 * i, 0.5)), puff(d, 0, r, 300, 1300, 0.3, 0.1, 0.6, 0.12))) },
+  /** Old ice wakes: a low breath, then glass from below upward. */
+  iceWake: { level: 0.12, wet: 'far', must: true, make: (r) => into(3.25, (d) => {
+    mode(d, 0, note('D3') / 2, 1, 0.6, 0.5);
+    mode(d, 0, note('A3') / 2, 1, 0.45, 0.4);
+    ['D4', 'A4', 'D5', 'E5', 'F#5', 'A5'].forEach((n, i) => bell(d, 0.3 + 0.17 * i + 0.03 * r(), note(n), 0.5 - 0.05 * i, 0.6));
+    puff(d, 0, r, 200, 900, 0.6, 0.2, 0.6, 0.12);
+  }) },
+  /** White grains leave the ice, one by one. */
+  iceGrain: { level: 0.02, wet: 'far', n: 6, vary: 12, make: (_r, _hz, i) => into(1.1, (d) => drop(d, 0, note(['A5', 'B5', 'D6', 'E5', 'F#5', 'D6'][i % 6]!), 1, 0.07)) },
 
   /* --- interface --- */
   /** One neutral tap for buttons and sliders. */
@@ -463,20 +492,24 @@ export const HULL_NOTES = ['A3', 'B3', 'D4', 'E4'].map(note);
 const ROUND: readonly CueName[] = ['stepStone', 'lampTick', 'creak'];
 /** Eleven lamps, one after the other. */
 export const TICK_NOTES = ['B5', 'A5', 'F#5', 'E5', 'D5', 'B4', 'A4', 'F#4', 'E4', 'D4', 'B3'].map(note);
+/** Heard on the dark crater floor alone: made when he goes there (prepareDark). */
+const DARK: readonly CueName[] = ['lampClick', 'darkPing', 'mirrorTick', 'iceTug', 'lightOn', 'sandBurst', 'sandGold', 'iceWake', 'iceGrain'];
+/** One for each blade of the flower, from the lowest to the highest; and one for everything else that answers light. */
+export const LIGHT_NOTES = ['D4', 'F#4', 'A4', 'B4', 'D5', 'F#5', 'A5'].map(note), PING_NOTES = ['A4', 'D5'].map(note);
 /** Everything the game will want, in the order it will want it, in small bites. */
+function* cueJobs(name: CueName, hz = 0): Generator<void> {
+  const D = DEFS[name];
+  for (let i = 0; i < (D.n ?? 1); i++) {
+    yield* job(keyOf(name, i, hz), (r) => D.make(r, hz, i));
+    yield;
+  }
+}
 function* plan(): Generator<void> {
-  const cueJobs = function* (name: CueName, hz = 0): Generator<void> {
-    const D = DEFS[name];
-    for (let i = 0; i < (D.n ?? 1); i++) {
-      yield* job(keyOf(name, i, hz), (r) => D.make(r, hz, i));
-      yield;
-    }
-  };
   yield* cueJobs('alarm');
   yield* cueJobs('crash');
   yield* job('bed', bed);
   yield;
-  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice', ...ROUND].includes(n)) yield* cueJobs(n);
+  for (const n of CUE_NAMES) if (!['digTick', 'ping', 'sigClear', 'waitTick', 'count', 'lampOn', 'ironLamp', 'pourNote', 'pourSand', 'rakeSand', 'hullBell', 'tapIron', 'tapWood', 'shipVoice', ...ROUND, ...DARK].includes(n)) yield* cueJobs(n);
   for (const n of ['A4', 'D5']) yield* cueJobs('digTick', note(n));
   for (const n of ['A4', 'D5']) yield* cueJobs('count', note(n));
   for (const hz of SCALE.slice(5, 14)) yield* cueJobs('ironLamp', hz);
@@ -513,15 +546,13 @@ function urgently(jobs: Generator<void>): void {
   todo.unshift(jobs);
   if (!idling) prerender();
 }
-/** He comes into the round room: its sounds are made ready. */
-export function prepareRound(): void {
+/** He comes to a place of its own: its sounds are made ready. */
+const ahead = (names: readonly CueName[], pitches: (n: CueName) => readonly number[]): void =>
   urgently((function* () {
-    for (const n of ROUND) for (const hz of n === 'lampTick' ? TICK_NOTES : [0]) for (let i = 0; i < (DEFS[n].n ?? 1); i++) {
-      yield* job(keyOf(n, i, hz), (r) => DEFS[n].make(r, hz, i));
-      yield;
-    }
+    for (const n of names) for (const hz of pitches(n)) yield* cueJobs(n, hz);
   })());
-}
+export const prepareRound = (): void => ahead(ROUND, (n) => (n === 'lampTick' ? TICK_NOTES : [0]));
+export const prepareDark = (): void => ahead(DARK, (n) => (n === 'lightOn' ? LIGHT_NOTES : n === 'darkPing' ? PING_NOTES : [0]));
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(prerender, 1500);
 
 /* ---------- playing ---------- */
@@ -928,33 +959,38 @@ export function endLampChord(fade: number): void {
   lampChordLeft(0, fade);
 }
 
-/** The round room and its lamp: two soft fifths that beat slowly against each other. One notices them when they stop. */
-const ROOM_TONE = [['A3', 0.5, 0.006], ['E3', 1, 0.003], ['A3', 1, 0.0022], ['B4', 1, 0.0007]] as const;
-let tone: { o: OscillatorNode; g: GainNode; most: number }[] = [];
-/** level 0 (gone) .. 1, reached over `secs`. */
-export function roomTone(level: number, secs: number): void {
-  const ctx = live(true);
-  if (!ctx) return;
-  told('roomTone', level, secs);
-  const t = ctx.currentTime, to = lane(ctx, 'world', 'dry');
-  if (level > 0 && !tone.length)
-    tone = ROOM_TONE.flatMap(([n, k, most], i) => [-1, 1].map((side) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = note(n) * k + side * (0.06 + 0.02 * i);
-      g.gain.value = 0; // no event: the ramp below begins with taking all events away
-      o.connect(g).connect(to);
-      o.onended = () => g.disconnect();
-      o.start(t);
-      return { o, g, most };
-    }));
-  for (const { g, most } of tone) {
-    g.gain.cancelScheduledValues(t);
-    g.gain.setTargetAtTime(most * level * 0.5, t, secs / 3);
-  }
-  if (level > 0) return;
-  for (const { o } of tone) o.stop(t + secs * 2);
-  tone = [];
-}
+/** The still tone of a place: fifths, each of two voices that beat slowly against each other; level 0 (gone) .. 1, reached over `secs`. */
+type Voice = readonly [name: string, octave: number, most: number];
+const stillTone = (name: string, voices: readonly Voice[], send: 'dry' | 'far', beat: number, more: number): ((level: number, secs: number) => void) => {
+  let on: { o: OscillatorNode; g: GainNode; most: number }[] = [];
+  return (level, secs) => {
+    const ctx = live(true);
+    if (!ctx) return;
+    told(name, level, secs);
+    const t = ctx.currentTime, to = lane(ctx, 'world', send);
+    if (level > 0 && !on.length)
+      on = voices.flatMap(([n, k, most], i) => [-1, 1].map((side) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = note(n) * k + side * (beat + more * i);
+        g.gain.value = 0; // no event: the ramp below begins with taking all events away
+        o.connect(g).connect(to);
+        o.onended = () => g.disconnect();
+        o.start(t);
+        return { o, g, most };
+      }));
+    for (const { g, most } of on) {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setTargetAtTime(most * level * 0.5, t, secs / 3);
+    }
+    if (level > 0) return;
+    for (const { o } of on) o.stop(t + secs * 2);
+    on = [];
+  };
+};
+/** The round room and its lamp: soft fifths. One notices them when they stop. */
+export const roomTone = stillTone('roomTone', [['A3', 0.5, 0.006], ['E3', 1, 0.003], ['A3', 1, 0.0022], ['B4', 1, 0.0007]], 'dry', 0.06, 0.02);
+/** The floor of the crater: so far down that one hears it only when all else is still, with a swell of six to ten seconds. */
+export const craterTone = stillTone('craterTone', [['D3', 0.5, 0.011], ['A3', 0.5, 0.008], ['D3', 1, 0.0042], ['A3', 1, 0.0026], ['E4', 1, 0.0009]], 'far', 0.045, 0.012);
 
 /** The view drawing back out of Bolt's eyes: one long quiet breath. */
 export function swoosh(dur: number): void {

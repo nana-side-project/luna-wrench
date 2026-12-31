@@ -10,7 +10,7 @@
 // place, Mixolydian C the memory of it. Inner notes are softer than the top line. Bolt's and Mira's sounds use D E F# A B.
 import { parse, type Score } from './score';
 
-export type Place = 'plain' | 'rocket' | 'cold' | 'ruin' | 'rabbit';
+export type Place = 'plain' | 'rocket' | 'cold' | 'ruin' | 'rabbit' | 'well' | 'lit';
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
 
 export interface Phrase {
@@ -90,6 +90,20 @@ export const PHRASES: readonly Phrase[] = mark([
     ['splinter', '0 F#5.35 0.55 B5.38 1.1 C#6.34 3.4 A5.31 | 5.7 G4.25~D5.27 7.4 E5.31 9.5 A5.27'],
     ['breath-of-ice', '0 D3.27 1.2 A5.35 1.9 B5.29 3.9 E6.32 | 7.1 G3.27 8.3 F#5.30 9.3 D5.28'],
   ]),
+  // ---- The dark floor of the crater: a few low tones far apart, and nothing over them.
+  ...group(['well'], ALWAYS, [
+    ['well-stone', '0 D2.30~A2.25 4.4 E3.27 | 8.8 B1.28~F#2.24'],
+    ['well-below', '0 A1.29 3.2 E3.26 5.6 B3.24 | 9.6 D2.28~A2.24'],
+    ['well-breath', '0 G2.28~D3.24 4.8 F#3.26 | 9.0 D2.28 11.4 A3.23'],
+    ['well-far-up', '0 D2.29~A2.24 3.6 A3.26 6.8 E4.25'],
+  ]),
+  // ---- The same floor once the sun has come down to it: the low tones stay, and one voice walks over them, step by step upward.
+  ...group(['lit'], ALWAYS, [
+    ['lit-steps', '0 D2.31~A2.27 1.6 D4.34 2.4 E4.36 3.2 F#4.40 4.8 A4.44 | 6.8 G2.30~D3.27 7.6 B4.42 9.2 D5.44', 'lit-steps-a'],
+    ['lit-steps-a', '0 E5.44 1.6 D5.40 2.4 B4.37 | 4.0 A2.29~E3.26 4.8 A4.40 6.4 E4.32 | 8.4 D2.29~A2.25~F#3.26'],
+    ['lit-glass', '0 G2.30~D3.27~B3.27 1.2 F#5.40 2.8 E5.42 3.6 D5.38 5.2 A5.42 | 7.2 D2.30~A2.26 8.0 F#5.36'],
+    ['lit-grains', '0 A2.29~E3.26 1.0 A4.37 1.8 B4.39 2.6 E5.44 4.2 C#5.38 | 6.2 D2.30~A2.26 7.0 F#5.42 8.6 E5.36'],
+  ]),
   // ---- The ruined base: low and nostalgic, a tune somebody used to hum here. Middle register, a hint of three-time.
   ...group(['ruin'], LIGHT, [
     ['someone-was-here', '0 B2.30~F#3.27 0.9 D4.35 1.5 E4.39 2.1 F#4.46 3.6 A4.41 4.5 F#4.35 | 6.0 G2.33~D3.29 6.4 B3.29 7.2 D4.35', 'someone-was-here-a'],
@@ -117,7 +131,7 @@ export const PHRASES: readonly Phrase[] = mark([
   ]),
 ]);
 
-export type CueName = 'dawn' | 'title' | 'earth' | 'match' | 'found' | 'installed' | 'reward' | 'fire' | 'end' | 'seated' | 'after';
+export type CueName = 'dawn' | 'title' | 'earth' | 'match' | 'found' | 'installed' | 'reward' | 'fire' | 'end' | 'seated' | 'after' | 'light';
 
 /** After her lines, what came back: the motif, one note longer with every part and left open. Only the fourth is whole, and home. */
 export const REWARDS: readonly Score[] = [
@@ -145,6 +159,8 @@ export const CUES: Readonly<Record<Exclude<CueName, 'reward'>, Score>> = {
   // The round room of chapter 4: his shadow lies over somebody who sits there; and, after a long silence, one low note.
   seated: parse('0 D3.30'),
   after: parse('0 B2.23~F#3.18'),
+  // Sunlight reaches the old ice: it climbs with the grains, one step after the other, over the lowest strings, and looks up where they go.
+  light: parse('0 D2.38~A2.32 1.6 D4.36 2.4 E4.38 3.2 F#4.42 4.8 A4.48 6.4 D5.52 7.2 E5.54 8.4 F#5.58 | 10.0 G2.36~D3.32~B3.32 10.8 A4.42 11.6 D5.46 13.2 A5.54 14.8 G5.40 15.6 F#5.48 | 17.2 A2.32~E3.29 18.0 E5.44 19.6 B4.40 | 21.4 D2.32~A2.28~F#3.29 22.6 D5.42 24.2 F#5.36 26.2 A5.32'),
   // End of the chapter: her lullaby, once through.
   end: parse('0 D3.32~A3.28 0.9 A4.41 1.5 F#5.50 2.8 E5.43 3.5 B4.46 | 5.3 G2.31~D3.27~B3.27 5.9 D4.29 6.6 E4.34 7.5 A4.42 | 9.3 E3.29~B3.27~G4.33 10.0 A4.37 11.1 B4.43 | 12.9 A2.30~E3.27~D4.29 13.7 E5.41 15.3 D5.45 | 17.3 D2.29~A2.26~F#3.27 17.9 A4.32'),
 };

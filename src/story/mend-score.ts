@@ -43,11 +43,24 @@ export function valuesAt(stage: ShipStage, part: number): Values {
 /** From the numbers to the pose of her joints. */
 export const hurtOf = ({ lean, terminal, nose, loose, fin110, finL, ajar110, ajarL, cover }: Values): Hurt => ({ lean, terminal, nose, loose, fin110, finL, ajar110, ajarL, cover, upright: 0 });
 
+/**
+ * What he works at, when it is not the ship: a thing that stands at (x, z). All sums here stay round (0, 0), as they are for her; whoever
+ * shows them (story/mending.ts) moves them there. turn: where a point of it goes in this state, if its aim names a joint (any name).
+ */
+export interface Site {
+  x: number;
+  z: number;
+  turn: (p: THREE.Vector3, v: Values) => THREE.Vector3;
+}
+export const work = { site: null as Site | null };
+const soil = (x: number, z: number): number => (work.site ? heightAt(x + work.site.x, z + work.site.z) : heightAt(x, z));
+
 const ground = new THREE.Matrix4();
 /** From the ship's `outer` frame to the world (as rocket.ts sets it). */
-const outer = (): THREE.Matrix4 => ground.makeRotationY(OUTER).setPosition(0, heightAt(0, 0), 0);
+const outer = (): THREE.Matrix4 => ground.makeRotationY(OUTER).setPosition(0, soil(0, 0), 0);
 /** A point of her in the world, in this pose. */
 export function onShip(at: readonly [number, number, number], joint: Aim['joint'], v: Values): THREE.Vector3 {
+  if (work.site) return (joint ? work.site.turn(pol(...at), v) : pol(...at)).applyMatrix4(outer());
   const s = stance(hurtOf(v)), p = pol(...at);
   if (joint) p.applyMatrix4(s.joints[joint]);
   return p.applyMatrix4(s.inner).applyMatrix4(outer());
@@ -72,11 +85,12 @@ function stand(spot: Spot, v: Values): THREE.Vector3 {
     const k = Math.hypot(p.x, p.z), ux = p.x / k, uz = p.z / k, side = spot.side ?? 0;
     p.set(p.x + ux * spot.out + uz * side, 0, p.z + uz * spot.out - ux * side);
   }
-  return p.setY(heightAt(p.x, p.z) + (spot.off ?? 0));
+  return p.setY(soil(p.x, p.z) + (spot.off ?? 0));
 }
 
-/** Puts a list together: every beat goes on from where the one before has left her. */
-export function prepare(n: Play['n'], score: Score): Play {
+/** Puts a list together: every beat goes on from where the one before has left her. site: it is not the ship he works at. */
+export function prepare(n: Play['n'], score: Score, site: Site | null = null): Play {
+  work.site = site;
   const after = [valuesAt((n - 1) as ShipStage, 1)], spots = [stand(score.from, after[0]!)], turns: Play['turns'] = [null], floats = [0];
   for (const b of score.beats) {
     const was = after.at(-1)!, is = { ...was, ...b.to }, spot = b.drive ?? b.spot;
@@ -227,7 +241,7 @@ function raised(t: number, was: number, before: Deed, at: number): number {
 const float = (s: number): number => 0.045 * Math.sin(Math.max(0, s) * 1.25);
 /** A blow in the air pushes him back, his own weight in the leap brings him in again. */
 const recoil = (s: number): number => (s <= 0 ? 0 : 0.09 * (s / 0.13) * Math.exp(1 - s / 0.13));
-const high = (p: THREE.Vector3): number => p.y - heightAt(p.x, p.z);
+const high = (p: THREE.Vector3): number => p.y - soil(p.x, p.z);
 /** From a to b round her, `out` m wider in the middle. */
 function round(a: THREE.Vector3, b: THREE.Vector3, k: number, to: THREE.Vector3): THREE.Vector3 {
   const a0 = Math.atan2(a.x, a.z), a1 = Math.atan2(b.x, b.z), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
@@ -266,7 +280,7 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
         const q0 = stand({ ...spot, off: 0 }, p.after[n]!), y0 = Math.max(q0.y, onShip(point, joint, p.after[n]!).y - deep), left = 1 - smooth(0, 0.64, u);
         const r = Math.hypot(q.x, q.z) + (Math.hypot(a.x, a.z) - Math.hypot(q0.x, q0.z)) * left, d = Math.atan2(a.x, a.z) - Math.atan2(q0.x, q0.z), w = Math.atan2(q.x, q.z) + Math.atan2(Math.sin(d), Math.cos(d)) * left;
         pos.set(Math.sin(w) * r, 0, Math.cos(w) * r);
-        const g = heightAt(pos.x, pos.z), h = Math.max(0, y + (a.y - y0) * left - g);
+        const g = soil(pos.x, pos.z), h = Math.max(0, y + (a.y - y0) * left - g);
         pos.y = g + (h > 1.6 ? 1.6 + 0.65 * (1 - Math.exp((1.6 - h) / 0.65)) : h); // never higher than a leap of his
         grip = smooth(0.12, 0.28, u) * (1 - smooth(0.88, 1, u));
         air = high(pos) > 0.03;
@@ -283,7 +297,7 @@ export function boltAt(p: Play, c: Clock, t: number, still = false): Bolt {
         const k = h || leap ? lerp(u, smooth(0, 1, u), 0.45) : smooth(0, 1, u);
         round(a, to, k, pos);
         const fly = Math.max(0, Math.min(1, (u - 0.08) / 0.84)), y0 = high(a), y1 = high(to);
-        pos.y = heightAt(pos.x, pos.z) + (leap ? lerp(y0, y1, 1 - (1 - u) ** 2) : lerp(y0, y1, k) + 4 * h * fly * (1 - fly));
+        pos.y = soil(pos.x, pos.z) + (leap ? lerp(y0, y1, 1 - (1 - u) ** 2) : lerp(y0, y1, k) + 4 * h * fly * (1 - fly));
         air = leap ? high(pos) > 0.13 : h > 0 && fly > 0 && fly < 1;
       }
     }
@@ -379,6 +393,6 @@ export function viewAt(p: Play, c: Clock, t: number, still = false): { pos: THRE
   });
   if ((c.left === Infinity || (p.score.plates && c.left > last)) && p.score.wide) go(p.score.wide, last + (still ? 0.35 : viewOf(p).after), viewOf(p).secs);
   const pos = place(v.az, v.r, v.h);
-  pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.5);
+  pos.y = Math.max(pos.y, soil(pos.x, pos.z) + 0.5);
   return { pos, look: v.look };
 }
