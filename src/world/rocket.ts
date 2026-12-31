@@ -137,10 +137,13 @@ export const pads = FEET.map(([az, r]) => {
 });
 COLLIDERS.push(...pads);
 
+/** Told of every setRepaired(): what else belongs to a repair (the gauge, world/ship-gauge.ts). */
+export const onRepaired: ((n: number) => void)[] = [];
 /** Show the first n repairs on the ship (0..4): pump, antenna, core, igniter with the patched wiring. */
 export function setRepaired(n: number): void {
   ship.show({ rep1: n >= 1, rep2: n >= 2, rep3: n >= 3, rep4: n >= 4, cover: n >= 4, torn: n < 4, lamp2: n >= 2, tip4: n >= 4, panels: false });
   ship.bones.rep3.visible = n >= 3; // its screen is a mesh of its own
+  for (const f of onRepaired) f(n);
   markShadowsDirty();
 }
 setRepaired(0);
@@ -357,8 +360,9 @@ export function soilCloud(x: number, y: number, z: number, vx: number, vy: numbe
   cloudI = (cloudI + 1) % CLOUDS;
   cloudMesh.visible = true;
 }
-/** Test-fire state: on while the engine burns, `heat` 1 while the igniter draws her power and the bell warms, `off` counts down the sputter, `shake` drives the camera shake. */
-export const ignite = { on: false, t: 0, off: 0, shake: 0, heat: 0 };
+/** Test-fire state: on while the engine burns, `heat` 1 while the igniter draws her power and the bell warms, `off` counts down the sputter, `shake` drives the camera shake.
+ * ember: how far the bell still glows from the fire while nothing burns, 0..1; the scene that shows it lets it go out. */
+export const ignite = { on: false, t: 0, off: 0, shake: 0, heat: 0, ember: 0 };
 /** How warm the bell is now, 0..1. */
 let warm = 0;
 export const flare = halo('#ffa04a', 9, 0);
@@ -379,7 +383,7 @@ export function updateIgnite(rdt: number): void {
   uFire.value = k;
   uTime.value = (uTime.value + rdt) % 1000;
   warm = ignite.on ? Math.max(0, warm - rdt / TEST_FIRE.catches) : ignite.heat ? Math.min(1, warm + (1000 * rdt) / (TEST_FIRE.sink + TEST_FIRE.breath)) : 0;
-  const ember = TEST_FIRE.ember * warm * warm;
+  const ember = Math.max(TEST_FIRE.ember * warm * warm, ignite.ember);
   flameLight.intensity = flameMax * (k + ember);
   flare.visible ||= ember > 0;
   flare.material.opacity = Math.min(0.95, 0.95 * k + 5 * ember);
@@ -421,5 +425,6 @@ export function resetIgnite(): void {
   ignite.off = 0;
   ignite.shake = 0;
   ignite.heat = 0;
+  ignite.ember = 0;
   flare.material.opacity = 0;
 }

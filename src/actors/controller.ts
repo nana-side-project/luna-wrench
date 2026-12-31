@@ -18,8 +18,20 @@ import { hideHint, toast, toastState } from '../ui/hud';
 import { D } from '../ui/dom';
 import { B } from './bolt';
 
+/** walk: a scene has him go this way (m/s) whatever the stick says, null: he is free; k: how fast he is with the stick, 1 as always. */
+export const pace = { walk: null as { vx: number; vz: number } | null, k: 1 };
 export function moveBolt(dt: number): void {
   if (B.mend) return; // story/mending.ts has him
+  if (pace.walk) {
+    B.vel.set(pace.walk.vx, 0, pace.walk.vz);
+    B.pos.x += pace.walk.vx * dt;
+    B.pos.z += pace.walk.vz * dt;
+    B.pos.y = heightAt(B.pos.x, B.pos.z);
+    B.moveAmt = Math.min(1, Math.hypot(pace.walk.vx, pace.walk.vz) / MOVE.run);
+    B.slide = IN.jumpQueued = false;
+    IN.jumpBuf = 0;
+    return;
+  }
   if (place.now?.hand?.(dt)) {
     B.moveAmt = Math.min(1, Math.hypot(B.vel.x, B.vel.z) / MOVE.run);
     B.pos.y = heightAt(B.pos.x, B.pos.z);
@@ -52,7 +64,7 @@ export function moveBolt(dt: number): void {
   }
   const fw = { x: -Math.sin(cam.yaw), z: -Math.cos(cam.yaw) }, rt = { x: Math.cos(cam.yaw), z: -Math.sin(cam.yaw) };
   const mx = fw.x * iy + rt.x * ix, mz = fw.z * iy + rt.z * ix, spd = carriesInArms() ? MOVE.run * MOVE.carryFactor : MOVE.run;
-  const a = B.ground ? MOVE.accelGround : MOVE.accelAir, where = place.now, down = where?.carry?.(B.pos.x, B.pos.z, B.ground, mx, mz) ?? null, k = where?.load?.() ?? 1;
+  const a = B.ground ? MOVE.accelGround : MOVE.accelAir, where = place.now, down = where?.carry?.(B.pos.x, B.pos.z, B.ground, mx, mz) ?? null, k = (where?.load?.() ?? 1) * pace.k;
   const way = where?.steer?.(ix, iy, dt) ?? null;
   if (way) {
     B.vel.x = way.vx;

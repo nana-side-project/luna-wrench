@@ -4,13 +4,16 @@ import * as THREE from 'three';
 import { lerp, smooth } from '../core/math';
 import { getModel, getNode } from '../core/models';
 import { V, col, glowSprite, legacyLightFactor, linHex } from '../core/three-helpers';
-import { CARRY, IRON_FEEL, LIGHTS, PAINT } from '../config/tuning';
+import { LAMP } from '../config/ch2-ship';
+import { CARRY, IRON_FEEL, LIGHTS, MOVE, PAINT } from '../config/tuning';
 import { cue } from '../audio/sfx';
 import { emit, sparks } from '../fx/particles';
 import { light } from '../render/lighting';
 import { FLASH, camera, flash, keyDir, scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { tier } from '../render/quality';
+import { HEADLAMP, headlamp, lampPlace } from '../world/headlamp';
+import { fitPlace, landed, landing, rowStride } from '../world/old-fit';
 import { COLLIDERS } from '../world/props';
 import { losHit, losTest } from '../game/los';
 import { heightAt, shadowAmt } from '../world/terrain';
@@ -131,6 +134,11 @@ const EL = LIGHTS.eye, eyeMax = EL.r128 * legacyLightFactor(EL.range, EL.decay, 
 /** In the scene, not on his head: he is hidden at times, and a different number of lights would rebuild every lit material. */
 const eyeLight = new THREE.SpotLight(col(EL.color), 0, EL.range, EL.angle, 1, EL.newDecay);
 scene.add(eyeLight, eyeLight.target);
+/** The glass of his headlamp, seen only while it burns. */
+const lampGlow = glowSprite('#fff0d8', LAMP.glow, 0), eyeColor = eyeLight.color.clone(), lampColor = new THREE.Color(HEADLAMP.color);
+lampGlow.position.set(0, LAMP.y, LAMP.z);
+lampGlow.visible = false;
+bolt.head.add(lampGlow);
 let eyeK = 1, eyeWant = 1, eyeCheck = 0;
 
 /** Does the ground or a big rock stand between a place on the ground and the sun (the Earth at night)? Rough: it only sets the strength of a glow. */
@@ -162,6 +170,20 @@ function updateEyeLight(dt: number): void {
   eyeLight.intensity = bolt.group.visible ? eyeMax * eyeK : 0;
   eyeLight.angle = EL.angle;
   eyeLight.distance = EL.range;
+  // his headlamp is the same light grown strong: from his forehead, ahead of him and a little down
+  const h = headlamp.k;
+  lampGlow.visible = h > 0.01;
+  lampGlow.material.opacity = 0.9 * h;
+  eyeLight.color.copy(eyeColor).lerp(lampColor, smooth(0, 0.3, h));
+  eyeLight.penumbra = lerp(1, 0.5, h);
+  if (h > 0) {
+    eyeLight.position.lerp(bolt.head.localToWorld(tmpV.set(0, LAMP.y, LAMP.z + 0.1)), h);
+    eyeLight.target.position.lerp(bolt.head.localToWorld(tmpV.set(0, LAMP.y - LAMP.down, LAMP.z + 5)), h);
+    eyeLight.intensity = lerp(eyeLight.intensity, LAMP.power, h);
+    eyeLight.angle = lerp(EL.angle, LAMP.angle, h);
+    eyeLight.distance = lerp(EL.range, LAMP.range, h);
+    return;
+  }
   // his eyes' light goes there only if nothing stands between; else he just turns his head
   sees.k += (sees.want - sees.k) * Math.min(1, dt * 3);
   const k = notice.k * sees.k;
@@ -243,6 +265,13 @@ export interface BoltState {
   carryMesh: CarryMesh | null;
   lie: number; // 0 upright .. 1 lying on his back (the opening)
   lieTarget: number;
+  /** 0..1: a scene has his eyes; null: his own */
+  lids: number | null;
+  /** a scene's: he sways to his left (radians), lifts the fingers of his right hand, his left boot, is tired (0..1 each) */
+  sway: number;
+  sign: number;
+  boot: number;
+  tired: number;
   air: number; // seconds in the air
   stumble: number;
   strikeT: number | null; // wrench strike in progress
@@ -280,6 +309,11 @@ export const B: BoltState = {
   carryMesh: null,
   lie: 0,
   lieTarget: 0,
+  lids: null,
+  sway: 0,
+  sign: 0,
+  boot: 0,
+  tired: 0,
   air: 0,
   stumble: 0,
   strikeT: null,
@@ -322,6 +356,8 @@ const input: BoltInput = {
   dt: 0, t: 0, x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, vy: 0, ground: true, lie: 0, wait: 0, stumble: 0, tilt: 0, strike: null,
   dig: false, carry: false, reveal: false, look: null, blink: false, heave: null, throw: null, give: false, load: 0, glad: false, pack: 0, haul: 0, work: null, proud: false,
 };
+bolt.anim.footing = landing;
+bolt.anim.onFit = landed;
 bolt.anim.onStep = (x, z, yaw, side) => boltHooks.onStep(x, z, yaw, side);
 
 /** Sparks from a point (world). */
@@ -514,8 +550,16 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
     I.palm = palmIn;
   } else I.palm = null;
   I.mend = B.mend;
+  I.lids = B.lids;
+  I.sway = B.sway;
+  I.sign = B.sign;
+  I.boot = B.boot;
+  I.tired = B.tired;
   I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
+  fitPlace(B.pos.x, B.pos.z, B.face);
+  lampPlace(B.pos.x, B.pos.z);
+  A.stride = B.moveAmt * MOVE.run < 3.6 ? rowStride() : 0;
   A.update(I);
   for (const j of R.joints) {
     j.o.position.copy(j.pose.p);
