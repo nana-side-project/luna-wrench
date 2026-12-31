@@ -18,7 +18,7 @@ export function beamBefore(x: number, z: number, face: number): (P3 & { beam: nu
   let best: (P3 & { beam: number }) | null = null, least = Infinity;
   for (let i = 0; i < BEAMS; i++) {
     const f = U.uFrom.value[i]!, w = U.uWay.value[i]!;
-    if (f.w < 0.05) continue;
+    if (f.w < 0.5) continue; // the sun's own; what his lamp throws off a glass is none
     for (let t = 1.5; t < w.w - 0.5; t += 0.5) {
       const px = f.x + w.x * t, py = f.y + w.y * t, pz = f.z + w.z * t, d = Math.hypot(px - x, pz - z);
       if (d < 2 || d > BALL.reach || py > heightAt(px, pz) + 5) continue;
@@ -46,6 +46,15 @@ export function toss(from: THREE.Vector3, face: number, done: (beam: number) => 
   ball.from.copy(from);
 }
 const r = mulberry32(4);
+/** What of the sand leaves his hand beside the ball: a fan of dust before him, that stands bright in his own lamp (or in the sun of the rim) and sinks. So every throw is seen, whether a beam is near or not. */
+export function fan(from: THREE.Vector3, face: number, lamp: number): void {
+  const k = 0.25 + 1.15 * lamp;
+  for (let i = 0; i < FAN.grains; i++) {
+    const a = face + (r() + r() - 1) * FAN.wide, v = FAN.fast * (0.25 + 0.75 * r()), b = k * (0.6 + 0.6 * r());
+    emit(dust, from.x, from.y - 0.15, from.z, Math.sin(a) * v, 0.1 + 1.7 * r(), Math.cos(a) * v, 1.3 + 0.9 * r(), 4.6 * b, 3.3 * b, 1.25 * b);
+  }
+}
+const FAN = { grains: 90, wide: 1, fast: 5.5 } as const;
 export function stepSand(rdt: number): void {
   const m = ball.mesh;
   if (!m) return;
@@ -62,9 +71,11 @@ export function stepSand(rdt: number): void {
   }
   if (k < 1) return;
   ball.on = m.visible = false;
+  // in the beam it is gold, beyond it what is left of his lamp lies on it
+  const lit: [number, number, number] = ball.beam < 0 ? [1.6, 1.25, 0.9] : [5, 3.4, 1.6];
   for (let i = 0; i < 46; i++) {
     const a = r() * 6.283, v = 0.4 + 1.5 * r(), up = ball.beam < 0 ? 0.6 + r() : (r() - 0.35) * 1.3;
-    emit(dust, ball.to.x, ball.to.y, ball.to.z, Math.cos(a) * v, up, Math.sin(a) * v, 2 + 2.4 * r(), 0.9, 0.72, 0.5);
+    emit(dust, ball.to.x, ball.to.y, ball.to.z, Math.cos(a) * v, up, Math.sin(a) * v, 2 + 2.4 * r(), ...lit);
   }
   if (ball.beam >= 0) dark.burst = BALL.gold;
   ball.done(ball.beam);

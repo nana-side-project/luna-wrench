@@ -169,7 +169,9 @@ What is left are real changes of side, once or twice in a whole turn. At G he st
 | Turning with reduced motion | it is there at once, without a way to it; then it follows his hand as always. (A view that stood still looked at the back of the light: nobody could see where it went) |
 | Carrying | the usual view, 1 m farther back and higher, so that the globe does not cover him |
 
-Nothing ever takes the view to a new object. Only the last scene moves it.
+Nothing ever takes the view to a new object. Only the last scene moves it. **One exception:** whoever has leapt before he has turned the mirror on the rim stands below at a glass that turns and does nothing, and no turn of his own view shows him both glasses at once. So when he lets go of the dark great mirror for the first time, the eye goes low behind him for 2 s and looks up past him to the mirror on the rim, which glints; then it comes back. Once in a game, and not in the right order, where B has light when he comes to it; his stick ends it after 0.6 s. After that the view goes to a thing only with an answer he has asked for, and once from the small mirror, let go in the dark, to the great one.
+
+Where the eye comes into a beam or close to a lit glass, both thin out before it gets there: light is never a veil over the whole picture.
 
 ## 4. The puzzles
 
@@ -185,7 +187,7 @@ Nothing ever takes the view to a new object. Only the last scene moves it.
 | walls, ridge | how big it all is |
 | the far ice, the clear ice, C | **never**: 74,905 settings tried by the solver. From up here (eye over h 20 to 34) the ice and the pale way are also drawn almost dark, and only B glints |
 
-**What he says to himself:** 「あそこか。……お、先へ行った」 He leaps when he likes. If he leaves B dark, Bolt looks up at the rim once when he lets go of it; the way up is 11 s.
+**What he says to himself:** 「あそこか。……お、先へ行った」 He leaps when he likes. If he leaves B dark, he sees the mirror on the rim once when he lets go of it (3, Camera). The way up is 15 s at a run; its soft dust is clearly paler than the crags beside it, and dark stones line it.
 
 ### 4.1 Over the ridge, or … (needed: gives the bowl its light)
 
@@ -251,6 +253,8 @@ Light goes on from what it meets (rim) → it needs a clear way, *also through i
 - Clever ways stay in and are welcome: A lights the old lamp directly; A → C (once carried) → clear ice without B; the lamp carried to and fro.
 - Things can only be put down where he can walk, and he can walk from everywhere to everywhere. Put-down things glint when his lamp passes. B and the globe, unlit, hold a star that is seen from afar (from 16 to 30 m on): a mirror turned away must be found again in the dark.
 
+**Out of order.** He may leap first, carry the globe first, turn A away late. What she says, what the hand line says and what glints is therefore asked of the light as it is now, not of what he has done (`ask.ts`; the light is worked out as if nobody stood in it, so that a step into a beam changes no word). `tests/unit/dark-ask.test.ts` goes through some thousands of such states: every answer is so where he stands.
+
 **Time (estimate).** Moving alone is 52 s for the usual way. Skilled about 4.5 min with the last scene, somebody who does not usually play 10 to 12. That is the upper limit: **add nothing.** If tests are longer, let C stand free from the start before touching anything else.
 
 ## 6. Words
@@ -278,7 +282,11 @@ While he has carried the old mirror once, `state.hand` of the chapter is set: �
 | After a blade has woken from inside, in the bowl | 〃 | 「七枚の氷、ぜんぶに光を」 案 |
 | After the end | none | none |
 
-First 回す: 「スティックで、光が動く」 案 (keys: 「<kbd>A</kbd><kbd>D</kbd>で、光が動く」), gone after the first movement. The strip under the sky shows directions only, no marks.
+First 回す: 「スティックで、光が動く」 案 (keys: 「<kbd>A</kbd><kbd>D</kbd>で、光が動く」), gone after the first movement. While the glass under his hand has no light: 「スティックで、鏡が回る」 案; that light moves is said the first time it does. The strip under the sky shows directions only, no marks.
+
+### Sand
+
+「砂を投げる」 is the great orange button only while a beam is within throwing reach before him; else it is a small quiet one like the others. Every throw is seen: a fan of dust before him, bright in his own lamp.
 
 ### Somebody who is really lost
 
@@ -286,21 +294,24 @@ The clock counts seconds without a **new** sight (a thing lit for the first time
 
 | After | |
 |---|---|
-| 45 s (20 s while no light has come down yet) | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words |
+| 45 s (20 s while no light has come down yet) | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words. A sign glints only where he can see it: if the place is out of his picture it waits up to 8 s for him to look there, and is else only heard |
 | 80 s (45 s) | 「ミラに聞く」 comes up softly **right over his thumb's buttons** (he never found it in the card). She stays silent |
 | 120 s (75 s) | One line about light, never about a thing: 「光って、まっすぐしか行けないのね。」 案 (once in the whole crater) |
 
-When he asks (also from the pause menu, always), by the first of these that is still unseen:
+When he asks (also from the pause menu, always), by the first link of the light's way that is missing now:
 
-| Unseen | 1st: what she sees | 2nd: what light does | 3rd: plainly |
+| Missing | 1st: what she sees | 2nd: what light does | 3rd: plainly |
 |---|---|---|---|
-| B dark, A elsewhere | 「まっくらな底で、何か光ったね。」 | 「鏡って、光が来ると、きらっとするの。」 | 「縁の鏡の光を、底で光っている所へ。」 |
-| the vein | 「届くのは、先っぽだけ。」 | 「この床の氷、ずっと奥まで続いてる。」 | 「下の鏡から、すきとおった氷へ。光は、氷の中も通るの。」 |
+| B dark, asked on the rim | 「まっくらな底で、何か光ったね。」 | 「鏡って、光が来ると、きらっとするの。」 | 「縁の鏡の光を、底で光っている所へ。」 |
+| B dark, asked from below | 「お日さまの光、ここまで来てないね。」, at a dark glass 「……この鏡、お日さまの光が来てないね。」 | 「鏡って、光が来ると、きらっとするの。」 | 「縁の鏡の光を、下の大きな鏡へ。」, and a 4th: 「上まで、歩いて登れる坂がある。」 |
+| B lit, he is still on the rim | 「あの光、下ではどう見えるのかな。」 | | |
+| the vein | 「届くのは、先っぽだけ。」 | 「この床の氷、ずっと奥まで続いてる。」, in the bowl 「上の床の氷、こっちまで続いてる。」 | 「下の鏡から、すきとおった氷へ。光は、氷の中も通るの。」 |
 | C freed | 「雪の中に、鏡が埋まってる。」 | 「光が当たった霜は、すぐに消えてた。」 | 「下の鏡の光を、雪に埋もれた鏡へ。」 |
 | C in the beam | 「光が、氷の前を通りすぎてる。」 | 「鏡を持って光をくぐると、ほら、とんでいく。」 | 「持てる鏡を、下の光の中に置いて、氷の輪の口へ。」 |
+| the globe stands in the ring without light | 「丸いランプ、まだ眠ってるね。」 | as above | as above |
 | the ring | 「ひとつ起きると、ひとつ眠っちゃう。」 | 「あの丸いランプは、まわりじゅうを照らすのね。」 | 「丸いランプを、輪のまんなかに。そこへ光を。」 |
 
-All 案. The third is a full answer on purpose: whoever asks three times wants to go to sleep. It also shows the present soft pin for 6 s. Hint setting 早め halves the times; なし leaves only the pause menu.
+All 案. The third is a full answer on purpose: whoever asks three times wants to go to sleep. With the 1st and the 3rd from below he is shown the mirror on the rim, with the 4th the way up and a grain of light that runs up it. A line that is not so where he stands is left out. It also shows the present soft pin for 6 s. Hint setting 早め halves the times; なし leaves only the pause menu.
 
 ## 7. The end, second by second
 
@@ -324,7 +335,7 @@ Condition: all seven blades have light (each at least 15 % of its clear side) fo
 | 3 | A click: Bolt puts out his lamp. He does not need it |
 | 3.5 to 13 | The view goes slowly back and up between two bars and turns with the light: his shadow runs from his feet over the bowl and up the wall |
 | 4 to 12 | Frost lets go of all blades and rises straight up, gold in the bars, blue between them |
-| | He stands where all of his shadow, hand and all, falls on the wall between the ice, and the view where it can be seen past him |
+| | He stands where all of his shadow, hand and all, falls on the wall between the ice. The view stands between the globe and him (`shadowView`): the globe's glow is behind it, he is seen from behind low in the picture, his shadow over him about 0.4 of its height, the small mirror beside it. The lens closes to between 37 and 46 degrees, and the glass of the small mirror is calm (0.3 of its shine) until the view goes up |
 | 6 | He notices the shadow |
 | 13 | The view rests. Everything is off the screen but one button: **「手を上げる」**. Pressed, or by itself after 9 s, his hand goes up, and in the same picture a hand is lifted high on the wall; it stays up 5 s |
 | 15 | 「……ぜんぶ、ともった。」 |

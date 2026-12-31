@@ -203,7 +203,7 @@ vec4 big, fine;
         c += base * uSun * mix(vec3(1.), uRim, plain_) * vLit.x * (max(0., dot(m, uSunDir)) * 9. + .25); // level ground as the plain up there shows it
         c += base * uSun * exp(-pow(clamp(1. - vLit.z, 0., 1.) * 5.5, 2.)) * .03 * (.4 + .6 * vLit.y); // a breath of it over the upper wall
 
-        c += (ice * hoar * .4 + vec3(.5, .52, .6) * tread * .5) * uStar;
+        c += (ice * hoar * .4 + vec3(.5, .52, .6) * tread * 1.8) * uStar;
         // ---- what he and the mirrors bring
         float contact = 1.;
         ${rock ? '' : `for (int i = 0; i < 3; i++) { vec3 f = vP - uFoot[i].xyz; float r = uFoot[i].w; contact *= 1. - .62 * exp(-dot(f.xz, f.xz) / (r * r) * 1.1) * (1. - smoothstep(0., .8, abs(f.y))); }

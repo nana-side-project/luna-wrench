@@ -55,15 +55,17 @@ function shafts(): THREE.InstancedMesh {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { ...U, uShown: air.shown, uAside: air.him },
-    vertexShader: `uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI;
+    vertexShader: `uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI, vFar;
       ${LIGHT_GLSL}
       void main(){
         int i = gl_InstanceID; vec3 w = uWay[i].xyz, s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w);
         vP = uFrom[i].xyz + (s * position.x + u * position.y) * 2. + w * position.z * uWay[i].w; vI = float(i);
+        // with the eye in it or close beside it, it would veil the whole picture: it thins out before the eye comes there
+        vec3 o = cameraPosition - uFrom[i].xyz; vFar = mix(.12, 1., smoothstep(.7, 2.4, length(o - w * clamp(dot(o, w), 0., uWay[i].w))));
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); if (uFrom[i].w * uShown[i] < .002) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     // how much of the shaft the eye looks through: the way through a box, worked out, not marched
-    fragmentShader: `uniform vec3 uAside; uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI; ${LIGHT_GLSL}
+    fragmentShader: `uniform vec3 uAside; uniform float uShown[${BEAMS}]; varying vec3 vP; varying float vI, vFar; ${LIGHT_GLSL}
       void main(){
         int i = int(vI + .5); vec3 w = uWay[i].xyz, s = normalize(cross(w, vec3(0., 1., 0.))), u = cross(s, w), v = normalize(vP - cameraPosition), o = cameraPosition - uFrom[i].xyz;
         // seen from outside, its near sides carry it (its far ones may lie in a rock); with the eye in it or right at it these are cut away, and the far ones do
@@ -79,7 +81,7 @@ function shafts(): THREE.InstancedMesh {
         float soft = smoothstep(0., .5, along) * smoothstep(0., .8, full - along + .4) * smoothstep(.8, 6.5, mid);
         // what hangs between the eye and him draws aside: he is never lost in it
         vec3 him = uAside - cameraPosition; float deep = dot(him, v); soft *= 1. - .8 * smoothstep(1.9, .5, length(him - v * deep)) * smoothstep(deep + .5, deep - .7, mid);
-        vec3 col = uGold * thick * core * (.42 + 1.7 * n * n2) * soft * uShown[i] * uFrom[i].w * .30;
+        vec3 col = uGold * thick * core * (.42 + 1.7 * n * n2) * soft * uShown[i] * uFrom[i].w * .30 * clamp(vFar, 0., 1.);
         gl_FragColor = vec4(col, 1.);${END}
       }`,
   });
