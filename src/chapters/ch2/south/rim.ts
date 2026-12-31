@@ -15,6 +15,7 @@ import { runSequence } from '../../../story/sequencer';
 import { sayLine } from '../../../ui/mira-voice';
 import { facing, farHalo, lightWindows, resetWindows } from '../../../world/mira-lights';
 import { heightAt } from '../../../world/terrain';
+import { groundFocus } from '../../../world/terrain/mesh';
 import { rowPrints } from '../../../world/valley-rows';
 import { putHim, sendHim } from './body';
 import { kept } from './kept';
@@ -28,6 +29,8 @@ export const EYE = { x: -21, y: 10.6, z: 252 } as const;
 const HOME = { x: -4.5, y: 10.2, z: 60 };
 /** How bright and how large the halo of her one window is there: a point of light, no glow in the sky. */
 const HALO = [1.9, 0.3] as const;
+/** The finest ground lies between him and the valley's walls while the view looks home. */
+const MIDDLE = { x: -13, z: 218 };
 const run = { seen: 0, after: -1, k: 0 };
 export const rim = run;
 export const resetRim = (): void => void Object.assign(run, { seen: 0, after: -1, k: 0 });
@@ -73,6 +76,7 @@ export function endState(): void {
   putHim(EDGE.x, EDGE.z, EDGE.face + Math.PI);
   B.pos.y = heightAt(EDGE.x, EDGE.z);
   gaze.at = null;
+  groundFocus.at = MIDDLE;
   OP.cineCam = { pos: V(EYE.x, EYE.y, EYE.z), look: V(HOME.x, HOME.y, HOME.z), move: { t0: 0, dur: 0, from: V(EYE.x, EYE.y, EYE.z), fromLook: V(HOME.x, HOME.y, HOME.z) } };
 }
 /** Watched, about fourteen seconds. */
@@ -105,6 +109,7 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     farHalo(...HALO);
     zoomCam(42, 0);
     B.face = Math.PI;
+    groundFocus.at = MIDDLE;
     const past = V(EDGE.x + 0.4, 7.5, EDGE.z);
     q.shot(eye, past, { cut: true });
     OP.cineCam = { pos: eye, look: past, move: { t0: 0, dur: 0, from: eye, fromLook: past } };
@@ -120,7 +125,7 @@ export async function lookBack(mine: () => boolean): Promise<void> {
 }
 /** What only this last picture has set. */
 export function afterLook(): void {
-  gaze.at = null;
+  gaze.at = groundFocus.at = null;
   farHalo(1);
   zoomCam(null, 0);
   resetWindows();

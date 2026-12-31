@@ -36,7 +36,7 @@ export function intoValley(x: number, z: number, open: boolean): { x: number; z:
 }
 
 /* ---------- what is too steep ---------- */
-/** He neither walks up nor stands on ground steeper than this (tangent of 42 degrees). The way through the valley: 14 at most, the hill 21, the ways out of the trench 30. */
+/** He neither walks up nor stands on ground steeper than this (tangent of 42 degrees). The way through the valley: 14 at most, the hill 21. Out of the trench he jumps. */
 export const STEEP = Math.tan((42 * Math.PI) / 180);
 const slope = { x: 0, z: 0, k: 0 };
 /** The ground's slope where chapter 2 has shaped it (k: its tangent, x and z: which way it rises). The plain's own rilles and craters stay as free as in chapter 1. */
@@ -47,6 +47,11 @@ export function steepness(x: number, z: number): { x: number; z: number; k: numb
   const gx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), gz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e), k = Math.hypot(gx, gz);
   if (k > 1e-6) Object.assign(slope, { x: gx / k, z: gz / k, k });
   return slope;
+}
+/** What he slides down, null where he stands firm. With his toes against the foot of a wall he stands: from there he can jump. */
+export function slidesOn(x: number, z: number): typeof slope | null {
+  const s = steepness(x, z);
+  return s.k > STEEP && heightAt(x, z) - heightAt(x - s.x * 0.4, z - s.z * 0.4) > 0.4 ? s : null;
 }
 /**
  * From where he stood to where the stick would take him: a wall does not let him up, he goes along it. `feet`: how high he is; a wall that

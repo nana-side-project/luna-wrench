@@ -19,7 +19,10 @@ export function openSouth(on: boolean): void {
 export const beforeSouth = (f: () => void): void => void south.ahead.push(f);
 /** Do it now, where nobody sees that the picture stands for a moment (world/valley-rules.ts asks for it as the evening's play begins, in the dark). */
 export function prepareSouth(): void {
+  const was = south.open;
+  south.open = true; // they ask for the ground as it will be drawn
   while (south.ahead.length) south.ahead.shift()!();
+  south.open = was;
 }
 /** Whoever draws something out there puts it right when the south opens or closes. */
 export const onSouth = (f: () => void): void => void south.tell.push(f);
