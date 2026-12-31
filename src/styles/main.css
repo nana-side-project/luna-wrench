@@ -63,8 +63,8 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .compass{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));height:46px;overflow:hidden;
   background:linear-gradient(90deg,transparent,rgba(9,12,19,.75) 18%,rgba(9,12,19,.75) 82%,transparent);
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-#stage.ch2-on .compass{--e:calc(100% - var(--cut,0px));background:linear-gradient(90deg,transparent,rgba(9,12,19,.75) 18%,rgba(9,12,19,.75) calc(var(--e) - 18%),transparent var(--e));
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 calc(var(--e) - 14%),transparent var(--e));mask-image:linear-gradient(90deg,transparent,#000 14%,#000 calc(var(--e) - 14%),transparent var(--e))}
+#stage.ch2-on .compass{--e:calc(100% - var(--cut,0px));--f:var(--fade,14%);background:linear-gradient(90deg,transparent,rgba(9,12,19,.75) 18%,rgba(9,12,19,.75) calc(var(--e) - var(--f)),transparent var(--e));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 calc(var(--e) - var(--f)),transparent var(--e));mask-image:linear-gradient(90deg,transparent,#000 14%,#000 calc(var(--e) - var(--f)),transparent var(--e))}
 .compass .c{position:absolute;top:0;height:100%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:5px;font-size:11px;white-space:nowrap}
 .compass .c.lo{justify-content:flex-end;padding-top:0;padding-bottom:4px}
 .compass .tick{width:1px;height:6px;background:rgba(236,232,223,.35)}

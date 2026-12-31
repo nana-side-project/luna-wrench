@@ -291,11 +291,12 @@ function cItem(az: number, html: string, cls?: string): CItem {
   compassItems.push(it);
   return it;
 }
-/** The strip fades out before the goal panel: through that thin shade its letters would mix with the panel's (main.css, --cut: px of its right end that are not shown). */
+/** The strip fades out before the goal panel: through that thin shade its letters would mix with the panel's (main.css, --cut: px of its right end that are not shown, --fade: over how much it goes). */
 function endStrip(): void {
   const c = D.compass.getBoundingClientRect(), g = D.goal.getBoundingClientRect();
   const cut = g.width && !D.goal.classList.contains('bare') && g.top < c.bottom && g.bottom > c.top ? Math.max(0, Math.round(c.right - g.left)) : 0;
   D.compass.style.setProperty('--cut', cut + 'px');
+  D.compass.style.setProperty('--fade', cut ? '18px' : ''); // cut short it ends more quickly, and keeps what it can
 }
 export function initCompass(): void {
   for (let a = 0; a < 360; a += 15) {
