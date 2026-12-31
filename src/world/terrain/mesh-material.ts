@@ -8,7 +8,7 @@ import { tier } from '../../render/quality';
 import { COMB_FRAGMENT, COMB_PARS, combUniforms } from './comb-map';
 import { IRON_FRAGMENT, IRON_PARS, IRON_SPARK, ironUniforms } from './iron-map';
 import { TRACK_FRAGMENT, TRACK_PARS, trackUniforms } from './track-map';
-import { WALK_EDGE } from './mesh-clip';
+import { REACH_GLSL, SOUTH_MAP, WALK_EDGE, uSouth } from './region';
 
 /** Half-size (m) of the square the macro maps cover (tools/ground-data.ts). */
 export const MACRO_HALF = 160;
@@ -19,6 +19,8 @@ interface Maps {
   uFine: THREE.IUniform<THREE.Texture>;
   uMid: THREE.IUniform<THREE.Texture>;
   uRock: THREE.IUniform<THREE.Texture>;
+  uSouthMap: THREE.IUniform<THREE.Texture>;
+  uSouthN: THREE.IUniform<THREE.Texture>;
 }
 let maps: Maps | null = null;
 function groundMaps(): Maps {
@@ -31,6 +33,8 @@ function groundMaps(): Maps {
     t.needsUpdate = true;
     return t;
   };
+  const south = tex('groundSouth', false);
+  south.colorSpace = THREE.SRGBColorSpace;
   const macro = tex('groundMacro', false), mid = tex('regolithMid', true);
   macro.colorSpace = THREE.SRGBColorSpace;
   shrinkTexture(mid, 512);
@@ -40,6 +44,8 @@ function groundMaps(): Maps {
     uFine: { value: tex('regolithFine', true) },
     uMid: { value: mid },
     uRock: { value: tex('rockBroken', true) },
+    uSouthMap: { value: south },
+    uSouthN: { value: tex('groundSouthNrm', false) },
   };
   return maps;
 }
@@ -57,6 +63,37 @@ vec3 soilColor( sampler2D macro, vec2 uv, float blur ) {
   vec3 c = texture2D( macro, uv, blur ).rgb;
   return mix( vec3( dot( c, vec3( .3, .55, .15 ) ) ), c, .22 );
 }`;
+
+/**
+ * The valley's own maps over those of the plain while the south is open (needs REACH_GLSL): sK how far, sLit how much of the evening sun
+ * reaches the ground here, which is worked out beforehand, since no shadow map reaches over those cliffs. southAt() comes first.
+ */
+export const SOUTH_GLSL = `
+uniform sampler2D uSouthMap, uSouthN;
+vec2 sUv = vec2(0.); float sK = 0., sLit = 1.;
+void southAt(vec2 p) {
+  if (uSouth < .5) return;
+  sUv = (p - vec2(${SOUTH_MAP.x.toFixed(1)}, ${SOUTH_MAP.z.toFixed(1)})) / ${SOUTH_MAP.size.toFixed(1)};
+  vec2 e = min(sUv, 1. - sUv) * ${SOUTH_MAP.size.toFixed(1)};
+  sK = smoothstep(4., 12., min(e.x, e.y));
+  sLit = mix(1., texture2D(uSouthMap, sUv, clamp(log2(length(vec3(p.x, 0., p.y) - cameraPosition) / 25.), 0., 3.)).b, sK); // far cliffs are drawn too coarsely for a sharp edge
+}`;
+const SOUTH_READ = `
+vec3 macroN(vec2 uv, float b) {
+  vec3 n = texture2D(uMacroN, uv, b).xyz;
+  if (uSouth > .5) n = mix(n, texture2D(uSouthN, sUv, b + 1.).xyz, sK);
+  return n;
+}
+vec3 macroSoil(vec2 uv, float b) {
+  vec3 c = soilColor(uMacro, uv, b);
+  if (uSouth > .5) { vec2 t = texture2D(uSouthMap, sUv, b + 1.).rg; c = mix(c, vec3(t.r, .5 * (t.r + t.g), t.g), sK); }
+  return c;
+}`;
+/** The crater seen from its rim: what lies below is black, not a wall to look at. The dark has its own place. */
+const HOLE = `
+        float hole = uSouth * smoothstep(239., 246., vW.z) * (1. - smoothstep(-9., 13., vW.y));
+        reflectedLight.directDiffuse *= 1. - hole; reflectedLight.indirectDiffuse *= 1. - hole;
+        reflectedLight.directSpecular *= 1. - hole; reflectedLight.indirectSpecular *= 1. - hole;`;
 
 /** Fine and middle detail: slopes in dn, albedo factor in dA. Three taps of two tiles whose periods never line up. */
 const DETAIL = `
@@ -89,7 +126,7 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
   mat.customProgramCacheKey = () => `soil-${kind}`;
   const steep = kind !== 'mound'; // the land itself: rock faces read their maps from the side
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, groundMaps(), own, opt.uniforms, { uContacts }, kind === 'plain' ? { ...ironUniforms(), ...combUniforms, ...trackUniforms() } : {});
+    Object.assign(sh.uniforms, groundMaps(), own, opt.uniforms, { uContacts, uSouth }, kind === 'plain' ? { ...ironUniforms(), ...combUniforms, ...trackUniforms() } : {});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'attribute vec4 aHorizon; varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : ''}\n${opt.pars ?? ''}`)
       .replace('#include <shadowmap_vertex>', SOIL_SHADOW)
@@ -100,19 +137,20 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         #endif
         vW = (modelMatrix * vWp).xyz; ${kind === 'rim' ? 'vRim = uv; vHorizon = aHorizon;' : kind === 'mound' ? 'vFoot = smoothstep(.95, .3, length(position.xz));' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}${kind === 'plain' ? IRON_PARS + COMB_PARS + TRACK_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; ${kind === 'rim' ? 'varying vec2 vRim; varying vec4 vHorizon;' : kind === 'mound' ? 'varying float vFoot;' : 'varying vec3 vSlope;'}\nuniform sampler2D uMacro, uMacroN, uFine, uMid, uRock;\nuniform vec4 uContacts[ 3 ];${SOIL_GLSL}${steep ? REACH_GLSL : ''}${kind === 'plain' ? SOUTH_GLSL + SOUTH_READ : ''}${kind === 'plain' ? IRON_PARS + COMB_PARS + TRACK_PARS : ''}`)
       .replace('#include <map_fragment>', `
         vec2 mUv = ${kind === 'rim' ? 'vRim' : `vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5`};
-        vec3 mN = texture2D(uMacroN, mUv).xyz;
+        ${kind === 'plain' ? 'southAt(vW.xz);' : ''}
+        vec3 mN = ${kind === 'plain' ? 'macroN(mUv, 0.)' : 'texture2D(uMacroN, mUv).xyz'};
         ${DETAIL}
         float far = length(vW - cameraPosition);
         dn *= 1. / (1. + far * far / 9e3); // distant grain would only flicker
-        vec3 soil = soilColor(uMacro, mUv);
+        vec3 soil = ${kind === 'plain' ? 'macroSoil(mUv, 0.)' : 'soilColor(uMacro, mUv)'};
         ${steep ? `// rock faces: the top-down maps smear down them, so only their large shapes count there, and the
         // detail is laid on from the side: flat breaks at two scales, and beds that run nearly level
-        ${kind === 'rim' ? 'float mB = 4.;' : `float mOut = smoothstep(${(WALK_EDGE - 4).toFixed(1)}, ${(WALK_EDGE + 5).toFixed(1)}, length(vW.xz)), mB = 4.6; // drawnHeight smooths the land out there too`}
-        vec2 mL = texture2D(uMacroN, mUv, mB).xy * 2. - 1.;
-        ${kind === 'rim' ? '' : 'mN.xy = mix(mN.xy, texture2D(uMacroN, mUv, 4.5).xy, mOut);'}
+        ${kind === 'rim' ? 'float mB = 4.;' : `float mOut = smoothstep(${(WALK_EDGE - 4).toFixed(1)}, ${(WALK_EDGE + 5).toFixed(1)}, reachOf(vW.xz)), mB = 4.6; // drawnHeight smooths the land out there too`}
+        vec2 mL = ${kind === 'plain' ? 'macroN(mUv, mB)' : 'texture2D(uMacroN, mUv, mB)'}.xy * 2. - 1.;
+        ${kind === 'rim' ? '' : 'mN.xy = mix(mN.xy, macroN(mUv, 4.5).xy, mOut);'}
         ${kind === 'rim' ? '' : `// a wall narrower than that mean is lost in it: there the drawn surface itself says where the face is
         vec3 mF = normalize(cross(dFdx(vW), dFdy(vW)));
         float mG = smoothstep(.75, 1.35, length(vSlope.xy)) * smoothstep(.985, .90, abs(mF.y)) * smoothstep(0., .5, vSlope.z + (dL.z + dM.z - 1.) * .6);
@@ -129,15 +167,15 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
           float bY = vW.y / 5.2 + (dW.z - .5) * .9 + sin(mU * .021) * .8, bF = fract(bY);
           bed = smoothstep(.0, .16, bF) - smoothstep(.62, 1., bF); // each bed juts out at its top
           vec2 rk = (dW.xy * 1.2 + dV.xy - 1.1) * 1.7 / (1. + far * far / 9e4);
-          mN = mix(mN, vec3(mL * .5 + .5, ${kind === 'rim' ? '.82' : 'mix(.82, texture2D(uMacroN, mUv, 3.).z, mG)'}), mW);
+          mN = mix(mN, vec3(mL * .5 + .5, ${kind === 'rim' ? '.82' : 'mix(.82, macroN(mUv, 3.).z, mG)'}), mW);
           dn = mix(dn, side * (.55 * bed - .28) + along * rk.x + side * rk.y, mW)${kind === 'rim' ? '' : ' * (1. - .35 * mG)'};
           dA = mix(dA, dW.z * dV.z * 4. * mix(.62, 1.06, bed), mW);
-          soil = mix(soil, soilColor(uMacro, mUv, ${kind === 'rim' ? '5.5' : '5.5 - 2.5 * mG'}), mW);
+          soil = mix(soil, ${kind === 'rim' ? 'soilColor(uMacro, mUv, 5.5)' : 'macroSoil(mUv, 5.5 - 2.5 * mG)'}, mW);
         }` : ''}
         ${kind === 'plain' ? `// a slope the sun only grazes: every grain would throw a long streak, and grains on its far side a lone spark
         float graze = 0.;
         #if NUM_DIR_LIGHTS > 0
-          vec2 gL = texture2D(uMacroN, mUv, 2.5).xy * 2. - 1.;
+          vec2 gL = macroN(mUv, 2.5).xy * 2. - 1.;
           float gY = sqrt(max(.02, 1. - dot(gL, gL))), gN = dot(vec3(gL.x, gY, gL.y), (vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz);
           float gS = smoothstep(.975, .90, gY);
           graze = gS * smoothstep(.45, .15, gN);
@@ -168,14 +206,15 @@ export function soilMaterial(kind: Soil, opt: { vertex?: string; pars?: string; 
         }${kind === 'mound' ? '' : `
         // the foot of the rim's inner face belongs to this mesh: the same rule there, for slopes only
         #if NUM_DIR_LIGHTS > 0
-          vec2 sL = texture2D(uMacroN, mUv, 5.).xy * 2. - 1.;
+          vec2 sL = macroN(mUv, 5.).xy * 2. - 1.;
           float sY = sqrt(max(.02, 1. - dot(sL, sL))), sN = dot(vec3(sL.x, sY, sL.y), (vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz);
           float lit = mix(1., smoothstep(-.02, .07, sN), smoothstep(85., 115., length(vW.xz)) * smoothstep(.985, .95, sY));
           lit *= mix(1., smoothstep(-.02, .10, gN), gS);
+          lit = mix(lit, sLit * mix(1., smoothstep(-.02, .10, gN), gS), sK);
           reflectedLight.directDiffuse *= lit; reflectedLight.directSpecular *= lit;
         #endif`}`}
         reflectedLight.directDiffuse *= .4 + .6 * open;
-        reflectedLight.indirectDiffuse *= mN.z * open; reflectedLight.indirectSpecular *= mN.z * open;${kind === 'plain' ? `
+        reflectedLight.indirectDiffuse *= mN.z * open; reflectedLight.indirectSpecular *= mN.z * open;${steep ? HOLE : ''}${kind === 'plain' ? `
         ${IRON_SPARK}` : ''}`);
   };
   return mat;
@@ -194,7 +233,7 @@ export function rockMaterial(src: THREE.MeshStandardMaterial, opt: { instanced: 
   if (!opt.instanced) mat.normalScale.setScalar(0.65);
   mat.customProgramCacheKey = () => `rock-${opt.instanced}-${opt.detail}-${opt.broad ?? false}`;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, groundMaps());
+    Object.assign(sh.uniforms, groundMaps(), { uSouth });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW, vWn; ${opt.instanced ? 'attribute vec4 aRock; varying vec4 vRock;' : ''}${opt.broad ? 'attribute vec3 aBroad; varying vec3 vBroad;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -208,7 +247,7 @@ export function rockMaterial(src: THREE.MeshStandardMaterial, opt: { instanced: 
         vWn = mat3(modelMatrix) * vNo;
         ${opt.instanced ? 'vRock = aRock;' : ''}${opt.broad ? 'vBroad = mat3(modelMatrix) * aBroad;' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW, vWn; ${opt.instanced ? 'varying vec4 vRock;' : ''}${opt.broad ? 'varying vec3 vBroad;' : ''}\nuniform sampler2D uMacro, uMacroN, uFine, uRock;${SOIL_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW, vWn; ${opt.instanced ? 'varying vec4 vRock;' : ''}${opt.broad ? 'varying vec3 vBroad;' : ''}\nuniform sampler2D uMacro, uMacroN, uFine, uRock;${SOIL_GLSL}${REACH_GLSL}${SOUTH_GLSL}${SOUTH_READ}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 rN = normalize(vWn);
         float rT = smoothstep(.45, .75, abs(rN.y));
@@ -221,7 +260,8 @@ export function rockMaterial(src: THREE.MeshStandardMaterial, opt: { instanced: 
         vec3 rG = texture2D(uFine, (rT > .5 ? vW.xz : rX > .5 ? vW.zy : vW.xy) / ${opt.detail.toFixed(2)}).xyz;
         vec3 rF = vec3(0., 0., mix(mix(rA.z, rB.z, rX), rC.z, rT) * rG.z * 2.);
         vec3 rP = (mix(mix(vec3(rA.xy, .5), vec3(.5, rB.y, rB.x), rX), vec3(rC.x, .5, rC.y), rT) - .5) * 1.15 + vec3(rG.x - .5, rG.y - .5, rG.x - .5) * .7;`}
-        vec3 rSoil = soilColor(uMacro, vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5);
+        southAt(vW.xz);
+        vec3 rSoil = macroSoil(vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5, 0.);
         ${opt.instanced ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .188, .184), .2);\n        '}${opt.instanced
           ? `// a loose stone is the colour of the soil it came from, the smallest ones all but exactly
         float rL = diffuseColor.g / .148;
@@ -252,11 +292,12 @@ export function rockMaterial(src: THREE.MeshStandardMaterial, opt: { instanced: 
           ${opt.broad ? `float rLit = mix(1., smoothstep(0., .2, dot(normalize(vBroad), (vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz)), rFar);
           reflectedLight.directDiffuse *= rLit; reflectedLight.directSpecular *= rLit;` : ''}${opt.instanced ? `
           // the land casts no shadows: on a slope that faces away a stone lies in the shade with it
-          vec2 rL2 = texture2D(uMacroN, vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5, 2.5).xy * 2. - 1.;
+          vec2 rL2 = macroN(vW.xz / ${(2 * MACRO_HALF).toFixed(1)} + .5, 2.5).xy * 2. - 1.;
           float rY = sqrt(max(.02, 1. - dot(rL2, rL2)));
           float rLit = mix(1., smoothstep(-.02, .10, dot(vec3(rL2.x, rY, rL2.y), (vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz)), smoothstep(.975, .90, rY));
           reflectedLight.directDiffuse *= rLit; reflectedLight.directSpecular *= rLit;` : ''}
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * directionalLights[0].color * rSoil * rSun * (.75 - .75 * rW.y)${opt.instanced ? ' * (1. - vRock.w)' : ''};
+          reflectedLight.directDiffuse *= sLit; reflectedLight.directSpecular *= sLit;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * directionalLights[0].color * rSoil * rSun * sLit * (.75 - .75 * rW.y)${opt.instanced ? ' * (1. - vRock.w)' : ''};
         #endif`);
   };
   return mat;

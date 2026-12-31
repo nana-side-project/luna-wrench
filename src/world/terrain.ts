@@ -12,6 +12,7 @@ import { BASES, CRATERS, RABBIT, RILLES, SHADOWZ, type Crater, type Rille, type 
 import { compileFeature } from './macro';
 import { CELL, SpatialHash } from './terrain/hash';
 import type { Feature } from './terrain/features';
+import { southOpen } from './terrain/region';
 
 function baseH(x: number, z: number): number {
   let h = (fbm2(x * 0.018 + 11, z * 0.018, 4) - 0.5) * 3.0 + (fbm2(x * 0.09 + 3, z * 0.09, 3) - 0.5) * 0.5;
@@ -128,6 +129,16 @@ export function heightAt(x: number, z: number): number {
   let h = heightCh1(x, z);
   const fs = FHASH.query(x, z);
   for (let i = 0; i < fs.length; i++) h = fs[i].apply(x, z, h);
+  return h;
+}
+
+/** What the south opens with: until then the ground is drawn without it, so that chapter 1's pictures stay as they are. */
+const LATE = new Set(['south.brightGully', 'south.notch', 'south.edge']);
+/** The ground as it is to be drawn: heightAt, but for a crest out of reach and what lies beyond the voice's edge. */
+export function heightDrawn(x: number, z: number): number {
+  if (southOpen() || place.now?.ground || z < 90) return heightAt(x, z);
+  let h = heightCh1(x, z);
+  for (const f of FHASH.query(x, z)) if (!LATE.has(f.id)) h = f.apply(x, z, h);
   return h;
 }
 

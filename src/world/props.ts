@@ -16,7 +16,8 @@ import { clutter, seat } from './clutter';
 import { BASES, EP2, RABBIT, RIDGE_C, ROCKF, VIEW, WALL_C, addG, type GP } from './layout';
 import { heightAt, shadowAmt } from './terrain';
 import { beforeRender, groundAt, inView, plain } from './terrain/mesh';
-import { WALK_EDGE } from './terrain/mesh-clip';
+import { valleyRocks } from './valley-rocks';
+import { WALK_EDGE, onSouth, reach, southOpen } from './terrain/region';
 import { dusty, rockMaterial, soilMaterial } from './terrain/mesh-material';
 
 /** A round obstacle. With h, Bolt can jump over it once he is more than h above its ground. */
@@ -95,10 +96,10 @@ function heap(b: Bank): void {
  * on the plain's cells are 2 m and more wide and cut off every crest: without this, stones there hang in the sky.
  */
 function lift(x: number, z: number, own: number): number {
-  const f = plain!, r2 = x * x + z * z;
-  if ((x - f.fx) ** 2 + (z - f.fz) ** 2 < 64 || r2 > 140 * 140 || f.levelAt(x, z) < 0) return 0;
+  const f = plain!, r = reach(x, z);
+  if ((x - f.fx) ** 2 + (z - f.fz) ** 2 < 64 || r > 140 || f.levelAt(x, z) < 0) return 0;
   const d = f.surface(x, z) - own;
-  return r2 < WALK_EDGE * WALK_EDGE ? d : Math.min(0, d); // further out the rim may lie on top of the plain
+  return r < WALK_EDGE ? d : Math.min(0, d); // further out the rim may lie on top of the plain
 }
 /**
  * Does the shadow of a stone of size s at x, z lie at its foot? The land casts none, so on a crater's rim a stone's shadow
@@ -159,6 +160,18 @@ const rockGeo = (name: string): THREE.BufferGeometry => getNode<THREE.Mesh>(rock
     list.push(r);
   });
   stones = list;
+  // when the south opens or closes, the few that lie out there come to lie on the ground as it is drawn now
+  const size = list.map((r) => r.s);
+  onSouth(() =>
+    list.forEach((r, i) => {
+      if (Math.hypot(r.x, r.z) < WALK_EDGE - 1 || !size[i]) return;
+      const y = seat(groundAt, r.x, r.z), up = (y ?? own[i]) - data[i * 4], steep = southOpen() && Math.hypot(groundAt(r.x + 0.5, r.z) - groundAt(r.x - 0.5, r.z), groundAt(r.x, r.z + 0.5) - groundAt(r.x, r.z - 0.5)) > 0.6;
+      r.s = y === null || steep ? 0 : size[i]!;
+      own[i] = groundAt(r.x, r.z);
+      mats[i * 16 + 13] += up;
+      data[i * 4] += up;
+    }),
+  );
   // full: near ones; far: simplified; quiet: simplified, out of the sun's shadow box or too small to matter in it
   const full: RockSet[] = [], far: RockSet[] = [], quiet: RockSet[] = [];
   for (let k = 0; k < SHAPES; k++) {
@@ -455,5 +468,39 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
     mounds.instanceMatrix.clearUpdateRanges();
     mounds.instanceMatrix.addUpdateRange(0, k * 16);
     mounds.instanceMatrix.needsUpdate = true;
+  });
+}
+
+/* ---------- the stones of the valley: three calls, once the south is open and one is near enough to tell a stone ---------- */
+{
+  const sets: THREE.InstancedMesh[] = [], NEAR = { x: -14, z: 158, r: 105 } as const;
+  onSouth(() => {
+    if (southOpen() && !sets.length) {
+      const all = valleyRocks(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let k = 0; k < 3; k++) {
+        const mine = all.filter((_, i) => i % 3 === k), g = rockGeo(`Rock_${k}`).clone(), data = new Float32Array(mine.length * 4), set = new THREE.InstancedMesh(g, rockMat, mine.length), high = [0.85, 0.75, 0.48][k]!;
+        mine.forEach((r, i) => {
+          m.compose(V(r.x, r.y + r.h * 0.62, r.z), q.setFromEuler(e.set(...r.turn)), V(r.w / 0.85, r.h / high, r.w / 0.85));
+          set.setMatrixAt(i, m);
+          data.set([r.y, Math.max(r.w, r.h), 0.95 + 0.1 * hash3(i, k, 9), 0], i * 4);
+        });
+        g.setAttribute('aRock', new THREE.InstancedBufferAttribute(data, 4));
+        const big = mine.filter((r) => r.kind !== 'rubble').length;
+        set.name = 'Rocks_Valley';
+        set.castShadow = set.receiveShadow = true;
+        set.matrixAutoUpdate = false;
+        set.frustumCulled = false;
+        set.onBeforeShadow = () => (set.count = big);
+        set.onAfterShadow = () => (set.count = mine.length);
+        scene.add(set);
+        sets.push(set);
+      }
+    }
+    for (const s of sets) s.visible = southOpen();
+  });
+  beforeRender((cam) => {
+    if (!sets.length) return;
+    const E = cam.matrixWorld.elements, near = southOpen() && (E[12] - NEAR.x) ** 2 + (E[14] - NEAR.z) ** 2 < NEAR.r ** 2;
+    for (const s of sets) s.visible = near;
   });
 }

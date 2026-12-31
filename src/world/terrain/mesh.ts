@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { getModel, getNode } from '../../core/models';
 import { shrinkTextures } from '../../render/shrink';
 import type { HeightFn } from '../../game/los';
-import { heightAt } from '../terrain';
-import { CLIP_DEFINES, ClipField, LEVELS, N, STORE, cellOf, drawnHeight, levelTriangles, rimHeight, rimHorizon, seenHeight, settleRim, visibleArc } from './mesh-clip';
+import { heightDrawn } from '../terrain';
+import { CLIP_DEFINES, ClipField, LEVELS, N, STORE, cellOf, drawnHeight, levelTriangles, outsideCorridor, rimHeight, rimHorizon, seenHeight, settleRim, visibleArc } from './mesh-clip';
 import { soilMaterial } from './mesh-material';
+import { REACH_GLSL, onSouth, southOpen, uSouth } from './region';
 
 type Prepare = (camera: THREE.PerspectiveCamera, x: number, z: number) => void;
 const prepares: Prepare[] = [];
@@ -115,7 +116,7 @@ function clipGeometry(): { g: THREE.BufferGeometry; blocks: Block[] } {
 }
 
 // the same arithmetic as ClipField.vertexHeight()
-const CLIP_PARS = `
+const CLIP_PARS = `${REACH_GLSL}
 varying vec3 vSlope;
 uniform highp sampler2DArray uHeights;
 uniform ivec2 uCentre[LW_LEVELS];
@@ -137,7 +138,7 @@ const CLIP_VERTEX = `
     vec2 cD = abs(vec2(cG) - vec2(uCentre[cL - 1]) * .5);
     if (max(cD.x, cD.y) < float(LW_N) / 4. - .5) cH -= 1.5 * cC;
   }
-  cH -= LW_DIP * max(0., length(cP) - float(LW_EDGE));
+  cH -= LW_DIP * max(0., reachOf(cP) - float(LW_EDGE));
   vec3 transformed = vec3(cP.x, cH, cP.y);
   // out by the cliffs, for the rock faces (mesh-material.ts): the drawn slope towards the steeper side, so that the foot
   // and the lip count as face, and how far the point stands above its lowest neighbour (0 at the foot)
@@ -159,13 +160,13 @@ function rimMeshData(): { src: THREE.Mesh; pos: Float32Array } {
   const src = getNode<THREE.Mesh>(getModel('rim'), 'Rim'), q = src.geometry.attributes.position, pos = new Float32Array(q.count * 3), v = new THREE.Vector3();
   src.updateWorldMatrix(true, false);
   for (let i = 0; i < q.count; i++) v.fromBufferAttribute(q, i).applyMatrix4(src.matrixWorld).toArray(pos, i * 3); // unpacked to metres
-  settleRim(pos, drawnHeight(heightAt));
+  settleRim(pos, drawnHeight(heightDrawn));
   return (rimData = { src, pos });
 }
 let seenAt: HeightFn | null = null;
 /** Height of the drawn ground, also out where it is not heightAt's: for things that lie on it. */
 export function groundAt(x: number, z: number): number {
-  return (seenAt ??= seenHeight(heightAt, rimHeight(rimMeshData().pos)))(x, z);
+  return (seenAt ??= seenHeight(heightDrawn, rimHeight(rimMeshData().pos)))(x, z);
 }
 
 /** The rendered plain (for tests and the debug hooks). */
@@ -180,14 +181,14 @@ export const groundFocus = { at: null as { x: number; z: number } | null };
 export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; readonly z: number }): THREE.Group {
   const ground = new THREE.Group();
   ground.name = 'Ground';
-  const field = (plain = new ClipField(drawnHeight(heightAt)));
+  const field = (plain = new ClipField(drawnHeight(heightDrawn)));
   const heights = new THREE.DataArrayTexture(field.data, STORE, STORE, LEVELS);
   heights.format = THREE.RedFormat;
   heights.type = THREE.FloatType;
   const focus = new THREE.Vector2();
   const mat = soilMaterial('plain', {
     vertex: CLIP_VERTEX, pars: CLIP_PARS, defines: { ...CLIP_DEFINES },
-    uniforms: { uHeights: { value: heights }, uCentre: { value: field.centre }, uFocus: { value: focus } },
+    uniforms: { uHeights: { value: heights }, uCentre: { value: field.centre }, uFocus: { value: focus }, uSouth },
   });
   const { g: pg, blocks } = clipGeometry(), plainMesh = new THREE.Mesh(pg, mat);
   plainMesh.name = 'Plain';
@@ -222,16 +223,31 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
   rg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   rg.setAttribute('uv', src.geometry.attributes.uv);
   rg.setAttribute('aHorizon', new THREE.BufferAttribute(rimHorizon(pos), 4, true));
-  const cx = (t: number): number => {
+  const cx = (t: number, of: ArrayLike<number> = idx.array): number => {
     let x = 0, z = 0;
     for (let j = t * 3; j < t * 3 + 3; j++) {
-      x += pos[idx.getX(j) * 3];
-      z += pos[idx.getX(j) * 3 + 2];
+      x += pos[of[j] * 3];
+      z += pos[of[j] * 3 + 2];
     }
     return Math.atan2(x, -z);
   };
-  const RIM_SECTORS = 48, rim = sectorIndex(idx.array, cx, RIM_SECTORS), rimSeen = new Uint8Array(RIM_SECTORS);
-  rg.setIndex(new THREE.BufferAttribute(rim.index, 1));
+  const RIM_SECTORS = 48, whole = sectorIndex(idx.array, (t) => cx(t), RIM_SECTORS), rimSeen = new Uint8Array(RIM_SECTORS);
+  // with the south open: without what stands in its corridor, where the plain's own mesh goes on
+  let rim = whole, open: typeof whole | null = null;
+  const wholeIndex = new THREE.BufferAttribute(whole.index, 1);
+  let openIndex: THREE.BufferAttribute | null = null, turned = false;
+  rg.setIndex(wholeIndex);
+  onSouth(() => {
+    if (southOpen() && !open) {
+      const left = outsideCorridor(idx.array, pos);
+      open = sectorIndex(left, (t) => cx(t, left), RIM_SECTORS);
+      openIndex = new THREE.BufferAttribute(open.index, 1);
+    }
+    rim = southOpen() ? open! : whole;
+    rg.setIndex(southOpen() ? openIndex : wholeIndex);
+    field.refresh(110);
+    turned = true;
+  });
   const rimMesh = new THREE.Mesh(rg, soilMaterial('rim', { map: sm.map, normalMap: sm.normalMap }));
   rimMesh.name = 'Rim';
   rimMesh.frustumCulled = false;
@@ -250,7 +266,12 @@ export function buildTerrain(scene: THREE.Scene, follow?: { readonly x: number; 
       x = follow.x;
       z = follow.z;
     }
-    let far = false;
+    let far = turned;
+    if (turned) {
+      turned = false;
+      for (let L = 0; L < LEVELS; L++) heights.addLayerUpdate(L);
+      heights.needsUpdate = true;
+    }
     if (field.moveTo(x, z)) {
       for (let L = 0; L < LEVELS; L++) {
         if (!field.dirty[L]) continue;
