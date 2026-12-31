@@ -16,7 +16,7 @@ const b = await launch(), P = await seatPage(b, { view: [W, H] });
 await P.page.evaluate(() => { Object.defineProperty(AudioContext.prototype, 'outputLatency', { get: () => 0 }); window.__lw.sounds(true); });
 let shot = 0, still = false, from = null;
 const mix = [[0, 'mix:setCloseRoom', [true]]];
-if (words) await P.page.addStyleTag({ content: '#joy,.tbtns,#status,#vol,#goal,#ask,#fps{visibility:hidden!important}#stage #sub{animation:none!important}' });
+if (words) await P.page.addStyleTag({ content: '#joy,.tbtns,#status,#vol,#goal,#ask,#fps{opacity:0!important}#stage #sub{animation:none!important}' });
 /** One picture on, and kept. */
 const step = async () => {
   const s = await P.step(1, { draw: true, ms: 1000 / fps, grab: !words }), { now, jpg } = s;
@@ -38,7 +38,7 @@ await P.stick(0, 0); await on(1.8);
 if (tease) {
   // on past the hole, small and near the wall, and away from it: what it wants is not shown
   await P.stick(0.75, 0.5); await on(9, (s) => s.phi > 47);
-  await P.stick(0, 0); await on(5);
+  await P.stick(0, 0); await on(7.5);
 } else {
   await P.stick(0.6, -0.5); await on(6, (s) => s.phi > 17);
   await P.stick(0, 0); await on(2.6);
