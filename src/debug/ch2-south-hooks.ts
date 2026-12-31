@@ -1,6 +1,6 @@
 // Hooks for 2-4 (docs/design/ch2-run.md, package south). __lw.south(): how it stands. __lw.southSees(x, z, up?): what a relay sees there.
-// __lw.southFit(on): a made-up feel under his boots, straight from the rows, for as long as world/old-fit.ts has none. __lw.southMast(o):
-// how the mast hangs on his back.
+// __lw.southFit(on): a made-up feel under his boots, straight from the rows, for as long as world/old-fit.ts has none. __lw.southWay(row): that trail, a point every 2 m.
+// __lw.southMast(o): how the mast hangs on his back.
 import { B } from '../actors/bolt';
 import { south } from '../chapters/ch2/south/station';
 import { HANG, onBack } from '../chapters/ch2/south/relay';
@@ -57,6 +57,7 @@ addHooks({
     return { n: s.n, clear: s.hit.map((h) => h.clear) };
   },
   southFit: (on: boolean) => void (south.feel.now = on ? step : () => oldFit.now),
+  southWay: (row: OldRow) => rowWays(row).map((w) => w.filter((_, i) => i % 20 === 0).map((p) => [p.x, p.z])),
   southMast: (o: Partial<typeof HANG>) => {
     Object.assign(HANG, o);
     onBack();

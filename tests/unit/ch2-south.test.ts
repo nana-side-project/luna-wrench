@@ -1,6 +1,5 @@
 // 2-4 as numbers: what the relay sees from where, that the button never promises what the press does not do, the looks to the far end and
 // back, and that her words are the script's (docs/design/ch2-parts/south.md 11).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COLLIDERS as SOUTH } from '../../src/areas/south';
 import * as L from '../../src/chapters/ch2/south/lines';
@@ -10,6 +9,7 @@ import { losTest } from '../../src/game/los';
 import { allThree, relaySees } from '../../src/game/relay-sees';
 import { heightAt } from '../../src/world/terrain';
 import { rowWays } from '../../src/world/valley-rows';
+import script from '../../docs/design/story-script.md?raw';
 
 const sees = (x: number, z: number, up = 0): string => relaySees(x, z, up).hit.map((h) => +h.clear).join('');
 const way = rowWays('out')[0]!;
@@ -64,8 +64,8 @@ describe('far looks', () => {
   it('the glint of the old mirror is seen from beside the relay', () => {
     for (const [x, z] of [[17, 109], [14, 107], [20, 110], [18, 112]] as const) expect(free([x, heightAt(x, z) + 2.4, z], [-19, 4, 239.2]).clear, `${x},${z}`).toBe(true);
   });
-  it('her windows are seen from the last picture', () => {
-    const hit = free([-21, 7.2, 246], [-0.3, 8.4, 1.2]);
+  it('the ship is seen from the last picture, down to her engine', () => {
+    const hit = free([-21, 10.6, 252], [-0.3, 5, 1.2]);
     expect(hit.clear).toBe(true);
   });
 });
@@ -105,6 +105,5 @@ describe('saves', () => {
 });
 
 it('her words are the script, letter for letter', () => {
-  const script = readFileSync('docs/design/story-script.md', 'utf8');
   for (const w of [...L.WAY, L.REACHED, L.SMALL_STEPS, L.DARK_IS_FINE]) expect(script, w).toContain(w);
 });

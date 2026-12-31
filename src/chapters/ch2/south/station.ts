@@ -1,7 +1,6 @@
 // 2-4 from the ship to the rim: the relay on the hill, the old prints through the valley, the last look back. Its order, its saves, and
 // what it sets and takes back; the parts are in way.ts, relay.ts, trail.ts, rim.ts. docs/design/ch2-parts/south.md 4 to 7 and 10.
 import { B } from '../../../actors/bolt';
-import { TRAIL } from '../../../config/relay';
 import { activate, puzzleState, solve } from '../../../game/chapters';
 import type { ChapterPuzzle } from '../../../game/puzzle';
 import { requestSave } from '../../../game/save';
@@ -182,6 +181,7 @@ export const southStation: Station = {
     dropRelay();
     afterLook();
     oldFit.on = false;
+    stepFit(0);
     resetHeadlamp();
     if (rules) setRules(null);
     rules = null;
@@ -208,7 +208,7 @@ export const southStation: Station = {
   },
   goal: () => (run.on && !run.scene && run.goal ? { t: kept.relay ? GOAL.trail : GOAL.relay, p: '' } : null),
   hint: () => null,
-  calm: () => run.on && S.phase === 'play' && !seqState.id && !onHisWay() && (kept.relay ? kept.small || B.pos.z < -TRAIL.slow : relay.is === 'back' && (kept.tries === 0 || Math.hypot(B.pos.x, B.pos.z) < 90)),
+  calm: () => run.on && S.phase === 'play' && !seqState.id && !onHisWay() && (kept.relay ? run.right !== null : relay.is === 'back' && (kept.tries === 0 || Math.hypot(B.pos.x, B.pos.z) < 90)),
 };
 /** For a test address: as if a save had been closed at this step. Called before enter(false). */
 export function southAt(step: SouthStep): void {
@@ -217,7 +217,7 @@ export function southAt(step: SouthStep): void {
   kept.mast = true;
   kept.line = WAY.length;
   if (step === 'relay') {
-    run.from = { x: 2, z: 88, face: 0 };
+    run.from = { x: -8, z: 96, face: 0.25 };
     return;
   }
   kept.relay = { ...TOP };

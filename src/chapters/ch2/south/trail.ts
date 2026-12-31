@@ -54,14 +54,14 @@ const placeAt = (s: number): Dot => wayOut().find((p) => p.s >= s) ?? wayOut()[w
 /** The two ways that lead nowhere: while he tries them nobody tells him anything. */
 export const onARound = (x: number, z: number): boolean => (x > -3 && z > 145 && z < 160) || Math.hypot(x - PROPS.strayStone.x, z - PROPS.strayStone.z) < 6.5;
 
-/** Along the groove the notes climb and come home again, one for every second step; on the way back there is only one low note, and it comes when it comes. */
+/** Along the groove the notes climb and come home again, one for every second step; on the way back they are few and low, and come unevenly. */
 const OUT = ['D4', 'A4', 'B4', 'F#4', 'A4', 'D5', 'B4', 'A4', 'E4', 'F#4', 'A4', 'D4'], BACK = ['B3', 'D4', 'B3', 'A3'];
 function fits(f: Fit, nth: number): void {
   if (!run.on || f.row === null || f.row === 'rover3' || B.pos.z < 124) return;
   run.steps++;
   if (f.row === 'out') {
     if (nth % 2) pianoNotes(`0 ${OUT[((nth - 1) / 2) % OUT.length]}.${32 + (nth % 4)}`);
-  } else pianoNotes(`0 ${BACK[run.steps % BACK.length]}.25`);
+  } else if ([0, 2, 3, 6].includes(run.steps % 7)) pianoNotes(`0 ${BACK[run.steps % BACK.length]}.25`);
 }
 export function beginTrail(): void {
   Object.assign(run, { on: true, tone: 0, steps: 0, look: -1, looked: kept.spot !== 'hill' && kept.spot !== 'mouth', trench: 0, jumpSaid: false, wait: 0, held: 0, away: 0 });

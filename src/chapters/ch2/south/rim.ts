@@ -23,11 +23,11 @@ import { haulTone } from '../../../audio/cues/south';
 
 /** He stands at the edge as the crater finds him: toes over the black, facing it. */
 export const EDGE = { x: -20.5, z: 238.5, face: 0 } as const;
-export const EYE = { x: -21, y: 7.2, z: 246 } as const;
+export const EYE = { x: -21, y: 10.6, z: 252 } as const;
 /** Where that last look goes: past him, over the valley's wall, to the ring of her windows. */
-const HOME = { x: -4.5, y: 9.4, z: 60 };
+const HOME = { x: -4.5, y: 10.2, z: 60 };
 /** How bright and how large the halo of her one window is there: a point of light, no glow in the sky. */
-const HALO = [2.5, 0.42] as const;
+const HALO = [1.9, 0.3] as const;
 const run = { seen: 0, after: -1, k: 0 };
 export const rim = run;
 export const resetRim = (): void => void Object.assign(run, { seen: 0, after: -1, k: 0 });
@@ -85,7 +85,7 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     if (!mine()) return;
     farHalo(...HALO);
     lightWindows(window1(), 0);
-    zoomCam(30, 0);
+    zoomCam(26, 0);
     endState();
   };
   await runSequence({ id: 'c2-look-back', skipFirst: true, checkpoint: false, onSkip: end }, async (q) => {
@@ -105,14 +105,14 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     farHalo(...HALO);
     zoomCam(42, 0);
     B.face = Math.PI;
-    const past = V(EDGE.x + 0.4, 3.75, EDGE.z - 7);
+    const past = V(EDGE.x + 0.4, 7.5, EDGE.z);
     q.shot(eye, past, { cut: true });
     OP.cineCam = { pos: eye, look: past, move: { t0: 0, dur: 0, from: eye, fromLook: past } };
     await q.hold(1500);
     cue('farWindow');
     lightWindows(window1(), 0.9);
     await q.hold(900);
-    zoomCam(30, 2400);
+    zoomCam(26, 2400);
     cineShot(eye, home, 2400);
     await q.hold(2400 + 1600);
   });
