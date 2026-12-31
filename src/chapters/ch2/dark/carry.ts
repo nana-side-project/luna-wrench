@@ -9,7 +9,7 @@ const PUT = { out: 1.25, aside: 26, slide: 2, apart: 1.35, steep: 0.35, steeper:
 
 const FAR = { u: 1e4, v: 1e4 };
 /** The light as it runs without him and without what he carries. */
-const bare = (s: LightState, load: Load): LightState => ({
+export const bare = (s: LightState, load: Load | null): LightState => ({
   ...s, him: null, C: { ...s.C, on: false, ...(load === 'c' ? FAR : {}) }, G: { ...s.G, on: false, ...(load === 'g' ? FAR : {}) },
 });
 /** On the smooth ice, or where one comes off it: nothing stays there, and whoever slides down would run into it with no hand free. */
@@ -70,8 +70,9 @@ export function globeAt(s: LightState): Spot {
     }
   return { u: s.G.u, v: s.G.v };
 }
-/** What of his shadow falls on the wall, from the tip of his left elbow to the hand he lifts: m to his right, m over the ground; and where each comes to lie. */
-const FIGURE: readonly (readonly [number, number])[] = [[-0.75, 0.9], [-0.5, 1.7], [0, 2], [0.5, 1.7], [0.75, 2], [0.95, 2.2]];
+/** What of his shadow is looked for on the wall, from his left shoulder over his head to the hand he lifts: m to his right, m over the ground. */
+const FIGURE: readonly (readonly [number, number])[] = [[-0.5, 1.7], [0, 2], [0.5, 1.7], [0.75, 2], [0.95, 2.2]];
+/** ... and where each comes to lie. */
 function shadowOf(g: Point, him: Spot): Point[] {
   const a = azOf(g, him) * RAD, r = flat(g, him), h = groundAt(him.u, him.v), out: Point[] = [];
   for (const [x, y] of FIGURE) {
@@ -80,36 +81,47 @@ function shadowOf(g: Point, him: Spot): Point[] {
   }
   return out;
 }
-/** For the last scene: where he stands between the globe and the mouth of the ring, out of the light that comes in, with all of his shadow on the wall. */
+/** The last look at his shadow: the eye m behind him if there is room, m aside, m over the floor; degrees of the picture between the shadow and the shining glass of the mirror that are enough; m the eye keeps from the ice. */
+const LAST = { back: [4.4, 3.8, 3.2, 2.6, 5], aside: [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8], up: 2.9, clear: 10, ice: 1 } as const;
+/**
+ * From where he is looked at past the globe, for one place of his: close behind him, so that his shadow stands large over his head, and turned so that the mirror
+ * that lights the globe, which shines before the same wall, stands beside the shadow and not in it. worth: how good that is.
+ */
+function lookFor(s: LightState, him: Spot): { eye: Point; at: Point; lens: number; worth: number } {
+  const g = s.G, a = azOf(g, him), su = Math.sin(a * RAD), sv = Math.cos(a * RAD), floor = groundAt(g.u, g.v), marks = shadowOf(g, him), c = spotOf(s.C, P.C.h);
+  const at = { u: him.u + su * 14, v: him.v + sv * 14, h: floor + 3.6 }, up = (p: Point, q: Point): number => Math.atan2(q.h - p.h, flat(p, q)) / RAD;
+  if (marks.length) for (const x of ['u', 'v', 'h'] as const) at[x] = marks.reduce((n, m) => n + m[x], 0) / marks.length;
+  let lens = 41, best: Point = { u: him.u - su * 3, v: him.v - sv * 3, h: floor + LAST.up }, worth = -1e3;
+  for (const back of LAST.back) for (const aside of LAST.aside) {
+    const p = { u: him.u - su * back + sv * aside, v: him.v - sv * back - su * aside, h: floor + LAST.up };
+    if (flat(p, P.flower) > 3.7 || clearOfIce(p) < LAST.ice || (flat(p, g) < 9 && Math.abs(apart(azOf(p, g), a)) < 50 && flat(p, g) > 0.3)) continue;
+    const mirror = apart(azOf(p, c), a), low = up(p, c), az = marks.map((m) => apart(azOf(p, m), a)), hi = marks.map((m) => up(p, m));
+    let off: number = LAST.clear;
+    for (let i = 0; i < az.length; i++) off = Math.min(off, Math.hypot(az[i]! - mirror, 0.7 * Math.max(0, hi[i]! - low)));
+    if (mirror > Math.min(...az) && mirror < Math.max(...az)) off = Math.min(off, 2);
+    const tall = Math.max(...hi) - Math.min(...hi), v = marks.length * 8 + off + 0.9 * tall - 1.6 * Math.abs(back - LAST.back[0]) - 0.3 * Math.abs(aside);
+    if (v > worth && marks.every((m) => { const d = flat(p, m); return march(p, azOf(p, m), (m.h - p.h) / d, { max: d - 1.2, step: 0.4 }).on === 'sky'; })) (worth = v), (best = p), (lens = Math.max(37, Math.min(46, 17.5 + 3.2 * tall)));
+  }
+  return { eye: best, at, lens, worth };
+}
+const spotOf = (p: Spot, h: number): Point => ({ u: p.u, v: p.v, h: groundAt(p.u, p.v) + h });
+/** For the last scene: where he stands between the globe and the mouth of the ring, out of the light that comes in, with all of his shadow on the wall and clear of the mirror. */
 export function besideGlobe(s: LightState): Spot {
-  const g = s.G, c = s.C, into = azOf(g, c);
-  let best: Spot = { u: g.u + 1, v: g.v + 2.6 }, k = -1e3;
+  const g = s.G, into = azOf(g, s.C), all: { p: Spot; worth: number }[] = [];
   for (let a = -32; a <= 32; a += 4)
     for (const r of [2.6, 3.1, 3.6, 4.2, 5, 5.8]) {
-      const p = { u: g.u + Math.sin(a * RAD) * r, v: g.v + Math.cos(a * RAD) * r }, off = Math.abs(apart(a, into)) * RAD * r;
-      if (off < 0.85 || !stand(p.u, p.v, 0.3)) continue;
-      if (!solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all) continue;
-      // well away from the globe: his shadow on the wall is then a figure, not a cloud; and none of it on the ice beside the mouth
-      const v = shadowOf(g, p).length * 6 - Math.abs(r - 3.6) - Math.abs(a) / 12;
-      if (v > k) (k = v), (best = p);
+      const p = { u: g.u + Math.sin(a * RAD) * r, v: g.v + Math.cos(a * RAD) * r };
+      if (Math.abs(apart(a, into)) * RAD * r < 0.85 || !stand(p.u, p.v, 0.3)) continue;
+      const w = lookFor(s, p).worth;
+      all.push({ p, worth: w > 0 ? w : -Math.abs(r - 3.6) - Math.abs(a) / 12 - 100 });
     }
-  return best;
+  all.sort((x, y) => y.worth - x.worth);
+  return all.find(({ p }) => solveLight({ ...s, him: { ...p, h: groundAt(p.u, p.v) } }).all)?.p ?? { u: g.u + 1, v: g.v + 2.6 };
 }
-/** From where the last scene looks past the globe and past him at his shadow, inside the ring: m behind the globe, m aside, m up; and the middle of the shadow. */
-export function shadowView(s: LightState, him: Spot): { eye: Point; at: Point } {
-  const g = s.G, a = azOf(g, him) * RAD, bu = -Math.sin(a), bv = -Math.cos(a), marks = shadowOf(g, him), floor = groundAt(g.u, g.v);
-  const far = { u: him.u - bu * 14, v: him.v - bv * 14, h: floor + 3.6 };
-  if (marks.length) for (const x of ['u', 'v', 'h'] as const) far[x] = marks.reduce((n, m) => n + m[x], 0) / marks.length;
-  let best: Point = { u: g.u + bv * 0.9, v: g.v - bu * 0.9, h: floor + 2.9 }, k = -1e3;
-  for (let back = 0.4; back < 4.7; back += 0.6)
-    for (let aside = -2.4; aside <= 2.41; aside += 0.3) {
-      const p = { u: g.u + bu * back + bv * aside, v: g.v + bv * back - bu * aside, h: floor + 2.9 };
-      if (flat(p, P.flower) > 3.7 || flat(p, him) < 3 || Math.abs(aside) < 0.6) continue;
-      const seen = marks.filter((m) => { const d = flat(p, m); return march(p, azOf(p, m), (m.h - p.h) / d, { max: d - 1.2, step: 0.4 }).on === 'sky'; }).length;
-      const clear = Math.min(9, Math.abs(apart(azOf(p, him), azOf(p, far)))), v = seen * 2 + clear * 0.35 + back * 0.5 - Math.abs(aside) * 0.3;
-      if (v > k) (k = v), (best = p);
-    }
-  return { eye: best, at: far };
+/** From where the last scene looks at him and over his head at his shadow, inside the ring; the middle of the shadow, and the lens (degrees) in which it stands large. */
+export function shadowView(s: LightState, him: Spot): { eye: Point; at: Point; lens: number } {
+  const { eye, at, lens } = lookFor(s, him);
+  return { eye, at, lens };
 }
 /** m from a place to the nearest blade. */
 export function clearOfIce(p: Spot): number {

@@ -2,3 +2,5 @@
 .dark-hail .hud > *:not(:has(#prompt)):not(#prompt), .dark-hail #joy, .dark-hail #tJump, .dark-hail #tEye, .dark-hail #tThrow, .dark-hail #goal { opacity: 0 !important; pointer-events: none !important; }
 /* In the crater a button with nothing to say (in the fall, in a scene's first moment) is away, not an empty frame. */
 .dark-in #tAct.idle { visibility: hidden; }
+/* throwing sand is always there; only where a beam is near enough to be shown by it does it stand out. Its right end stays where it is, and so does everything round it */
+.dark-calm #tAct { justify-self: end; width: 86px; border-color: rgba(236, 232, 223, .35); color: inherit; }

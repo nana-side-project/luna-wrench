@@ -125,7 +125,7 @@ export function emit(pool: Pool, x: number, y: number, z: number, vx: number, vy
   pool.vel[i * 3 + 1] = vy;
   pool.vel[i * 3 + 2] = vz;
   const k = pool === dust ? (1 - 0.85 * shadowAmt(x, z)) * (1 - 0.55 * ironNow(x, z)) : 1; // no sun on dust in a permanent shadow; iron sand is dark
-  const own = pool === dust ? place.now?.dust : undefined; // a place with a light of its own
+  const own = pool === dust && r <= 1 ? place.now?.dust : undefined; // a place with a light of its own; dust brighter than white stands in a lamp there and says so itself
   pool.col[i * 4] = own ? own[0] : r * k;
   pool.col[i * 4 + 1] = own ? own[1] : g * k;
   pool.col[i * 4 + 2] = own ? own[2] : b * k;

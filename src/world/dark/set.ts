@@ -63,6 +63,8 @@ export const dark = {
   /** he can see his face in a glass right now (written here); off: no such thing now */
   sees: false,
   noFace: false,
+  /** 0..1: while his shadow is looked at the shining glass of the small mirror, which stands before the same wall, is calm */
+  calm: 0,
   /** the last scene: he stands in nobody's light */
   aside: false,
   /** C rocks in its frost, s since he pulled (-1: no) */
@@ -238,7 +240,7 @@ function* build(): Generator<void, DarkSet> {
       return;
     }
     turnTo(c, onBack ? { x: -sC, y: 0.1, z: -cC } : into.C ? normalOf(into.C, from.C ?? wayOf(s.C.az, 0)) : dark.free < 1 ? normalOf(wayOf(azOf(P.B, s.C), 0), wayOf(s.C.az, 0)) : wayOf(s.C.az, 0), onBack ? 1 : soft);
-    c.lit.value = lit.on.has('C') ? 1 : 0;
+    c.lit.value = lit.on.has('C') ? 1 - 0.7 * dark.calm : 0;
   }
   function light(rdt: number): void {
     const s = dark.light, lit = solve(), legs = lit.legs;
@@ -391,7 +393,7 @@ function* build(): Generator<void, DarkSet> {
 
   function lamp(rdt: number): void {
     dark.lamp += Math.max(-rdt / 0.6, Math.min(rdt / 0.35, dark.lampWant - dark.lamp));
-    let to = B.moveAmt > 0.12 || dark.hand || dark.aside ? B.face : cam.yaw + Math.PI;
+    let to = B.moveAmt > 0.12 || B.throwT !== null || dark.hand || dark.aside ? B.face : cam.yaw + Math.PI;
     const off = Math.atan2(Math.sin(to - B.face), Math.cos(to - B.face));
     to = B.face + Math.max(-1.35, Math.min(1.35, off));
     lampYaw = angLerp(lampYaw, to, 1 - Math.exp(-rdt * 5));

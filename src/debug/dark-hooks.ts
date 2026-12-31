@@ -9,6 +9,7 @@ import { setSun } from '../world/sky';
 import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
 import { anew, dark, darkSet, him, enterDark, leaveDark, prepareCrater } from '../world/dark/set';
 import { mirrorAModel } from '../world/dark/rim-mirror';
+import { dust } from '../fx/particles';
 import { heightAt } from '../world/terrain';
 import { camera, scene } from '../render/renderer';
 import { stage } from '../render/stage';
@@ -97,6 +98,12 @@ addHooks({
     };
   },
   visitDo: (what: 'finale' | 'letGo' | 'lay' | 'leave' | 'skip') => (what === 'skip' ? skipSequence() : void visit[what]()),
+  /** grains of dust in flight */
+  darkDust: () => dust.data.filter((d) => d.l > 0).length,
+  /** What she answers now, with all that goes with it, as from the pause menu. */
+  darkAnswer: () => visit.answer(),
+  /** Where a place of the plan stands in the picture, 0..1 from the left and from above; in: before the eye. */
+  darkSee: (u: number, v: number, h: number) => { const w = toWorld({ u, v, h }), p = B.pos.clone().set(w.x, w.y, w.z).project(darkSet().camera); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, in: p.z < 1 }; },
   /** As if the page had been closed with this in the save, and opened again: he stands at (u, v). In the run of chapter 2 the station begins again as it does from a save; the trial alone just enters. */
   darkFrom: async (data: unknown, u: number, v: number, az = 180): Promise<void> => {
     const p = toWorld({ u, v, h: 0 }), at = { x: p.x, z: p.z, face: faceOf(az) };
