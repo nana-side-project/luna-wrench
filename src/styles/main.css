@@ -269,6 +269,10 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* the word is the puzzle for whoever plays without sound: it must read on the white hull, too */
 .sig-l{font-weight:700;font-size:13px;color:#f0f2f7;letter-spacing:.14em;margin-top:-4px;text-shadow:1px 0 1px #03060e,-1px 0 1px #03060e,0 1px 1px #03060e,0 -1px 1px #03060e,0 0 3px #03060e,0 0 5px rgba(3,6,14,.8)}
 .sig.clear .sig-l{color:#b6f8ff}
+.sig svg{transition:opacity .3s}
+.sig.here svg{opacity:.22}
+.sig.here .pip{display:none}
+@media (max-height:330px){.sig.here{display:none}} /* very low: its place is needed for the words */
 @media (max-width:640px){.sig{top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px);width:150px}}
 .clock.box{background:linear-gradient(90deg,transparent,rgba(5,7,13,.4) 18%,rgba(5,7,13,.4) 82%,transparent);border:0;clip-path:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 0 2px #05070d,0 1px 3px #05070d}
 .clock{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 58px);transform:translateX(-50%);padding:5px 12px;font-size:12px;color:var(--mira);white-space:nowrap;pointer-events:none}
@@ -294,6 +298,12 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .photo.big{width:min(640px,calc(100vw - 32px));cursor:zoom-out}
 .photo.done{border-color:rgba(126,243,255,.6)}
 .photo.done .pmeta b{color:var(--bolt)}
+/* the moment it matches (fx/photo-match.ts sizes it) */
+.photo{box-shadow:inset 0 0 0 1px rgba(126,243,255,0),inset 0 0 10px rgba(126,243,255,0);transition:width .35s ease,box-shadow .45s ease}
+.photo.lit{box-shadow:inset 0 0 0 1px rgba(126,243,255,.6),inset 0 0 10px rgba(126,243,255,.4)}
+.photo .pmeta{max-height:44px;transition:max-height .4s ease,margin .4s ease,opacity .25s ease .2s}
+.photo.grown .pmeta{max-height:0;margin-top:0;opacity:0;transition-delay:0s}
+.match-light{position:absolute;left:-64px;top:-64px;width:128px;height:128px;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity}
 .photo:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #ghost{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .45s ease;mix-blend-mode:screen}
 
@@ -350,7 +360,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   #stage.touchui .status{width:167px}
   /* the strip ends beside it: through the thin shade its letters would mix with the panel's */
   #stage.touchui .compass{width:min(440px,calc(100vw - 382px))}
-  .photo.big{width:min(calc((100vh - 110px)*4/3),calc(100vw - 32px))}
+  .photo.big,#stage.touchui .photo.big{width:min(calc((100vh - 110px)*4/3),calc(100vw - 32px))}
   #joy{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .tbtns{bottom:max(14px,env(safe-area-inset-bottom,0px))}
   .sub{bottom:30%}

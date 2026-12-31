@@ -12,7 +12,7 @@ import { COLLIDERS, type Collider } from '../world/props';
 import { sky } from '../world/sky';
 import { ignite } from '../world/rocket';
 import { B } from '../actors/bolt';
-import { IN } from '../input/controls';
+import { IN, steering } from '../input/controls';
 import { ghost } from '../ui/cards';
 import { G, OP, SETTINGS, playNow, reduced } from '../game/state';
 import { place } from '../game/place';
@@ -179,7 +179,7 @@ function stepCine(c: NonNullable<typeof OP.cineCam>, dt: number): void {
 
 export function updateCamera(dt: number): void {
   const target = tmpV2.set(B.pos.x, B.pos.y + CAMERA.targetHeight, B.pos.z);
-  if (OP.tween?.yields && IN.camManualT > OP.tween.t0) OP.tween = null;
+  if (OP.tween?.yields && (IN.camManualT > OP.tween.t0 || steering())) OP.tween = null;
   if (OP.tween) {
     const w = OP.tween, k = Math.min(1, (performance.now() - w.t0) / w.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     const c = cam as unknown as Record<string, number>;

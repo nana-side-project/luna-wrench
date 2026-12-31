@@ -14,6 +14,8 @@ export const IN = {
   jumpBuf: 0,
   /** performance.now() when the player last moved the camera by hand */
   camManualT: 0,
+  /** a finger (or the mouse button) lies on the picture, by which he turns the view */
+  looking: false,
   /** E (or the touch action button) is held */
   eHeld: false,
   /** the touch action button is held */
@@ -23,6 +25,9 @@ export const IN = {
   /** performance.now() when the portrait rotate notice paused the game (0 = not paused) */
   rotPaused: 0,
 };
+
+/** He pushes the stick, or its keys. */
+export const steering = (): boolean => Math.hypot(joy.x, joy.y) > 0.1 || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((k) => keys.has(k));
 
 /** Touch controls are in use (first touch, or a coarse pointer). */
 export const touch = { mode: false };

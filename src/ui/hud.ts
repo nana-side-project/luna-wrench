@@ -220,7 +220,9 @@ export function setJumpLabel(text: string | null, pips = 0): void {
 
 /* ---------- action prompt + hold ring ---------- */
 /** The words for gathering, which game/gather.ts has from content. */
-export const promptText = { dig: (): string => '', give: (): string => '', bench: (_raise: boolean): string => '', teach: (): boolean => false };
+export const promptText = { dig: (): string => '', give: (): string => '', bench: (_raise: boolean): string => '', teach: (): boolean => false,
+  /** something is being shown just now: words that only offer to dig wait for it */
+  waits: (): boolean => false };
 /** What Bolt can do here is only to listen to her. */
 export const talkPrompt = (): boolean => {
   const ov = actionNow();
@@ -252,14 +254,14 @@ export function updatePrompt(inter: Interaction | null, holdKind: HoldKind | nul
     if (ov.holdP != null) ring.style.setProperty('--p', Math.min(100, ov.holdP * 100) + '%');
     return;
   }
-  if (inter && S.phase === 'play' && (inter.type !== 'dig' || inter.near || holdKind || (inter.iron && promptText.teach()))) {
+  if (inter && S.phase === 'play' && (holdKind || inter.type !== 'dig' || !promptText.waits()) && (inter.type !== 'dig' || inter.here || holdKind || (inter.iron && promptText.teach()))) {
     const K = touch.mode ? '' : '<kbd>E</kbd> ';
     let txt: string;
     if (inter.type === 'talk') txt = `${K}${rocketName()}の声を聞く`;
     else if (inter.type === 'bench') txt = `${K}${promptText.bench(!!inter.raise)}`;
     else if (inter.type === 'give') txt = `${K}長押し　${promptText.give()}`;
     else if (inter.type === 'install') txt = `${K}${partName}を取り付ける`;
-    else txt = `${K}長押し　${inter.near ? 'ここを掘る' : inter.iron ? promptText.dig() : '掘る'}`;
+    else txt = `${K}長押し　${inter.here ? 'ここを掘る' : inter.iron ? promptText.dig() : '掘る'}`;
     if (D.promptT.dataset.t !== txt) {
       D.promptT.innerHTML = txt;
       D.promptT.dataset.t = txt;
