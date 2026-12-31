@@ -18,7 +18,7 @@ import { abilities, activate, progress, puzzleState, registerChapter, solve } fr
 import { ask, hintCfg } from '../../../game/hints';
 import { readAside, requestSave, saveCur, writeAside } from '../../../game/save';
 import { IN, actHooks, joy, keys, standStill, touch } from '../../../input/controls';
-import { runSequence, seqState, type SeqCtx } from '../../../story/sequencer';
+import { runSequence, seqState, skipSequence, type SeqCtx } from '../../../story/sequencer';
 import { askNear, glowGoal, hideHint, renderGoal, setAction, showHint, type ActionLabel, type Goal } from '../../../ui/hud';
 import { menuHooks } from '../../../ui/menu';
 import { clearVoice, sayLine, voice } from '../../../ui/mira-voice';
@@ -323,7 +323,9 @@ function palmOn(w: Exclude<Hand, 'G'>): number {
   h.x.set(0, 0, 1).transformDirection(e); // through the plate, away from him
   h.y.set(-1, 0, 0).transformDirection(e); // from the finger tips out to the wrist
   h.z.crossVectors(h.x, h.y);
-  h.at.set(-S - 0.095, y, -0.012).applyMatrix4(e);
+  // on the old one just so that the three fingers of it lie on the three marks (their middle is not the middle of the hand)
+  if (w === 'C') h.at.set(-S - 0.12, y + 0.042, -0.012).applyMatrix4(e);
+  else h.at.set(-S - 0.095, y, -0.012).applyMatrix4(e);
   B.palm.p.copy(h.at);
   B.palm.q.setFromRotationMatrix(h.m.makeBasis(h.x, h.y, h.z));
   const c = Math.cos(B.face), s2 = Math.sin(B.face);
@@ -794,14 +796,14 @@ async function finale(again = false): Promise<void> {
         travel(7.5, here(), ...round, { pos: eye2, look: far });
         await q.hold(1500);
       }
-    } else if (!still) travel(9.5, here(), ...round, { pos: eye2, look: far });
+    } else if (!still) travel(8, here(), ...round, { pos: eye2, look: far });
     await q.hold(1700);
     // he notices the shadow, as soon as he has come to where he stands
     scene.face = Math.atan2(far.x - B.pos.x, far.z - B.pos.z);
     look.at = far.clone().setY(far.y + 2);
     look.left = 9;
     // the view has come to rest on it before he lifts the hand
-    await q.hold(still ? 1200 : 3600);
+    await q.hold(still ? 1200 : Math.max(3600, (shot.secs - shot.t) * 1000 - 700));
     if (scene.to) B.pos.copy(v3({ ...s, h: groundAt(s.u, s.v) })), (scene.to = null);
     D.stage.classList.add('dark-hail');
     Object.assign(run, { wish: 1, wished: 0 });
@@ -1056,7 +1058,7 @@ export async function enter(first: boolean): Promise<void> {
   OP.snap = true;
   IN.camManualT = land0.t = 0;
   S.phase = 'play';
-  const l = solveLight({ ...dark.light, him: him() });
+  const l = solveLight({ ...dark.light, him: run.seen.end ? null : him() }); // once all of them have woken he is not in their way any more
   dark.great = run.over && l.all ? 60 : -1;
   if (heightHere() < 34) craterTone(run.over ? 0.6 : 1, 6);
   if (run.seen.fit) setHand();
@@ -1083,6 +1085,8 @@ export async function enter(first: boolean): Promise<void> {
 /** The first picture: a mirror in the last sun, under it a hole without a floor, and down there one glint, with the spot of its light beside it. It stands still for two seconds, then the stick is his. */
 async function arrive(no: number): Promise<void> {
   const m = P.A;
+  while (seqState.id && no === life.no) await pdelay(50); // left and come again at once: the scene he left ends first
+  if (no !== life.no) return;
   await runSequence({ id: 'c2-dark-in', skipFirst: true, checkpoint: false }, async (q) => {
     travel(0, { pos: v3({ u: m.u - 0.9, v: m.v + 4.4, h: m.h + 6.4 }), look: v3({ u: m.u - 5.5, v: m.v - 20, h: m.h - 17 }) });
     await q.hold(2000);
@@ -1097,6 +1101,7 @@ export function leave(): void {
   life.no++;
   const over = life.over;
   life.over = null;
+  if (seqState.id?.startsWith('c2-dark')) skipSequence(); // what is left of a scene ends within a tenth of a second
   const ours = shot.path !== null || run.busy || run.hand !== null;
   if (hooks) Object.assign(actHooks, hooks), (hooks = null);
   dark.work = null;

@@ -28,7 +28,7 @@ import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
 import { darkSky } from './sky';
 import { GLOW, HEAP, darkThings, type Mirror, type Things } from './things';
 import { oldGroove } from './old-groove';
-import { basketDepth, hideLoad } from './on-back';
+import { rides, hideLoad } from './on-back';
 import { air, darkAir } from './air';
 
 const P = PLAN;
@@ -215,8 +215,8 @@ function* build(): Generator<void, DarkSet> {
     turnTo(things.B, into.B ? normalOf(into.B, from.B ?? wayOf(s.B.az, 0)) : wayOf(s.B.az, 0), into.B && dark.hand !== 'B' ? 1 : soft);
     things.B.lit.value = lit.on.has('B') ? 1 : 0;
     const c = things.C, onBack = dark.carried === 'c', sC = Math.sin(B.face), cC = Math.cos(B.face), rock = dark.pull >= 0 ? Math.sin(dark.pull * 11) * 0.13 * Math.exp(-dark.pull * 2) : 0;
-    // on his back it hangs behind his basket, however large that is; the light knows nothing of it
-    const behind = 0.46 + basketDepth().out, onHim = B.pos.y + P.C.carried - P.C.h + basketDepth().up;
+    // on his back it stands on the rim of his basket, however large that is; the light knows nothing of it
+    const behind = 0.46 + rides().out, onHim = B.pos.y + P.C.carried - P.C.h + rides().up;
     if (onBack) c.root.position.set(B.pos.x - sC * behind, onHim, B.pos.z - cC * behind);
     else {
       const w = toWorld(at(s.C, groundAt(s.C.u, s.C.v)));
@@ -261,7 +261,7 @@ function* build(): Generator<void, DarkSet> {
     }
     // ---- the globe: a lamp to all sides. His own lamp on it is light too, a little
     const g = things.G, w = toWorld(s.G), sunlit = lit.on.has('G');
-    const slung = dark.carried === 'g' ? basketDepth() : null;
+    const slung = dark.carried === 'g' ? rides() : null;
     g.root.position.set(w.x - (slung ? Math.sin(B.face) * slung.out : 0), w.y + (slung?.up ?? 0), w.z - (slung ? Math.cos(B.face) * slung.out : 0));
     g.cage.rotation.y = faceOf(dark.carried !== 'g' ? dark.cage : azOfFace(B.face));
     g.legs.visible = dark.carried !== 'g';
@@ -414,6 +414,7 @@ function* build(): Generator<void, DarkSet> {
     own.position.copy(lampAt).addScaledVector(lampDir, 1.2);
     own.position.y = B.pos.y + 0.35;
     own.intensity = Math.min(1, dark.lamp * 1.8) * 1.3;
+    if (dark.aside && B.palm.k > 0.01 && dark.lift < 0) (own.position.copy(camera.position).y += 0.3), (own.intensity = 0.7); // near by, his dark hand is to be seen on the dark glass
   }
 
   function onBolt(): void {

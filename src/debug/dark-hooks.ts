@@ -1,7 +1,7 @@
 // The dark crater, before chapter 2 is there to lead to it: `?try=dark`, or `<html data-try="dark">` in a
 // page made for it (a single file is opened without an address of its own), puts the visit behind the start button
 // (chapters/ch2/dark/), and keeps the player's own save out of it. The hooks below set the place by hand for pictures and tests.
-import { B } from '../actors/bolt';
+import { B, gaze } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { DARK_TAU } from '../config/ch2-dark';
 import { OP, S } from '../game/state';
@@ -10,15 +10,19 @@ import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '..
 import { anew, dark, darkSet, him, enterDark, leaveDark, prepareCrater } from '../world/dark/set';
 import { mirrorAModel } from '../world/dark/rim-mirror';
 import { heightAt } from '../world/terrain';
-import { scene } from '../render/renderer';
+import { camera, scene } from '../render/renderer';
+import { stage } from '../render/stage';
+import { place } from '../game/place';
+import { action } from '../ui/hud';
+import { actHooks, standStill } from '../input/controls';
 import { U } from '../world/dark/shade';
 import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
-import { darkMenu, registerDark, visit } from '../chapters/ch2/dark/visit';
+import { darkMenu, enter, load, registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
 import { CH, puzzleState } from '../game/chapters';
-import { emptySave, useStorage } from '../game/save';
+import { emptySave, saveCur, useStorage } from '../game/save';
 import { addHooks } from './hooks';
 
 /** The trial keeps what it saves under a name of its own, so the player's game is as it was afterwards. The first trial kept its own under `try-dark:`, the second, with its things in other places, under `try-dark2:`; none knows of the others. */
@@ -92,6 +96,18 @@ addHooks({
     };
   },
   visitDo: (what: 'finale' | 'letGo' | 'lay' | 'leave') => void visit[what](),
+  /** As if the page had been closed with this in the save, and opened again: he stands at (u, v). The station's own promise is not told. */
+  darkFrom: (data: unknown, u: number, v: number, az = 180) => {
+    const p = toWorld({ u, v, h: 0 }), at = { x: p.x, z: p.z, face: faceOf(az) };
+    visit.leave();
+    load(data);
+    if (saveCur.save) saveCur.save.bolt = at;
+    void enter(false);
+    B.face = at.face;
+    cam.yaw = B.face + Math.PI;
+  },
+  /** What is left of the place once he is out of it. */
+  darkLeft: () => ({ in: !!place.now, stage: !!stage.now, work: !!dark.work, down: actHooks.down === visit.press, palm: B.palm.k, hail: B.hail, lamp: dark.lamp, fov: camera.fov, action: !!action.cur, gaze: !!gaze.at, lock: standStill.some((f) => f()), hand: dark.hand }),
   /** The building of the set in its steps, for whoever wants to time them. */
   buildDark: (): Generator<void> => prepareCrater(),
 });
