@@ -49,7 +49,7 @@ export const LINE_STEPS = {
   bring: give,
   async raise(page, timeout) {
     await page.evaluate(() => window.__lw.toBench());
-    await at(page, () => window.__lw.tools().here === 'raise', null, 'he can put the bench together', timeout);
+    await at(page, () => window.__lw.tools().here === 'raise' && window.__lw.gather().inter === 'bench', null, 'he can put the bench together', timeout);
     await page.keyboard.press('e');
     await at(page, () => window.__lw.tools().up, null, 'the bench is being put together', timeout);
   },
@@ -58,7 +58,7 @@ export const LINE_STEPS = {
     // it opens by itself the first time; whoever closed it opens it again
     if (!(await page.evaluate(() => window.__lw.tools().open))) {
       await page.evaluate(() => window.__lw.toBench());
-      await at(page, () => window.__lw.tools().here === 'open', null, 'he can open the bench', timeout);
+      await at(page, () => window.__lw.tools().here === 'open' && window.__lw.gather().inter === 'bench', null, 'he can open the bench', timeout);
       await page.keyboard.press('e');
     }
     await at(page, () => document.querySelector('.bench-page.on'), null, 'its page', timeout);

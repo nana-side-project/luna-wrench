@@ -170,6 +170,7 @@ export let ready: Promise<void> = Promise.resolve();
 const renderer = initRenderer(D.canvas);
 if (!renderer) {
   D.nogl.hidden = false;
+  D.stage.classList.add('no-gl'); // nothing dark lies over the words (his closed eyes would)
   D.cold.hidden = true;
 } else {
   buildTerrain(scene, B.pos);

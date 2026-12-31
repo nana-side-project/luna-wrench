@@ -177,6 +177,11 @@ async function play(m: Movie, again: boolean): Promise<void> {
 export const playMovie = (m: Movie): Promise<void> => play(m, false);
 
 const recap = { t: 0 };
+/** A new game: the line a skipped movie left on the card belongs to the old one. */
+export function dropRecap(): void {
+  recap.t = 0;
+  goalRecap(null);
+}
 export const movieOf = (id: string): Movie | undefined => MOVIES.find((m) => m.id === id);
 /** Watch one again, now. */
 export function recall(id: string): void {

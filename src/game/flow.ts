@@ -34,6 +34,7 @@ import { opCtl, pdelay } from '../story/timing';
 import { endShot } from '../story/first-word';
 import { primeOpening } from '../story/opening';
 import { checkpoint, seen, seqState, started } from '../story/sequencer';
+import { dropRecap } from '../story/movies';
 import { p1 } from '../puzzles/p1-photo';
 import { p2 } from '../puzzles/p2-signal';
 import { p3 } from '../puzzles/p3-shadow';
@@ -491,6 +492,7 @@ export function resetGame(withOpening: boolean): void {
   hush();
   hushMusic();
   dropLines();
+  dropRecap();
   clearSave();
   resetLater();
   goingOn();
