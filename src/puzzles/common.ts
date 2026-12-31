@@ -9,7 +9,7 @@ import { B, turnBolt } from '../actors/bolt';
 import { tweenCam } from '../camera/rig';
 import { cam } from '../camera/state';
 import { S, reduced } from '../game/state';
-import { IN } from '../input/controls';
+import { IN, steering } from '../input/controls';
 import { scene } from '../render/renderer';
 import { shrinkTextures } from '../render/shrink';
 import { halo, litDisplay } from '../world/halo';
@@ -70,11 +70,11 @@ export function stepLookThere(rdt: number): void {
     there.at = null;
     return;
   }
-  if (B.moveAmt >= 0.1) return;
+  if (B.moveAmt >= 0.1 || steering()) return; // also against a rock: his thumb steers
   there.at = null;
   const dx = p.x - B.pos.x, dz = p.z - B.pos.z, now = performance.now();
   turnBolt(Math.atan2(dx, dz));
-  if (cam.fp || now - IN.camManualT < LOOK_THERE.hands) return;
+  if (cam.fp || IN.looking || now - IN.camManualT < LOOK_THERE.hands) return;
   const want = Math.atan2(-dx, -dz), off = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
   const side = off < 0 ? -1 : 1, past = LOOK_THERE.past + LOOK_THERE.close / Math.max(1.8, Math.hypot(dx, dz));
   const k = Math.min(Math.max(LOOK_THERE.off, past), Math.max(past, Math.abs(off)));

@@ -250,6 +250,7 @@ export function initInput(): void {
   onWatch.push(() => {
     if (joy.id !== null) lay.set(joy.id, { ...thumbAt });
     drag = null;
+    IN.looking = false;
     releaseHeld();
   });
 
@@ -261,6 +262,7 @@ export function initInput(): void {
     if (watch.on) return void lay.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (S.phase === 'op') OP.press = true;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    IN.looking = true;
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -282,7 +284,9 @@ export function initInput(): void {
     else cam.pitch = Math.max(CAMERA.pitchMin, Math.min(CAMERA.pitchMax, cam.pitch + dy * CAMERA.dragPitch * sp));
   });
   const endDrag = (e: PointerEvent): void => {
-    if (drag && drag.id === e.pointerId) drag = null;
+    if (!drag || drag.id !== e.pointerId) return;
+    drag = null;
+    IN.looking = false;
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);

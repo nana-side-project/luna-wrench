@@ -371,6 +371,9 @@ export const P1 = {
   matchOff: 7, // m from the photo's strip that counts as standing where it was taken
   matchHold: 0.3, // s standing there (on the ground) before it matches
   revealSecs: 0.8, // the photo turns from amber to colour
+  // the moment it matches (fx/photo-match.ts), s: the card grows (to `grow` at most, `clear` px from everything), the Earth in it
+  // glints, the light leaves for the pipe and lies on it; `word`: she begins, so that her 「ココ」 comes as the light lands
+  moment: { glint: [0.3, 1.15], leave: 1.05, fly: 0.6, pipe: 0.95, word: 1.15, end: 2.4, ahead: 1.2, grow: 1.45, clear: 8, lampSize: 2.6 },
   scarMin: 1.8, // m: the pump does not lie nearer to him than this when the photo matches
   scarBehind: 5, // m a scar behind the camera counts as farther away
   pipeRise: 0.7, // s its pipe takes to come out of the sand

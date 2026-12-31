@@ -296,6 +296,12 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .photo.big{width:min(640px,calc(100vw - 32px));cursor:zoom-out}
 .photo.done{border-color:rgba(126,243,255,.6)}
 .photo.done .pmeta b{color:var(--bolt)}
+/* the moment it matches (fx/photo-match.ts sizes it) */
+.photo{box-shadow:inset 0 0 0 1px rgba(126,243,255,0),inset 0 0 10px rgba(126,243,255,0);transition:width .35s ease,box-shadow .45s ease}
+.photo.lit{box-shadow:inset 0 0 0 1px rgba(126,243,255,.6),inset 0 0 10px rgba(126,243,255,.4)}
+.photo .pmeta{max-height:44px;transition:max-height .4s ease,margin .4s ease,opacity .25s ease .2s}
+.photo.grown .pmeta{max-height:0;margin-top:0;opacity:0;transition-delay:0s}
+.match-light{position:absolute;left:-64px;top:-64px;width:128px;height:128px;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity}
 .photo:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #ghost{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .45s ease;mix-blend-mode:screen}
 
