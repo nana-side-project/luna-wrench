@@ -70,7 +70,7 @@ let envScene: THREE.Scene | null = null, envMat: THREE.ShaderMaterial | null = n
 /** Draw the environment again when the sun has climbed or sunk 4 degrees; its compass direction is only a rotation. */
 export function updateEnvironment(renderer: THREE.WebGLRenderer): void {
   const el = lerp(THREE.MathUtils.radToDeg(Math.asin(SUN_DIR.y)), GOLD.el, light.gold), step = Math.max(-2, Math.round(el / 4));
-  if (step === envStep) return;
+  if (step === envStep || (light.gold > 0 && light.gold < 1 && envStep === envStep)) return; // on the way into the evening: once, when it has come (each one costs a phone a moment)
   envStep = step;
   if (!envScene || !envMat) {
     envMat = new THREE.ShaderMaterial({

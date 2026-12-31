@@ -33,6 +33,10 @@ export interface Chapter {
    * when asked. Without it the ask button hides at such moments (7.1: asking always gets an answer).
    */
   hint?(): string | null;
+  /** it opens the picture itself: 「つづきから」 begins in the dark, and no picture of the plain is seen before the chapter's own */
+  opens?: boolean;
+  /** Mira answers whenever she is asked (the key, the pause menu), also while her button is not there; hints never come by themselves (the chapter has its own clock for the button) */
+  answers?: boolean;
   /** per frame while the chapter runs (real seconds) */
   update?(rdt: number, now: number): void;
   /** it is left for a new game: whatever it has put on the screen, under his hands and round him goes. Safe at any moment, and twice. */

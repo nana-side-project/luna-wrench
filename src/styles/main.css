@@ -470,6 +470,31 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .ch2-menu .ch2-mrow{column-gap:6px}
   .ch2-menu :is(.ch2-seg button,.ch2-mbtn){padding-inline:7px}
 }
+/* two rows of a chapter with one button each stand side by side */
+@media (max-height:480px){
+  .ch2-menu-rows>.solo:not([hidden]):has(+ .solo:not([hidden])){grid-column:1}
+  .ch2-menu-rows>.solo:not([hidden]) + .solo:not([hidden]){grid-column:2}
+  /* and one alone beside 「音」 */
+  .ch2-menu-rows:has(>.solo:not([hidden])):not(:has(>.solo:not([hidden]) ~ .solo:not([hidden]),>[data-extra]:not(.solo):not([hidden]))){
+    &>.solo{grid-column:1}
+    &>:has([data-k="sound"]){grid-column:2}
+  }
+}
+/* a goal without words: no empty box (a button in it stays) */
+.goal.bare{visibility:hidden}
+.goal.bare .ch2-ask{visibility:visible}
+/* the last card of a later chapter: at the left edge, clear and quiet, and the lit place goes on beside it */
+#end.calm{--come:0s;background:linear-gradient(90deg,rgba(2,3,8,.82),rgba(2,3,8,.5) 42%,transparent 68%);-webkit-backdrop-filter:none;backdrop-filter:none;place-items:center start;animation:ch2-come var(--come) ease both}
+#end.calm>.card:not(.calm),#end:not(.calm)>.calm{display:none}
+#end .card.calm{width:min(400px,100%);background:none;border:0;gap:12px;padding:6px 8px;max-height:none}
+#end .card.calm h2{font-size:34px!important;letter-spacing:.12em}
+.card.calm p{font-family:var(--f-voice);font-size:17px;line-height:1.7;color:var(--ink)}
+.card.calm .cold-choices{justify-content:flex-start;margin-top:6px}
+.card.calm .btn{min-height:44px;padding:8px 18px}
+.card.calm .end-mem{margin-top:4px}
+.card.calm .ch2-mbtn{min-height:44px}
+.calm-ask p{font-size:15px}
+.ch2-rec-list .said{font-family:var(--f-voice);font-size:15px;color:var(--ink)}
 /* new ability (cyan frame, 3 s), chapter title (the opening title's font, smaller, 4 s), banner (3 s) */
 .ch2-ability,.ch2-chtitle{position:absolute;inset:0;z-index:16;display:grid;place-content:center;justify-items:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .45s ease}
 .ch2-ability.show,.ch2-chtitle.show,.ch2-banner.show{opacity:1}
@@ -478,6 +503,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .ch2-ability span{font-size:14px;color:#cbc7be}
 .ch2-chtitle p{margin:0;font-weight:700;letter-spacing:.3em;color:var(--ink);font-size:clamp(13px,1.6vw,16px)}
 .ch2-chtitle h2{margin:6px 0 0;font-family:var(--f-display);font-weight:400;font-size:clamp(30px,5.4vw,64px);line-height:1;color:var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.4),0 0 30px rgba(90,184,255,.25)}
+/* a name alone stands in the upper third: the picture under it is what is looked at */
+.ch2-chtitle:has(p:empty){place-content:start center;padding-top:14vh}
+.ch2-chtitle p:empty{display:none}
 .ch2-banner{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 64px);transform:translateX(-50%);z-index:16;padding:6px 16px;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;
   font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;color:var(--ink);background:rgba(9,12,19,.7);pointer-events:none;opacity:0;transition:opacity .45s ease}
 .ch2-still{transition:none!important}

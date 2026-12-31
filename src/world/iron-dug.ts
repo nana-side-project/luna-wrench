@@ -77,6 +77,21 @@ export function digOut(x: number, z: number, r: number = IRON.reach): number {
   }
   return u.all ? u.give.length / u.all : 0;
 }
+/** The ground from (x0, z0) to (x1, z1) lies as on the first day: no hollow, no line of the rake. What he has in his basket stays his. */
+export function smoothDug(x0: number, z0: number, x1: number, z1: number): boolean {
+  let changed = false;
+  for (let j = Math.max(0, cell(z0)); j <= Math.min(SIZE - 1, cell(z1)); j++)
+    for (let i = Math.max(0, cell(x0)); i <= Math.min(SIZE - 1, cell(x1)); i++) {
+      const k = j * SIZE + i;
+      if (map[k] || lines[k]) changed = true;
+      map[k] = lines[k] = 0;
+    }
+  if (changed) {
+    dug.version++;
+    dug.dirty = true;
+  }
+  return changed;
+}
 export function resetDug(): void {
   map.fill(0);
   lines.fill(0);

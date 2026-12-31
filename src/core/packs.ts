@@ -3,7 +3,7 @@
 // still, so play never hitches. A pack that fails is tried again; a pack that is late or not in this build is never an error:
 // needPack() then answers false and the story goes on without it.
 import { PACK } from '../config/tuning';
-import { loadPackModels, packInBuild, type PackName } from './models';
+import { dropPackModels, loadPackModels, packInBuild, type PackName } from './models';
 
 /** One step of getting a pack ready; it may return a promise (shaders that build in the background). */
 export type PackStep = () => void | Promise<void>;
@@ -17,15 +17,21 @@ interface Pack {
   held: number; // s a step has waited for Bolt to stand still
   busy: boolean;
   asked: number; // s since the files were asked for
+  dropped: boolean; // thrown away: only whoever needs it brings it back, never the quiet fetching
+  age: number; // goes up when it is thrown away: what an older one still brings is not taken
 }
 /** What fetches a pack (the tests put their own here). */
-export const packIO = { load: loadPackModels, inBuild: packInBuild };
-const packs = new Map<PackName, Pack>();
+export const packIO = { load: loadPackModels, inBuild: packInBuild, drop: dropPackModels };
+const packs = new Map<PackName, Pack>(), gates = new Map<PackName, () => boolean>();
 let played = 0;
 
 /** Say how a pack is made ready once its files are there. */
 export function onPack(name: PackName, make: () => PackStep[]): void {
-  packs.set(name, { phase: packIO.inBuild(name) ? 'idle' : 'none', steps: [], make, tries: 0, wait: 0, held: 0, busy: false, asked: 0 });
+  packs.set(name, { phase: packIO.inBuild(name) ? 'idle' : 'none', steps: [], make, tries: 0, wait: 0, held: 0, busy: false, asked: 0, dropped: false, age: 0 });
+}
+/** The quiet fetching in play takes this pack only while may() holds (without one: from the first seconds of play on). */
+export function packFrom(name: PackName, may: () => boolean): void {
+  gates.set(name, may);
 }
 export const packPhase = (name: PackName): Phase => packs.get(name)?.phase ?? 'none';
 
@@ -33,9 +39,14 @@ function fetchPack(name: PackName, p: Pack): void {
   p.phase = 'loading';
   p.tries++;
   p.asked = 0;
-  const n = p.tries;
+  p.dropped = false;
+  const n = p.tries, age = p.age;
   packIO.load(name).then(
     () => {
+      if (age !== p.age) {
+        if (p.phase === 'idle') packIO.drop(name); // nobody wants it any more
+        return;
+      }
       if (p.phase !== 'loading' && p.phase !== 'failed') return; // another try was quicker
       p.steps = p.make();
       p.phase = p.steps.length ? 'steps' : 'ready';
@@ -51,7 +62,7 @@ function fail(p: Pack): void {
   p.wait = PACK.retry[Math.min(p.tries, PACK.retry.length) - 1];
 }
 function step(p: Pack): void {
-  const f = p.steps.shift();
+  const f = p.steps.shift(), age = p.age;
   p.held = 0;
   p.wait = PACK.stepGap;
   if (!f) {
@@ -59,10 +70,12 @@ function step(p: Pack): void {
     return;
   }
   const done = (): void => {
+    if (age !== p.age) return;
     p.busy = false;
     if (!p.steps.length) p.phase = 'ready';
   };
   const broke = (): void => {
+    if (age !== p.age) return;
     p.busy = false;
     p.phase = 'none'; // the files came but this device cannot use them
   };
@@ -83,7 +96,7 @@ export function tickPacks(dt: number, playing: boolean, calm: boolean, soon = fa
   if (playing) played += dt;
   if (played < PACK.startAfter) return;
   for (const [name, p] of packs) {
-    if (p.phase === 'ready' || p.phase === 'none') continue;
+    if (p.phase === 'ready' || p.phase === 'none' || (p.phase === 'idle' && (p.dropped || gates.get(name)?.() === false))) continue;
     if (p.phase === 'loading' && (p.asked += dt) > PACK.stalled) fail(p); // a server that never answers: ask again
     if (p.phase === 'loading' || p.busy) return; // one thing at a time
     p.wait -= dt;
@@ -118,14 +131,18 @@ export async function needPack(name: PackName, ms: number, frame: () => Promise<
   }
 }
 /**
- * Throw a pack's files away again (geometries, textures, materials); needPack() may fetch it once more, and its makers then run a second time.
- * STUB (package flow): only the promise of it is here, nothing is freed yet.
+ * Throw a pack's files away again (geometries, textures, materials), so that the next set has room. Safe at any moment, and twice. It comes back
+ * only through wantPack() or needPack(), and its makers then run once more: they keep nothing of the old files.
  */
 export function dropPack(name: PackName): void {
-  void name;
+  const p = packs.get(name);
+  if (!p || p.phase === 'none') return;
+  Object.assign(p, { phase: 'idle', steps: [], tries: 0, wait: 0, held: 0, busy: false, asked: 0, dropped: true, age: p.age + 1 });
+  packIO.drop(name);
 }
 /** For the tests: forget every pack and the time played. */
 export function resetPacks(): void {
   packs.clear();
+  gates.clear();
   played = 0;
 }

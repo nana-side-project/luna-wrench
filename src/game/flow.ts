@@ -47,6 +47,7 @@ import { gatherScene, gatherText, gathering, initGather, leadStep, resetGather, 
 import { initLine, lineHooks, resumeLine, startLine } from './line';
 import { linedOf } from './line-rules';
 import { patch, settlePlates } from './patching';
+import { fuelAfterFire, keepFuel, resetFuel } from './fuel';
 import { notSpent } from './iron';
 import type { ChapterPuzzle, Part, Puzzle, SaveData, StartHow } from './puzzle';
 import { madeCount } from './tools';
@@ -205,6 +206,7 @@ function registerSaves(): void {
   });
   registerSave('bolt', {
     save: () => {
+      if (seqState.id && seqState.again) return undefined; // a memory stands him elsewhere: where he was before it holds
       const at = mending.ground ?? B.pos, cur = { x: at.x, z: at.z, face: B.face };
       if (!inLaterChapter()) return cur;
       // in a cinematic (a flashback may stand Bolt somewhere else): the newest safe spot from before it
@@ -218,6 +220,7 @@ function registerSaves(): void {
   registerSave('trail', { save: () => encodeTrail() });
   registerSave('puzzles', {
     save: () => {
+      if (seqState.id && seqState.again) return undefined;
       const prev = saveCur.save?.puzzles ?? {};
       if (S.opened && !inLaterChapter()) return savePuzzles(ch1Puzzles(prev));
       return savePuzzles(ch1.puzzles ? { ...prev, ...ch1.puzzles } : prev);
@@ -233,6 +236,7 @@ function registerSaves(): void {
       return { times, talks: talkCount(), lastPlayed: Date.now() };
     },
   });
+  keepFuel();
   registerSaveExt('talks', {
     save: () => hintState.talks,
     load: (v) => {
@@ -439,6 +443,7 @@ export async function handOff(): Promise<void> {
   S.done = true;
   S.phase = 'cine';
   G.mlv = 3;
+  fuelAfterFire();
   G.holdKind = null;
   D.sig.hidden = true;
   D.clock.hidden = true;
@@ -475,6 +480,7 @@ function resetLater(): void {
   checklistFor.keys = null;
   checklistFor.title = undefined;
   resetGather();
+  resetFuel();
   ch1.pending = ch1.final = ch1.puzzles = null;
   safe.spots.length = 0;
 }
@@ -649,10 +655,12 @@ export async function continueGame(save: SaveV2): Promise<void> {
     started.clear();
     resetGather(fitted(mendCh1(save.ch1))); // a save from before the gathering has nothing of it
     applyParts(save, ['seen'], ['seqStarted', 'words', 'tools', 'iron', 'plates']); // the movies already watched, or begun; what she has said; his tools, then his iron, then the plates it became
+    if (save.ch1.done && hasChapter(2)) veil(1, 0); // the next chapter opens it, on its own first picture
     restoreGame(save.ch1);
     if (S.done && hasChapter(2)) void handOff(); // 第1章クリア saved before chapter 2 existed: on to T-1
     return;
   }
+  if (later.opens) veil(1, 0); // before anything is drawn: the chapter opens it where he really is
   const s = dropArms(normalizeV2(JSON.parse(JSON.stringify(save))) as SaveV2);
   // chapter 1 is behind: its state stays "done" (its interactions are off), its records stay
   resetState();
@@ -712,7 +720,7 @@ export async function continueGame(save: SaveV2): Promise<void> {
   D.canvas.focus();
   const recap = recapLine(s);
   if (recap != null) {
-    void fadeFromDark();
+    if (!later.opens) void fadeFromDark();
     glowGoal();
     greeting.first = true;
     const lines = [chapterText.resumeFirst];

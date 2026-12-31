@@ -156,6 +156,17 @@ export function blowPrints(r: number, x: number, z: number): void {
   }
   prints.instanceMatrix.needsUpdate = true;
 }
+/** No print and no hole from (x0, z0) to (x1, z1). */
+export function clearMarks(x0: number, z0: number, x1: number, z1: number): void {
+  for (const mesh of [prints, holes]) {
+    const m = mesh.instanceMatrix.array;
+    for (let i = 0; i < mesh.count; i++) {
+      const px = m[i * 16 + 12]!, pz = m[i * 16 + 14]!;
+      if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1) for (let k = 0; k < 12; k++) m[i * 16 + k] = 0;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
 export function resetPrints(): void {
   prints.count = 0;
   printI = 0;

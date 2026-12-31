@@ -1,7 +1,7 @@
 // Full-screen overlays: the reward message after a repair, the end card, the rotate notice.
 // The reward's waits count play time (they hold while the pause menu is open).
 import { REWARD_PACE } from '../config/tuning';
-import type { GameState } from '../game/state';
+import { reduced, type GameState } from '../game/state';
 import { pdelay as delay } from '../story/timing';
 import { speechEnd } from '../story/speech';
 import { D } from './dom';
@@ -71,6 +71,7 @@ export const fmt = (x: number): string => {
 
 /** The end card with the time each puzzle took and how many hints Mira gave. */
 export function showEnd(S: GameState): void {
+  hideCard();
   S.times.forEach((t, i) => {
     if (D.stT[i]) D.stT[i].textContent = fmt(t);
   });
@@ -81,6 +82,68 @@ export function showEnd(S: GameState): void {
   D.endMem.hidden = !movies.length;
   D.end.hidden = false;
   D.againOp.focus();
+}
+
+/** One of the last card's buttons; ask: it asks once more before it does it. */
+export interface CardButton {
+  label: string;
+  ghost?: boolean;
+  on(): void;
+  ask?: { q: string; yes: string; no: string };
+}
+let calm: HTMLElement | null = null;
+/** A quiet card at the edge of the picture, over a place that goes on behind it (the end of a later chapter). The first button has the focus. memories: with 「思い出を見る」 under it. */
+export function showCard(o: { title: string; text: string; buttons: readonly CardButton[]; memories?: string; secs?: number }): void {
+  if (!calm) {
+    calm = document.createElement('div');
+    calm.className = 'card calm';
+    D.end.append(calm);
+  }
+  const box = calm, make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    el.className = cls;
+    return el;
+  };
+  const row = make('div', '', 'cold-choices'), question = make('div', '', 'calm-ask'), button = (label: string, ghost: boolean, on: () => void): HTMLButtonElement => {
+    const b = make('button', label, ghost ? 'btn ghost' : 'btn');
+    b.type = 'button';
+    b.addEventListener('click', on);
+    return b;
+  };
+  question.hidden = true;
+  const mem = make('div', '', 'end-mem'), movies = o.memories ? memoryButtons('ch2-mbtn') : [];
+  for (const b of movies) b.addEventListener('click', () => menuHooks.recall(b.dataset.memory!));
+  mem.append(make('span', o.memories), ...movies);
+  mem.hidden = !movies.length;
+  const asked = (b: CardButton, from: HTMLButtonElement): void => {
+    const back = (): void => {
+      question.hidden = true;
+      row.hidden = false;
+      mem.hidden = !movies.length;
+      from.focus();
+    };
+    const no = button(b.ask!.no, true, back), line = make('div', '', 'cold-choices');
+    line.append(button(b.ask!.yes, false, b.on), no);
+    question.replaceChildren(make('p', b.ask!.q), line);
+    question.hidden = false;
+    row.hidden = mem.hidden = true;
+    no.focus();
+  };
+  for (const b of o.buttons) {
+    const el = button(b.label, !!b.ghost, () => (b.ask ? asked(b, el) : b.on()));
+    row.append(el);
+  }
+  box.replaceChildren(make('h2', o.title), make('p', o.text), row, question, mem);
+  D.end.classList.add('calm');
+  D.end.style.setProperty('--come', `${reduced() ? 0 : o.secs ?? 0}s`);
+  D.end.hidden = false;
+  row.querySelector('button')?.focus();
+}
+export function hideCard(): void {
+  if (!D.end.classList.contains('calm')) return;
+  D.end.hidden = true;
+  D.end.classList.remove('calm');
 }
 
 export function showRotate(on: boolean): void {

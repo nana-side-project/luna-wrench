@@ -50,6 +50,8 @@ export interface MenuRow {
   opts: [value: string, label: string][];
   now(): string | null;
   set(v: string): boolean | void;
+  /** a page of the menu that the choice opens: a name and what is said of it, line by line (instead of now/set) */
+  page?(): [name: string, text: string][];
 }
 
 const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, wordRow: null as HTMLElement | null, words: null as HTMLElement | null, nosave: null as HTMLElement | null };
@@ -77,7 +79,7 @@ export function initMenu(): void {
   <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b><button type="button" class="ch2-mbtn ch2-word-row" data-act="words" hidden></button><button type="button" class="ch2-mbtn ch2-mem-row" data-act="mem" hidden>思い出を見る</button></div>
   <div class="ch2-menu-rows">
     <div class="ch2-mrow"><span>ヒントの早さ</span>${seg('hint', [['soon', 'すぐ'], ['normal', 'ふつう'], ['off', 'なし']])}</div>
-    ${menuHooks.extra.map((x) => `<div class="ch2-mrow" data-extra="${x.key}" hidden><span>${x.name}</span>${seg(x.key, x.opts)}</div>`).join('')}
+    ${menuHooks.extra.map((x) => `<div class="ch2-mrow${x.opts.length < 2 ? ' solo' : ''}" data-extra="${x.key}" hidden><span>${x.name}</span>${seg(x.key, x.opts)}</div>`).join('')}
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
     ${volumeRowsHTML()}
     <div class="ch2-mrow"><span>画面を回す速さ</span>${seg('cam', CAM_SPEEDS.map((v, i) => [String(v), ['ゆっくり', 'ふつう', 'はやい'][i] || String(v)] as [string, string]))}</div>
@@ -144,6 +146,7 @@ export function initMenu(): void {
 
 function applySetting(k: string, v: string): void {
   const own = menuHooks.extra.find((x) => x.key === k);
+  if (own?.page) return showPage(own.page());
   if (own?.set(v)) return closeMenu();
   if (k === 'hint') SETTINGS.hintSpeed = v as HintSpeed;
   else if (k === 'sound') {
@@ -207,6 +210,21 @@ function showRecords(on: boolean): void {
     dom.recList.append(dt, dd);
     (dom.rec.querySelector('button') as HTMLButtonElement | null)?.focus();
   } else (dom.rows.querySelector('button') as HTMLButtonElement | null)?.focus();
+}
+
+/** A chapter's own page (MenuRow.page), drawn like きろく. */
+function showPage(rows: [string, string][]): void {
+  if (!dom.rows || !dom.rec || !dom.recList) return;
+  dom.rows.hidden = true;
+  dom.rec.hidden = false;
+  dom.recList.replaceChildren(...rows.flatMap(([name, text]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = text;
+    dd.className = 'said';
+    return [dt, dd];
+  }));
+  dom.rec.querySelector('button')?.focus();
 }
 
 /** One button for each movie that may be watched again. */

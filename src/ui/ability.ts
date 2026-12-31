@@ -19,6 +19,13 @@ function layer(cls: string): HTMLElement {
   return el;
 }
 
+/** Whatever card stands there goes at once (its chapter is left). */
+export function clearCards(): void {
+  for (const el of document.querySelectorAll<HTMLElement>('.ch2-ability,.ch2-chtitle,.ch2-banner')) {
+    el.classList.remove('show');
+    el.hidden = true;
+  }
+}
 async function present(el: HTMLElement, ms: number): Promise<void> {
   el.classList.toggle('ch2-still', reduced());
   el.hidden = false;

@@ -1,24 +1,25 @@
 // The short movies between the puzzles (docs/design/story.md, section 6): which there are, when they play, what the menu
 // and the goal panel say about them, and how the game is put away before one and given back after it. Content: this
 // folder holds their Japanese words. main.ts wires it to the game with initMovies(); systems never import it.
-import { MOVIE } from '../../config/tuning';
+import { MOVIE, RUN_CH2 } from '../../config/tuning';
 import { B, gaze } from '../../actors/bolt';
 import { returnBolt, updateActor } from '../../actors/bolt-stage';
 import { stepWipe } from '../../actors/bolt-wipe';
 import { hushMusic } from '../../audio/music';
-import { endLampChord, hush } from '../../audio/sfx';
+import { endLampChord, holdTones, hush } from '../../audio/sfx';
 import { cam } from '../../camera/state';
-import { tickPacks } from '../../core/packs';
+import { dropPack, needPack, packPhase, tickPacks } from '../../core/packs';
+import type { PackName } from '../../core/models';
 import { CH } from '../../game/chapters';
 import { betweenHooks, dishFollows } from '../../game/flow';
 import { flushSave } from '../../game/save';
 import { G, OP, S, isPaused, playNow } from '../../game/state';
-import { setShadowReach, shadowReachWide } from '../../render/renderer';
+import { camera, setShadowReach, shadowReachWide } from '../../render/renderer';
 import { light } from '../../render/lighting';
 import { stage } from '../../render/stage';
 import { goalRecap, hideHint, showHint } from '../../ui/hud';
 import { menuHooks } from '../../ui/menu';
-import { bars, clearMovieUi, tickMovieUi, veil } from '../../ui/movie-ui';
+import { bars, breathe, clearMovieUi, lids, tickMovieUi, veil, veilNow } from '../../ui/movie-ui';
 import { clearSub, mline } from '../../ui/text';
 import { D } from '../../ui/dom';
 import { leaveCabin } from '../../world/cabin';
@@ -47,6 +48,10 @@ export interface Movie {
   recap?: string;
   /** it belongs to a later chapter, which plays it itself (playMovie): listed only once it has been seen, and it leaves the picture dark */
   chapter?: number;
+  /** the files it is made of; without the first of them it cannot be shown at all. They are fetched behind the dark, and thrown away after a recall in a later chapter */
+  packs?: readonly PackName[];
+  /** a later chapter's: it stands among the memories although nobody has seen it (its files came too late) */
+  listed?: () => boolean;
   body: (q: SeqCtx) => Promise<void>;
 }
 /** In order of the story. */
@@ -56,10 +61,33 @@ export function addMovie(m: Movie): void {
   if (!MOVIES.includes(m)) MOVIES.push(m);
 }
 
+const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
+/** Behind the dark: the files of a movie, at most RUN_CH2.late ms for all of them; his small lamp breathes when it takes longer than a moment. False: it cannot be shown. */
+export async function bringPacks(names: readonly PackName[]): Promise<boolean> {
+  const t0 = playNow(), slow = setInterval(() => {
+    breathe(playNow() - t0 > RUN_CH2.lamp && veilNow() > 0.99); // left meanwhile: the picture is the game's again
+  }, 100);
+  try {
+    let first: boolean | null = null;
+    for (const n of names) {
+      const there = packPhase(n) === 'ready' || (await needPack(n, Math.max(0, RUN_CH2.late - (playNow() - t0)), frame, playNow));
+      first ??= there;
+      if (!first) break;
+    }
+    return first ?? true;
+  } finally {
+    clearInterval(slow);
+    breathe(false);
+  }
+}
+/** Which files a recall needs: a movie of chapter 1 has the cabin at hand in chapter 1, and none any more later on. */
+const recallPacks = (m: Movie): readonly PackName[] => m.packs ?? (CH.current > 1 && IN_CABIN.includes(m) ? ['cabin'] : []);
+const IN_CABIN: readonly Movie[] = [lamps, threeDays];
+
 /** The game as it stands before one is watched again, put away; what it returns gives everything a movie may touch back. */
 function remember(): () => void {
   const pos = B.pos.clone(), face = B.face, view = { ...cam }, mlv = G.mlv, phase = S.phase, end = D.end.hidden, hint = D.hint.hidden ? '' : D.hint.dataset.h || '', t0 = playNow();
-  const outside = suspendPlace(), gold = light.gold, tau = sunState.tau, wide = shadowReachWide(), held = B.carryMesh?.m;
+  const outside = suspendPlace(), gold = light.gold, tau = sunState.tau, wide = shadowReachWide(), held = B.carryMesh?.m, at = gaze.at, fov = camera.fov, tones = holdTones();
   D.end.hidden = true;
   if (held) held.visible = false; // the part he carries by now is not in these pictures yet
   flushSave(); // as the game stands now: nothing is saved until the movie is over
@@ -81,6 +109,12 @@ function remember(): () => void {
     setSun(tau);
     setShadowReach(wide);
     outside();
+    gaze.at = at;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    tones();
     mline.wait = false;
   };
 }
@@ -97,7 +131,16 @@ async function play(m: Movie, again: boolean): Promise<void> {
   veil(1, 0);
   let how: 'done' | 'skipped' = 'skipped';
   try {
-    how = await runSequence({ id: m.id, skipFirst: true, movie: true, again, checkpoint: false }, m.body);
+    how = await runSequence({ id: m.id, skipFirst: true, movie: true, again, checkpoint: false }, async (q) => {
+      const files = again ? recallPacks(m) : [];
+      if (files.length) {
+        let there: boolean | null = null;
+        void bringPacks(files).then((ok) => (there = ok));
+        await q.until(() => there !== null);
+        if (!there && m.packs) return; // back to the game, and nothing is lost: it may be asked for again
+      }
+      await m.body(q);
+    });
   } catch (e) {
     console.error(e);
   }
@@ -108,6 +151,7 @@ async function play(m: Movie, again: boolean): Promise<void> {
   leaveLanding();
   leaveMemoryAlone();
   returnBolt();
+  lids(null);
   gaze.at = null;
   cast.stage = null;
   OP.cineCam = null;
@@ -119,6 +163,7 @@ async function play(m: Movie, again: boolean): Promise<void> {
   clearMovieUi();
   bars(0, 0);
   back?.();
+  if (again && CH.current > 1) for (const n of recallPacks(m)) dropPack(n); // the crater, the valley and a movie's sets are never all kept at once
   dishFollows();
   if (!again && how === 'skipped') {
     recap.t = MOVIE.recap;
@@ -146,7 +191,7 @@ export function initMovies(): void {
     return m && !seen.has(m.id) ? play(m, false) : null;
   };
   // also what an older save has gone past without seeing it
-  menuHooks.memories = () => MOVIES.filter((m) => seen.has(m.id) || (!m.chapter && (S.done || S.p > m.after))).map((m) => ({ id: m.id, label: m.title }));
+  menuHooks.memories = () => MOVIES.filter((m) => seen.has(m.id) || m.listed?.() || (!m.chapter && (S.done || S.p > m.after))).map((m) => ({ id: m.id, label: m.title }));
   menuHooks.canRecall = canRecall;
   menuHooks.recall = recall;
 }
