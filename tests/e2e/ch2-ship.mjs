@@ -89,9 +89,10 @@ for (const [name, way] of Object.entries(WALKS)) {
     if (turned) break;
   }
   if (!turned) turned = (await step(12, () => __lw.ch2().phase !== 'play')) < 12;
+  if (first) (await step(0.9), await shot('boot'));
+  await step(4, () => __lw.ch2().bolt[2] < 40); // the picture of his boot is taken at another old print, in the sun
   const at = await now();
   check(turned && at.bolt[2] >= 26 && at.bolt[2] <= 38, `prints, ${name}: he turns round at z ${at.bolt[2].toFixed(1)}`);
-  if (first) await shot('boot');
   first = false;
 }
 check((await step(24, () => __lw.ch2().at === 'crack')) < 24, 'after the look back it goes on to the crack by itself');
