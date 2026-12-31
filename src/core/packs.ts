@@ -96,6 +96,11 @@ export function tickPacks(dt: number, playing: boolean, calm: boolean, soon = fa
   }
 }
 
+/** It will be needed soon, whatever goes on now: fetch its files at once (tickPacks() stands still during a movie). Its steps wait for a calm moment or for needPack(). */
+export function wantPack(name: PackName): void {
+  const p = packs.get(name);
+  if (p?.phase === 'idle') fetchPack(name, p);
+}
 /**
  * The story needs the pack now, behind a dark picture: fetch it if nobody has, and do what is left at once. True when it is
  * ready within `ms`, false when it is not (or not in this build). Never rejects. frame: waits one frame.

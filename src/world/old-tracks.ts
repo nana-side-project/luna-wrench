@@ -89,9 +89,11 @@ const uSwept = { value: 0 };
 export function sweepTracks(r: number): void {
   uSwept.value = r;
 }
-/** How much of the prints and the groove is seen at all, 0..1 (1 but for the last picture before he sleeps, story-script 2-1). */
+/** How much of the prints and the groove is seen: 0 nothing, 1 as in chapter 1, 2 the evening of chapter 2, in which the player must read them at a glance: every sole and the bed of the groove lie in their own shadow. */
 const uFaint = { value: 1 };
-export const faintTracks = (k: number): void => void (uFaint.value = Math.min(1, Math.max(0, k)));
+/** ... and in the evening of chapter 2. To be tuned beside the approved drawings, link-prints and south-valley. */
+export const EVENING_TRACKS = 1.5;
+export const faintTracks = (k: number): void => void (uFaint.value = Math.min(2, Math.max(0, k)));
 export const sweptNow = (): number => uSwept.value;
 
 /** How much of the light a sole takes from afar: under a high sun, more under a low one, and by the light of the Earth. */
@@ -111,11 +113,13 @@ mat.onBeforeCompile = (sh) => {
       vec2 gUv = clamp(vG / ${(2 * IRON_HALF).toFixed(1)} + .5, 0., 1.);
       float gone = max(smoothstep(.10, .5, texture2D(uComb, gUv).r), smoothstep(.04, .3, texture2D(uDug, gUv).r));
       gone = max(gone, 1. - smoothstep(uSwept - 1.5, uSwept + 1.5, length(vG) + sin(atan(vG.y, vG.x) * 9.) * .8));
-      diffuseColor.a *= tread.a * (vMapUv.x < .667 ? 1. : .85 * smoothstep(6., 24., length(vViewPosition))) * (1. - gone) * uFaint;`)
+      diffuseColor.a *= tread.a * (vMapUv.x < .667 ? 1. : .85 * smoothstep(6., 24., length(vViewPosition))) * (1. - gone);
+      diffuseColor.a = min(1., diffuseColor.a * (uFaint < 1. || vMapUv.x < .667 ? uFaint : 1.));`)
     // how dark the tread is: as in fx/ground-marks.ts, where the sun does most of it. From further off its bars melt into one pale
     // grey, so there the sole itself goes darker, as it lies in its own shadow when the light comes low
     .replace('#include <aomap_fragment>', `float sole = clamp((.93 - tread.r) * 9., 0., 1.) * (vMapUv.x < .334 ? 1. : .35);
       float deep = sole * smoothstep(1.5, 15., length(vViewPosition)) * (${DARK.high} + ${DARK.low} * uHaze.y + ${DARK.night} * (1. - uHaze.w));
+      if (uFaint > 1.) deep = mix(deep, min(.92, sole * (vMapUv.x < .334 ? 1.1 : 2.6)), uFaint - 1.);
       reflectedLight.directDiffuse *= tread.r * (1. - deep);
       float open = mix(1., tread.r, .4) * (1. - .7 * deep); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open;`);
 };

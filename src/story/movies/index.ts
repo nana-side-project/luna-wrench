@@ -9,6 +9,7 @@ import { hushMusic } from '../../audio/music';
 import { endLampChord, hush } from '../../audio/sfx';
 import { cam } from '../../camera/state';
 import { tickPacks } from '../../core/packs';
+import { CH } from '../../game/chapters';
 import { betweenHooks, dishFollows } from '../../game/flow';
 import { flushSave } from '../../game/save';
 import { G, OP, S, isPaused, playNow } from '../../game/state';
@@ -123,6 +124,7 @@ async function play(m: Movie, again: boolean): Promise<void> {
     recap.t = MOVIE.recap;
     goalRecap(m.recap ?? null);
   }
+  if (m.chapter && !again && CH.current !== m.chapter) return; // a new game was begun meanwhile: its picture is not ours
   veil(1, 0);
   if (again || !m.chapter) veil(0, 0.9); // a chapter's own movie leaves the dark to what follows it
 }

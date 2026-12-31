@@ -44,7 +44,7 @@ The run is a list of stations (`src/chapters/ch2/state.ts`: `ORDER`), each a `St
 
 | station | file | package | picture when it starts | what `enter()` leaves behind |
 |---|---|---|---|---|
-| `rest` | `ship/rest.ts` | ship | a cut, 0.6 s after 「続ける」, hour 0.54, gold 0 | **dark** (veil 1, its own fade of 1.2 s), evening (1), prints (1), Bolt lying at (x -0.6, z 38), his new prints |
+| `rest` | `ship/rest.ts` | ship | a cut, when the reward card has faded (0.6 s after 「続ける」), hour 0.54, gold 0 | **dark** (veil 1, its own fade of 1.2 s), evening (1), prints (1), Bolt lying at (x -0.6, z 38), his new prints |
 | `yui` | `index.ts` (flow) plays `story/movies/e-yui.ts` (yui) | flow / yui | dark; 0.8 s of silence, then the movie's own title | dark and silent |
 | `prints` | `ship/wake.ts` | ship | dark; 2 s of silence, then 「画面をタップして 目を開ける」 (its own text, over the dark) | stick alive, picture open, near the ship |
 | `crack` | `ship/crack.ts` | ship | goes on in the same picture | the crack closed, Bolt one step back from the hull at azimuth 74, `S.phase` 'cine' |
@@ -57,7 +57,7 @@ Rules for every station (see the comments in `station.ts`)
   A puzzle already solved: the station resolves at once with its end state (the crater: he stands in the light).
 - `leave()` is safe at any moment and twice, also while `enter()` still waits. A run that was replaced must not touch anything afterwards: check your own number after every `await`.
 - When it starts from a save the veil is at 1: call `openPicture()` once he stands. Only `prints` keeps the dark until the tap.
-- Hour, gold, shadow reach and `faintTracks(1)` are set before `enter()`; only `rest` moves them, through `evening(k)`.
+- Hour, gold, shadow reach and the strength of the old prints (1 in `rest`, `EVENING_TRACKS` after it) are set before `enter()`; only `rest` moves them, through `evening(k)`.
 - Skipped = watched: the same end state. Every watched scene: `runSequence({ skipFirst: true, checkpoint: false })`.
 - Every puzzle has `requires: [BY_STATION]`; its station calls `activate(key)` when it is his turn and `solve(key)` at the end. Its `goal()` counts through `Station.goal()`.
 - Never write `place.now`, `stage.now` outside your own set, `light.gold`, `state.at`; never call `registerChapter`. Nothing is built, registered or listened to at import.
@@ -89,13 +89,42 @@ Rules for every station (see the comments in `station.ts`)
 | Old crater tables in `areas/south.ts` | dark deletes its unused `raise.ts`, `raise-score.ts`, `fallen.ts` (and their tests); land deletes the tables except `MIRRORS`, which goes at the end of the joining |
 | Chapter 1's start | the first three `OUT_PTS` stay as they are, so its pictures do not change |
 
+### After the review (2026-12-31): what was found by trying it, and what holds now
+
+Pictures of the real ground in this light: `?from=prints`, `__lw.tp`, `__lw.cam({ free })`. The colour of `GOLD.el` 9 stands well beside `link-sleep` and `link-prints`; what did not were the prints.
+
+| found | now |
+|---|---|
+| In the evening the old prints and the groove were hardly to be seen in the built game; the drawings the owner approved show them plainly, and `rest`, `prints` and puzzle 2 live on them | `faintTracks(k)` goes to 2; the evening is `EVENING_TRACKS` 1.5 (in the tree). `rest` eases 0.22 → `EVENING_TRACKS`. Chapter 1 stays at 1. **land** tunes it: at 844 x 390 the nearest ten prints of each row and the groove must be told from the ground at a glance |
+| `sunVisAt` knows only the land in the valley's box: in the ship's shadow it says "sunny", so the lamp would never have come on at the crack | `world/sunlight.ts` `inSun(x, z)` (in the tree). The lamp and everything else asks this, never `sunVisAt` |
+| The big stone and its ring of prints (x -34 to -26, n -142 to -150) lie in deep shade; the south paper counts them among what he sees first at the fork, 18 m away, beyond his lamp | **land** and **south** look at one picture from the fork first: the three trails must be told apart without the lamp. If not: raise the prints' darkness in the shade, then move stone and ring 6 m east into the sun |
+| The front ridge had no collider in the game: a jump from the saddle lands on its crest, where three lamps are lit too, and puzzle 1 is over by accident | in `valleyRules()` (in the tree), with the big stone. land keeps both |
+| `valleyRules().keep` sent him to (0, 0) when he began outside its limits (`?from=valley`) | mended in the stub; land keeps the behaviour |
+| `tickPacks` stands still while a scene runs: whoever continues an old finished save would have fetched the workshop only after `rest`, in the black, and lost the movie on a slow line | `wantPack(name)` (in the tree): called at the start of `rest`, 22 s before it is needed |
+| He makes new prints on top of the old ones his feet fall into (they are set before `stepFit`) | `fitsNow()` asked in `main.ts` (in the tree) |
+| The music of chapter 1 plays phrases of its own beside the ship at dusk, over the 3 s without sound | `prints` and `crack` run under `valleyRules()` too, set by the chapter: no music by itself |
+| Mira's idle words come 40 s after the last touch once asking is on, among them 「……ボルト？　いるよね。」, which gives away the end of the story | off in this chapter (`hintCfg.nudges`, in the tree) |
+| A station replaced while its scene ran got the last word: black picture | `play()` lets the scene end first (in the tree) |
+| `rest` would have begun under the reward card | it begins when the card has gone (in the tree). `rest.enter()` does not wait 0.6 s itself |
+| A skilled player can stand the mast before she has said why they go south; 「届いた。」 would come before 「行ってみましょうか。」 | The first line of the way begins while he puts the mast on his back; 0.8 s between lines. Lines still unsaid when he presses 「立てる」 are said over the picture of him setting it up, then the lamps light and 「届いた。」 comes. The order of the script never changes |
+| Following the groove he meets the edge of her voice before he has understood the lamps | at the edge the lamp of the ship on the card blinks once, in the same moment as the words |
+| Yui speaks in Y6 without the receiver in the picture; the script has it at the edge of every workshop picture while she speaks | Y6 (and Y3, Y10): the receiver itself, or its light falling on something at the edge, in time with 「ツ」. Not over the line or the 7 |
+| In `rest` she speaks of the battery before he sways; the script has it the other way round | eyes sink from 8.0, he sways at 8.7, her line at 9.4. The length stays |
+| `south.md` says the rim is the only place where both rows are seen side by side. On the plain and at the mouth they already run 1.1 to 2 m apart (chapter 1 shows it) | What is new at the rim is the length of the steps: 0.6 against 0.42. South makes *that* readable: both rows whole, from the side of the sun, for the 3 s after the line. Before the rim no camera is set on both rows |
+| Waiting for a sign: 25 s without a glint in `prints`, 30 s without one at the crack | 12 s and 15 s: they are quiet, and he has just watched for two minutes |
+| Continuing a save in the crater builds all of it at once: 4 to 6 s of a page that does not answer | `dark.enter(false)` runs `prepareCrater()` behind the veil in steps, one or two a frame, his small blue lamp breathing on the black (flow gives `breathe(on)`), never a page that stands still |
+| The movie watched again from the menu in the crater: workshop, cabin, crater and plain together in memory | flow drops `workshop` and `cabin` in the same moment the recall ends, and never makes them ready ahead of time while in the crater. Save first (it does). To be watched on the owner's phone |
+
+Today's cost, before anything new, phone tier: ship from the crack's side **268k triangles / 88 calls** (the paper hoped for 235k), last look back 220k / 77, `rest` 212k / 90, all others under 182k / 70.
+At the ship only 32k triangles are left for gauge, crack, plate, mast and frost together: **ship** and **south** stay under 8k there.
+
 ## 3. Shared interfaces (all in the tree, all compile)
 
 ```ts
 // chapters/ch2/station.ts                                              flow
 interface Station { at; enter(fresh: boolean): Promise<void>; leave(): void; update?(rdt, now): void;
   goal?(): GoalText | null; hint?(): string | null; calm?(): boolean; ownAsk?: boolean; stays?: boolean }
-const BY_STATION: string;  openPicture(secs?: number): void;  blankStation(at, over?): Station        // blank: goes with the last stub
+const BY_STATION: string;  openPicture(secs?: number): void;  sayEdge(): void;  blankStation(at, over?): Station        // blank: goes with the last stub
 // chapters/ch2/state.ts                                                flow
 const ORDER, state: { at: At; clean: boolean; hand: boolean; missed: boolean };  setHand(): void
 // chapters/ch2/index.ts                                                flow
@@ -115,6 +144,7 @@ evening(k: number): void;  light.gold: number;  GOLD.el (config/tuning.ts)
 // world/into-place.ts                                                  flow     (works)
 setRules(here: Place | null): void;  suspendPlace(): () => void;  comeOut(): void
 // core/packs.ts                                                        flow     (stub)
+wantPack(name: PackName): void                                          // (works) fetch it now, whatever goes on
 dropPack(name: PackName): void                                          // pack 'workshop' is listed; nobody fetches it before onPack('workshop', …)
 // story/movies/index.ts                                                flow     (works)
 Movie.chapter?: number;  Movie.recap?: string;  addMovie(m): void;  playMovie(m): Promise<void>       // ends dark
@@ -123,21 +153,27 @@ const yui: Movie
 // world/ship-gauge.ts, headlamp.ts, old-fit.ts                         ship
 setGauge(g: Partial<Gauge>): void;  gaugeFrame(): { mid; right; up; out }
 headlamp: { mode: 'off' | 'auto'; k };  stepHeadlamp(rdt): void;  resetHeadlamp(): void
-oldFit: { on: boolean; now: Fit };  onFitStep: ((f: Fit, nth: number) => void)[];  fitAt(x, z, face): Fit;  stepFit(rdt): void
+oldFit: { on: boolean; now: Fit };  onFitStep: ((f: Fit, nth: number) => void)[];  fitAt(x, z, face): Fit;  stepFit(rdt): void;  fitsNow(): boolean
 // world/terrain/region.ts, valley-rules.ts, valley-rows.ts, old-tracks.ts  land
 openSouth(on: boolean): void;  southOpen(): boolean;  inWalk(x, z): boolean;  edgeDist(x, z): number
 valleyRules({ open(): boolean; edge(): void; music }): Place;
 rowPrints(row: OldRow): readonly OldPrint[];  rowWays(row): readonly (readonly WayPoint[])[]          // (work: the new rows, on the plain and in the valley)
-faintTracks(k: number): void                                            // (works)
+faintTracks(k: number): void;  EVENING_TRACKS                            // (works) 0 nothing, 1 chapter 1, 2 darkest
+// world/sunlight.ts                                                    ship     (works)
+inSun(x, z): number;  shipShade(x, z): number                            // 0..1, 1: the evening sun reaches the ground
 // audio                                                                        (works)
 pianoNotes('0 A4.40 0.4 D5.38'): boolean                                // single notes over whatever plays; audio/music/score.ts has the notation
 audio/cues/{yui,ship,south,dark}.ts                                     // your own sounds: they become names for cue()
 // ui                                                                           (works)
+lids(k: number | null): void                                            // ui/movie-ui.ts: his lids, 0 open .. 1 shut, moved by you; null gives them back
+breathe(on: boolean): void                                              // his small lamp on the black, for a wait
+zoomCam(fov | null, ms)                                                 // camera/rig.ts, was there: the lens for a shot in the world
 showChapterTitle(no: number | null, name, ms);  verbs 'mend' 直す, 'tug' 引く, 'hail' 手を上げる; any other word: ActionLabel.say
 ```
 A signature is changed only if it cannot be kept, and then said first in the final report of the package. Adding an optional field is free.
 
-Who calls the steps of a frame: `stepHeadlamp`, `stepFit` by the station that is on (`crack`, `prints`, `south`), after `animateBolt` in the frame. `openSouth(true)`, `setRules(valleyRules(…))` by `south.enter()`, both taken back in its `leave()`.
+Who calls the steps of a frame: `stepHeadlamp`, `stepFit` by the station that is on (`crack`, `prints`, `south`), after `animateBolt` in the frame. `openSouth(true)`, `setRules(valleyRules(…))` by `south.enter()`, both taken back in its `leave()`. For `prints` and `crack` the chapter sets the same rules, closed.
+A station that wants another camera in the open spreads them: `setRules({ ...valleyRules(o), view, gaze })`. The chapter's `update` comes after `animateBolt` and `updateCamera`, before the picture is drawn: a camera sinks one frame late, which nobody sees.
 
 ## 4. Six packages, at the same time
 
@@ -151,7 +187,7 @@ All paths under `src/` unless they begin with `docs/`, `tests/`, `tools/`, `art/
   `story/movies/index.ts`; `story/sequencer.ts`; `audio/{sfx,music}.ts`; `ui/*`, `styles/*` (but new style files of others); `index.html`; `config/tuning.ts`; `debug/{from-hooks,index,movie-hooks}.ts`; `tools/pages/*`; `package.json`; `tests/unit/{ch2-run,packs}.test.ts`; `tests/e2e/ch2-flow.mjs`; `docs/ARCHITECTURE.md`, `CLAUDE.md`.
 - **To do**: `ch2-parts/flow.md` 1 to 5, 6 (`dropPack`, loading table: pack `workshop` fetched from puzzle 4 on, at most 8 s in the dark, then on without it with `state.missed`), 7 only `fuel`, 9, 10. In `index.ts`: `yuiStation` with `needPack`, drop, 0.8 s; the crater's steps; the 90 s clock; rows 「ミラに聞く」 and 「ボルトの記録」
   (they must be there before `initMenu()`, or the menu learns to draw them late); greeting for `crack`, `south`, `dark` ('' = first line only). `resume()` already darkens the picture, but the greeting's `fadeFromDark` runs before it: no frame of the plain may show.
-  The surroundings that metal reflects are drawn anew every 4 degrees of `look`: once at the end of `evening`'s way, not on it. Tune `GOLD.el` 8 to 12 beside the approved drawings.
+  The surroundings that metal reflects are drawn anew every 4 degrees of `look`: once at the end of `evening`'s way, not on it. `GOLD.el` 9 looks right beside the approved drawings; leave it unless a later picture says otherwise. `breathe(on)` in `ui/movie-ui.ts`: his small lamp on the black, for every wait of more than 1 s.
 - **Checks**: `ch2-flow.mjs` as in `flow.md` 11, with the blank stations: finished chapter-1 save, reward save, reload in every station, 「オープニングから遊ぶ」 from every station, recall of a movie inside a place. Chapter 1's pictures with gold 0 pixel for pixel as before.
 - **Dev entry**: `?from=rest` … `?from=end`; `__lw.goCh2(at, fresh)`, `__lw.ch2()`.
 
@@ -164,16 +200,16 @@ All paths under `src/` unless they begin with `docs/`, `tests/`, `tools/`, `art/
 
 ### ship: everything beside the ship
 - **Goal**: `rest` (22 s), the tap, boots that fall into the old prints, the look back, the crack.
-- **Files**: `chapters/ch2/ship/*`; `world/{ship-gauge,headlamp,old-fit,ship-plates,ship-mend,rocket}.ts`; `story/{mending,test-fire}.ts`; `actors/{bolt,bolt-anim,bolt-mend,controller}.ts`; `config/{ship,mend}.ts`, new `config/ch2-ship.ts`; `audio/cues/ship.ts`; `debug/{ch2-ship-hooks,ship-hooks,mend-hooks}.ts`; `tests/unit/{ch2-ship,mending}.test.ts`; `tests/e2e/ch2-ship.mjs`.
-- **To do**: `ch2-parts/movie.md` 1 and the gauge; `ch2-parts/south.md` 2 and 3. `rest` sets `evening(1)`, `faintTracks(1)`, Bolt's place and his new prints when skipped too. The small flame of the gauge lights with the engine in the test fire; nobody is shown it before `rest`.
+- **Files**: `chapters/ch2/ship/*`; `world/{ship-gauge,headlamp,old-fit,sunlight,ship-plates,ship-mend,rocket}.ts`; `story/{mending,test-fire}.ts`; `actors/{bolt,bolt-anim,bolt-mend,controller}.ts`; `config/{ship,mend}.ts`, new `config/ch2-ship.ts`; `audio/cues/ship.ts`; `debug/{ch2-ship-hooks,ship-hooks,mend-hooks}.ts`; `tests/unit/{ch2-ship,mending}.test.ts`; `tests/e2e/ch2-ship.mjs`.
+- **To do**: `ch2-parts/movie.md` 1 and the gauge; `ch2-parts/south.md` 2 and 3. `rest` sets `evening(1)`, `faintTracks(EVENING_TRACKS)`, Bolt's place and his new prints when skipped too. In the last shot he must lie in the sun (script): the ground at (-0.6, 38) slopes away from the evening sun, so look at that picture early. The small flame of the gauge lights with the engine in the test fire; nobody is shown it before `rest`.
   The crack never asks for iron. `prints` ends 3 s of silence after 「……あの山へは、まだ行ってないわよね。」; `crack` begins with 「船の下のほうが、なんだか寒いの。……見てくれる？」.
 - **Checks**: the word 「直す」 stands exactly where the press mends (2000 places); the scene of the look back comes between n -38 and -26 however he walks; skip of `rest` = watched; pictures beside the approved ones (`rest-fuel`, `link-sleep`, `link-prints`, `south-crack`).
 - **Dev entry**: `?from=rest`, `prints`, `crack`.
 
 ### land: the ground from the mouth of the valley to the rim
 - **Goal**: he can walk from the ship to the rim, and nothing on the way looks torn. No play, no words.
-- **Files**: `areas/*`; `world/terrain.ts`; `world/terrain/*` except `comb-map.ts`, `track-map.ts`; `world/{valley-rules,valley-rows,old-way,old-tracks,clutter,props,banks,broad,casters,macro,layout,temperature}.ts`, new `world/valley-rocks.ts`; `assets/manifest.ts`, `assets/models/{rim,rocks}.glb`, `assets/textures/ground_south*`; `art/blender/game_ground.py`; `tools/bake*`; `debug/{map,world-hooks,old-way-hooks}.ts`; `tests/unit/{ch2-world,ch2-light,ch2-temperature,ch2-terrain,ch2-bake,ch2-land,old-way,landscape,world-parity}.test.ts`; `tests/e2e/ch2-land.mjs`.
-- **To do**: `ch2-parts/south.md` 6 (rows, wheel track, gully, trench marks: the data and the stones), 7.4 (the notch), 8, 9 (rocks), and the black hole. The new rows are in `valley-rows.ts` already: draw them. **First commit, in good time**: `valleyRules` with real edges and the 42 degree rule. One re-bake with both new features. Count the samplers before adding any.
+- **Files**: `areas/*`; `world/terrain.ts`; `world/terrain/*` except comb-map and track-map (flow); `world/{valley-rules,valley-rows,old-way,old-tracks,clutter,props,banks,broad,casters,macro,layout,temperature}.ts`, new `world/valley-rocks.ts`; `assets/manifest.ts`, `assets/models/{rim,rocks}.glb`, `assets/textures/ground_south*`; `art/blender/game_ground.py`; `tools/bake*`; `debug/{map,world-hooks,old-way-hooks}.ts`; `tests/unit/{ch2-world,ch2-light,ch2-temperature,ch2-terrain,ch2-bake,ch2-land,old-way,landscape,world-parity}.test.ts`; `tests/e2e/ch2-land.mjs`.
+- **To do**: `ch2-parts/south.md` 6 (rows, wheel track, gully, trench marks: the data and the stones), 7.4 (the notch), 8, 9 (rocks), and the black hole. The new rows are in `valley-rows.ts` already: draw them. **First commit, in good time**: `valleyRules` with real edges and the 42 degree rule, which holds for a landing after a jump too (he comes down 2 m higher than he left). One re-bake with both new features. Count the samplers before adding any.
   With the south closed every picture of chapter 1 is unchanged. Loaded with the game: at most 0.8 MB more.
 - **Checks**: the unit tests of `south.md` 11 that speak of ground, rows, flood fill, window seen from the closing eye; pictures at mouth, fork, slit, trench, rim at 844 x 390; triangles and calls in the five views.
 - **Dev entry**: `?from=valley`, `trench`, `rim` with `__lw.tp`; new hook `__lw.land(true)` opens the south and sets the rules without a station.
@@ -182,6 +218,7 @@ All paths under `src/` unless they begin with `docs/`, `tests/`, `tools/`, `art/
 - **Goal**: the relay (three things to see at once, the hill beside him), the prints (what was pulled, went that way), the rim.
 - **Files**: `chapters/ch2/south/*`; `game/{relay-sees,los}.ts`; `world/{relay-mast,mira-lights,mira-panes,halo}.ts`; `config/relay.ts`; `styles/ch2-south.css` (imported by `south/`); `audio/cues/south.ts`; `debug/ch2-south-hooks.ts`; `tests/unit/{ch2-south,mira-lights}.test.ts`; `tests/e2e/ch2-south.mjs`.
 - **To do**: `ch2-parts/south.md` 4 to 7, 10. Height of the mast 1.5 m lives in `config/relay.ts`. The photo card shows nothing while `floorPhoto()` is ''. The feel under his boots comes from `oldFit` (ship) and is empty until joined: write the puzzle against `Fit`, test it with a made-up one; the rows are real already.
+  Begin with one picture from the fork at 844 x 390 (what can be told apart there decides puzzle 2), before any code of `trail.ts`.
   No teaching line, no "wrong" sound; the button's word and the act ask the same `relaySees()`.
 - **Checks**: `south.md` 11 (five places, 50 to 90 cells all within 10 m of the top, 「立てる」 ⇔ solved in 2000 places); a skilled and an unskilled run by touch; reload in every row of `south.md` 10.
 - **Dev entry**: `?from=south`, `relay`, `valley`, `trench`, `rim`. Until land has joined, the ground beyond 130 m looks torn, but it can be walked.

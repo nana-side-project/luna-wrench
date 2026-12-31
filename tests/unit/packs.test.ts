@@ -1,7 +1,7 @@
 // The later packs of assets (core/packs.ts): fetched after play has begun, never an error, never a hold on the story.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PACK } from '../../src/config/tuning';
-import { needPack, onPack, packIO, packPhase, resetPacks, tickPacks } from '../../src/core/packs';
+import { needPack, onPack, packIO, packPhase, resetPacks, tickPacks, wantPack } from '../../src/core/packs';
 
 const real = { ...packIO }, wait = async (): Promise<void> => { await Promise.resolve(); await Promise.resolve(); };
 let done: string[] = [], load = vi.fn(async (): Promise<void> => {});
@@ -56,6 +56,15 @@ describe('in the background', () => {
   });
 });
 
+it('what a chapter wants soon is fetched at once, also while nothing is played', async () => {
+  wantPack('cabin');
+  wantPack('cabin');
+  wantPack('workshop'); // nobody has said how it is made ready: nothing happens
+  await wait();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(packPhase('cabin')).toBe('steps');
+  expect(done).toEqual([]);
+});
 describe('a server that never answers', () => {
   it('is asked again after a while, and whichever answer comes first is taken, once', async () => {
     let first = (): void => {};

@@ -2,21 +2,28 @@
 // docs/design/ch2-run.md. The finished game does not know it yet: registerCh2() is called by debug/from-hooks.ts (`?from=`) alone,
 // and by main.ts once all packages have joined.
 import { registerChapter } from '../../game/chapters';
+import { hintCfg } from '../../game/hints';
+import { wantPack } from '../../core/packs';
 import { writeNow } from '../../game/save';
 import { setShadowReach } from '../../render/renderer';
 import { light } from '../../render/lighting';
 import { addMovie, playMovie } from '../../story/movies';
 import { yui } from '../../story/movies/e-yui';
+import { seqState, skipSequence } from '../../story/sequencer';
+import { pdelay } from '../../story/timing';
+import { D } from '../../ui/dom';
 import { veil } from '../../ui/movie-ui';
 import { evening } from '../../world/evening';
-import { faintTracks } from '../../world/old-tracks';
+import { setRules } from '../../world/into-place';
+import { valleyRules } from '../../world/valley-rules';
+import { EVENING_TRACKS, faintTracks } from '../../world/old-tracks';
 import { darkPuzzle, darkStation } from './dark/station';
 import { endStation } from './end';
 import { crackPuzzle, crackStation } from './ship/crack';
 import { restStation } from './ship/rest';
 import { printsStation } from './ship/wake';
 import { southAt, southPuzzles, southStation, type SouthStep } from './south/station';
-import { ORDER, type At, type Station } from './station';
+import { ORDER, sayEdge, type At, type Station } from './station';
 import { keepState, resetState, state } from './state';
 
 /** The movie between his sleep and his waking: from dark to dark. */
@@ -30,30 +37,41 @@ export const run = { on: null as Station | null, below: null as Station | null, 
 function leaveAll(): void {
   const { on, below } = run;
   run.on = run.below = null;
+  if (seqState.id && !seqState.again) skipSequence(); // a scene of theirs that still runs would put its last word on what comes now
   on?.leave();
   below?.leave();
 }
-/** The world as a station finds it: the hour, the gold, the reach of the shadows, the old prints. */
+/** The station that is on, until it has come to its end or given up. */
+let playing: Promise<unknown> = Promise.resolve();
+/**
+ * The world as a station finds it: the hour, the gold, the reach of the shadows, the old prints; and beside the ship in the evening the
+ * same rules as later in the south (no phrase of the music by itself, the ridge is no way). South and the crater set their own.
+ */
 function setting(at: At): void {
   if (at === 'yui') return;
   const k = at === 'rest' ? 0 : 1;
   evening(k);
   setShadowReach(k === 1);
-  faintTracks(1);
+  faintTracks(k ? EVENING_TRACKS : 1);
+  if (at === 'rest') setRules(null);
+  if (at === 'prints' || at === 'crack') setRules(valleyRules({ open: () => false, edge: sayEdge, music: () => null }));
 }
 /** One station, to its end. False: the run was replaced meanwhile. */
 async function part(s: Station, fresh: boolean, no: number): Promise<boolean> {
-  try {
-    await s.enter(fresh);
-  } catch (e) {
-    console.error(e); // one part that breaks does not end the game
-  }
+  const p = s.enter(fresh).catch((e: unknown) => console.error(e)); // one part that breaks does not end the game
+  playing = p;
+  await p;
   return no === run.no;
 }
 /** From here to the end, station after station. */
 export async function play(at: At, fresh: boolean): Promise<void> {
-  const no = ++run.no;
+  const no = ++run.no, scene = seqState.id !== null, before = playing;
   leaveAll();
+  if (scene) {
+    await Promise.race([before, pdelay(1000, 1000)]); // it tidies up behind itself first
+    if (no !== run.no) return;
+  }
+  if (ORDER.indexOf(at) <= ORDER.indexOf('yui')) for (const p of ['workshop', 'cabin'] as const) wantPack(p); // 22 s of `rest` to bring them in
   const from = ORDER.indexOf(at), under = from > 0 ? STATIONS[ORDER[from - 1]!] : null;
   if (under?.stays) {
     run.below = under;
@@ -81,6 +99,7 @@ export function askFrom(step: SouthStep | null): void {
 }
 
 export function registerCh2(): void {
+  hintCfg.nudges = false; // 「……ボルト？　いるよね。」 belongs to the end of the story
   keepState();
   addMovie(yui);
   registerChapter({
@@ -90,7 +109,11 @@ export function registerCh2(): void {
     puzzles: [crackPuzzle, ...southPuzzles, darkPuzzle],
     begin: () => {
       resetState();
-      void play('rest', true); // enterChapter() waits for begin(), and the hand-off for that
+      void (async () => { // not awaited: enterChapter() waits for begin(), and the hand-off for that
+        const no = ++run.no;
+        while (!D.reward.hidden && no === run.no) await pdelay(30, 30); // the card fades over the fire's last picture; then the cut
+        if (no === run.no) await play('rest', true);
+      })();
     },
     resume: () => {
       veil(1, 0);
@@ -109,6 +132,7 @@ export function registerCh2(): void {
     leave: () => {
       run.no++;
       leaveAll();
+      setRules(null);
       light.gold = 0;
       faintTracks(1);
       veil(0, 0);

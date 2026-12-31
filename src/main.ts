@@ -20,6 +20,7 @@ import { stepLine } from './game/line';
 import { stepPlating } from './game/plating';
 import { stepMending } from './story/mending';
 import { setSun, sunAt, sunEl, sunState, updateSky } from './world/sky';
+import { fitsNow } from './world/old-fit';
 import { dust, sparks, stepPool } from './fx/particles';
 import { stepFilings, stirIron } from './fx/filings';
 import { updateGlow } from './fx/flare';
@@ -175,7 +176,7 @@ if (!renderer) {
   initOverlays();
   initFlow();
   boltHooks.onStep = (x, z, yaw, side) => {
-    if (!place.now?.hard) addPrint(x, z, yaw);
+    if (!place.now?.hard && !fitsNow()) addPrint(x, z, yaw);
     stepSound(x, z, side);
     loadStep();
     if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z, gathering() && !iron.dug)) ironSound();

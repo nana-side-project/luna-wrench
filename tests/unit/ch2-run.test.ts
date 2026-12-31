@@ -6,6 +6,11 @@ import { edgeDist, inWalk, openSouth } from '../../src/world/terrain/region';
 import { heightAt } from '../../src/world/terrain';
 import { backPrints, outPrints } from '../../src/world/old-way';
 import { ROWS, rowPrints, rowWays } from '../../src/world/valley-rows';
+import { shipShade } from '../../src/world/sunlight';
+import { SUN_DIR } from '../../src/world/layout';
+import { rad } from '../../src/core/math';
+import { CH2 } from '../../src/config/tuning';
+import { sunAzEl } from '../../src/world/terrain/sun';
 import main from '../../src/main.ts?raw';
 
 describe('the state of chapter 2', () => {
@@ -64,6 +69,15 @@ describe('the old rows', () => {
       expect(Math.abs(heightAt(a.x, a.z) - heightAt(b.x, b.z)) / d, `${row} ${a.x.toFixed(1)} ${a.z.toFixed(1)}`).toBeLessThan(0.6);
     }
     expect(ROWS.rover3[0]!.at(-1)!.x).toBe(20);
+  });
+});
+describe('sun and shade in the evening', () => {
+  it('knows the ship\'s shadow, where the crack is', () => {
+    const was = SUN_DIR.clone(), s = sunAzEl(CH2.tau), at = (az: number, r: number): number => shipShade(Math.sin((az * Math.PI) / 180) * r, -Math.cos((az * Math.PI) / 180) * r);
+    SUN_DIR.setFromSphericalCoords(1, rad(90 - s.el), Math.PI - rad(s.az));
+    for (const r of [2.6, 4, 10, 30]) expect(at(74, r), `${r} m behind her`).toBeLessThan(0.1);
+    for (const [az, r] of [[254, 3], [180, 38], [74, 60], [120, 8]] as const) expect(at(az, r), `${az} ${r}`).toBe(1); // before her, where he sleeps, past her shadow's end, beside it
+    SUN_DIR.copy(was);
   });
 });
 // Joining (docs/design/ch2-run.md, "Joining"): main.ts calls registerCh2(), and this test goes.

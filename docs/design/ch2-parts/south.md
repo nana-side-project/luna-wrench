@@ -48,9 +48,9 @@ State at the tap: he lies at W(−0.6,−38), exactly on the old back row (its x
 4. After 8 fitted steps (about 5 m), or when he has gone 8 m without touching the row, a scene (`runSequence`, 7 s, skip by long press):
    he stops on the row; low camera beside the boot: boot up, the sole pattern below is the same, boot down. It fits. He turns round. **3 s without any sound**, camera over his shoulder to the south:
    his own new prints lead off slantwise to the west, the old ones run beside the groove to the mountains.
-   Mira 「……あの山へは、まだ行ってないわよね。」 He tilts his head. Nothing more is said. Set `state.hand = true` here (flow's menu row 「ボルトの記録」).
+   Mira 「……あの山へは、まだ行ってないわよね。」 He tilts his head. Nothing more is said. (The record in the menu is the crater's: ch2-run.md 2.)
 5. The scene must fire between n −38 and n −26: inside 26 m the test fire has swept the ground. If he walks away from the ship instead, it fires after the same 8 m; he is set on the row by the cut.
-6. If he stands still for 25 s: a low glint of light runs once along the old prints toward the ship. Again every 25 s. No text.
+6. If he stands still for 12 s: a low glint of light runs once along the old prints toward the ship. Again every 20 s. No text.
 
 `cleanStrip` (flow) must also cover x −4..3, n −24..−42 before the first frame.
 
@@ -59,8 +59,8 @@ State at the tap: he lies at W(−0.6,−38), exactly on the old back row (its x
 - 3 s after the scene: 「船の下のほうが、なんだか寒いの。……見てくれる？」 Goal panel: 案「船の下のほうが、寒い」.
 - The crack: azimuth 74, 1.5 m up, hull radius there 2.00 m, 0.55 m long, dark, with a rim of white frost and four slow frost grains falling. az 74 is opposite the evening sun, so it lies in the ship's shade.
 - Finding it: her words say "low". From n −26 he sees the lit side. Three things lead round: the frost grains catch the edge of the light beside the hull; frost lies on the ground there (1.2 m patch);
-  his headlamp comes on by itself in the shade within 4 m (**first time outdoors; from now on the lamp follows the shade**: on at `sunVis < 0.35`, off above 0.55, eased 0.4 s).
-  Lost (30 s): Mira's window on that side breathes. No arrow.
+  his headlamp comes on by itself in the shade within 4 m (**first time outdoors; from now on the lamp follows the shade**: on at `inSun() < 0.35`, off above 0.55, eased 0.4 s).
+  Lost (15 s): Mira's window on that side breathes. No arrow.
 - The act: button 「直す」 (chapter 1's word and its same distance test for the prompt and the act). Chapter 1's mending: he takes one plate from the ship's own store under the
   hatch. **It never asks for iron**: a player with none must not have to go and gather. `play(work, …)` with a new work `crack`: one small plate, 4 rivets, score = 3 blows (ton, ten, KAN) twice. About 14 s of play.
 - After the last KAN the frost grains stop. That is the proof that it was the right place. 「……ふさがった。これで、また、ためられるね。」
@@ -69,11 +69,11 @@ State at the tap: he lies at W(−0.6,−38), exactly on the old back row (its x
 
 1. The mending ends with his step back. Camera shows the south leg W(0.8,−2.6), where a folded mast leans (new prop; it is part of the ship's gear and has been there all evening).
    He takes it on his back himself (watched, 1.6 s). Reason: without it the player would run 113 m, find nothing to plant, and run back 113 m.
-2. Control returns, facing south. Her lines run **while he moves**, 1.5 s between them, and wait if he stands at something:
+2. Control returns, facing south. Her lines run **while he moves**, 0.8 s between them, and wait if he stands at something:
    「あなたの記録、どこも、こわれてなかったわ。」「……でも、場所の分からない写真が、1枚だけ。」
    → photo card slides in at the side (chapter 1's card, bluish white, no words on it): pitch dark, one rock lit by a lamp, far behind it a golden edge. 4 s large, then small in its corner; tap = large again.
    「『となりの船』って、わたしのことね。……わたし、何をあげたのかしら。」「水があれば、燃料は作れるの。……氷があるのは、南。」「行ってみましょうか。……何を引きずったあとなのか、わたしも知りたい。」
-   All five take about 28 s. A runner is at the saddle after 14.5 s: the last two are said at s ≥ 40 m or when he stops, and the relay's lamps (section 5) never wait for them.
+   All five take about 28 s. A runner is at the saddle after 14.5 s: the last two are said at s ≥ 40 m or when he stops, and the relay's lamps (section 5) never wait for them. What is unsaid when he presses 「立てる」 is said over the picture of him setting the mast up, before 「届いた。」.
 3. Goal panel after the last line: 案「ミラの声を、谷のおくまで」. The photo is made offline by a camera inside the crater set (contract with dark), 512×384 jpg, ≤ 60 KB.
 4. What there is to see on the way: groove and prints come out of the swept ground at 26 m (2 s after he starts), the ruin on the right at 10.8 s, the ridge with a gap, the lone hill beside it, lit gold.
 
@@ -151,7 +151,7 @@ BACK (-22.4,-239)(-22.8,-232)(-20,-222)(-19,-212)(-20.5,-201) | gap | (-22,-192)
      loop(strayStone, r 4, 2 turns) (-16,-143)(-11,-137)(-9,-131)
 ```
 The way out 119 m. Back row from the stone on as today. Step length: out 0.6 m, back 0.42 m from the rim to the trench, 0.42–0.55 with wobble after it.
-At the rim the rows come within 1.2 m of each other. This is the one place where both are seen side by side (script). In the slit the back row runs on the other side of a line of low rocks (12 stones, 0.4–0.8 m, W(−24,−163)…(−32,−173)), so it is not compared there.
+At the rim the rows come within 1.2 m of each other, and for the first time the length of the steps can be compared (they run side by side on the plain too, but there the way back has almost the same step). In the slit the back row runs on the other side of a line of low rocks (12 stones, 0.4–0.8 m, W(−24,−163)…(−32,−173)), so it is not compared there.
 
 **What he sees first**: a wide golden floor; the bright opening to the left with wheel lines running straight into it; on the right a big stone with a ring of prints; ahead a black slit.
 **What the game answers with** is only what he feels, on the trail itself, from the first step:

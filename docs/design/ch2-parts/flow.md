@@ -103,7 +103,7 @@ Then only the way he came to lie down is drawn (second-waking.md).
   `movies/index.ts` restores `tau` but sets `stage.now = null` and `setSun(0)`. Before: remember `stage.now`, `light.gold`, `B.pos`, `B.face`,
   camera, and the place's rules; after: put the same objects back (not `enter()` again). Place and stage are changed only by `into-place.ts`:
   add `suspendPlace()` / `restorePlace()` there.
-- **「ボルトの記録」** row, 「見る」: exists from the moment the hand has fitted (South sets `state.hand = true`, saved in `ext.ch2`). A plain card, no
+- **「ボルトの記録」** row, 「見る」: exists from the moment the hand has fitted (the crater calls `setHand()`, saved in `ext.ch2`). A plain card, no
   notice that it is new: 「1回目　記録なし」「2回目　停止から14日」「3回目　眠りから3日」.
 - **暗さ** (the crater's brightness): its row is shown only while in the crater, as now.
 - **きろく**: `chapterRecords()` lists the puzzles by `title`; stations are not rows.
@@ -264,7 +264,7 @@ story-script.md. No own title cards. Everything built lazily, nothing at import.
 - Drawn ground beyond ~130 m and rules instead of the 128 m limit; through `goInto` if it is a set of its own, with the same world coordinates, so that no position is converted.
 - Ends standing at (−20.5, 238.5), camera at the rim looking north, after 「……帰りだけ、歩幅が、こんなに小さい。」, 「わたしは、暗いの平気よ。」 and the late window. Resolves **on** the last frame of that shot; I cut.
 - `calm(): boolean`: true while walking without a scene or an act, so that the crater may be built. At least 60 s of it in total before the rim.
-- tells `state.hand = true` when the hand has fitted. Goal text, hints and `title` for each puzzle.
+- Goal text, hints and `title` for each puzzle.
 - a way to throw away its near props after the cut.
 
 **Dark**:

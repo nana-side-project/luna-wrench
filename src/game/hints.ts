@@ -54,6 +54,8 @@ export const hintOut = {
  */
 export const hintCfg = {
   enabled: false,
+  /** her small words to whoever has not touched anything for a while; off where a story is told whose every line is written */
+  nudges: true,
   target: (): string | null => null,
   fallback: (): string | null => null,
   hasFallback: (): boolean => false,
@@ -239,7 +241,7 @@ export function tickHints(dt: number, playing: boolean): void {
   if (!hintCfg.enabled || !playing) return;
   // idle nudge (not a hint: also at なし)
   hintState.idle += dt;
-  if (hintState.idle >= HINT_TIMES.nudge && hintState.t - hintState.lastNudge >= HINT_TIMES.nudgeEvery && nudgeLines.length) {
+  if (hintCfg.nudges && hintState.idle >= HINT_TIMES.nudge && hintState.t - hintState.lastNudge >= HINT_TIMES.nudgeEvery && nudgeLines.length) {
     hintState.lastNudge = hintState.t;
     hintState.idle = 0;
     hintOut.say(nudgeLines[hintState.nudgeIdx++ % nudgeLines.length], 'nudge');

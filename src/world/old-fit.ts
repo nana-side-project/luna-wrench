@@ -17,6 +17,8 @@ export const oldFit = {
   on: false,
   now: { row: null, along: false, fits: 0, groove: 99 } as Fit,
 };
+/** His boot has come down into an old print: no new one is left there (main.ts asks, before stepFit() has seen this frame). */
+export const fitsNow = (): boolean => oldFit.on && oldFit.now.row !== null;
 /** Told of every step that fell into a print; nth: how many without a break. */
 export const onFitStep: ((f: Fit, nth: number) => void)[] = [];
 /** Where a place on the ground stands to the rows (pure). */

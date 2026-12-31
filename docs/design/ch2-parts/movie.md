@@ -28,12 +28,12 @@ No bars (this is the game's present, not a memory). HUD hidden. Mira's lines at 
 |---|---|---|---|---|
 | R1 bell | 0-3 | from (4.6, 1.3, 5.2) to look (0.2, 2.1, 0), fov 38, still | the bell's glow `ignite.heat` runs 0.16 -> 0.03; 24 dust grains fall straight down (no curl: no air) | three soft iron ticks as it cools (`tick`, 0.5, 1.4, 2.5 s, each quieter) |
 | R2 gauge | 3-8 | gauge axes: 0.55 right, 0.30 down, 2.05 out; look 0.16 left, 0.10 up; fov 36; slides 0.12 closer in 5 s | nothing but the small flame, breathing 6 %, 3 s a breath | `lampClick` very low at 3.4 s |
-| R3 eyes | 8-12 | in front of him at 1.9 m, 0.95 m high, a little from his left, fov 34, still | eye lights 100 % -> 35 % in 1.6 s with one catch upwards at 0.9 s; at 10.0 s he sways 7 degrees to his left and steps once to catch himself | `peep` two notes going down (existing cue, hz 0.8 of it); one step |
+| R3 eyes | 8-12 | in front of him at 1.9 m, 0.95 m high, a little from his left, fov 34, still | eye lights 100 % -> 35 % in 1.6 s with one catch upwards at 0.9 s; at 8.7 s he sways 7 degrees to his left and steps once to catch himself | `peep` two notes going down (existing cue, hz 0.8 of it); one step |
 | R4 sleep | 12-22 | **(-0.9, 1.45 over the ground, 44.4)** -> look (-0.35, 1.75, 34), fov 36, does not move at all | see below | low held D2+A2 (`stillTone`, -30 LUFS) from 14 s; one low piano D2 at 20.4 s |
 
 R1: small text at the top, 14 px, centre, fades in 0.6 s: none. (`second-waking.md` wants 「第1章　ミラの声　おわり」; the script does not have it and flow.md decided no title.)
 
-Lines: R2 at 3.6 s ミラ「……あら。燃料が、3%しかないわ。」 / R3 at 8.3 s, over the sinking eyes: 「あなたの電池も、もう空っぽね。少し、休んで。」 (runs on 1 s into R4 as sound over the cut)
+Lines: R2 at 3.6 s ミラ「……あら。燃料が、3%しかないわ。」 / R3 at 9.4 s, after he has swayed: 「あなたの電池も、もう空っぽね。少し、休んで。」 (runs on 1 s into R4 as sound over the cut)
 / R4 at 14.2 s 「眠ってるあいだに、あなたの記録、見せてもらってもいい？」 (to 19.2 s).
 
 R4 in seconds: 12.0 he is already in the picture, 3 m left of the place, walking in from the west, tired walk (speed 0.8). 13.3 he sits, 14.6 he lies (`B.lie` 0 -> 1 in 1.6 s, exists).
@@ -43,7 +43,7 @@ He lies on his back at (-0.6, 38), body yaw so that **the soles point to the shi
 
 - Old prints: the returning row runs through x -0.9..0.3 at z 30-45 (measured with `__lw.oldPrints()`), so it passes under him and towards us. The groove is on the right. Both are inside the picture. **Seen** in the built game.
 - **They are already plain to see at 0.54** (seen: at noon they are even clearer than at 0.73). "The light brings them out" does not happen by itself. New uniform `uFaint` in `world/old-tracks.ts`
-  (multiplies alpha; export `faintTracks(k)`): from R4's first frame 0.22, with `evening(k)` to 1.0. Set to 1 whenever `rest` ends or is skipped, and in `leave()`.
+  (multiplies alpha; export `faintTracks(k)`): from R4's first frame 0.22, with `evening(k)` to `EVENING_TRACKS`. Set to that whenever `rest` ends or is skipped, and in `leave()`.
 - The shadow map must be redrawn in **every** frame of these 2 s: `markShadowsDirty()` each frame. My stills behind the end card kept a stale map, so the evening shadows of this very picture are **unseen**.
 - New prints: `freshPrint`/`addPrint` along (-4.2, 39.6) -> (-0.6, 38), step 0.62, slanting in from the left, ending at him. They stay for `prints`: contract with South. Not a word about any of it.
 - A 10-year-old must see: R2 eight empty boxes and "3%". R3 he is tired. R4 he answers with two fingers; then a row of feet and a line that were not there before.
@@ -162,7 +162,7 @@ His own body for a view from his eyes, in `actors/bolt-stage.ts`: `poseBolt(set,
 
 `src/world/workshop.ts` (as world/cabin.ts): `buildWorkshop(gltf)`, `workshopStage: Stage`, `workshopShot({ pos, at, fov, toPos?, toAt?, toFov?, secs })`, `workshopLight('night' | 'dark', over?)`, `showParts(names)`, `glow(name, k)`, `radioClock(on)`, `resetWorkshop()`.
 Port S/workshop/view/batch.js to `src/render/batch.ts`: all solid parts one draw call, glows one. One shadow light at a time, 1024 map, redrawn each frame only while a hand or Bolt moves. On narrow screens `shotFov` keeps the width; the notch, the post line and the blinking window lie inside the middle 60 % of the width.
-Receiver: `phase = playNow() % 2000`; lamp up in 60 ms, down in 340 ms; 「ツ」 (cue `tick`, 740 Hz, -36 LUFS) in the same frame. One clock through the whole movie, also over blinks and the ship. In Y4, Y6 and Y7 the receiver is not in the picture: only the 「ツ」, a little quieter.
+Receiver: `phase = playNow() % 2000`; lamp up in 60 ms, down in 340 ms; 「ツ」 (cue `tick`, 740 Hz, -36 LUFS) in the same frame. One clock through the whole movie, also over blinks and the ship. In Y4 and Y7 (nobody speaks there) the receiver is not in the picture: only the 「ツ」, a little quieter. In Y6 she speaks, and the script has it at the edge of the picture: itself, or its light on something there.
 
 ## 4. The notch: `src/world/notch.ts` (item 9)
 

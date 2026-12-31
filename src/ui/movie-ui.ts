@@ -40,6 +40,23 @@ function go(k: What, to: number, secs: number): void {
 /** The dark over the picture: 1 all dark, 0 none. A fade is no movement, so reduced motion keeps it. */
 export const veil = (to: number, secs: number): void => go('veil', to, secs);
 export const veilNow = (): number => ease.veil.v;
+/** His lids in a movie seen through his eyes: 0 open, 1 shut; null: given back, open. The caller moves them, frame by frame. */
+export function lids(k: number | null): void {
+  D.lids.classList.toggle('led', k !== null);
+  D.lids.classList.add('open');
+  D.lids.style.setProperty('--lid', k === null ? '' : (Math.min(1, Math.max(0, k)) * 102).toFixed(1) + '%');
+}
+let lamp: HTMLElement | null = null;
+/** His small blue lamp breathes on the black: for every wait there of more than a second, so that it does not look like the end. */
+export function breathe(on: boolean): void {
+  if (!lamp) {
+    if (!on) return;
+    lamp = document.createElement('div');
+    lamp.className = 'mv-breath';
+    parts().veil.after(lamp);
+  }
+  lamp.hidden = !on;
+}
 /** Black bars, share of the height each. */
 export const bars = (to: number, secs: number): void => go('bars', to, reduced() ? 0 : secs);
 

@@ -1,5 +1,8 @@
 // Chapter 2 is played in stations, one after the other (docs/design/ch2-run.md). What every one of them keeps to; no words here.
+import { MOVE } from '../../config/tuning';
 import { D } from '../../ui/dom';
+import { toast, toastState } from '../../ui/hud';
+import { EDGE } from './lines';
 import { S } from '../../game/state';
 import { darkWord, veil, veilNow } from '../../ui/movie-ui';
 import type { At } from './state';
@@ -37,6 +40,11 @@ export const BY_STATION = 'c2-by-station';
 /** If the picture is dark, open it. Every station that is played calls it as soon as he stands where he should. */
 export function openPicture(secs = 0.6): void {
   if (veilNow() > 0) veil(0, secs);
+}
+
+/** He runs against the edge of her voice: the `edge` of valleyRules(), for every station of the evening. */
+export function sayEdge(): void {
+  if (!toastState.timer || D.toast.hidden) toast(EDGE(), '', MOVE.commsToastMs);
 }
 
 /** STUB: a black picture with the station's name; a tap or a key goes on. Gone when every package has joined. */

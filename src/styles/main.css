@@ -199,6 +199,7 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #lids .t{top:0}#lids .b{bottom:0}
 #lids.peek .t{transform:translateY(-34%)}#lids.peek .b{transform:translateY(34%)}
 #lids.open .t{transform:translateY(-102%)}#lids.open .b{transform:translateY(102%)}
+#lids.led i{transition:none}#lids.led .t{transform:translateY(calc(var(--lid) - 102%))}#lids.led .b{transform:translateY(calc(102% - var(--lid)))}
 #gl{transition:filter 2.4s ease,opacity .8s ease}
 #gl.blur{filter:blur(10px)}
 #gl.dip{opacity:0}
@@ -531,3 +532,6 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .end-mem[hidden]{display:none}
 .ch2-memos{display:grid;gap:8px;justify-items:start;margin-bottom:12px}
 .ch2-memos button{min-width:180px;text-align:left}
+.mv-breath{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#7ef3ff;box-shadow:0 0 18px 4px rgba(126,243,255,.5);pointer-events:none;animation:mv-breath 4s ease-in-out infinite}
+.mv-breath[hidden]{display:none}
+@keyframes mv-breath{0%,100%{opacity:.2}50%{opacity:.35}}
