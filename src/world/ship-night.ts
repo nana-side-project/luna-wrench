@@ -82,9 +82,24 @@ function make(): Night {
   all.add(yui, lantern, w.group, box, halo.lantern, halo.window);
   return { all, yui, lantern, chest, lid: chest.getObjectByName('Chest_Lid')!, ring: w.ring, pane: w.pane, sky: w.sky, halo, of: part('Yui') };
 }
+/** The one of a workshop that is gone (what it had from there is gone already). */
+function throwAway(n: Night): void {
+  for (const o of [n.all, n.chest]) {
+    o.removeFromParent();
+    o.traverse((q) => {
+      const m = q as THREE.SkinnedMesh;
+      if (!(q as THREE.Object3D as THREE.Sprite).isSprite) m.geometry?.dispose();
+      m.skeleton?.dispose();
+      for (const k of m.material ? [m.material].flat() : []) k.dispose();
+    });
+  }
+}
 /** Everything of this night, made when first asked for: behind the dark, before the movie begins. */
 export function shipNight(): Night {
-  if (!night || night.of !== part('Yui')) night = make();
+  if (!night || night.of !== part('Yui')) {
+    if (night) throwAway(night);
+    night = make();
+  }
   return night;
 }
 /** The set for render/stage.ts: the cabin, lit by what is held and by what lights up here. */

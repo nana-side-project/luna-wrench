@@ -116,11 +116,11 @@ function grains(): THREE.Points {
 
 /* ---------- getting ready, in steps ---------- */
 function build(): void {
-  const root = getModel('workshop');
+  const root = getModel('workshop'), stars = nightStars();
   scene.clear();
   scene.background = new THREE.Color().setRGB(0.01, 0.02, 0.042);
   shrinkTextures(root, 1024, 512);
-  scene.add(root, nightStars(), rig.key, rig.key.target, rig.beam, rig.beam.target, rig.up, rig.stove, rig.fill, rig.radio, rig.hemi);
+  scene.add(root, stars, rig.key, rig.key.target, rig.beam, rig.beam.target, rig.up, rig.stove, rig.fill, rig.radio, rig.hemi);
   root.traverse((o) => {
     const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     if (!m.isMesh) return;
@@ -197,6 +197,12 @@ function build(): void {
     leaveWorkshop();
     for (const e of Object.values(set.env)) e?.dispose();
     batch.dispose();
+    // these hang on the scene, not on the model, and are made anew with it (the square of a sprite belongs to three.js)
+    for (const own of [stars, halo.ship, moon, dust]) own.traverse((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (!(o as THREE.Object3D as THREE.Sprite).isSprite) m.geometry?.dispose();
+      m.material?.dispose();
+    });
     scene.clear();
     scene.environment = null;
     set = null;
