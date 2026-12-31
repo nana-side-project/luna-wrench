@@ -291,6 +291,12 @@ function cItem(az: number, html: string, cls?: string): CItem {
   compassItems.push(it);
   return it;
 }
+/** The strip fades out before the goal panel: through that thin shade its letters would mix with the panel's (main.css, --cut: px of its right end that are not shown). */
+function endStrip(): void {
+  const c = D.compass.getBoundingClientRect(), g = D.goal.getBoundingClientRect();
+  const cut = g.width && !D.goal.classList.contains('bare') && g.top < c.bottom && g.bottom > c.top ? Math.max(0, Math.round(c.right - g.left)) : 0;
+  D.compass.style.setProperty('--cut', cut + 'px');
+}
 export function initCompass(): void {
   for (let a = 0; a < 360; a += 15) {
     if (a % 90 === 0) continue;
@@ -302,6 +308,9 @@ export function initCompass(): void {
   cItem(270, '<span class="cd">西</span><span class="sub sun">日の入り</span>');
   cItem(15, '<span class="sub earth">● 地球</span>', 'lo');
   rkItem = cItem(0, '<span class="rk">▲ロケット</span>', 'lo');
+  if (typeof ResizeObserver === 'undefined') return;
+  const ro = new ResizeObserver(endStrip);
+  for (const el of [D.goal, D.compass, D.stage]) ro.observe(el);
 }
 /** Pixels between a clamped mark and the end of the strip: the strip's ends fade out over 14 % of it. */
 const EDGE = 62;

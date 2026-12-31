@@ -23,5 +23,8 @@
 .c2-photo:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 @keyframes c2slide{from{transform:translateX(-120%)}to{transform:none}}
 @media (max-height:500px) and (min-width:641px){.c2-photo{top:calc(max(12px,env(safe-area-inset-top,0px)) + 50px);width:min(118px,17vw)}}
+/* never over the stick: its circle begins 180 px over the picture's lower edge, held sideways 134 */
+#stage.touchui .c2-photo.big{width:min(300px,42vw,calc((100vh - 316px)*4/3))}
+@media (max-height:500px) and (min-width:641px){#stage.touchui .c2-photo.big{width:min(300px,42vw,calc((100vh - 220px)*4/3))}}
 @media (prefers-reduced-motion:reduce){.c2-lamps i::after,.c2-photo.in,#stage.c2-ready :is(.c2-lamps,#tAct){animation:none!important}.c2-photo{transition:none}}
 #stage.ch2-rm .c2-lamps i::after,#stage.ch2-rm .c2-photo.in,#stage.ch2-rm.c2-ready :is(.c2-lamps,#tAct){animation:none}
