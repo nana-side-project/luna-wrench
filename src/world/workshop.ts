@@ -44,7 +44,7 @@ interface Built {
   kept: Kept[];
   nodes: Map<string, THREE.Object3D>;
   core: RoundThing;
-  halo: { radio: THREE.Sprite; ship: THREE.Sprite };
+  halo: { radio: THREE.Sprite; ship: THREE.Sprite; core: THREE.Sprite };
   moon: THREE.Group;
   dust: THREE.Points;
   soot: { alpha: Float32Array; far: Float32Array; at: THREE.Vector2[]; color: THREE.BufferAttribute };
@@ -81,6 +81,21 @@ export function haloSprite(size: number, r: number, g: number, b: number): THREE
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: (dotTex ??= dot()), color: new THREE.Color(r, g, b), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   s.scale.setScalar(size);
   return s;
+}
+/** The warmth that the round thing in his chest throws around itself. */
+export function coreHalo(): THREE.Sprite {
+  const s = haloSprite(0.42, 0.5, 0.17, 0.03);
+  s.position.z = 0.03;
+  return s;
+}
+/** The mirror in her hand throws light, so its face has it: no lamp, a pale sheen and a glint. */
+function glint(): THREE.Group {
+  const g = new THREE.Group(), face = new THREE.Mesh(new THREE.CircleGeometry(0.05, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.2, 0.1) })), shine = haloSprite(0.12, 0.75, 0.55, 0.3);
+  shine.material.depthTest = false; // it lies on the face, whichever way that is turned
+  face.position.z = 0.0075;
+  shine.position.set(-0.012, 0.014, 0.012);
+  g.add(face, shine);
+  return g;
 }
 /** The half moon that stands in the gap of the cloth. */
 function moonBall(): THREE.Group {
@@ -139,10 +154,11 @@ function build(): void {
 
   root.updateMatrixWorld(true);
   // the round thing in his chest is the one that fits the hole in the ship
-  const live = getNode(root, 'Core_Live'), core = roundThing();
+  const live = getNode(root, 'Core_Live'), core = roundThing(true), warm = coreHalo();
   for (const n of ['Core_Live_Mesh', 'Core_Live_Glow']) getNode(root, n).visible = false;
   core.group.rotation.z = Math.PI;
   core.group.position.z = 0.058 - live.position.z;
+  core.group.add(warm);
   live.add(core.group);
 
   // the line on the post is drawn before our eyes, so it is a shape of its own
@@ -183,9 +199,10 @@ function build(): void {
     kept.push({ o, parent: o.parent!, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
     if (o.name) nodes.set(o.name, o);
   });
-  const halo = { radio: haloSprite(0.17, 1, 0.35, 0.09), ship: haloSprite(2.4, 0.3, 0.16, 0.06) }, moon = moonBall(), dust = grains();
+  const halo = { radio: haloSprite(0.17, 1, 0.35, 0.09), ship: haloSprite(2.4, 0.3, 0.16, 0.06), core: warm }, moon = moonBall(), dust = grains();
   getNode(root, 'Radio_Lamp').add(halo.radio);
   halo.radio.position.z = 0.02;
+  getNode(root, 'Hand_Mirror').add(glint());
   scene.add(halo.ship, moon, dust);
   halo.ship.position.copy(getNode(root, 'Out_Ship_Window').getWorldPosition(V(0, 0, 0))).add(V(0, 0, 0.5));
   set?.batch.dispose();
@@ -265,7 +282,7 @@ export function resetWorkshop(): void {
     o.scale.copy(s);
   }
   showParts([]);
-  set.core.glow(1);
+  coreGlow(1);
   set.moon.visible = set.dust.visible = false;
   set.halo.ship.visible = false;
   drawLine(1, 1);
@@ -277,6 +294,11 @@ export function showParts(names: readonly string[]): void {
 }
 export function hidePart(name: string): void {
   part(name).visible = false;
+}
+let hearth = 0;
+/** The fire in the stove lives, so that no picture of the room ever stands quite still. */
+export function flicker(t: number): void {
+  rig.stove.intensity = hearth * (1 + 0.13 * Math.sin(t * 5.1) * Math.sin(t * 1.7) + 0.09 * Math.sin(t * 8.3 + 2 * Math.sin(t * 0.9)));
 }
 const c = new THREE.Color();
 /** How strongly a thing glows (0: as it looks when it is off). */
@@ -303,7 +325,7 @@ export function workshopLight(kind: LightKind, over: LightOver = {}): void {
   hemi.groundColor.setHex(L.hemi[2]);
   hemi.intensity = L.hemi[0] * (over.hemi ?? 1);
   stove.position.copy(part('Light_Stove').position);
-  stove.intensity = L.stove * (over.stove ?? 1);
+  hearth = stove.intensity = L.stove * (over.stove ?? 1);
   radio.position.set(-2.72, 1, -2.3);
   beam.intensity = fill.intensity = radio.intensity = 0;
   beam.decay = 1.6;
@@ -327,7 +349,10 @@ export function shipWindow(k: number): void {
   h.visible = k > 0.01;
   h.material.color.setRGB(0.42 * k, 0.21 * k, 0.07 * k);
 }
-export const coreGlow = (k: number): void => built().core.glow(k);
+export function coreGlow(k: number): void {
+  built().core.glow(k);
+  built().halo.core.material.opacity = Math.min(1, k);
+}
 export function moonAt(p: THREE.Vector3 | null, r = 1): void {
   const m = built().moon;
   m.visible = !!p;

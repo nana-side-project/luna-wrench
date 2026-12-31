@@ -113,7 +113,7 @@ if (ONLY.includes('stills')) {
   for (const [w, hh] of [[844, 390], [1024, 768], [390, 844]]) {
     await page.setViewportSize({ width: w, height: hh });
     const seen = [];
-    for (const s of [9.5, 13.8, 14.1, 17, 18.2, 19.4, 25.3, 26.4, 27, 36.5, 38, 66.5, 69, 71.2, 72.5, 73.3, 89, 90.6, 92.5]) {
+    for (const s of [3.6, 7.8, 9.5, 13.8, 14.1, 17, 18.2, 19.4, 25.3, 26.4, 27, 36, 36.5, 38, 66.5, 69, 71.2, 72.5, 73.3, 89, 90.6, 92.5]) {
       await page.evaluate(async (s) => (await window.__lw.yuiAt(s), window.__film.step(16), window.__film.step(16), 0), s);
       for (const [x, y, z] of await page.evaluate(() => window.__lw.yuiState().arm)) if (z < 1 && Math.abs(x) < 1 && y < 0.82 && y > -0.64) seen.push([s, +x.toFixed(2), +y.toFixed(2)]);
     }

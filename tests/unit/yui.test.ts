@@ -26,6 +26,9 @@ describe('the words of the movie', () => {
     expect(src).toContain("const TITLE = 'BOLT-7 記録 #0001'");
   });
   it('belong to chapter 2', () => expect(src).toContain("yui: Movie = { id: 'c2-yui', chapter: 2, after: 0, title: 'ユイの工房', body }"));
+  it('have the title gone before the first picture', () => {
+    expect(+/darkWord\(null\);\s+await q\.hold\((\d+)\)/.exec(src)![1]!).toBeGreaterThanOrEqual(1100); // styles/main.css: .mv-word fades for 1.1 s
+  });
   it('fill 96 seconds without a gap', () => {
     let t = 3;
     for (const [, at, secs] of src.matchAll(/ at: ([\d.]+), secs: ([\d.]+),/g)) {

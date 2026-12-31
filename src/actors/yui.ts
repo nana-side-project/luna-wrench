@@ -17,9 +17,11 @@ export interface HandPose {
   spread?: number;
   elbow?: N3;
   wrist?: N3;
+  /** a hand that grips: how far the three joints of its fingers are folded (all alike, or first to little finger) and how the thumb's three are turned (degrees), in place of `curl` */
+  grip?: { fold: N3 | readonly [N3, N3, N3, N3]; thumb: readonly [N3, N3, N3] };
 }
 /** A pose worked out, ready to be mixed with another. */
-interface Hand { p: THREE.Vector3; q: THREE.Quaternion; curl: number[]; spread: number; elbow: number[]; wrist: number[] }
+interface Hand { p: THREE.Vector3; q: THREE.Quaternion; curl: number[]; spread: number; elbow: number[]; wrist: number[]; grip?: HandPose['grip'] }
 /** [second, pose]: he is in the pose at that second; between two she moves with a soft start and a soft end. */
 export type HandWay = readonly (readonly [number, HandPose])[];
 
@@ -40,7 +42,7 @@ function handOf(h: HandPose): Hand {
   y.copy(z).cross(x);
   return {
     p: V(...h.p), q: new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(x, y, z)), curl: typeof h.curl === 'number' ? FINGERS.map(() => h.curl as number) : [...h.curl],
-    spread: h.spread ?? 0, elbow: [...(h.elbow ?? ZERO)], wrist: [...(h.wrist ?? ZERO)],
+    spread: h.spread ?? 0, elbow: [...(h.elbow ?? ZERO)], wrist: [...(h.wrist ?? ZERO)], grip: h.grip,
   };
 }
 const mix = (a: number[], b: number[], k: number): number[] => a.map((v, i) => v + (b[i]! - v) * k);
@@ -90,12 +92,16 @@ function put(h: Hand): void {
   arm.scale.setScalar(SIZE);
   turn('Elbow', h.elbow);
   turn('Wrist', h.wrist);
+  const fold = h.grip?.fold, joint = (i: number, k: number): number => (typeof fold![0] === 'number' ? (fold as N3)[k]! + (k === 1 ? 3 * (i - 2.5) : 0) : (fold as readonly N3[])[i - 1]![k]!);
   FINGERS.forEach((f, i) => {
     bone(f + 1).scale.set(1.08, 1.08, i ? 0.93 : 0.97); // a child's fingers
     const c = h.curl[i]!;
     for (let k = 1; k <= 3; k++) {
       const b = bone(f + k);
-      if (i) b.rotation.set(c * [1.35, 1.65, 1.1][k - 1]!, k === 1 ? h.spread * (2.2 - i) * 0.16 : 0, 0);
+      if (h.grip) {
+        if (i) b.rotation.set(joint(i, k - 1) * D, k === 1 ? h.spread * (2.2 - i) * 0.16 : 0, 0);
+        else turn(f + k, h.grip.thumb[k - 1]!);
+      } else if (i) b.rotation.set(c * [1.35, 1.65, 1.1][k - 1]!, k === 1 ? h.spread * (2.2 - i) * 0.16 : 0, 0);
       else b.rotation.set(c * 0.35, -c * [0.55, 0.7, 0.8][k - 1]!, k === 1 ? -c * 0.5 : 0);
     }
   });
