@@ -6,6 +6,7 @@ import { compileFeature } from '../../src/world/macro';
 import { P4, RABBIT, SHADOWZ, T2, VIEW, WALL_C } from '../../src/world/layout';
 import { featureStats, getFeature, heightAt, heightCh1, heightCh1Ref } from '../../src/world/terrain';
 import { knobMaxSlope, knobProfile, type CraterFeature, type KnobSpec, type ValleyFeature } from '../../src/world/terrain/features';
+import { valleyDist } from '../../src/world/terrain/valley-walk';
 import { GROOVE, HILL_CROWN, RELAY_HILL, RUIN_KEEP } from '../../src/areas/south';
 import { SpatialHash } from '../../src/world/terrain/hash';
 
@@ -186,7 +187,7 @@ describe('walking (9 #11: ground steeper than 40 deg cannot be walked up)', () =
     for (let j = 1; j < nz - 1; j++)
       for (let i = 1; i < nx - 1; i++) {
         const k = j * nx + i, gx = (H[k + 1] - H[k - 1]) / (2 * St), gz = (H[k + nx] - H[k - nx]) / (2 * St);
-        ok[k] = Math.hypot(gx, gz) <= t ? 1 : 0;
+        ok[k] = Math.hypot(gx, gz) <= t && valleyDist(x0 + i * St, z0 + j * St) > -1 ? 1 : 0; // beyond the valley's floor the rules of the place hold him
       }
     const cell = (x: number, z: number): number => Math.round((z - z0) / St) * nx + Math.round((x - x0) / St);
     /** Everything reachable from (x, z): onto walkable cells, or (with `drops`) down onto any lower cell. */
@@ -199,7 +200,7 @@ describe('walking (9 #11: ground steeper than 40 deg cannot be walked up)', () =
           for (let di = -1; di <= 1; di++) {
             const a = i + di, b = j + dj, kk = b * nx + a;
             if (a < 1 || b < 1 || a >= nx - 1 || b >= nz - 1 || seen[kk]) continue;
-            if (!ok[kk] && !(drops && H[kk] < H[k])) continue;
+            if (!ok[kk] && !(drops && H[kk] < H[k] && valleyDist(x0 + a * St, z0 + b * St) > -1)) continue;
             seen[kk] = 1;
             q.push(kk);
           }
@@ -243,8 +244,9 @@ describe('walking (9 #11: ground steeper than 40 deg cannot be walked up)', () =
     console.log(`valley walls (s m: west/east m) ${rows.join(' ')}`);
     // [from s, to s, west at least, east at least]
     const stretches: [number, number, number, number][] = [
-      [5, 20, 12, 8], // mouth to fork: the west side is a low face and a back slope under the evening sun
-      [30, 45, 9.5, 10.5], // the shadow path: the west cliff's north half is cut for the fork's sun (test 5)
+      [5, 5, 12, 8], // mouth to fork: the west side is a low face and a back slope under the evening sun
+      [20, 20, 12, 8], // between them the wide bright way opens to the east
+      [30, 45, 9.5, 7.5], // the last look back passes over the east side; the shadow path: the west cliff's north half is cut for the fork's sun (test 5)
       [50, 60, 17.5, 7.5], // the corner (east: the inside of the bend)
       [65, 95, 11.5, 4], // the groove: the east wall is cut down under relay 1's sight line from the rim band
       [100, 110, 9, 5.5], // tapering into the north rim (the rim station has no walls)

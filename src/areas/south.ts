@@ -141,6 +141,22 @@ export const SUN_SLOT = { pts: [Wp(-8, -132), Wp(-10, -140), Wp(-14, -150)], ys:
 /** The Earth (az 15, el 10) from the NE shoulder: eye y 6.85; the ground ahead stays under 9 deg. */
 export const EARTH_VIEW = { eyeY: fy(18.3) + 1.55, deg: 9, half: 5, start: 10, stop: 80 };
 
+/**
+ * The wide bright way at the fork, which looks like the best one and ends under fallen rock (docs/design/ch2-parts/south.md 6). Nobody
+ * gets past x `end`: the heap (world/valley-rocks.ts) lies there.
+ */
+export const GULLY = { ...Wp(15, -153), yaw: 0.12, hx: 12, hz: 4.5, round: 4, y: 0.75, end: 19 };
+/**
+ * The last look back: from the eye out over the crater to the ship's round window a line has to go through the valley's east wall. The wall
+ * is lowered to `under` m below that line, from 14 to 150 m from the eye.
+ */
+export const LAST_LOOK = { eye: { x: -21, y: 7.2, z: 246 }, window: { x: 0, y: 8.44, z: 0 }, under: 0.6, start: 14, stop: 150 };
+function notchCap(): FeatureSpec {
+  const { eye: e, window: w } = LAST_LOOK, len = Math.hypot(w.x - e.x, w.z - e.z);
+  const at = (d: number): P3 => ({ x: e.x + ((w.x - e.x) * d) / len, y: e.y + ((w.y - e.y) * d) / len - LAST_LOOK.under, z: e.z + ((w.z - e.z) * d) / len });
+  const a = at(LAST_LOOK.start), b = at(LAST_LOOK.stop);
+  return { kind: 'cap', id: 'south.notch', ax: a.x, az: a.z, bx: b.x, bz: b.z, ya: a.y, yb: b.y, halfA: 3, halfB: 3, edge: 4 };
+}
 function relayViewCap(): FeatureSpec {
   // lines from every band point (sideways -16 .. +23 m from L(0, 25), east positive) converge on the hill top
   const R = RELAY_VIEW, dx = R.to.x - R.from.x, dz = R.to.z - R.from.z, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
@@ -241,6 +257,8 @@ const features: FeatureSpec[] = [
   { kind: 'cut', id: 'south.strayBay', x: STRAY_BAY.x, z: STRAY_BAY.z, yaw: 0, hx: STRAY_BAY.hx, hz: STRAY_BAY.hz, round: STRAY_BAY.round, y: STRAY_BAY.y, wallDeg: 65, topY: 30 },
   { kind: 'flat', id: 'south.strayFloor', x: STRAY_FLOOR.x, z: STRAY_FLOOR.z, yaw: 0, hx: STRAY_FLOOR.half, hz: STRAY_FLOOR.half, y: STRAY_FLOOR.y, margin: STRAY_FLOOR.margin },
   { kind: 'sunSlot', id: 'south.sunSlot', pts: SUN_SLOT.pts, ys: SUN_SLOT.ys, az: SUN_SLOT.az, el: SUN_SLOT.el, margin: 0.3, from: 4, reach: 70, edge: 4 },
+  { kind: 'cut', id: 'south.brightGully', x: GULLY.x, z: GULLY.z, yaw: GULLY.yaw, hx: GULLY.hx, hz: GULLY.hz, round: GULLY.round, y: GULLY.y, wallDeg: 60, topY: 16 },
+  notchCap(),
   relayViewCap(),
   eastNotchCap(),
   earthViewCap(),

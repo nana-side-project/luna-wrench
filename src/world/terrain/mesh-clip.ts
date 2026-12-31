@@ -6,6 +6,7 @@
 // No cracks and no popping: towards its outer edge a level's extra points slide onto the next level's surface (morph),
 // and where a finer level lies on top, the coarser one is pulled down out of sight (sink).
 import type { HeightFn } from '../../game/los';
+import { WALK_EDGE } from './region';
 
 export const LEVELS = 8;
 /** Cells per side of a level (a multiple of 4). */
@@ -27,8 +28,7 @@ export const CLIP_DEFINES = { LW_N: N, LW_STORE: STORE, LW_LEVELS: LEVELS, LW_CE
 export const cellOf = (level: number): number => CELL0 * 2 ** level;
 const wrap = (i: number): number => ((i % STORE) + STORE) % STORE;
 
-/** Bolt can walk to 128 m (MOVE.commsRadius). Beyond this the drawn ground may differ from heightAt. */
-export const WALK_EDGE = 130;
+export { WALK_EDGE };
 /**
  * The heights to draw. Within WALK_EDGE exactly `h`; beyond it, where the coarse grid would turn chapter 2's sheer
  * cliffs into saw teeth, a mean over some 10 m, so that they read as broken slopes.
