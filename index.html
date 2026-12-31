@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#03040a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>LUNA WRENCH テストプレイ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Share+Tech+Mono&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #03040a; color-scheme: dark; }
+  body { min-height: 100svh; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); color: #e8e4da; font: 15px/1.7 'Zen Kaku Gothic New', system-ui, sans-serif; display: flex; flex-direction: column; justify-content: center; gap: 16px; max-width: 1180px; margin-inline: auto; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+  h1 { font: 400 24px/1.3 'Dela Gothic One', sans-serif; letter-spacing: .04em; }
+  header p, footer { color: #a9a698; font-size: 13px; }
+  ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  a { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; background: #0d1019; border-radius: 10px; overflow: hidden; transition: background .15s; }
+  a:hover, a:active { background: #182031; }
+  a:focus-visible { outline: 3px solid #6fe0ee; outline-offset: 3px; }
+  img { display: block; width: 100%; height: auto; aspect-ratio: 2.16; object-fit: cover; }
+  a div { padding: 10px 14px 13px; }
+  h2 { font-size: 17px; line-height: 1.4; }
+  a p { font-size: 13px; line-height: 1.6; color: #c3bfb2; text-wrap: pretty; }
+  @media (orientation: portrait) and (max-width: 700px) { ul { grid-template-columns: 1fr; } body { justify-content: start; } }
+  @media (max-height: 330px) { body { gap: 8px; padding-block: 8px; } img { aspect-ratio: 3.2; } }
+</style>
+</head>
+<body>
+<header><h1>LUNA WRENCH</h1><p>テストプレイ用。スマホは横向きで遊べます。</p></header>
+<main>
+<ul>
+  <li><a href="game/"><img src="img/ch1.jpg" alt="" width="960" height="444"><div><h2>最初から遊ぶ（1章）</h2><p>進み具合はこの端末に残ります。</p></div></a></li>
+  <li><a href="dark/"><img src="img/dark.jpg" alt="" width="960" height="444"><div><h2>くらやみの光</h2><p>2章の謎解きの試作。凍った深いクレーター。</p></div></a></li>
+  <li><a href="game/?try=seat"><img src="img/seat.jpg" alt="" width="960" height="444"><div><h2>いない席</h2><p>4章の謎解きの試作。ランプがひとつの部屋。</p></div></a></li>
+</ul>
+</main>
+<footer>更新 12月31日</footer>
+</body>
+</html>
