@@ -183,7 +183,7 @@ if (!only || only === 'skilled') await run('skilled', async (t) => {
   await t.along(first.filter((p) => p[1] > 147 && p[1] < 168).filter((_, i) => i % 2 === 0));
   await t.step(1, true);
   await t.shot('slit');
-  if (process.env.LW_MADE) t.ok(t.s.haul === 1 && t.s.trail.steps > 5, `the groove is heard, and ${t.s.trail.steps} steps fell into prints`);
+  if (process.env.LW_MADE || t.s.fit.row) t.ok(t.s.haul === 1 && t.s.trail.steps > 5, `the groove is heard, and ${t.s.trail.steps} steps fell into prints`);
   await down(t, true);
   await t.go(-26, 217, 1);
   await t.go(-23.5, 231, 1);
