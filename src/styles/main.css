@@ -383,6 +383,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* 「？ ミラに聞く」 in the goal panel (44 px high on touch screens) */
 .ch2-ask{display:block;width:100%;margin-top:8px;min-height:34px;padding:4px 10px;pointer-events:auto;cursor:pointer;background:rgba(126,243,255,.08);border:1px solid rgba(126,243,255,.45);color:#7EF3FF;font-size:13px;letter-spacing:.06em}
 #stage.touchui .ch2-ask{min-height:44px}
+.ch2-near{position:absolute;width:auto;margin:0;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(max(20px,env(safe-area-inset-bottom,0px)) + 14px);padding:4px 16px;border-radius:22px;background:rgba(9,12,19,.42);border-color:rgba(126,243,255,.3);animation:ch2-come 2.4s ease both}
+#stage.touchui .ch2-near{bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 168px)}
+@keyframes ch2-come{from{opacity:0}to{opacity:1}}
 .ch2-ask:hover{background:rgba(126,243,255,.16)}
 /* glows once (the goal panel when its owner changes or on resume; the ask button with the idle nudge) */
 .ch2-glow{animation:ch2glow 1.4s ease-out 1}

@@ -78,6 +78,14 @@ export interface BoltInput {
   work?: number | null;
   /** he shows what he has made: hands on his hips */
   proud?: boolean;
+  /** he slides down a slope on both feet, his arms out */
+  slide?: boolean;
+  /** 0..1: his right hand is lifted, high beside his head */
+  hail?: number;
+  /** his right hand lies on something: the wrist, how the hand is turned (model space), and 0..1 how much it does */
+  palm?: { p: Vector3; q: Quaternion; k: number } | null;
+  /** 0..1: both arms lifted wide before him, as round something thick */
+  hug?: number;
   /** he mends the ship (actors/bolt-mend.ts); or null */
   mend?: Mending | null;
 }
@@ -201,7 +209,7 @@ export class BoltAnim {
   onStep: ((x: number, z: number, yaw: number, side: number) => void) | null = null;
 
   private readonly heightAt: (x: number, z: number) => number;
-  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, tuck: 0, reach: 0, load: 0, give: 0, throw: 0, pack: 0, haul: 0, work: 0, proud: 0, mend: 0 };
+  private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, tuck: 0, reach: 0, load: 0, give: 0, throw: 0, pack: 0, haul: 0, work: 0, proud: 0, mend: 0, slide: 0 };
   /** his last work on the ship: he comes out of the pose he was in */
   private mended: Mending | null = null;
   /** where the last throw stood: called off, he comes out of the pose he was in */
@@ -257,8 +265,9 @@ export class BoltAnim {
     const lieSit = smooth(0, 0.5, i.lie), back = smooth(0.42, 1, i.lie), sit = Math.max(lieSit, smooth(0, 1, i.wait));
     const digging = i.dig || (i.reveal && still);
     this.dig = damp(this.dig, digging ? 1 : 0, digging ? 20 : v > 0.6 ? 18 : 8, dt);
-    w.move = damp(w.move, i.ground ? smooth(0.1, 1.6, v) : 0, 14, dt);
-    w.run = damp(w.run, i.ground ? smooth(2, 6.5, v) : 0, 12, dt);
+    w.slide = damp(w.slide, i.slide ? 1 : 0, 9, dt);
+    w.move = damp(w.move, i.ground && !i.slide ? smooth(0.1, 1.6, v) : 0, 14, dt);
+    w.run = damp(w.run, i.ground && !i.slide ? smooth(2, 6.5, v) : 0, 12, dt);
     w.air = damp(w.air, i.ground ? 0 : 1 - (i.mend?.cling ?? 0), i.ground ? 13 : 11, dt);
     w.carry = damp(w.carry, i.carry ? 1 : 0, 11, dt);
     w.receive = damp(w.receive, i.reveal ? 1 : 0, i.reveal ? 9 : 12, dt);
@@ -331,7 +340,7 @@ export class BoltAnim {
     hp = lerp(hp, 0.12, this.dig) - 0.1 * heave;
     hy += 0.045 * heave - (0.012 + 0.03 * w.pack) * w.load * (1 - this.dig) * (1 - sit) - 0.035 * tow; // the weight of the sand
     hz -= 0.05 * tow;
-    hp += 0.05 * tow + 0.05 * w.work - 0.05 * w.proud;
+    hp += 0.05 * tow + 0.05 * w.work - 0.05 * w.proud - 0.12 * w.slide;
     // a throw: his weight goes back, then forward with the arm
     hy -= 0.075 * back2 * (1 - w.run) + 0.02 * over;
     hz += 0.07 * over - 0.05 * back2;
@@ -735,6 +744,8 @@ export class BoltAnim {
       this.armTo(a, s, squash * (1 - w.run) * (1 - w.carry) * 0.8, 0.60, 0.74, 0.30, 0.25, 0, 0.2, 0.1, 0, n === 0 ? 1 : 0.3);
       if (stum > 0) this.armTo(a, s, stum * 0.9, 0.74, 1.06 + 0.22 * Math.sin(i.t * 15 + n * Math.PI), 0.12 + 0.2 * Math.cos(i.t * 15 + n * Math.PI), 0.4, -0.6, 0.3, 0.2, 0, n === 0 ? 1 : 0);
 
+      if (w.slide > 0.001) this.armTo(a, s, w.slide, 0.74, 0.98 + flap * 2, 0.16 * s, 0.35, -0.6, 0.3, 0.2, 0, n === 0 ? 1 : 0.2);
+
       // dig: right hand in the soil, left on his knee
       if (this.dig > 0.001) {
         const sift = Math.sin(i.t * 19), stroke = strokeOf(i.stroke);
@@ -768,6 +779,12 @@ export class BoltAnim {
       // pleased with it: hands on his hips
       this.armTo(a, s, w.proud * (1 - w.work), 0.44, 0.8, 0.13, 0.8, -0.5, -0.9, -0.6, 0, n === 0 ? 1 : 0.8);
 
+      // his arms round something thick
+      if (i.hug) this.armTo(a, s, smooth(0, 1, i.hug), 0.95, 1.3, 0.35, 0.5, -1.3, 0.3, 0.2, 0.2, 0);
+
+      // he lifts a hand
+      if (n === 1 && i.hail) this.armTo(a, s, smooth(0, 1, i.hail), 0.66, 1.98 + 0.02 * Math.sin(i.t * 1.7), 0.06, 0.9, -2.9, 0, 0.2, 0.06, 0);
+
       // wrench strike: up beside his head, then a whip forward. The hit is at 0.43 s.
       if (n === 0 && w.strike > 0.001) {
         const k = clamp((st - 0.31) / 0.12, 0, 1), e = k * k, m = 1 - e, rec = smooth(0.43, 0.52, st) * 0.09;
@@ -779,6 +796,17 @@ export class BoltAnim {
         const { over: e, across: f } = thrown(this.threw);
         if (n === 1) this.armTo(a, s, w.throw, lerp(lerp(0.92, 0.44, e), 0.02, f), lerp(lerp(1.56, 1.74, e), 0.86, f), lerp(-0.2, 0.52, e), lerp(0.95, 0.3, e), lerp(-2.5, -1.2, e) + 0.9 * f, 0, 0, 0.05 + 0.14 * e * (1 - f), lerp(0.75, 0.05, e));
         else this.armTo(a, s, w.throw * (1 - w.wrench) * 0.85, lerp(0.42, 0.62, e), lerp(1.06, 0.72, e), lerp(0.5, -0.12, e), 0.35, lerp(-1.2, 0.2, e), 0, 0.2, 0, 1);
+      }
+      // his hand on a glass: the wrist slides out only as far as it must
+      if (n === 1 && i.palm && i.palm.k > 0.001) {
+        const k = i.palm.k;
+        a.t.lerp(i.palm.p, k);
+        a.q.slerp(i.palm.q, k);
+        a.hinge.lerp(v2.set(0.75, 0, 0.6).applyQuaternion(this.bodyQ), k);
+        this.onBody(s * ARM_X, SHOULDER_Y, 0, v3);
+        a.free *= 1 - k;
+        a.tele = lerp(a.tele, clamp(v3.distanceTo(a.t) - (UPPER + FORE) * 0.95, 0, TELE_MAX), k);
+        a.curl = lerp(a.curl, 0.8, k);
       }
       // he brings the part to its place with both hands
       if (set > 0) {

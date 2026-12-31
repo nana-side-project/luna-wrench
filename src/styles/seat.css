@@ -1,0 +1,13 @@
+/* 「いない席」 (chapters/ch4/seat): only the picture, the stick, the buttons, and the way to the menu. Loaded with the trial alone. */
+#stage.in-round :is(#compass,#keys,#photo,#words,#clock,#sig,.vig){display:none!important}
+#stage.in-round:not(.round-end) #goal{display:none}
+#stage.in-round #status .row{display:none}
+/* until the seat has become empty there is nothing to reach for */
+#stage.round-idle #tAct{visibility:hidden}
+#stage.in-round #tAct.round-breath{animation:round-breath 3.2s ease-in-out infinite}
+@keyframes round-breath{50%{border-color:#ffc46a;box-shadow:0 0 14px rgba(255,170,80,.35)}}
+/* one line of hers, low between the stick and the buttons: at its usual size it would lie over him and the foot of the pillar */
+#stage.in-round.touchui #sub.low{font-size:clamp(13px,2.1vw,19px);line-height:1.4;bottom:max(8px,env(safe-area-inset-bottom,0px))}
+#stage.in-round.touchui #sub:not(:empty){padding:3px 8px;background:rgba(6,7,11,.3);box-shadow:0 0 10px 4px rgba(6,7,11,.3)}
+/* with keys there is no button: its word stands where the button would, never over the picture */
+#stage.in-round:not(.touchui) .prompt{left:auto!important;right:28px!important;top:auto!important;bottom:28px!important;transform:none!important}

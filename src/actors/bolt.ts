@@ -79,6 +79,8 @@ export interface Robot {
 
 /** Most triangles he draws into the shadow map (a phone's has not the room to show more). */
 const CAST_TRIS = tier.name === 'phone' ? 6000 : 10000;
+/** all: a place that lives by his shadow has every part of him cast it, down to the aerial; unseen: he is not drawn, only his shadow (first person). */
+export const casting = { all: false, unseen: false };
 
 export function buildRobot(): Robot {
   const R = new THREE.Group(), model = getModel('bolt'), anim = new BoltAnim(heightAt);
@@ -95,8 +97,8 @@ export function buildRobot(): Robot {
   for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = tier.anisotropy;
   // the index buffer holds the parts his outline needs first (art/shadow-order.mjs): screws and slats need not cast
   const cast = 3 * Math.min(CAST_TRIS, skin.userData.castTris as number);
-  skin.onBeforeShadow = () => skin.geometry.setDrawRange(0, cast);
-  skin.onAfterShadow = () => skin.geometry.setDrawRange(0, Infinity);
+  skin.onBeforeShadow = () => skin.geometry.setDrawRange(0, casting.all ? 3 * (skin.userData.castTris as number) : cast);
+  skin.onAfterShadow = () => skin.geometry.setDrawRange(0, casting.unseen ? 0 : Infinity);
 
   const head = getNode(model, 'Bolt_Head');
   const eyes = new THREE.Mesh(eyeGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.3, 1.75) }));
@@ -255,6 +257,13 @@ export interface BoltState {
   haul: number; // 0..1 how hard the rake behind him pulls
   work: number | null; // at the workbench: 0 the wrench raised .. 1 on the piece
   proud: boolean; // ... and pleased with what he has made there
+  /** he goes down a slope on both feet; and 0..1: he lifts his right hand */
+  slide: boolean;
+  hail: number;
+  /** 0..1: both arms lifted wide before him */
+  hug: number;
+  /** his right hand lies on something: the wrist and how the hand is turned (world), 0..1 how much */
+  palm: { p: THREE.Vector3; q: THREE.Quaternion; k: number };
   mend: Mending | null; // he mends the ship: story/mending.ts moves him, not the player
   hang: THREE.Quaternion | null; // ... and hangs on her hull: his whole turn
 }
@@ -285,6 +294,10 @@ export const B: BoltState = {
   haul: 0,
   work: null,
   proud: false,
+  slide: false,
+  hail: 0,
+  hug: 0,
+  palm: { p: new THREE.Vector3(), q: new THREE.Quaternion(), k: 0 },
   mend: null,
   hang: null,
 };
@@ -422,6 +435,7 @@ function listening(hold: typeof G.holdKind): boolean {
   return speech.who !== 'ship' && speech.who !== 'yui' && B.ground && B.moveAmt < 0.05 && B.lie < 0.01 && !hold && !S.carry && G.waitK < 0.05 && Math.hypot(B.pos.x, B.pos.z) > 3;
 }
 
+const palmIn = { p: new THREE.Vector3(), q: new THREE.Quaternion(), k: 0 }, palmQ = new THREE.Quaternion();
 /** Per-frame animation. dt = physics step (max 0.05 s), t = game time, rdt = real elapsed time. */
 export function animateBolt(dt: number, t: number, rdt: number): void {
   const R = bolt, A = R.anim, holdKind = G.holdKind;
@@ -489,6 +503,16 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
   I.haul = B.haul;
   I.work = B.work;
   I.proud = B.proud;
+  I.slide = B.slide;
+  I.hail = B.hail;
+  I.hug = B.hug;
+  if (B.palm.k > 0.001) {
+    const back = palmQ.copy(boltRoot.quaternion).invert();
+    palmIn.p.copy(B.palm.p).sub(boltRoot.position).applyQuaternion(back);
+    palmIn.q.copy(back).multiply(B.palm.q);
+    palmIn.k = B.palm.k;
+    I.palm = palmIn;
+  } else I.palm = null;
   I.mend = B.mend;
   I.glad = glad;
   I.blink = B.blinkT > 0 && B.blinkT % 0.32 < 0.12;
@@ -556,7 +580,12 @@ export function animateBolt(dt: number, t: number, rdt: number): void {
     R.tipGlow.material.opacity = on ? 0.45 : 0.03;
   }
   if (c) carryPart(c, dt, t, rdt);
-  bolt.group.visible = !cam.fp || !!OP.cineCam || (!!OP.pull && OP.pull.u > 0.22);
+  const seen = !cam.fp || !!OP.cineCam || (!!OP.pull && OP.pull.u > 0.22);
+  bolt.group.visible = seen || casting.all;
+  if (casting.unseen !== (casting.all && !seen)) {
+    casting.unseen = casting.all && !seen;
+    for (const o of [R.eyes, R.beam, R.tipGlow]) o.layers.set(casting.unseen ? 31 : 0);
+  }
   updateEyeLight(dt);
 }
 

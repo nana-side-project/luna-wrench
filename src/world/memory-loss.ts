@@ -244,7 +244,7 @@ export function wiringAt(t: number): void {
   if (flash > 0.02 || on || into > 0.02) {
     glow.color.setRGB(0.6, 0.8, 1);
     glow.position.copy(on ? runner.position : into > 0.02 ? entry.position : spark.position).addScaledVector(pol(AZ + 45, 1, 0), on ? 0.1 : 0.16);
-    glow.intensity = Math.max(1.5 * flash, on ? 0.16 : 0, 0.5 * into);
+    glow.intensity = Math.max(0.7 * flash, on ? 0.16 : 0, 0.5 * into);
   } else {
     glow.color.setRGB(1, 0.62, 0.3);
     glow.position.set(0.95, 1.7, -0.17);

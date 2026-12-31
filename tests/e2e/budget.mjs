@@ -37,6 +37,23 @@ const evening = async (tools = {}) => {
 const ALL = { width: 3, pull: 2, basket: 3, throw: 2 };
 
 const PARTS = {
+  /** The round room of chapter 4: from every side, near the lamp and near the wall, and while his shadow holds the pillar. */
+  async seat() {
+    await page.goto(url + '?tier=phone&try=seat');
+    await until(() => window.__lw?.frames > 1, 'the page');
+    await page.evaluate(() => document.querySelector('#start').click());
+    await until(() => window.__lw.seat().in, 'the room');
+    await page.evaluate(() => window.__lw.seatBegun(true));
+    for (let phi = -180; phi < 180; phi += 30) for (const d of [1.15, 2.75, 3.6]) {
+      await page.evaluate(([phi, d]) => window.__lw.seatAt(phi, d, Math.max(-100, Math.min(8, phi))), [phi, d]);
+      await frames(1);
+      await measure(`the round room, ${phi} degrees, ${d} m from the lamp`);
+    }
+    await page.evaluate(() => window.__lw.seatAt(19.5, 2.75, 8));
+    await page.keyboard.down('e');
+    for (let i = 0; i < 5; i++) { await frames(2); await measure('he holds the pillar'); }
+    await page.keyboard.up('e');
+  },
   /** The first of each tool is made at the bench, with all the others on him and in puzzle 3's long shadows. */
   async craft() {
     await evening();

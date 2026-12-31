@@ -23,6 +23,8 @@ export interface VoiceLine {
   hesitate?: boolean;
   /** ms per character (default: Mira 60, Yui 75) */
   speed?: number;
+  /** asked when its turn comes: false = the moment it was meant for is over, and it is not said */
+  fits?: () => boolean;
 }
 interface Item extends VoiceLine {
   t: number;
@@ -99,6 +101,11 @@ function pump(): void {
   const i = pick(now);
   if (i < 0) return;
   const it = queue.splice(i, 1)[0];
+  if (it.fits && !it.fits()) {
+    it.done();
+    pump();
+    return;
+  }
   if (it.prio === 'wrong' && it.kind) {
     const last = lastWrong.get(it.kind);
     if (last != null && now - last < MIRA_VOICE.wrongGap) {

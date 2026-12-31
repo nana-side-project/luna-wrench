@@ -39,7 +39,18 @@ export const menuHooks = {
    */
   view: (): { name: string; behind: string; eyes: string; fp: boolean } | null => null,
   setView: (_fp: boolean): void => {},
+  /** rows a chapter adds: its name, its choices, which one holds (null: a button), and choosing. `true` from set closes the menu */
+  extra: [] as MenuRow[],
 };
+export interface MenuRow {
+  key: string;
+  /** shown just now? */
+  on(): boolean;
+  name: string;
+  opts: [value: string, label: string][];
+  now(): string | null;
+  set(v: string): boolean | void;
+}
 
 const dom = { root: null as HTMLElement | null, rows: null as HTMLElement | null, rec: null as HTMLElement | null, recList: null as HTMLElement | null, memRow: null as HTMLElement | null, mem: null as HTMLElement | null, memList: null as HTMLElement | null, wordRow: null as HTMLElement | null, words: null as HTMLElement | null, nosave: null as HTMLElement | null };
 let open = false;
@@ -66,6 +77,7 @@ export function initMenu(): void {
   <div class="ch2-menu-head"><span class="ch2-menu-tag">PAUSE</span><b>一時停止</b><button type="button" class="ch2-mbtn ch2-word-row" data-act="words" hidden></button><button type="button" class="ch2-mbtn ch2-mem-row" data-act="mem" hidden>思い出を見る</button></div>
   <div class="ch2-menu-rows">
     <div class="ch2-mrow"><span>ヒントの早さ</span>${seg('hint', [['soon', 'すぐ'], ['normal', 'ふつう'], ['off', 'なし']])}</div>
+    ${menuHooks.extra.map((x) => `<div class="ch2-mrow" data-extra="${x.key}" hidden><span>${x.name}</span>${seg(x.key, x.opts)}</div>`).join('')}
     <div class="ch2-mrow"><span>音</span>${seg('sound', [['on', 'ON'], ['off', 'OFF']])}</div>
     ${volumeRowsHTML()}
     <div class="ch2-mrow"><span>画面を回す速さ</span>${seg('cam', CAM_SPEEDS.map((v, i) => [String(v), ['ゆっくり', 'ふつう', 'はやい'][i] || String(v)] as [string, string]))}</div>
@@ -131,6 +143,8 @@ export function initMenu(): void {
 }
 
 function applySetting(k: string, v: string): void {
+  const own = menuHooks.extra.find((x) => x.key === k);
+  if (own?.set(v)) return closeMenu();
   if (k === 'hint') SETTINGS.hintSpeed = v as HintSpeed;
   else if (k === 'sound') {
     setSound(v === 'on');
@@ -157,6 +171,11 @@ function render(): void {
     cam: String(CAM_SPEEDS.reduce((a, b) => (Math.abs(b - SETTINGS.camSpeed) < Math.abs(a - SETTINGS.camSpeed) ? b : a), CAM_SPEEDS[1] as number)),
     rm: SETTINGS.reducedMotion ? 'on' : 'off',
   };
+  for (const x of menuHooks.extra) {
+    cur[x.key] = x.now() ?? '';
+    const r = dom.root.querySelector<HTMLElement>(`[data-extra="${x.key}"]`);
+    if (r) r.hidden = !x.on();
+  }
   dom.root.querySelectorAll<HTMLElement>('.ch2-seg').forEach((g) => {
     const want = cur[g.dataset.k || ''];
     g.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {

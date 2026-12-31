@@ -26,6 +26,8 @@ import { updateGlow } from './fx/flare';
 import { stepOldWay } from './story/old-way-glance';
 import { updateFire } from './fx/fire';
 import { updateFrost } from './fx/frost';
+import { entry } from './game/entry';
+import { place } from './game/place';
 import { B, animateBolt, boltHooks } from './actors/bolt';
 import { addPrint } from './fx/ground-marks';
 import { moveBolt } from './actors/controller';
@@ -173,7 +175,7 @@ if (!renderer) {
   initOverlays();
   initFlow();
   boltHooks.onStep = (x, z, yaw, side) => {
-    addPrint(x, z, yaw);
+    if (!place.now?.hard) addPrint(x, z, yaw);
     stepSound(x, z, side);
     loadStep();
     if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z, gathering() && !iron.dug)) ironSound();
@@ -206,7 +208,8 @@ if (!renderer) {
       requestAnimationFrame(frame);
       return;
     }
-    const ms = now - last, rdt = Math.min(lw.maxStep, ms / 1000), dt = Math.min(0.05, rdt);
+    // a picture's time is when it was asked for: after the long work of loading that lies before `last`, and time must not run backwards
+    const ms = Math.max(0, now - last), rdt = Math.min(lw.maxStep, ms / 1000), dt = Math.min(0.05, rdt);
     last = now;
     if (isPaused()) {
       // the pause menu: no game logic, but the piano plays on; the picture is redrawn now and then (a resize clears the canvas)
@@ -263,7 +266,7 @@ if (!renderer) {
       updateWidget(rdt, activePuzzles(), B.pos.x, B.pos.z, playNow() / 1000, play);
       askable = play && canAsk();
       // 7.1: by the rocket the action button reads 「ミラの声」 and asks Mira (unless the chapter offers a verb there)
-      action.dflt = askable && Math.hypot(B.pos.x, B.pos.z) < ASK_NEAR_ROCKET ? TALK : null;
+      action.dflt = askable && !place.now && Math.hypot(B.pos.x, B.pos.z) < ASK_NEAR_ROCKET ? TALK : null;
       // safe spots and the periodic save: outside cinematics only (a cinematic closed mid-way replays from its start)
       live.playing = playing && !seqState.id;
       live.grounded = B.ground && !B.carryMesh;
@@ -324,7 +327,7 @@ if (!renderer) {
     audioInit();
     D.cold.hidden = true;
     D.canvas.focus();
-    void runOpening();
+    void (entry.play ?? runOpening)();
   };
   D.skip.addEventListener('click', () => finishOpening(true));
   const saved = bootSave && hasProgress(bootSave) ? bootSave : null;

@@ -4,6 +4,7 @@ import { FILINGS } from '../config/tuning';
 import { B } from '../actors/bolt';
 import { cam } from '../camera/state';
 import { hintState } from '../game/hints';
+import { place } from '../game/place';
 import { G, S } from '../game/state';
 import { FLASH, flash } from '../render/renderer';
 import { inShadow } from '../world/terrain';
@@ -24,7 +25,8 @@ export function stepSound(x: number, z: number, side: number): void {
   if (!B.ground || B.lie > 0.1 || clock - lastStep < 0.09) return;
   lastStep = clock;
   const level = (0.45 + 0.55 * Math.min(1, B.moveAmt)) * (B.moveAmt < 0.08 ? 0.6 : 1);
-  const on = Math.hypot(x, z) < NEAR_ROCKET ? 'stepMetal' : inShadow(x, z) ? 'stepFrost' : side > 0 ? 'stepL' : 'stepR';
+  const dusty = side > 0 ? 'stepL' : 'stepR';
+  const on = place.now ? (place.now.step(x, z) ?? dusty) : Math.hypot(x, z) < NEAR_ROCKET ? 'stepMetal' : inShadow(x, z) ? 'stepFrost' : dusty;
   cue(on, { level, pan: side > 0 ? -0.1 : 0.1 });
 }
 

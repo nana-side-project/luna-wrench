@@ -34,6 +34,8 @@ export const touch = { mode: false };
 export const actHooks = {
   down: (): boolean => false,
   up: (): void => {},
+  /** the view's button and F: true when the chapter has something else to do with it just now */
+  second: (): boolean => false,
 };
 
 /**

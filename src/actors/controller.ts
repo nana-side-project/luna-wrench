@@ -10,6 +10,7 @@ import { heightAt } from '../world/terrain';
 import { COLLIDERS } from '../world/props';
 import { cam } from '../camera/state';
 import { carriesInArms } from '../game/carry';
+import { place } from '../game/place';
 import { G, OP, S } from '../game/state';
 import { IN, joy, keys, standStill } from '../input/controls';
 import { rocketName } from '../game/names';
@@ -19,6 +20,13 @@ import { B } from './bolt';
 
 export function moveBolt(dt: number): void {
   if (B.mend) return; // story/mending.ts has him
+  if (place.now?.hand?.(dt)) {
+    B.moveAmt = Math.min(1, Math.hypot(B.vel.x, B.vel.z) / MOVE.run);
+    B.pos.y = heightAt(B.pos.x, B.pos.z);
+    B.slide = IN.jumpQueued = false;
+    IN.jumpBuf = 0;
+    return;
+  }
   let ix = 0, iy = 0;
   const holdKind = G.holdKind;
   const ctl = S.phase === 'play' || (S.phase === 'op' && OP.canMove);
@@ -44,12 +52,21 @@ export function moveBolt(dt: number): void {
   }
   const fw = { x: -Math.sin(cam.yaw), z: -Math.cos(cam.yaw) }, rt = { x: Math.cos(cam.yaw), z: -Math.sin(cam.yaw) };
   const mx = fw.x * iy + rt.x * ix, mz = fw.z * iy + rt.z * ix, spd = carriesInArms() ? MOVE.run * MOVE.carryFactor : MOVE.run;
-  const a = B.ground ? MOVE.accelGround : MOVE.accelAir;
-  B.vel.x += (mx * spd - B.vel.x) * Math.min(1, a * dt);
-  B.vel.z += (mz * spd - B.vel.z) * Math.min(1, a * dt);
+  const a = B.ground ? MOVE.accelGround : MOVE.accelAir, where = place.now, down = where?.carry?.(B.pos.x, B.pos.z, B.ground, mx, mz) ?? null, k = where?.load?.() ?? 1;
+  const way = where?.steer?.(ix, iy, dt) ?? null;
+  if (way) {
+    B.vel.x = way.vx;
+    B.vel.z = way.vz;
+  } else if (down) {
+    B.vel.x += (down.vx - B.vel.x) * Math.min(1, 3 * dt);
+    B.vel.z += (down.vz - B.vel.z) * Math.min(1, 3 * dt);
+  } else {
+    B.vel.x += (mx * spd * k - B.vel.x) * Math.min(1, a * dt);
+    B.vel.z += (mz * spd * k - B.vel.z) * Math.min(1, a * dt);
+  }
   B.pos.x += B.vel.x * dt;
   B.pos.z += B.vel.z * dt;
-  for (const c of COLLIDERS) {
+  for (const c of where ? where.colliders : COLLIDERS) {
     if (c.h != null && B.pos.y - heightAt(c.x, c.z) > c.h) continue;
     const dx = B.pos.x - c.x, dz = B.pos.z - c.z, d = Math.hypot(dx, dz), m = c.r + MOVE.bodyRadius;
     if (d < m && d > 1e-4) {
@@ -58,7 +75,11 @@ export function moveBolt(dt: number): void {
     }
   }
   const dR = Math.hypot(B.pos.x, B.pos.z), R = MOVE.commsRadius;
-  if (dR > R) {
+  if (where) {
+    const p = where.keep(B.pos.x, B.pos.z);
+    B.pos.x = p.x;
+    B.pos.z = p.z;
+  } else if (dR > R) {
     B.pos.x *= R / dR;
     B.pos.z *= R / dR;
     if (!toastState.timer || D.toast.hidden) toast(`これ以上離れると、${rocketName()}との通信が届かない`, '', MOVE.commsToastMs);
@@ -67,15 +88,19 @@ export function moveBolt(dt: number): void {
   B.moveAmt = Math.min(1, sp / MOVE.run);
   // third person: the camera drifts round behind where Bolt is heading, so the stick alone is enough.
   // Not when he walks back toward it, and not for a moment after the player has moved the camera.
-  if (!cam.fp && ctl && !OP.lock && !OP.tween && !OP.pull && sp > CAMERA.followMinSpeed && performance.now() - IN.camManualT > CAMERA.manualPauseMs) {
+  if (!where?.eye && !cam.fp && ctl && !OP.lock && !OP.tween && !OP.pull && sp > CAMERA.followMinSpeed && performance.now() - IN.camManualT > CAMERA.manualPauseMs) {
     const d = (((Math.atan2(-B.vel.x, -B.vel.z) - cam.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     // swings round briskly, capped so a held sideways input still makes a wide circle
     if (Math.abs(d) < CAMERA.followMaxAngle) cam.yaw += Math.sign(d) * Math.min(Math.abs(d) * CAMERA.follow, CAMERA.followCap) * B.moveAmt * dt;
-    cam.pitch += (CAMERA.pitchRest - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
+    cam.pitch += ((where?.pitch ?? CAMERA.pitchRest) - cam.pitch) * Math.min(1, CAMERA.pitchReturn * B.moveAmt * dt);
   }
-  if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
+  if (way) {
+    if (way.face !== null) B.face = angLerp(B.face, way.face, Math.min(1, MOVE.turn * dt));
+  } else if (down) B.face = angLerp(B.face, Math.atan2(B.vel.x, B.vel.z), Math.min(1, 5 * dt));
+  else if (il > 0.1) B.face = angLerp(B.face, Math.atan2(mx, mz), Math.min(1, MOVE.turn * dt));
+  B.slide = !!down && B.ground;
   const gh = heightAt(B.pos.x, B.pos.z);
-  const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && free;
+  const wantJump = (keys.has(' ') || IN.jumpQueued || IN.jumpBuf > 0) && free && !B.slide;
   IN.jumpQueued = false;
   IN.jumpBuf = Math.max(0, IN.jumpBuf - dt);
   if (B.ground) {
@@ -105,7 +130,7 @@ export function moveBolt(dt: number): void {
       B.ground = true;
       B.vy = 0;
       landSound(impact);
-      if (B.air > MOVE.stumbleAir && !carriesInArms()) {
+      if (B.air > MOVE.stumbleAir && !carriesInArms() && !where?.carry) {
         B.stumble = 1;
         cue('stumble', { at: 0.12 });
       }
@@ -118,7 +143,7 @@ export function moveBolt(dt: number): void {
   if (B.ground && sp > 0.8) {
     B.dustT -= dt;
     if (B.dustT <= 0) {
-      B.dustT = MOVE.dustStep;
+      B.dustT = B.slide ? MOVE.dustStep * 0.3 : MOVE.dustStep;
       const bx = B.pos.x - Math.sin(B.face) * 0.35, bz = B.pos.z - Math.cos(B.face) * 0.35;
       emit(dust, bx + (Math.random() - 0.5) * 0.6, gh + 0.05, bz + (Math.random() - 0.5) * 0.6, -B.vel.x * 0.12 + (Math.random() - 0.5) * 0.4, 0.35 + Math.random() * 0.7, -B.vel.z * 0.12 + (Math.random() - 0.5) * 0.4, 1.4 + Math.random(), 0.78, 0.74, 0.68);
     }

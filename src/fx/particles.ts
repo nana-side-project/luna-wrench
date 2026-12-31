@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FX } from '../config/tuning';
 import { light } from '../render/lighting';
 import { scene } from '../render/renderer';
+import { place } from '../game/place';
 import { ironNow } from '../world/iron-dug';
 import { heightAt, shadowAmt } from '../world/terrain';
 
@@ -124,9 +125,10 @@ export function emit(pool: Pool, x: number, y: number, z: number, vx: number, vy
   pool.vel[i * 3 + 1] = vy;
   pool.vel[i * 3 + 2] = vz;
   const k = pool === dust ? (1 - 0.85 * shadowAmt(x, z)) * (1 - 0.55 * ironNow(x, z)) : 1; // no sun on dust in a permanent shadow; iron sand is dark
-  pool.col[i * 4] = r * k;
-  pool.col[i * 4 + 1] = g * k;
-  pool.col[i * 4 + 2] = b * k;
+  const own = pool === dust ? place.now?.dust : undefined; // a place with a light of its own
+  pool.col[i * 4] = own ? own[0] : r * k;
+  pool.col[i * 4 + 1] = own ? own[1] : g * k;
+  pool.col[i * 4 + 2] = own ? own[2] : b * k;
   pool.col[i * 4 + 3] = 1;
   pool.obj.visible = true;
 }
