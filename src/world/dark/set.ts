@@ -708,8 +708,8 @@ const lean = { k: 0 };
 /** After the leap he and the view look out over the floor, level, with the wall close behind the eye: what he has lit up there stands in the first picture down here. */
 const OUT = { back: 4.6, left: 1.25, least: 3, eye: 2.1, far: 12, look: 1, near: 9, wide: 60, over: 0.3 } as const;
 const out = { k: 0, on: false };
-/** Beside what he stands at: m aside and up of the eye, the share of the way to it the look goes. */
-const ASIDE = { by: 2.3, up: 0.45, look: 0.4 } as const;
+/** Beside what he stands at: how far round him the eye goes (radians) and up (m), the share of the way to it the look goes. */
+const ASIDE = { by: 0.75, up: 0.35, look: 0.55 } as const;
 const side = { k: 0, way: 1, of: null as 'C' | 'G' | null };
 function lookingOut(): boolean {
   if (dark.down || dark.hand || dark.ownView || dark.carried || cam.fp) return false;
@@ -724,7 +724,7 @@ function stepView(rdt: number): void {
   if (at2 && side.k < 0.05) {
     side.of = at2;
     // to the side with more room
-    const free = (w: number): number => { let n = 0; for (let k = 1; k <= 4; k++) { const x = B.pos.x + (Math.sin(cam.yaw) * 1.6 + Math.cos(cam.yaw) * w * 0.8) * k, z = B.pos.z + (Math.cos(cam.yaw) * 1.6 - Math.sin(cam.yaw) * w * 0.8) * k; if (heightAt(x, z) < B.pos.y + 1.4) n++; } return n; };
+    const free = (w: number): number => { let n = 0; for (let k = 1; k <= 4; k++) { const x = B.pos.x + (Math.sin(cam.yaw) * 1.4 + Math.cos(cam.yaw) * w * 1.3) * k, z = B.pos.z + (Math.cos(cam.yaw) * 1.4 - Math.sin(cam.yaw) * w * 1.3) * k; if (heightAt(x, z) < B.pos.y + 1.4) n++; } return n; };
     side.way = free(1) >= free(-1) ? 1 : -1;
   }
   side.k += ((at2 && at2 === side.of ? 1 : 0) - side.k) * (1 - Math.exp(-rdt * 6));
@@ -768,7 +768,10 @@ function clearView(want: THREE.Vector3, at2: THREE.Vector3): void {
     while (d > OUT.least && heightAt(B.pos.x + dx * d, B.pos.z + dz * d) > y - OUT.over) d -= 0.1;
     return void want.set(B.pos.x + dx * d - dz * OUT.left, y, B.pos.z + dz * d + dx * OUT.left); // over his shoulder: he does not stand before it
   }
-  if (side.k > 0.002) want.add(tmp.set(Math.cos(cam.yaw) * side.way * ASIDE.by, ASIDE.up, -Math.sin(cam.yaw) * side.way * ASIDE.by).multiplyScalar(side.k));
+  if (side.k > 0.002) {
+    const a = side.way * ASIDE.by * side.k, x = want.x - B.pos.x, z = want.z - B.pos.z, c = Math.cos(a), n = Math.sin(a);
+    want.set(B.pos.x + x * c + z * n, want.y + ASIDE.up * side.k, B.pos.z + z * c - x * n);
+  }
   if (peer.k > 0.002) want.lerp(tmp.set(B.pos.x + peer.n.x * 2 + peer.n.z * 1.4, B.pos.y + 1.7, B.pos.z + peer.n.z * 2 - peer.n.x * 1.4), peer.k);
   // a rock or the ice of the ring between him and the eye: before it, a little higher
   let free = 1;

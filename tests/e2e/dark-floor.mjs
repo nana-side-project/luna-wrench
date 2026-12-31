@@ -289,7 +289,8 @@ const PARTS = {
       const watch = async (n) => { for (let k = 0; k < n; k++) { s = await step(2); const at = s.seq ?? ''; if (at !== was) { if (at === 'c2-dark-face') faces++, order.push('face'); if (at === 'c2-dark-hand') hands++, order.push('hand'); was = at; } if (s.phase === 'play' && !s.busy && k > 6) break; } };
       await watch(150);
       if (free) { // his hand: by 持つ, first or after he has turned it
-        if (first === 'act') { await press(); await step(20); ok(s.phase === 'play' && !s.carried, '回す first: it only turns'); await press(); await step(20); }
+        await step(8); // the buttons are back in the next pictures
+        if (first === 'act') { await press(); s = await step(20); ok(s.hand === 'C' && !s.carried, '回す first: it only turns'); await press(); await step(20); }
         s = await step(2);
         if (s.deed?.w !== 'C') await face(azOf(s.him, OLD));
         await press('two');
