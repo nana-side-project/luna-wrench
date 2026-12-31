@@ -83,7 +83,7 @@ vec3 transformed = vec3( sin( q.x / RW ) * RL, q.y, -cos( q.x / RW ) * RL );`).r
 uniform sampler2D uGap; uniform float uAll, uDrawn, uHole, uJoin, uMend, uEnds;
 varying vec2 vAt; varying float vX, vK, vCut, vHeld;
 ` + s.fragmentShader.replace(PARS, PARS + SHADE).replace('#include <opaque_fragment>', /* glsl */ `
-float a = abs( vX ), core = 1. - smoothstep( .19, .19 + max( .07, fwidth( vX ) * 1.4 ), a ), halo = pow( 1. - a, 2.6 ) * .13;
+float a = min( 1., abs( vX ) ), core = 1. - smoothstep( .19, .19 + max( .07, fwidth( vX ) * 1.4 ), a ), halo = pow( 1. - a, 2.6 ) * .13;
 vec2 g = vec2( vAt.x - ${PILLAR.u.toFixed(4)}, vAt.y );
 float there = 1., end = 0., dim = .4;
 if ( vCut != 0. ) {

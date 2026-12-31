@@ -62,8 +62,8 @@ export const burn = { value: 0 }, plume = new THREE.Group();
     }),
   );
   plume.add(
-    shell([[0.5, 0.2], [1, -1.2], [2, -4.5], [3.4, -10], [4.6, -16]], 'gl_FragColor = vec4(vec3(1., .62, .32) * .5 * uK * pow(vF, 1.6) * pow(1. - vUv.y, 2.2) * smoothstep(0., .05, vUv.y), 0.);'),
-    shell([[0.34, 0.3], [0.5, -0.6], [0.6, -2.2], [0.5, -4.5], [0.2, -6.5]], 'gl_FragColor = vec4(vec3(2.6, 1.7, .95) * uK * pow(vF, 2.) * pow(1. - vUv.y, 1.5), 0.);'),
+    shell([[0.5, 0.2], [1, -1.2], [2, -4.5], [3.4, -10], [4.6, -16]], 'gl_FragColor = vec4(vec3(1., .62, .32) * .5 * uK * pow(vF, 1.6) * pow(max(0., 1. - vUv.y), 2.2) * smoothstep(0., .05, vUv.y), 0.);'),
+    shell([[0.34, 0.3], [0.5, -0.6], [0.6, -2.2], [0.5, -4.5], [0.2, -6.5]], 'gl_FragColor = vec4(vec3(2.6, 1.7, .95) * uK * pow(vF, 2.) * pow(max(0., 1. - vUv.y), 1.5), 0.);'),
   );
   plume.position.set(-0.24, 1, -0.04);
   body.add(plume);

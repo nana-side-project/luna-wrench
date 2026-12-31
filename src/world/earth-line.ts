@@ -30,7 +30,7 @@ const line = ((): THREE.Mesh => {
     fragmentShader: `varying float vT, vS; uniform float uK; uniform vec3 uC;
       void main(){
         float a = smoothstep(uK, uK - .03, vT) * smoothstep(0., .04, vT) * smoothstep(1., .93, vT), r = abs(vS);
-        float head = exp(-pow((vT - uK) / .03, 2.)) * step(.001, uK) * step(uK, .999);
+        float to = (vT - uK) / .03, head = exp(-to * to) * step(.001, uK) * step(uK, .999);
         gl_FragColor = vec4(uC * (exp(-r * r * 40.) * 1.5 + exp(-r * 4.) * .16) * (a * .8 + head * 1.4), 0.);
       }`,
   }));
