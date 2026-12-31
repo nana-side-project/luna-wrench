@@ -25,7 +25,7 @@ class Bloom extends UnrealBloomPass {
     // by the brightest channel instead of luminance, or cyan and red lights would never glow
     const m = this.materialHighPassFilter;
     m.fragmentShader = `uniform sampler2D tDiffuse; uniform float luminosityThreshold; varying vec2 vUv;
-      void main(){ vec3 c = min(texture2D(tDiffuse, vUv).rgb, 24.); float v = max(c.r, max(c.g, c.b));
+      void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.); c = min(c, 24.); float v = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(luminosityThreshold, luminosityThreshold * 1.7, v), 1.); }`;
   }
   get result(): THREE.Texture {
@@ -92,7 +92,11 @@ const grade = new THREE.ShaderMaterial({
       return clamp(B * ((c * (c + .0245786) - .000090537) / (c * (.983729 * c + .4329510) + .238081)), 0., 1.);
     }
     void main(){
-      vec3 c = min(texture2D(tScene, vUv).rgb, 60.) + texture2D(tBloom, vUv).rgb;
+      vec3 c = texture2D(tScene, vUv).rgb;
+      // With multisampling a varying reaches a little past its edge values. A pow() of what is then below 0 is no number, and phones make
+      // the brightest white of it, which bloom spreads over the whole picture. Shaders must clamp; what slips through stays dark here.
+      if (any(isnan(c)) || any(isinf(c))) c = vec3(0.);
+      c = min(c, 60.) + texture2D(tBloom, vUv).rgb;
       // Veiling glare of the sun: a flat golden streak when it is low, a small white one when it is high.
       if (vSun > 0.) {
         vec2 d = (vUv - uSun.xy) * vec2(uAspect, 1.);
