@@ -251,22 +251,6 @@ const features: FeatureSpec[] = [
 
 const at = (u: number, v: number, aboveFloor: number): P3 => F.L3(u, v, fy(aboveFloor));
 
-/**
- * The rim height above the floor at the azimuth of a local point (the crater's rim table; the band is flat at it).
- * Mirror A stands on the band at L(6, 22.8), az 14.7, where the table gives +15.29 (Appendix D rounds it to +15).
- */
-const rimAtL = (u: number, v: number): number => RIM_CURVE(((Math.atan2(u, v) * 180) / Math.PI + 360) % 360);
-const RIM_CURVE = periodicCurve(RIM_AZ, RIM_H);
-/**
- * Mirrors (2-6): post height, mirror centre (world), 1.4 m square faces. A stands on the rim, in the sun; its light
- * leaves 2.0 m above the band (Appendix A MIRROR: 「光の高さ…Aは2.0m」), so its centre is +17.29 (Appendix D: +17).
- */
-export const MIRRORS = {
-  A: { ...at(6, 22.8, rimAtL(6, 22.8) + 2.0), post: 2.0, size: 1.4 },
-  B: { ...at(6, 0, 1.2), post: 1.2, size: 1.4 },
-  C: { ...at(6, -12, 1.2), post: 1.2, size: 1.4 },
-} as const;
-
 /** Where the chapter's things stand (world). */
 export const PROPS = {
   relayBundle: Wp(0.8, -2.6), // the folded mast, leaning on the rocket's south leg

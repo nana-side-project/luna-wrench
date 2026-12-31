@@ -3,8 +3,7 @@ import { MOVE } from '../../config/tuning';
 import { D } from '../../ui/dom';
 import { toast, toastState } from '../../ui/hud';
 import { EDGE } from './lines';
-import { S } from '../../game/state';
-import { darkWord, veil, veilNow } from '../../ui/movie-ui';
+import { veil, veilNow } from '../../ui/movie-ui';
 import type { At } from './state';
 
 export { ORDER, type At } from './state';
@@ -45,35 +44,4 @@ export function openPicture(secs = 0.6): void {
 /** He runs against the edge of her voice: the `edge` of valleyRules(), for every station of the evening. */
 export function sayEdge(): void {
   if (!toastState.timer || D.toast.hidden) toast(EDGE(), '', MOVE.commsToastMs);
-}
-
-/** STUB: a black picture with the station's name; a tap or a key goes on. Gone when every package has joined. */
-export function blankStation(at: At, over: () => void = () => {}): Station {
-  let go: (() => void) | null = null;
-  const done = (): void => go?.();
-  const clear = (): void => {
-    window.removeEventListener('pointerup', done, true);
-    window.removeEventListener('keyup', done, true);
-    go = null;
-    darkWord(null);
-  };
-  return {
-    at,
-    enter: () => {
-      S.phase = 'cine';
-      D.lids.classList.add('open');
-      veil(1, 0);
-      darkWord(at);
-      window.addEventListener('pointerup', done, true);
-      window.addEventListener('keyup', done, true);
-      return new Promise((r) => {
-        go = () => {
-          clear();
-          over();
-          r();
-        };
-      });
-    },
-    leave: clear,
-  };
 }

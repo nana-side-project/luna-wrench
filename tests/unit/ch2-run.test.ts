@@ -21,6 +21,10 @@ import main from '../../src/main.ts?raw';
 
 const { clearMarks } = vi.hoisted(() => ({ clearMarks: vi.fn() }));
 vi.mock('../../src/fx/ground-marks', () => ({ clearMarks })); // drawn things: no page here
+vi.mock('../../src/world/ship-gauge', () => {
+  const gauge = { percent: 0, small: false, big: false }, setGauge = (g: Partial<typeof gauge>): void => void Object.assign(gauge, g);
+  return { gauge, setGauge, resetGauge: () => setGauge({ percent: 0, small: false, big: false }) };
+});
 describe('the state of chapter 2', () => {
   it('takes any value a save may hold', () => {
     for (const v of [undefined, null, 7, 'x', [], {}, { at: 'nowhere' }, { at: 3, hand: 'yes' }]) {

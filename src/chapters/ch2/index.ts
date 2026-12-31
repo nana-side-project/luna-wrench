@@ -8,7 +8,7 @@ import { CH, abilities, onChapterEvent, puzzleState, registerChapter } from '../
 import { hintTarget } from '../../game/flow';
 import { saveGround } from '../../game/gather';
 import { ask, hintCfg } from '../../game/hints';
-import { dropPack, onPack, packFrom, packPhase, wantPack } from '../../core/packs';
+import { dropPack, onPack, packFrom, wantPack } from '../../core/packs';
 import { requestSave, writeNow } from '../../game/save';
 import { S, SETTINGS } from '../../game/state';
 import { setShadowReach } from '../../render/renderer';
@@ -28,13 +28,15 @@ import { prepareCrater } from '../../world/dark/set';
 import { evening } from '../../world/evening';
 import { setRules } from '../../world/into-place';
 import { valleyRules } from '../../world/valley-rules';
+import { readyWorkshop } from '../../world/workshop';
 import { EVENING_TRACKS, faintTracks } from '../../world/old-tracks';
-import { darkPuzzle, darkStation } from './dark/station';
+import { darkMenu, darkPuzzle, darkStation } from './dark/station';
 import { cardOn, endStation } from './end';
 import { crackPuzzle, crackStation } from './ship/crack';
 import { MENU, TITLE } from './lines';
 import { restStation } from './ship/rest';
 import { printsStation } from './ship/wake';
+import { dropRelay, leanMast } from './south/relay';
 import { southAt, southPuzzles, southStation, type SouthStep } from './south/station';
 import { ORDER, sayEdge, type At, type Station } from './station';
 import { keepState, resetState, state } from './state';
@@ -82,6 +84,21 @@ function buildCrater(): void {
   }
   crater.n++;
   crater.ms = Math.max(crater.ms, performance.now() - t);
+}
+/** What is left of it, before anybody stands in it: behind the dark, a little in every picture, his small lamp breathing. Nothing at all if it stands. */
+async function wholeCrater(no: number): Promise<void> {
+  if (crater.over) return;
+  veil(1, veilNow() > 0.99 ? 0 : 0.3);
+  S.phase = 'cine';
+  await pdelay(30, 30);
+  breathe(true);
+  while (!crater.over && no === run.no) {
+    const t = performance.now();
+    do buildCrater();
+    while (!crater.over && performance.now() - t < RUN_CH2.build);
+    await pdelay(4, 4); // a picture in between
+  }
+  breathe(false);
 }
 /** One step in this frame? While he only walks, and while a scene on the way south is watched. */
 const mayBuild = (s: Station): boolean =>
@@ -146,6 +163,9 @@ function setting(at: At): void {
   setShadowReach(k === 1);
   faintTracks(k ? EVENING_TRACKS : 1);
   if (at === 'rest') setRules(null);
+  // the relay's mast leans at her leg as long as he has not come for it; south itself has it from there
+  if (at === 'prints' || at === 'crack') leanMast();
+  else if (at === 'rest') dropRelay();
   if (at === 'prints' || at === 'crack') setRules(valleyRules({ open: () => false, edge: sayEdge, music: () => null }));
 }
 /** One station, to its end. False: the run was replaced meanwhile. */
@@ -168,6 +188,8 @@ export async function play(at: At, fresh: boolean): Promise<void> {
   if (under?.stays) {
     run.below = under;
     setting(under.at);
+    await wholeCrater(no);
+    if (no !== run.no) return;
     if (!(await part(under, false, no))) return;
   }
   for (const next of ORDER.slice(from)) {
@@ -181,6 +203,10 @@ export async function play(at: At, fresh: boolean): Promise<void> {
     if (!s.ownAsk && next !== 'end') askNear(false);
     setting(next);
     writeNow();
+    if (next === 'dark') {
+      await wholeCrater(no);
+      if (no !== run.no) return;
+    }
     const over = part(s, fresh, no);
     if (next === 'dark' && fresh) void showChapterTitle(null, TITLE, RUN_CH2.title); // over its first picture, down from the rim
     if (!(await over)) return;
@@ -199,7 +225,8 @@ export function registerCh2(): void {
   hintCfg.nudges = false; // 「……ボルト？　いるよね。」 belongs to the end of the story
   keepState();
   addMovie(Object.assign(yui, { packs: FILES, listed: () => state.missed }));
-  if (packPhase('workshop') === 'none') onPack('workshop', () => []); // nobody has said how it is made ready: at least its files come
+  onPack('workshop', readyWorkshop);
+  darkMenu();
   packFrom('workshop', () => CH.current === 1 && S.p >= 4);
   packFrom('cabin', () => CH.current === 1); // later on only for who asks for it: play() below, and a memory
   for (const e of ['progress', 'solved', 'active'] as const) onChapterEvent(e, found);
@@ -252,6 +279,7 @@ export function registerCh2(): void {
     leave: () => {
       run.no++;
       leaveAll();
+      dropRelay();
       setRules(null);
       light.gold = 0;
       faintTracks(1);

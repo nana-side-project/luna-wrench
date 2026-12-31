@@ -38,7 +38,7 @@ if (at) {
   const [, x, z, done] = WAY.find((w) => w[0] === at)!;
   entry.play = () => {
     askFrom(step);
-    return continueGame({ ...emptySave(), chapter: 2, fuel: 3, bolt: { x, z, face: Math.PI }, puzzles: Object.fromEntries(done.map((k) => [k, { ...solved }])), ext: { ch2: { at, clean: false, hand: at === 'end' } } });
+    return continueGame({ ...emptySave(), chapter: 2, fuel: 3, bolt: { x, z, face: Math.PI }, puzzles: Object.fromEntries(done.map((k) => [k, { ...solved, data: k === 'c2-crack' ? { closed: true } : undefined }])), ext: { ch2: { at, clean: false, hand: at === 'end' } } });
   };
 }
 

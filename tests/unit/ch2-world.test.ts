@@ -1,7 +1,7 @@
 // The chapter-2 world data: named places, the relay's sight lines (docs/design/chapter2.md 10 test 1) and the line-of-sight function itself.
 import { describe, expect, it, vi } from 'vitest';
 import { COMMS, RELAY } from '../../src/config/tuning';
-import { ANCHORS, COLLIDERS, F, FLOOR_Y, MIRRORS, PROPS, RELAY_HILL, relayTargets } from '../../src/areas/south';
+import { ANCHORS, COLLIDERS, F, FLOOR_Y, PROPS, RELAY_HILL, relayTargets } from '../../src/areas/south';
 import { LosCellCache, losClear, losHit, losTest } from '../../src/game/los';
 import { ORIGIN, PLAN, worldGround } from '../../src/world/dark/plan';
 import { Wp, type GP } from '../../src/world/macro';
@@ -20,7 +20,6 @@ describe('places', () => {
   it('local L(u, v) <-> world W(x, n)', () => {
     near(L(0, 0), -25, -262);
     near(L(0, 26), -25, -236);
-    near(MIRRORS.A, -19, -239.2);
     expect(F.toLocal(Wp(-19, -239.2)).u).toBeCloseTo(6, 6);
     expect(F.toLocal(Wp(-19, -239.2)).v).toBeCloseTo(22.8, 6);
   });

@@ -1,4 +1,4 @@
-// End-to-end play-through of chapter 1: start -> skip the opening -> puzzles 1-4 -> end card -> restart.
+// End-to-end play-through of chapter 1: start -> skip the opening -> puzzles 1-4 -> into chapter 2 -> restart. LW_KEEP=file keeps the save of a finished chapter 1.
 // It does not build or serve anything: run `npm run build && npx vite preview --port 4173 --strictPort` first
 // (or `npm run dev`), then `LW_URL=http://localhost:4173/ node tests/e2e/run-all.mjs`.
 // Software GL runs at about 1 frame per second, so the test drives Bolt through the window.__lw debug hooks
@@ -379,22 +379,22 @@ try {
     await rewardContinue('エンジンに火が入った');
   });
 
-  await step('end card with four times', async () => {
-    await until(() => !document.querySelector('#end').hidden, null, 'end card');
-    const times = await page.$$eval('#end .stats dd', (d) => d.map((x) => x.textContent));
-    log('  stats:', times.join(' | '));
-    for (let i = 0; i < 4; i++) if (!/^\d+:\d\d$/.test(times[i])) throw new Error(`time ${i + 1} malformed: ${times[i]}`);
+  await step('the evening goes on into chapter 2', async () => {
+    await until(() => window.__lw.ch2().on === 'rest', null, 'chapter 2');
     const s = await S();
+    log('  times:', s.times.map((t) => Math.round(t)).join(' | '));
     const g = await page.evaluate(() => window.__lw.gather());
     log('  iron:', g.given);
     if (g.pours !== (GATHER ? 5 : 2) || (GATHER ? g.given < 60 : g.given !== 36)) throw new Error('iron at the end: ' + JSON.stringify(g));
-    if (await page.isVisible('.iron-line')) throw new Error('the amounts lie on the end card');
-    if (!s.done || s.phase !== 'end') throw new Error('state not at end: ' + s.phase);
-    if (!s.times.every((t) => t > 0)) throw new Error('a puzzle time is zero: ' + JSON.stringify(s.times));
+    if (!(await page.isHidden('#end'))) throw new Error('the old end card stands over it');
+    if (!s.done || !s.times.every((t) => t > 0)) throw new Error('chapter 1 is not done, or a puzzle time is zero: ' + JSON.stringify(s));
+    const kept = await page.evaluate(() => localStorage.getItem('lw-save-v2'));
+    if (JSON.parse(kept).ext.ch2.at !== 'rest') throw new Error('it is not in the save');
+    if (process.env.LW_KEEP) fs.writeFileSync(process.env.LW_KEEP, kept); // ch2-run.mjs can go on with it (LW_SAVE)
   });
 
-  await step('「1問目から遊ぶ」 restarts at puzzle 1', async () => {
-    await page.click('#again');
+  await step('from there chapter 1 begins anew at puzzle 1', async () => {
+    await page.evaluate(() => document.querySelector('#again').click());
     await until(() => window.__lw.S().phase === 'play' && window.__lw.S().p === 1 && !window.__lw.S().matched, null, 'puzzle 1 again');
     if (!(await page.isHidden('#end'))) throw new Error('end card still visible');
     if (await page.isHidden('#photo')) throw new Error('photo card not shown after restart');

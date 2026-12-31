@@ -119,6 +119,11 @@ export function leanAtLeg(): void {
   m.root.position.set(LEG.x, heightAt(LEG.x, LEG.z) + 0.02, LEG.z);
   m.root.rotation.set(LEG.lean, 0, 0.05);
 }
+/** Before the south has begun: it stands there already, for whoever looks. */
+export function leanMast(): void {
+  buildRelay();
+  leanAtLeg();
+}
 /** He takes it from there. */
 export function takeIt(at = 0): void {
   setHang();

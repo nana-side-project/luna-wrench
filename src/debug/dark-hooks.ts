@@ -18,7 +18,7 @@ import { actHooks, standStill } from '../input/controls';
 import { U } from '../world/dark/shade';
 import { air } from '../world/dark/air';
 import { GLOW } from '../world/dark/things';
-import { darkMenu, enter, load, registerDark, visit } from '../chapters/ch2/dark/visit';
+import { enter, load, registerDark, visit } from '../chapters/ch2/dark/visit';
 import { continueGame } from '../game/flow';
 import { entry } from '../game/entry';
 import { CH, puzzleState } from '../game/chapters';
@@ -40,7 +40,7 @@ if (asked()) {
   registerDark();
   const at = toWorld({ ...PLAN.start, h: 0 });
   entry.play = () => continueGame({ ...emptySave(), chapter: 2, bolt: { x: at.x, z: at.z, face: faceOf(PLAN.start.az) } });
-} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('from')) darkMenu(); // the row 暗さ; once chapter 2 has joined the game, registerCh2() does this
+}
 
 addHooks({
   /** Go there (or back with null) and change anything of `dark`. */

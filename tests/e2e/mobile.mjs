@@ -342,20 +342,13 @@ try {
 
   // ---------- the end card on a 390 px high screen ----------
   if (!REF) {
-    await page.evaluate(() => {
-      const S = JSON.parse(JSON.stringify(window.__lw.S()));
-      Object.assign(S, { p: 4, phase: 'end', done: true, opened: true, found: true, carry: false, matched: true, times: [83, 141, 205, 312], hints: 3 });
-      localStorage.setItem('lw-save-v1', JSON.stringify({ ...S, B: { x: 0, y: 0, z: 6 }, el: 0, tau: 0.3, rw: false }));
-      // the game saves again when the page is left: keep this page from overwriting the end-card save
-      Storage.prototype.setItem = () => {};
-    });
-    await page.reload({ waitUntil: 'load', timeout: SLOW });
-    await until(() => window.__lw && window.__lw.frames > 1, null, 'game running after reload');
-    await page.tap('#continue');
+    await page.goto(URL + '?tier=phone&from=end', { waitUntil: 'load', timeout: SLOW }); // the last card of chapter 2, over the crater
+    await until(() => window.__lw && window.__lw.frames > 1, null, 'game running');
+    await page.tap('#start');
     await until(() => !document.querySelector('#end').hidden, null, 'end card');
     await page.waitForTimeout(800);
-    const card = await L.box('#end .card');
-    const btns = [await L.box('#againOp'), await L.box('#again')];
+    const card = await L.box('#end .card.calm');
+    const btns = [await L.box('.card.calm .cold-choices .btn:nth-child(1)'), await L.box('.card.calm .cold-choices .btn:nth-child(2)')];
     const scroll = await page.evaluate(() => {
       const e = document.querySelector('#end');
       return { sh: e.scrollHeight, ch: e.clientHeight, doc: document.documentElement.scrollHeight };
@@ -364,8 +357,6 @@ try {
     check(card.shown && card.y >= 0 && card.b <= LAND.height, `end card fits in ${LAND.height} px (top ${card.y.toFixed(0)}, bottom ${card.b.toFixed(0)})`);
     check(btns.every((b) => b.shown && b.b <= LAND.height), 'both end-card buttons on screen without scrolling');
     check(scroll.doc <= LAND.height, 'page itself does not scroll');
-    const stats = await page.$$eval('#end .stats dd', (d) => d.map((x) => x.textContent));
-    log('  end stats:', stats.join(' | '));
     await L.shot('end-landscape');
     // and upright the rotate notice covers the end card
     await page.setViewportSize(PORT);

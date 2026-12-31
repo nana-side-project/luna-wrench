@@ -140,8 +140,9 @@ function shape(u: number, v: number): number {
 /** The same, from a table of quarter metres that fills as it is asked: his feet, the picture and the rays of light all stand on it. */
 const Q = 0.25, U0 = -64, V0 = -66, NU = 513, NV = 513, table = new Float32Array(NU * NV).fill(NaN), WARM = 30;
 function corner(i: number, j: number): number {
-  const k = j * NU + i, h = table[k]!;
-  return h === h ? h : (table[k] = shape(U0 + i * Q, V0 + j * Q));
+  const k = j * NU + i;
+  if (Number.isNaN(table[k]!)) table[k] = shape(U0 + i * Q, V0 + j * Q);
+  return table[k]!; // as it is kept, also the first time: every asker gets the same number
 }
 /** The table's rows j0 .. j1 worked out ahead (a row is about a millisecond), as far as anything asks for them while the set is built. */
 export const ROWS = NV;

@@ -291,11 +291,15 @@ const parts = {
   async end() {
     await from(4, true, { seen: [] });
     await next();
-    await until(() => window.__lw.S().phase === 'end' && !document.querySelector('#end').hidden, null, 'the end card');
-    const names = await lw(() => [...document.querySelectorAll('#endMem button')].map((b) => b.textContent).join());
-    must(names === '灯りの部屋,あと3日,下の字', 'the end card offers the movies');
-    await lw(() => document.querySelector('#endMem button').click());
-    await until(() => window.__lw.movie().id === 'ch1-A' && window.__lw.movie().cabin, null, 'movie A from the end card');
+    await until(() => window.__lw.ch2().on === 'rest', null, 'chapter 2 after the last reward');
+    must(await page.isHidden('#end'), 'no card between the two chapters');
+    // the last card, over the crater: the same movies, and the one of chapter 2 once it has been seen
+    await lw(() => window.__lw.goCh2('end', true));
+    await until(() => window.__lw.S().phase === 'end' && !document.querySelector('#end').hidden, null, 'the last card');
+    const names = await lw(() => [...document.querySelectorAll('.card.calm [data-memory]')].map((b) => b.textContent).join());
+    must(names === '灯りの部屋,あと3日,下の字', 'the last card offers the movies: ' + names);
+    await lw(() => document.querySelector('.card.calm [data-memory]').click());
+    await until(() => window.__lw.movie().id === 'ch1-A' && window.__lw.movie().cabin, null, 'movie A from the last card');
     must(await page.isHidden('#end'), 'the card is away meanwhile');
     await leaveScene(page, () => !window.__lw.movie().id);
     must((await page.isVisible('#end')) && (await lw(() => window.__lw.S().phase)) === 'end', 'and it is back afterwards');
