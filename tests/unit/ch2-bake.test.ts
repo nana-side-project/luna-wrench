@@ -36,8 +36,8 @@ describe('the light bake', () => {
   it('its hash sees small changes anywhere: a feature spec inside the boxes or far outside them, the ground, tau', () => {
     const base = hashOf(bakeInputs());
     expect(hashOf(bakeInputs())).toBe(base);
-    // the Earth-view cap's ceiling 0.6 m higher (a change the old 8 m height samples missed)
-    expect(hashOf(withFeature('south.earthView', (f) => (f.kind === 'cap' ? { ...f, ya: f.ya + 0.6 } : f)))).not.toBe(base);
+    // the relay-view cap's ceiling 0.6 m higher (a change the old 8 m height samples missed)
+    expect(hashOf(withFeature('south.relayView', (f) => (f.kind === 'cap' ? { ...f, ya: f.ya + 0.6 } : f)))).not.toBe(base);
     // the east range 250 m from the crater: outside every box, but on its horizon
     expect(hashOf(withFeature('east.range', (f) => (f.kind === 'ridge' ? { ...f, height: f.height + 1 } : f)))).not.toBe(base);
     // 1 cm of ground in one HASH_STEP cell inside a box

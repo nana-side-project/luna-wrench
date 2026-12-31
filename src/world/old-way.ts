@@ -1,7 +1,7 @@
 // Where Bolt walked before the game begins (docs/design/second-waking.md): out from the ship to the south with a box behind him,
 // back again on tired feet, and from the ship to the place where he lay down. Nobody speaks of it. Pure: points and prints,
 // no three.js; world/old-tracks.ts draws them.
-import { PLAIN_OUT, TO_REST, TRACKS } from '../areas/south';
+import { PLAIN_OUT, TO_REST } from '../areas/south';
 import { mulberry32 } from '../core/math';
 import { RIDGE_C, type GP } from './layout';
 
@@ -46,9 +46,8 @@ export function wayThrough(p: readonly GP[], every = 0.1): WayPoint[] {
   return out;
 }
 
-const valley = (id: string): readonly GP[] => TRACKS.find((t) => t.id === id)!.pts;
 /** South, with the box: over the front ridge and into the valley, as far as one can see from where Mira's voice ends. */
-export const oldOut = wayThrough([...PLAIN_OUT, ...valley('out').slice(0, 3)]);
+export const oldOut = wayThrough(PLAIN_OUT);
 /** The way back, seen from the ship like the others; he walked it the other way. Beside the way out, to its west, never quite straight. */
 export const oldBack = wayThrough(
   oldOut.filter((_, i) => i % 25 === 0).map((p) => {
@@ -62,10 +61,10 @@ export const oldRest = wayThrough(TO_REST);
 /** 0..1 towards either end of a way that is lost in the soil there. */
 const fade = (s: number, all: number, first: number, last: number): number => Math.min(1, Math.max(0, s / first), Math.max(0, (all - s) / last));
 /** Left and right by turns. tired: 0..1, his steps are uneven. */
-export function walk(way: readonly WayPoint[], seed: number, o: { homeward?: boolean; tired?: number; foot?: number; skip?: (p: WayPoint) => boolean; k?: (s: number) => number }): OldPrint[] {
+export function walk(way: readonly WayPoint[], seed: number, o: { homeward?: boolean; tired?: number; foot?: number; skip?: (p: WayPoint) => boolean; step?: number; k?: (s: number) => number }): OldPrint[] {
   const out: OldPrint[] = [], r = mulberry32(seed), tired = o.tired ?? 0, foot = o.foot ?? OLD_WAY.foot, turn = o.homeward ? -1 : 1;
   let side = 1;
-  for (let s = 0.2; s < way[way.length - 1]!.s; s += OLD_WAY.step * (1 - 0.12 * tired + (r() - 0.5) * (0.06 + 0.5 * tired)), side = -side) {
+  for (let s = 0.2; s < way[way.length - 1]!.s; s += (o.step ?? OLD_WAY.step) * (1 - 0.12 * tired + (r() - 0.5) * (0.06 + 0.5 * tired)), side = -side) {
     const p = way[Math.min(way.length - 1, Math.round(s / 0.1))]!, off = side * (foot + (r() - 0.5) * (0.03 + 0.16 * tired));
     if (o.skip?.(p)) continue;
     out.push({ x: p.x + p.dz * off, z: p.z - p.dx * off, yaw: Math.atan2(p.dx * turn, p.dz * turn) + side * turn * 0.07 + (r() - 0.5) * (0.08 + 0.45 * tired), k: o.k?.(s) ?? 1 });

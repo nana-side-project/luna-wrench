@@ -1,11 +1,13 @@
 """The game's ground art: macro maps of the plain, regolith detail tiles, the rim landscape and the loose rocks.
 
-    blender -b --factory-startup -P art/blender/game_ground.py -- [out=dir] [only=macro,detail,broken,rim,rocks] [--fast]
+    blender -b --factory-startup -P art/blender/game_ground.py -- [out=dir] [only=macro,south,detail,broken,rim,rocks] [--fast]
 
-Writes to src/assets/textures: ground_macro.jpg, ground_macro_nrm.jpg, regolith_fine.jpg, regolith_mid.jpg, rock_broken.jpg, and to
+Writes to src/assets/textures: ground_macro.jpg, ground_macro_nrm.jpg, ground_south.jpg, ground_south_nrm.jpg, regolith_fine.jpg, regolith_mid.jpg, rock_broken.jpg, and to
 src/assets/models: rim.glb, rocks.glb. heightAt and albedo come from the game itself (tools/ground-data.mjs, needs node).
-Space is the game's: x east, y up, z south. Only occlusion, dirt and wear are baked, never sunlight.
+Space is the game's: x east, y up, z south. Only occlusion, dirt and wear are baked, never sunlight; but for
+the valley, whose evening sun does not move: ground_south.jpg holds in its blue where that sun reaches the ground.
 """
+import json
 import os
 import subprocess
 import sys
@@ -27,7 +29,7 @@ FAST = '--fast' in ARGS
 ROOT = os.path.join(HERE, '..', '..')
 OUT_T = OPT.get('out', os.path.join(ROOT, 'src/assets/textures'))
 OUT_M = OPT.get('out', os.path.join(ROOT, 'src/assets/models'))
-ONLY = OPT.get('only', 'macro,detail,broken,rim,rocks').split(',')
+ONLY = OPT.get('only', 'macro,south,detail,broken,rim,rocks').split(',')
 
 MACRO_HALF, MACRO_N = 160.0, 1024  # as in tools/ground-data.ts
 SOIL = 1.42  # the game's albedo() times this is the linear reflectance of the soil (0.24 on average)
@@ -138,6 +140,53 @@ def build_macro(m):
     col = v[..., None] * TINT * (1 - s[..., None]) + dark * s[..., None] * (0.8 + 0.2 * ao[..., None])
     print('MACRO mean albedo', v.mean())
     save_jpeg(os.path.join(OUT_T, 'ground_macro.jpg'), srgb(col), 84)
+
+
+# ---------- the same for the valley south of the plain (160 m, 0.16 m per texel) ----------
+
+def build_south():
+    d = OPT.get('data') or tempfile.mkdtemp()
+    if not os.path.exists(os.path.join(d, 'south.json')):
+        subprocess.run(['node', os.path.join(ROOT, 'tools/ground-data.mjs'), d, 'south'], check=True)
+    with open(os.path.join(d, 'south.json')) as f:
+        k = json.load(f)
+    m = np.fromfile(os.path.join(d, 'south.bin'), '<f4').astype(np.float64)
+    N = int(round((len(m) / 6) ** 0.5))
+    m = m.reshape(N, N, 6)
+    far = np.fromfile(os.path.join(d, 'south-sun.bin'), '<f4').reshape(k['nz'], k['nx'])
+    step = k['size'] / N
+    c = (np.arange(N) + 0.5) * step
+    X, Z = np.meshgrid(c, c)  # from the north-west corner
+    h, hx, hz, alb = m[..., 0], m[..., 1], m[..., 2], m[..., 3:6]
+
+    # rock breaks and rubble at the walls: only the maps carry them
+    slope = np.hypot(hx, hz)
+    rocky = smooth(0.6, 1.3, blur(slope.astype(np.float32), 2).astype(float))
+    foot = smooth(0.12, 0.6, blur(slope.astype(np.float32), 14).astype(float)) * (1 - rocky)
+    rough = lambda x, z: 0.30 * fbm2(x / 5.5, z / 5.5, 4, 331) * rocky + (0.05 * fbm2(x / 2.6, z / 2.6, 4, 333) + 0.24 * np.maximum(fbm2(x / 1.7, z / 1.7, 3, 335) - 0.12, 0)) * foot + 0.03 * fbm2(x / 3.3, z / 3.3, 3, 337)
+    e = step
+    n = unit(np.stack([-hx - (rough(X + e, Z) - rough(X - e, Z)) / (2 * e), np.ones_like(h), -hz - (rough(X, Z + e) - rough(X, Z - e)) / (2 * e)], -1))
+    ao = horizon_ao(h, step, (0.4, 0.9, 1.9, 4, 8, 16), 10, 1.05)
+    save_jpeg(os.path.join(OUT_T, 'ground_south_nrm.jpg'), np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, ao], -1), 84)
+
+    # where the evening sun reaches: the steepest thing it has to pass, seen from each texel
+    az, el = np.radians(k['az']), k['el']
+    dx, dz = np.sin(az), -np.cos(az)
+    top = np.full_like(h, -9.0)
+    s = 0.8
+    while s < 200:
+        px, pz = (X + dx * s + k['west']) / k['step'], (Z + dz * s) / k['step']
+        i, j = np.clip(px.astype(int), 0, k['nx'] - 2), np.clip(pz.astype(int), 0, k['nz'] - 2)
+        u, v = np.clip(px - i, 0, 1), np.clip(pz - j, 0, 1)
+        q = (far[j, i] * (1 - u) + far[j, i + 1] * u) * (1 - v) + (far[j + 1, i] * (1 - u) + far[j + 1, i + 1] * u) * v
+        top = np.maximum(top, (q - h - 0.06) / s)
+        s += 0.4 if s < 60 else 0.8
+    sun = smooth(-0.45, 0.45, el - np.degrees(np.arctan(top)))
+    g = alb[..., 1]
+    v = SOIL * g * (1 + 0.16 * fbm2(X / 23 + 7, Z / 23, 4, 301) + 0.10 * fbm2(X / 3.1, Z / 3.1, 3, 303))
+    v = v * (0.72 + 0.28 * ao) * (1 + 0.16 * smooth(0.25, 0.7, slope)) * (1 + 0.5 * foot * fbm2(X / 2.2, Z / 2.2, 3, 339))
+    print('SOUTH mean albedo', v.mean(), 'in the sun', sun.mean())
+    save_jpeg(os.path.join(OUT_T, 'ground_south.jpg'), np.stack([srgb(v * TINT[0]), srgb(v * TINT[2]), srgb(sun)], -1), 84)
 
 
 # ---------- tiling regolith detail ----------
@@ -505,6 +554,8 @@ if 'macro' in ONLY or 'rim' in ONLY:
     MACRO, GRID = world_data()
 if 'macro' in ONLY:
     build_macro(MACRO)
+if 'south' in ONLY:
+    build_south()
 if 'detail' in ONLY:
     build_detail()
 if 'broken' in ONLY:

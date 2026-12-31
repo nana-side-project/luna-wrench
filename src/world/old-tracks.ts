@@ -4,6 +4,7 @@
 // prints as they always look, only a little paler and softer than the ones he makes now. What happens to the ground happens to
 // them: the shader reads the maps of the rake and of the digging, and the test fire blows the soil clean round the ship.
 import * as THREE from 'three';
+import { getTexture } from '../core/models';
 import { noise2, smooth } from '../core/math';
 import { TREAD, flatShadow, reliefMaps, soilTint, treadRelief, type Relief } from '../fx/ground-marks';
 import { scene } from '../render/renderer';
@@ -14,7 +15,11 @@ import { heightAt } from './terrain';
 import { combUniforms } from './terrain/comb-map';
 import { ironUniforms, sinceLanding } from './terrain/iron-map';
 import { groundAt } from './terrain/mesh';
-import { WALK_EDGE } from './terrain/mesh-clip';
+import './terrain/valley-shade';
+import { SOUTH_GLSL } from './terrain/mesh-material';
+import { REACH_GLSL, WALK_EDGE, beforeSouth, onSouth, reach, southOpen, uSouth } from './terrain/region';
+import { grooveWays, rowPrints, rowWays } from './valley-rows';
+import { PROPS } from '../areas/south';
 
 /**
  * The picture, in three columns: his tread, a piece of the groove, and a piece of the soil he has stirred up in walking, both of
@@ -39,49 +44,82 @@ const relief: Relief = (x, y) => {
 };
 
 /* ---------- the mesh ---------- */
-const pos: number[] = [], uv: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
-const ground = (x: number, z: number): number => (x * x + z * z < (WALK_EDGE - 1) ** 2 ? heightAt(x, z) : groundAt(x, z));
+let pos: number[] = [], uv: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
+let shared = false; // one normal for the corners of a print or a cross-section: for the long way, which is made while the game runs
+const ground = (x: number, z: number): number => (shared || reach(x, z) < WALK_EDGE - 1 ? heightAt(x, z) : groundAt(x, z));
 const n = new THREE.Vector3();
 /** A corner lying on the soil, in its colour there. bare: how much of the dark sand is left on it: it lies on top, and box and boots have carried it off. */
 function corner(x: number, z: number, u: number, v: number, a: number, bare: number): void {
   const e = 0.2, c = soilTint(x, z), iron = ironAt(x, z) * bare, k = 1 - 0.83 * iron;
   pos.push(x, ground(x, z) + 0.012, z);
   uv.push(u, v);
-  n.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize().toArray(nor, nor.length);
+  if (!shared || pos.length % 12 === 3) n.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize();
+  n.toArray(nor, nor.length);
   col.push(c.r * k * (1 + 0.12 * iron), c.g * k, c.b * k * (1 - 0.14 * iron), a);
 }
-{
-  /** A band along a way, `column` of the picture. */
-  const band = (way: readonly WayPoint[], column: number, wide: number, long: number, bare: number, k: (s: number) => number): void => {
-    const rows = way.filter((_, i) => i % 5 === 0), first = pos.length / 3;
-    rows.forEach((p, i) => {
-      for (const t of [-0.5, -0.17, 0.17, 0.5]) corner(p.x - p.dz * t * wide, p.z + p.dx * t * wide, (column + 0.5 + t) / 3, p.s / long, k(p.s), bare);
-      if (i) for (let j = 0; j < 3; j++) {
-        const b = first + i * 4 + j, a = b - 4;
-        index.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    });
-  };
-  const ends = (way: readonly WayPoint[], last: number) => (s: number): number => Math.min(1, s / 1.5, Math.max(0, way[way.length - 1]!.s - s) / last);
-  // what lies under the others comes first
-  for (const w of [oldOut, oldBack]) band(w, 2, STIRRED.wide, STIRRED.long, 1, ends(w, OLD_WAY.fades));
-  band(oldRest, 2, STIRRED.wide, STIRRED.long, 1, ends(oldRest, 1));
-  band(oldOut, 1, GROOVE.wide, GROOVE.long, 0.72, grooveK);
-  const covered = (p: OldPrint): boolean => stones.some((s) => s.s > 0.06 && (s.x - p.x) ** 2 + (s.z - p.z) ** 2 < (s.s * 0.9 + 0.1) ** 2);
-  for (const p of [...outPrints, ...backPrints, ...restPrints]) {
-    if (covered(p)) continue; // he stepped past it, or it hides the print
-    const base = pos.length / 3, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
-    // as the plane of the fresh prints: 0.3 by 0.42 m, the toe towards yaw
-    for (const [a, b] of [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]] as const) corner(p.x + a * 0.3 * c - b * 0.42 * s, p.z - a * 0.3 * s - b * 0.42 * c, (a + 0.5) / 3, b + 0.5, p.k, 0.85);
-    index.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
-  }
+/** A band along a way, `column` of the picture. */
+const band = (way: readonly WayPoint[], column: number, wide: number, long: number, bare: number, k: (s: number) => number): void => {
+  const rows = way.filter((_, i) => i % 5 === 0), first = pos.length / 3;
+  rows.forEach((p, i) => {
+    for (const t of [-0.5, -0.17, 0.17, 0.5]) corner(p.x - p.dz * t * wide, p.z + p.dx * t * wide, (column + 0.5 + t) / 3, p.s / long, k(p.s), bare);
+    if (i) for (let j = 0; j < 3; j++) {
+      const b = first + i * 4 + j, a = b - 4;
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  });
+};
+const ends = (way: readonly WayPoint[], last: number) => (s: number): number => Math.min(1, s / 1.5, Math.max(0, way[way.length - 1]!.s - s) / last);
+const covered = (p: OldPrint): boolean => stones.some((s) => s.s > 0.06 && (s.x - p.x) ** 2 + (s.z - p.z) ** 2 < (s.s * 0.9 + 0.1) ** 2);
+/** A piece of the picture w wide and l long, its top towards yaw. */
+function piece(x: number, z: number, yaw: number, w: number, l: number, u: readonly [number, number], v: readonly [number, number], k: number, bare: number): void {
+  const base = pos.length / 3, s = Math.sin(yaw), c = Math.cos(yaw);
+  for (const [a, b] of [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]] as const) corner(x + a * w * c - b * l * s, z - a * w * s - b * l * c, a < 0 ? u[0] : u[1], b < 0 ? v[0] : v[1], k, bare);
+  index.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
 }
-const geo = new THREE.BufferGeometry();
-geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-geo.setIndex(index);
+/** The prints he did not step past and no stone hides, as the plane of the fresh ones: 0.3 by 0.42 m, the toe towards yaw. */
+const prints = (list: readonly OldPrint[]): void => {
+  for (const p of list) if (!covered(p)) piece(p.x, p.z, p.yaw, 0.3, 0.42, [0, 1 / 3], [0, 1], p.k, 0.85);
+};
+function geometry(lay: () => void): THREE.BufferGeometry {
+  pos = [], uv = [], nor = [], col = [], index = [];
+  lay();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(index);
+  return g;
+}
+/** What lies under the others comes first; from the ship to where he lay is the same in both. */
+const rest = (): void => band(oldRest, 2, STIRRED.wide, STIRRED.long, 1, ends(oldRest, 1));
+/** As far as one sees from where her voice ends. */
+const plainOnly = geometry(() => {
+  for (const w of [oldOut, oldBack]) band(w, 2, STIRRED.wide, STIRRED.long, 1, ends(w, OLD_WAY.fades));
+  rest();
+  band(oldOut, 1, GROOVE.wide, GROOVE.long, 0.72, grooveK);
+  prints([...outPrints, ...backPrints, ...restPrints]);
+});
+/** The three wheels: two lines a metre apart, and one between them, far older than the prints. */
+const WHEELS = { apart: 0.55, wide: 0.42, long: 1.3, k: 1.15 } as const;
+/** All the way to the crater: the rows of world/valley-rows.ts. */
+const wholeWay = (): THREE.BufferGeometry =>
+  geometry(() => {
+    shared = true;
+    const [near, beyond] = grooveWays() as [WayPoint[], WayPoint[]], from = (s: number): number => Math.min(1, s / 1.5), mark = PROPS.landingMark;
+    for (const w of [near, beyond]) band(w, 2, STIRRED.wide, STIRRED.long, 1, from);
+    band(oldBack.filter((w) => w.z < 131), 2, STIRRED.wide, STIRRED.long, 1, from);
+    for (const w of rowWays('back')) band(w, 2, STIRRED.wide, STIRRED.long, 1, () => 1);
+    rest();
+    const wheels = rowWays('rover3')[0]!;
+    for (const off of [-WHEELS.apart, 0, WHEELS.apart]) band(wheels.map((p) => ({ ...p, x: p.x - p.dz * off, z: p.z + p.dx * off })), 1, WHEELS.wide, WHEELS.long, 1, (s) => WHEELS.k * Math.min(1, s / 4));
+    for (const w of [near, beyond]) band(w, 1, GROOVE.wide, GROOVE.long, 0.72, w === near ? from : () => 1);
+    prints([...rowPrints('out'), ...rowPrints('back'), ...restPrints]);
+    // over the trench in one leap: both boots came down deep, and the box beside him on its corner of the edge
+    const yaw = Math.atan2(beyond[0]!.dx, beyond[0]!.dz), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+    for (const s of [-1, 1]) for (const wide of [0.38, 0.33]) piece(mark.x + side.x * 0.2 * s, mark.z + side.z * 0.2 * s, yaw + 0.09 * s, wide, wide * 1.4, [0, 1 / 3], [0, 1], 1.6, 0.4);
+    for (const turn of [0, Math.PI / 2]) piece(mark.x - side.x * 1.05, mark.z - side.z * 1.05, yaw + 0.2 + turn, 1.35, 0.72, [1 / 3, 2 / 3], [0.1, 0.55], 1.3, 0.4);
+  });
 
 /* ---------- how it is drawn ---------- */
 /** m round the ship that the test fire has blown clean; 0 before it. */
@@ -102,13 +140,13 @@ const mat = new THREE.MeshStandardMaterial({ ...reliefMaps(W, H, relief, true), 
 mat.name = 'OldTracks';
 mat.onBeforeCompile = (sh) => {
   flatShadow(sh);
-  Object.assign(sh.uniforms, combUniforms, { uDug: ironUniforms().uDug, uSwept, uFaint });
+  Object.assign(sh.uniforms, combUniforms, { uSouth, uSouthMap: { value: getTexture('groundSouth') }, uSouthN: { value: getTexture('groundSouthNrm') },  uDug: ironUniforms().uDug, uSwept, uFaint });
   // the drawn ground is coarser far away: each point comes a hair nearer to the eye along its own ray, which moves nothing on the screen
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vG;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvG = transformed.xz; mvPosition.xyz *= .997; gl_Position = projectionMatrix * mvPosition;');
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uComb, uDug; uniform float uSwept, uFaint;')
+    .replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uComb, uDug; uniform float uSwept, uFaint;' + REACH_GLSL + SOUTH_GLSL)
     .replace('#include <map_fragment>', `vec4 tread = texture2D(map, vMapUv);
       vec2 gUv = clamp(vG / ${(2 * IRON_HALF).toFixed(1)} + .5, 0., 1.);
       float gone = max(smoothstep(.10, .5, texture2D(uComb, gUv).r), smoothstep(.04, .3, texture2D(uDug, gUv).r));
@@ -120,13 +158,17 @@ mat.onBeforeCompile = (sh) => {
     .replace('#include <aomap_fragment>', `float sole = clamp((.93 - tread.r) * 9., 0., 1.) * (vMapUv.x < .334 ? 1. : .35);
       float deep = sole * smoothstep(1.5, 15., length(vViewPosition)) * (${DARK.high} + ${DARK.low} * uHaze.y + ${DARK.night} * (1. - uHaze.w));
       if (uFaint > 1.) deep = mix(deep, min(.92, sole * (vMapUv.x < .334 ? 1.1 : 2.6)), uFaint - 1.);
-      reflectedLight.directDiffuse *= tread.r * (1. - deep);
+      southAt(vG);
+      reflectedLight.directDiffuse *= tread.r * (1. - deep) * sLit; reflectedLight.directSpecular *= sLit;
       float open = mix(1., tread.r, .4) * (1. - .7 * deep); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open;`);
 };
-export const oldTracks = new THREE.Mesh(geo, mat);
+export const oldTracks = new THREE.Mesh(plainOnly, mat);
 oldTracks.name = 'OldTracks';
 oldTracks.receiveShadow = true;
 oldTracks.matrixAutoUpdate = false;
 oldTracks.renderOrder = -1; // under everything the player does to the ground
 scene.add(oldTracks);
 sinceLanding.push(oldTracks); // not in her memories: she saw the plain before
+let whole: THREE.BufferGeometry = plainOnly;
+beforeSouth(() => void (whole = wholeWay()));
+onSouth(() => void (oldTracks.geometry = southOpen() ? whole : plainOnly));
