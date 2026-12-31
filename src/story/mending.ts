@@ -69,6 +69,8 @@ export interface Ends {
   sing: () => void;
   /** she shall stand like this now, whatever has been seen; left: the player has ended it */
   settle: (left: boolean) => void;
+  /** every picture of it: second t, and the clock. What it gives is where his right palm lies (in the world), and how firmly (0..1) */
+  each?: (t: number, c: Clock) => { at: THREE.Vector3; k: number } | null;
   /** false: what he works on is no longer there (another save, a leap in the story), and it ends without a word */
   still?: () => boolean;
   /** S.phase meanwhile; 'cine' (else) is saved as fitted, so what is no repair (a plate) must stay in 'play' */
@@ -208,7 +210,7 @@ function show(r: Run, dt: number): void {
     if (x.since < Infinity || t > c.left) drivePlate(n, x.k, x.bolts, x.since < Infinity ? 0.4 * Math.exp(-7 * x.since) : 0);
     else hastenPlate(n, c.at[p.score.beats.findIndex((b) => b.plate?.n === n)]! - 0.12 - t);
   }
-  showBolt(r, dt, still, v);
+  showBolt(r, dt, still, v, r.ends.each?.(t, c) ?? null);
   const { pos, look } = viewAt(p, c, t, still);
   (there(pos), there(look));
   OP.tween = OP.release = null;
@@ -230,7 +232,7 @@ function dressed(r: Run): void {
   ship.show(now);
 }
 const yaw = new THREE.Quaternion(), hang = new THREE.Quaternion(), LIFT = 0.55;
-function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
+function showBolt(r: Run, dt: number, still: boolean, now: Values, holds: { at: THREE.Vector3; k: number } | null): void {
   const { p, c, t } = r, { beats } = p.score, b = boltAt(p, c, t, still), n = Math.min(r.n, beats.length), v = beats[n]?.ride ? now : p.after[n]!, last = c.at.at(-1)!;
   there(b.at);
   const jump = !r.was || dt <= 0 || !!(beats[n - 1]?.cut && r.was.distanceTo(b.at) > 0.8);
@@ -281,7 +283,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   M.cling = b.cling;
   M.dip = b.dip;
   M.pull = b.pull;
-  M.grip = Math.max(b.grip, b.cling);
+  M.grip = Math.max(b.grip, b.cling, holds?.k ?? 0);
   M.wall = CLING.wall;
   if (a) {
     // the wrench goes for the point as it moves; to another point it swings over while it is off the metal
@@ -298,6 +300,7 @@ function showBolt(r: Run, dt: number, still: boolean, now: Values): void {
   }
   const ride = beats[n]?.ride ? beats[n]!.aim : null;
   if (b.cling > 0.02) M.palm = (M.palm ?? V(0, 0, 0)).set(-0.42, 1.45, CLING.wall);
+  else if (holds) M.palm = (M.palm ?? V(0, 0, 0)).copy(holds.at).applyMatrix4(inv);
   else if (ride?.palm) M.palm = inHis(ride.palm, ride.joint, M.palm ?? V(0, 0, 0));
   else if (!M.grip) M.palm = null;
   M.bring = b.bring;

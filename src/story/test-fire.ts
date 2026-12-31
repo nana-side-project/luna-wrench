@@ -13,6 +13,7 @@ import { blowPrints } from '../fx/ground-marks';
 import { sweepTracks } from '../world/old-tracks';
 import { ignite, resetIgnite } from '../world/rocket';
 import { dimWorld, drainWindows, refillWindows, resetWindows, swellWindows } from '../world/mira-lights';
+import { setGauge } from '../world/ship-gauge';
 import { setDust } from '../world/ship-pose';
 import { B } from '../actors/bolt';
 import { cineShot } from '../camera/rig';
@@ -41,6 +42,7 @@ export async function igniteCine(): Promise<void> {
     hush();
     hushMusic();
     resetIgnite();
+    setGauge({ small: true });
     resetWindows();
     setDust(0);
     sweepTracks(OLD_TRACKS.swept);
@@ -111,6 +113,7 @@ async function fire(left: () => boolean): Promise<void> {
   ignite.on = true;
   ignite.heat = 0;
   ignite.t = 0;
+  setGauge({ small: true }); // on her gauge the small flame lights; nobody points at it
   roar(T.roar);
   endLampChord(2);
   dimWorld(1, T.opens);

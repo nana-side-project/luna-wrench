@@ -3,6 +3,7 @@
 // range of the index that is there or not, and the few that move are moved on the processor. It casts no shadow.
 // Which plate comes when is a matter of ship-plates.ts; the poses come from ship-stance.ts.
 import * as THREE from 'three';
+import { CRACK, PATCH } from '../config/ch2-ship';
 import { HOLES, PLATES, POSE, TEAR } from '../config/ship';
 import { mulberry32 } from '../core/math';
 import { camera } from '../render/renderer';
@@ -258,6 +259,36 @@ piece('nut', true, () => {
   tube([at(0.42), at(0.62)], 0.13, STEEL, 1);
   tube([at(0.58), at(0.66)], 0.07, BRIGHT, 1);
 });
+// chapter 2: the crack low in her white skirt with the frost at its lips, and the plate that closes it (chapters/ch2/ship/crack.ts)
+{
+  const FROST: RGB = [0.95, 1.15, 1.35], rng = mulberry32(415), on = (s: number, t: number, out: number): THREE.Vector3 => pol(CRACK.az + (s / 1.96) * 57.3, hullR(CRACK.y + t) + CRACK.lift + out, CRACK.y + t);
+  type Line = readonly (readonly [number, number, number])[];
+  /** A band along a line, `wide(i)` to each side of it. */
+  const band = (line: Line, wide: (w: number, i: number) => readonly [number, number], out: number, color: RGB): void => {
+    const edge = line.map(([x, y, w], i) => {
+      const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / d, ny = (b[0] - a[0]) / d, [l, r] = wide(w, i);
+      return [on(x - nx * l, y - ny * l, out), on(x + nx * r, y + ny * r, out)] as const;
+    });
+    for (let i = 1; i < edge.length; i++) quad(edge[i - 1]![0], edge[i]![0], edge[i]![1], edge[i - 1]![1], color);
+  };
+  /** The same line in short pieces, so that the frost has a ragged edge. */
+  const fine = (line: Line, n: number): Line => line.flatMap((a, i) => (i ? Array.from({ length: n }, (_, k) => [0, 1, 2].map((j) => mix(line[i - 1]![j]!, a[j]!, (k + 1) / n)) as unknown as readonly [number, number, number]) : [a]));
+  piece('crack', false, () => {
+    for (const line of [CRACK.line, ...CRACK.twigs] as Line[]) {
+      band(fine(line, 4), (w) => [w * 1.1 + 0.004 + 0.022 * rng(), w * 1.1 + 0.004 + 0.022 * rng()], 0, FROST);
+      band(line, (w) => [w, w], 0.004, DARK);
+    }
+    // needles of frost that stand out from it
+    for (let i = 0; i < 26; i++) {
+      const l = fine(CRACK.line, 5), p = l[Math.floor(rng() * l.length)]!, side = rng() < 0.5 ? -1 : 1, x = p[0] + side * (p[2] + 0.012), a = (rng() - 0.5) * 1.6, h = 0.02 + 0.035 * rng();
+      const root = on(x, p[1], 0), low = on(x, p[1] - 0.011, 0), tip = on(x + side * Math.cos(a) * h, p[1] + Math.sin(a) * h, 0.012);
+      quad(root, low, tip, tip, FROST), quad(low, root, tip, tip, FROST);
+    }
+  });
+  const { w, h } = PATCH, color = shade(PLATES.color as RGB, 1.7);
+  piece('patch', false, () => sheet((u, v, d) => on((u * 2 - 1) * (w + 0.012 * (v - 0.5)), (v * 2 - 1) * (h - 0.014 * (u - 0.5)), 0.045 - d), 3, 4, 0.035, color, shade(color, 2.4), true));
+  PATCH.rivets.forEach(([x, y], i) => piece(`rivet${i}`, false, () => block(on(x, y, 0.055), CRACK.az + (x / 1.96) * 57.3, 0.034, 0.034, 0.02, shade(BRIGHT, 1.3))));
+}
 const lugs = (wing: string): string[] => [0, 1, 2].map((i) => `lug_${wing}_${i}`);
 /** The new steel of each repair, in the order in which he makes it. */
 export const NEW_STEEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = { 1: ['cuff0', 'cuff1', 'cuff2'], 2: [...lugs('fin110'), ...lugs('finL')], 3: ['clamp0', 'clamp1', 'clamp2'], 4: lugs('fin222') };

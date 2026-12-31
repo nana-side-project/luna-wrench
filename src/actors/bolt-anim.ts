@@ -88,6 +88,22 @@ export interface BoltInput {
   hug?: number;
   /** he mends the ship (actors/bolt-mend.ts); or null */
   mend?: Mending | null;
+  /** 0..1: how far his eyes are open, whatever else he does; null: his own idea */
+  lids?: number | null;
+  /** radians: he sways to his left */
+  sway?: number;
+  /** 0..1: the fingers of his right hand are lifted off the ground he lies on */
+  sign?: number;
+  /** 0..1: he stands and lifts his left boot to look at what is under it */
+  boot?: number;
+  /** 0..1: he is drowsy: shoulders and head hang */
+  tired?: number;
+}
+/** A print in which a foot may come down (world). */
+export interface FootPlace {
+  x: number;
+  z: number;
+  yaw: number;
 }
 
 export interface Pose {
@@ -156,11 +172,13 @@ export interface Foot {
   mz: number;
   myaw: number;
   ankle: Vector3;
+  /** the old print it is on its way to; undefined: not asked yet */
+  to: FootPlace | null | undefined;
 }
 
 const newFoot = (side: 1 | -1): Foot => ({
   side, off: side > 0 ? 0 : 0.5, down: true, x: 0, y: 0, z: 0, yaw: 0, u: 0, fx: 0, fz: 0, fy: 0, pitch: 0, slopeP: 0, slopeR: 0,
-  mx: side * LEG_X, my: 0, mz: 0, myaw: 0, ankle: new Vector3(),
+  mx: side * LEG_X, my: 0, mz: 0, myaw: 0, ankle: new Vector3(), to: undefined,
 });
 
 /* ---------- the animator ---------- */
@@ -208,6 +226,13 @@ export class BoltAnim {
   /** Called when a foot takes his weight: world position, heading and side (+1 left). */
   onStep: ((x: number, z: number, yaw: number, side: number) => void) | null = null;
 
+  /** Asked once a step, early in the swing: the old print this foot is to come down in, for where it would come down by itself (world); null: none. */
+  footing: ((x: number, z: number, yaw: number, side: 1 | -1) => FootPlace | null) | null = null;
+  /** Called with onStep when the foot has come down in such a print. */
+  onFit: ((p: FootPlace) => void) | null = null;
+  /** The length of a step (m) his legs keep to while his feet go into old prints; 0: his own. */
+  stride = 0;
+
   private readonly heightAt: (x: number, z: number) => number;
   private readonly w = { move: 0, run: 0, air: 0, strike: 0, carry: 0, receive: 0, wrench: 0, tuck: 0, reach: 0, load: 0, give: 0, throw: 0, pack: 0, haul: 0, work: 0, proud: 0, mend: 0, slide: 0 };
   /** his last work on the ship: he comes out of the pose he was in */
@@ -245,6 +270,11 @@ export class BoltAnim {
   /** A point given in rest-pose coordinates, carried along by the body. */
   private onBody(x: number, y: number, z: number, out: Vector3): Vector3 {
     return out.set(x - BODY.x, y - BODY.y, z - BODY.z).applyQuaternion(this.bodyQ).add(this.bodyP);
+  }
+
+  /** A cut: he stands anew, both boots under him, and prints nothing. */
+  standAnew(): void {
+    this.px = 1e9;
   }
 
   update(i: BoltInput): void {
@@ -311,7 +341,7 @@ export class BoltAnim {
     /* ---- gait ---- */
     const was = this.moving;
     this.moving = i.ground && v > (was ? 0.3 : 0.45) && sit < 0.2;
-    const d = duty(v), reach = contact(v), dph = dt * cadence(v), dx = v > 0.01 ? vx / v : 0, dz = v > 0.01 ? vz / v : 1;
+    const d = duty(v), reach = contact(v), own = v / Math.max(0.1, cadence(v)) / 2, keep = this.stride > 0 ? clamp(own / this.stride, 0.7, 1.35) : 1, dph = dt * cadence(v) * keep, dx = v > 0.01 ? vx / v : 0, dz = v > 0.01 ? vz / v : 1;
     if (this.moving) {
       if (!was) {
         // the rear foot goes first
@@ -356,6 +386,10 @@ export class BoltAnim {
     const st0 = st != null ? st : 0, wind = w.strike * smooth(0, 0.3, st0) * (1 - smooth(0.34, 0.43, st0)), hit = w.strike * smooth(0.34, 0.43, st0);
     this.hipQ.setFromEuler(e1.set(hp * 0.6, legYaw + 0.12 * wind - 0.12 * hit - 0.14 * back2 + 0.16 * over, this.lean.z * 0.5 + sway * 0.02 + this.swayWalk(ph, d) * (0.05 + 0.05 * big) * w.move, 'YXZ'));
     if (sit > 0) this.hipQ.setFromEuler(e1.set(lerp(hp * 0.6, hp, sit), legYaw * (1 - sit), e1.z * (1 - sit), 'YXZ'));
+    if (i.sway) {
+      this.hipQ.multiply(q1.setFromEuler(e1.set(0, 0, -i.sway * 0.5)));
+      hx += Math.sin(i.sway) * 0.5;
+    }
     this.hipP.set(hx, hy, hz);
     if (this.mended && (w.mend > 0.001 || this.mended.cling || this.mended.dip)) mendHips(this.mended, w.mend, this.hipP, this.hipQ);
     this.plantLegs(i, dt, sit);
@@ -373,11 +407,12 @@ export class BoltAnim {
     bp += 0.07 * stroke.reach * this.dig;
     let by = -legYaw * 0.75 + this.lean.yaw + 0.5 * wind - 0.42 * hit + 0.1 * this.dig - 0.42 * back2 + 0.5 * over;
     by = lerp(by, legYaw * 0.15, w.carry) - 0.2 * heave + (0.12 - 0.2 * (i.work ?? 0)) * w.work;
+    bp += 0.2 * (i.tired ?? 0) * (1 - sit);
     if (this.mended) {
       bp = lerp(bp, mendPitch(this.mended), w.mend);
       by = lerp(by, mendYaw(this.mended), w.mend);
     }
-    this.bodyQ.setFromEuler(e1.set(bp, by * (1 - sit), this.lean.z - sway * 0.015 - this.swayWalk(ph, d) * (0.03 + 0.05 * big) * w.move + Math.sin(i.t * 17) * 0.05 * stum, 'YXZ'));
+    this.bodyQ.setFromEuler(e1.set(bp, by * (1 - sit), this.lean.z - sway * 0.015 - this.swayWalk(ph, d) * (0.03 + 0.05 * big) * w.move + Math.sin(i.t * 17) * 0.05 * stum - (i.sway ?? 0), 'YXZ'));
     J.Body.p.copy(this.bodyP);
     J.Body.q.copy(this.bodyQ);
 
@@ -419,6 +454,8 @@ export class BoltAnim {
     f.down = true;
     f.u = 0;
     this.onStep?.(f.x, f.z, f.yaw, f.side);
+    if (f.to) this.onFit?.(f.to);
+    f.to = undefined;
   }
 
   private slope(f: Foot): void {
@@ -436,6 +473,7 @@ export class BoltAnim {
     f.fx = f.mx;
     f.fz = f.mz;
     f.fy = f.my;
+    f.to = undefined;
   }
 
   private reset(i: BoltInput): void {
@@ -518,6 +556,14 @@ export class BoltAnim {
         if (kneel || other.down) this.lift(f);
       }
     }
+    if (f.down && f.side > 0 && i.boot && !this.moving) {
+      // he lifts it straight off its print, heel first, and a little to himself
+      const k = smooth(0, 1, i.boot);
+      f.my += 0.2 * k;
+      f.mz -= 0.05 * k;
+      f.pitch = damp(f.pitch, 0.42 * k, 14, dt);
+      return;
+    }
     if (f.down) {
       let want = hold;
       if (this.moving && p < d) {
@@ -540,9 +586,28 @@ export class BoltAnim {
     const u = f.u, e = u * u * (3 - 2 * u);
     // the foot folds up behind him first, then swings through and is already moving back as it lands
     const over = this.moving ? 0.10 * run * u * u * (1 - u) * 6.75 : 0;
+    const c = this.cos, s = this.sin;
+    if (this.moving && this.footing) {
+      // where this foot would come down, and the old print there: the foot leans over to it on its way
+      if (f.to === undefined && u > 0.12) {
+        const left = p >= d ? Math.max(0, 1 - p) / Math.max(dph / Math.max(dt, 1e-4), 1e-3) : 0;
+        f.to = this.footing(i.x + tx * c + tz * s + i.vx * left, i.z - tx * s + tz * c + i.vz * left, i.face, f.side);
+      }
+      if (f.to) {
+        const wx = f.to.x - i.x, wz = f.to.z - i.z, k = smooth(0.12, 1, u);
+        // the print as he sees it now: he is still on his way to it, so only as much of it counts as the foot has gone
+        const left = p >= d ? Math.max(0, 1 - p) / Math.max(dph / Math.max(dt, 1e-4), 1e-3) : 0, ax = wx - i.vx * left, az = wz - i.vz * left;
+        if (Math.hypot(ax * c - az * s - tx, ax * s + az * c - tz) > 0.6) f.to = null; // he has turned away or stopped
+        else {
+          tx = lerp(tx, ax * c - az * s, k);
+          tz = lerp(tz, ax * s + az * c, k);
+          hyaw = lerp(hyaw, wrap(f.to.yaw - i.face), 0.8);
+        }
+      }
+    }
     f.mx = lerp(f.fx, tx, e);
     f.mz = lerp(f.fz, tz, e) + over * dz;
-    const c = this.cos, s = this.sin, g = this.heightAt(i.x + f.mx * c + f.mz * s, i.z - f.mx * s + f.mz * c) - i.y;
+    const g = this.heightAt(i.x + f.mx * c + f.mz * s, i.z - f.mx * s + f.mz * c) - i.y;
     const arc = Math.pow(u, 0.72), high = this.moving ? lerp(0.075, 0.27, run) : kneel ? 0.03 : 0.055;
     f.my = lerp(Math.max(f.fy, g), g, e) + high * Math.sin(arc * Math.PI);
     f.myaw = angLerp(f.myaw, hyaw, Math.min(1, du * 3));
@@ -652,6 +717,8 @@ export class BoltAnim {
     if (i.throw != null) (yaw = 0), (pitch = -0.14); // where it shall go
     if (i.mend) [pitch, yaw] = i.mend.look;
     if (i.carry) pitch += 0.05;
+    if (i.tired) (pitch += 0.3 * i.tired), (yaw *= 1 - 0.8 * i.tired);
+    if (i.boot) (pitch = lerp(pitch, 0.5, i.boot)), (yaw = lerp(yaw, 0.35, i.boot)); // down at his boot
     if (!i.ground && !i.mend) pitch += i.vy > 0 ? -0.16 : 0.22;
     if (i.strike != null) pitch += 0.08;
     const roll = i.tilt > 0 ? 0.36 : i.proud ? 0.16 : i.stumble > 0 && i.stumble < 0.5 ? Math.sin(i.t * 34) * 0.2 : 0;
@@ -682,7 +749,7 @@ export class BoltAnim {
     E.happy = damp(E.happy, i.glad || i.proud || i.reveal || (i.carry && v < 0.5 && i.t % 9 < 1.6) ? 1 : 0, 12, dt);
     E.worry = damp(E.worry, i.tilt > 0 || i.stumble > 0 ? 1 : 0, 12, dt);
     this.wide = damp(this.wide, i.ground ? 1 : 1.12, 10, dt);
-    E.open = this.wide * blink;
+    E.open = i.lids != null ? Math.max(0.05, i.lids) : this.wide * blink;
     E.x = damp(E.x, clamp(h.yaw * 0.05, -0.03, 0.03), 9, dt);
     E.y = damp(E.y, clamp(-h.pitch * 0.05, -0.025, 0.025), 9, dt);
   }
@@ -853,6 +920,11 @@ export class BoltAnim {
       te.q.copy(fo.q);
       ha.p.copy(te.p);
       ha.q.copy(a.q).slerp(fo.q, a.free);
+      if (n === 1 && i.sign) {
+        // a small sign from someone nearly asleep: the wrist a little, the fingers more
+        ha.q.multiply(q1.setFromEuler(e1.set(-0.32 * i.sign, 0, 0)));
+        a.curl = lerp(a.curl, -0.45, i.sign);
+      }
       // fingers turn about their knuckles
       v2.set(s * 0.062, 0, 0).applyQuaternion(ha.q);
       fi.p.copy(ha.p).add(v2);
