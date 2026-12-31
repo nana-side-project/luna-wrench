@@ -8,6 +8,7 @@ import { END } from './lines';
 import { openPicture, type Station } from './station';
 
 const card = { on: false };
+export const cardOn = (): boolean => card.on;
 function walk(): void {
   card.on = false;
   hideCard();

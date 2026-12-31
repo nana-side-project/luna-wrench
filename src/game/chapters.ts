@@ -35,7 +35,7 @@ export interface Chapter {
   hint?(): string | null;
   /** it opens the picture itself: 「つづきから」 begins in the dark, and no picture of the plain is seen before the chapter's own */
   opens?: boolean;
-  /** Mira answers whenever she is asked (the key, the pause menu), also while her button is not there and she says nothing by herself */
+  /** Mira answers whenever she is asked (the key, the pause menu), also while her button is not there; hints never come by themselves (the chapter has its own clock for the button) */
   answers?: boolean;
   /** per frame while the chapter runs (real seconds) */
   update?(rdt: number, now: number): void;

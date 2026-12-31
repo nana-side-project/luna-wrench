@@ -470,6 +470,11 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
   .ch2-menu .ch2-mrow{column-gap:6px}
   .ch2-menu :is(.ch2-seg button,.ch2-mbtn){padding-inline:7px}
 }
+/* two rows of a chapter with one button each stand side by side */
+@media (max-height:480px){
+  .ch2-menu-rows>.solo:not([hidden]):has(+ .solo:not([hidden])){grid-column:1}
+  .ch2-menu-rows>.solo:not([hidden]) + .solo:not([hidden]){grid-column:2}
+}
 /* a goal without words: no empty box (a button in it stays) */
 .goal.bare{visibility:hidden}
 .goal.bare .ch2-ask{visibility:visible}

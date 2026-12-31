@@ -266,9 +266,10 @@ if (!renderer) {
     const play = inPlay(S.phase, document.hidden, seqState.id, seqState.playing);
     let askable = false;
     if (later) {
-      hintCfg.enabled = abilities.ask || !!currentChapter()?.answers;
+      const answers = !!currentChapter()?.answers;
+      hintCfg.enabled = abilities.ask || answers;
       if (!seqState.again) tickChapter(rdt, now, play); // a memory watched in between: the chapter waits as it stands
-      tickHints(rdt, play && abilities.ask);
+      tickHints(rdt, play && !answers); // there she speaks when she is asked, and by the story
       updateWidget(rdt, activePuzzles(), B.pos.x, B.pos.z, playNow() / 1000, play);
       askable = play && abilities.ask && canAsk();
       // 7.1: by the rocket the action button reads 「ミラの声」 and asks Mira (unless the chapter offers a verb there)

@@ -10,7 +10,7 @@ import { saveGround } from '../../game/gather';
 import { ask, hintCfg } from '../../game/hints';
 import { dropPack, onPack, packFrom, packPhase, wantPack } from '../../core/packs';
 import { requestSave, writeNow } from '../../game/save';
-import { S } from '../../game/state';
+import { S, SETTINGS } from '../../game/state';
 import { setShadowReach } from '../../render/renderer';
 import { light } from '../../render/lighting';
 import { addMovie, bringPacks, playMovie } from '../../story/movies';
@@ -30,7 +30,7 @@ import { setRules } from '../../world/into-place';
 import { valleyRules } from '../../world/valley-rules';
 import { EVENING_TRACKS, faintTracks } from '../../world/old-tracks';
 import { darkPuzzle, darkStation } from './dark/station';
-import { endStation } from './end';
+import { cardOn, endStation } from './end';
 import { crackPuzzle, crackStation } from './ship/crack';
 import { MENU, TITLE } from './lines';
 import { restStation } from './ship/rest';
@@ -101,7 +101,7 @@ function stepLost(s: Station, rdt: number): void {
   lost.t += rdt;
   if ((lost.look -= rdt) > 0) return;
   lost.look = 1;
-  const want = lost.t >= RUN_CH2.lost && answerable();
+  const slow = SETTINGS.hintSpeed, want = slow !== 'off' && lost.t >= RUN_CH2.lost * (slow === 'soon' ? 0.5 : 1) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
   if (want === abilities.ask) return;
   abilities.ask = want;
   if (want) askNear(true);
@@ -203,8 +203,8 @@ export function registerCh2(): void {
   packFrom('workshop', () => CH.current === 1 && S.p >= 4);
   packFrom('cabin', () => CH.current === 1); // later on only for who asks for it: play() below, and a memory
   for (const e of ['progress', 'solved', 'active'] as const) onChapterEvent(e, found);
-  // black: nothing of the game stands on it, no stick and no panel
-  scenes.push({ on: () => CH.current === 2 && veilNow() > 0.99 });
+  // black, or the last card: nothing of the game stands on it, no stick and no panel
+  scenes.push({ on: () => CH.current === 2 && (veilNow() > 0.99 || cardOn()) });
   const other = (key: string): boolean => menuHooks.extra.some((r) => r.key === key && r.on()); // the crater by itself (`?try=dark`) has a row of its own
   menuHooks.extra.push(
     { key: 'ch2-ask', name: MENU.ask, on: () => CH.current === 2 && S.phase === 'play' && !seqState.id && answerable() && !other('dark-ask'), opts: [['ask', MENU.askNow]], now: () => null, set: () => {
