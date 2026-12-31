@@ -9,7 +9,7 @@ import { PAINT } from '../config/tuning';
 import { addBroadNormals } from './broad';
 import { limitCasters, type Thin } from './casters';
 import { tier } from '../render/quality';
-import { keyDir, scene } from '../render/renderer';
+import { keyDir, markShadowsDirty, scene } from '../render/renderer';
 import { shrinkTexture, shrinkTextures } from '../render/shrink';
 import { MOUND, RABBIT_BANKS, RABBIT_COLLIDERS, WALL_BANKS, WALL_COLLIDERS, bankAt, bankMatrix, type Bank } from './banks';
 import { clutter, seat } from './clutter';
@@ -299,10 +299,33 @@ const markMat = rockMaterial(markOwn, { instanced: false, detail: 1.6 });
 const wallMat = rockMaterial(markMat, { instanced: false, detail: 1.6, broad: true });
 wallMat.normalScale.setScalar(0.45);
 markMat.shadowSide = wallMat.shadowSide = THREE.DoubleSide; // thin slabs leak light along their edges when only their back faces cast
+/**
+ * The great rocks and the ruins cast into the wide box of a low sun from 75 m away, also behind his back: they are left out of the shadow map
+ * while neither they nor any of their shadow can be in the picture (asked with a few metres to spare).
+ */
+const distant: { m: THREE.Mesh; c: THREE.Vector3; r: number }[] = [];
+beforeRender(() => {
+  const flat = Math.hypot(keyDir.x, keyDir.z) || 1, hx = keyDir.x / flat, hz = keyDir.z / flat, slow = flat / Math.max(0.05, keyDir.y);
+  for (const o of distant) {
+    if (!o.r) {
+      o.m.geometry.computeBoundingSphere();
+      const b = o.m.geometry.boundingSphere!;
+      o.r = b.radius * o.m.matrixWorld.getMaxScaleOnAxis();
+      o.c.copy(b.center).applyMatrix4(o.m.matrixWorld);
+    }
+    const long = Math.min(160, (2 * o.r + 6) * slow);
+    let on = false;
+    for (let t = 0; !on && t < long + o.r; t += o.r) on = inView(o.c.x - hx * Math.min(t, long), o.c.z - hz * Math.min(t, long), o.r * 1.5 + 5);
+    if (on === o.m.castShadow) continue;
+    o.m.castShadow = on;
+    markShadowsDirty();
+  }
+});
 function landmark(name: string, mat = markMat): THREE.Mesh {
   const m = new THREE.Mesh(getNode<THREE.Mesh>(markSrc, name).geometry, mat);
   m.name = name;
   m.castShadow = m.receiveShadow = true;
+  distant.push({ m, c: V(0, 0, 0), r: 0 });
   return m;
 }
 /* ---------- the rabbit rock: two ear-like spires, seen side by side only from the photo's hollow ---------- */
@@ -343,7 +366,7 @@ for (let k = -2; k <= 2; k++) {
 const PHONE = tier.name === 'phone';
 const CASTERS = { Base_Mesh: PHONE ? 3000 : 6000, Dish_Mesh: 2000, Debris_Mesh: 1200, Toolbox_Mesh: 2500, ToolMat_Mesh: 2000, BatteryCase_Mesh: 700 };
 /** What is drawn of them from so many metres away. */
-const THIN: Record<string, readonly Thin[]> = { Base_Mesh: [[8000, 28]], Dish_Mesh: PHONE ? [[3000, 24], [1400, 50]] : [[3000, 24]], Debris_Mesh: PHONE ? [[1500, 24], [700, 50]] : [[1500, 24]], Toolbox_Mesh: [[3500, 11]], ToolMat_Mesh: [[2500, 11]], BatteryCase_Mesh: [[1200, 13]] };
+const THIN: Record<string, readonly Thin[]> = { Base_Mesh: [[8000, 28]], Dish_Mesh: PHONE ? [[3000, 24], [1400, 50]] : [[3000, 24]], Debris_Mesh: PHONE ? [[1500, 24], [700, 50]] : [[1500, 24]], Toolbox_Mesh: [[3500, PHONE ? 9 : 11]], ToolMat_Mesh: [[2500, PHONE ? 9 : 11]], BatteryCase_Mesh: [[1200, 13]] };
 function buildBase(p: GP, seed: number): void {
   const g = new THREE.Group(), y = heightAt(p.x, p.z), rng = mulberry32(seed);
   g.position.set(p.x, y, p.z);
@@ -364,6 +387,7 @@ function buildBase(p: GP, seed: number): void {
   for (const [x, z, w, h, l, turn] of [[-1.6, 1.5, 2.2, 0.5, 0.9, 0], [1.6, 1.6, 1.9, 0.4, 0.8, 0.1], [0.2, -1.6, 2.6, 0.55, 0.9, 0], [-1.6, 5.5, 2.4, 0.6, 1, 0.1], [-0.6, 3.0, 2, 0.4, 0.8, 0], [6.6, -2.2, 1, 0.5, 2, 0.2], [4.6, -5.4, 2.2, 0.5, 1, 0]] as const) heap(bankAt(p, x, z, w, h, l, g.rotation.y, turn));
   limitCasters(g, CASTERS, THIN);
   scene.add(g);
+  g.traverse((o) => (o as THREE.Mesh).castShadow && distant.push({ m: o as THREE.Mesh, c: V(0, 0, 0), r: 0 }));
   g.updateMatrixWorld(true);
   (
     [

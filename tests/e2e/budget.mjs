@@ -287,6 +287,21 @@ PARTS.dark = async () => {
   if (worst.tris > DARK.tris) { console.log('FAIL heavier than it was made to be:', worst.tris); process.exitCode = 1; }
 };
 
+/** Chapter 2 beside the ship: he looks for the crack with all tools and a full back, on dug up ground, the relay's mast against her leg, the evening's long shadows; (3, 4) is where a save opened there puts him. */
+PARTS.crack = async () => {
+  await page.goto(url + '?tier=phone&from=crack');
+  await until(() => window.__lw?.frames > 1, 'the page');
+  await page.evaluate(() => { window.__lw.fastText(true); document.querySelector('#start').click(); });
+  await until(() => window.__lw.ch2().on === 'crack' && window.__lw.S().phase === 'play' && window.__lw.ch2().veil < 0.01, 'the crack');
+  await page.evaluate((all) => { window.__lw.maxStep = 0.25; window.__lw.setTools({ ...all, basket: 4 }); window.__lw.giveIron(700); }, ALL);
+  await dugUp();
+  for (const [x, z] of [[3, 4], [4, -0.2], [-6, 8]]) for (let i = 0; i < 8; i++) {
+    await page.evaluate(([x, z, yaw]) => { window.__lw.teleport(x, z); window.__lw.cam({ yaw }); }, [x, z, (i * Math.PI) / 4]);
+    await frames(3);
+    await measure(`the crack, at ${x}, ${z}, looking ${i * 45}`);
+  }
+};
+
 const want = process.argv.slice(2), names = want.length ? want : Object.keys(PARTS);
 for (const n of names) if (!PARTS[n]) throw new Error(`no part ${n}: ${Object.keys(PARTS).join(', ')}`);
 for (const name of names) {
