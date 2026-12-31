@@ -94,7 +94,7 @@ export function moveBolt(dt: number): void {
   } else if (dR > R) {
     B.pos.x *= R / dR;
     B.pos.z *= R / dR;
-    if (!toastState.timer || D.toast.hidden) toast(`これ以上離れると、${rocketName()}との通信が届かない`, '', MOVE.commsToastMs);
+    if (ctl && (!toastState.timer || D.toast.hidden)) toast(`これ以上離れると、${rocketName()}との通信が届かない`, '', MOVE.commsToastMs);
   }
   const sp = Math.hypot(B.vel.x, B.vel.z);
   B.moveAmt = Math.min(1, sp / MOVE.run);

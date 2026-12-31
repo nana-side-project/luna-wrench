@@ -23,7 +23,7 @@ export function layPrints(left = 0): void {
 }
 /** What he walks himself he prints himself. */
 export const walked = (): void => void (laid = LONG + 1);
-/** The soil is new (another game, or the page has just been opened). */
+/** The soil is new: another game begins, and the prints of the last one are gone. */
 export const freshSoil = (): void => void (laid = 0);
 
 /** He is at a place at once: nothing of what he did before goes on. */

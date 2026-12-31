@@ -3,7 +3,7 @@
 import { B } from '../../../actors/bolt';
 import { activate, puzzleState, solve } from '../../../game/chapters';
 import type { ChapterPuzzle } from '../../../game/puzzle';
-import { requestSave } from '../../../game/save';
+import { requestSave, saveCur } from '../../../game/save';
 import { OP, S } from '../../../game/state';
 import { actHooks, IN, steering } from '../../../input/controls';
 import { cam } from '../../../camera/state';
@@ -20,18 +20,18 @@ import type { Place } from '../../../game/place';
 import { BY_STATION, openPicture, sayEdge, type Station } from '../station';
 import { handHim, letHim, onHisWay, putHim } from './body';
 import { photoIn, photoOut, relayCard, stepPhoto } from './card';
-import { SPOTS, TOP, kept, loadRelay, loadTrail, resetKept, saveRelay, saveTrail, type Spot } from './kept';
+import { SPOTS, TOP, kept, loadRelay, loadTrail, onTheWay, resetKept, saveRelay, saveTrail, type Spot } from './kept';
 import { GOAL, RELAY_HELP, TITLE, TRAIL_HELP, WAY } from './lines';
 import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, facesSouth, mayStand, onBack, pressStand, reach, relay, standThere, stepReach, stepRelay } from './relay';
 import { EDGE, afterLook, atTheEdge, endState, lookBack, loadAt, resetRim, rimGaze, rimView, stepRim } from './rim';
 import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, lostHeld, lowGaze, lowView, stepTrail } from './trail';
-import { allSaid, resetWords, sayRest, stepWords, takeMast } from './way';
+import { resetWords, sayRest, stepWords, takeMast } from './way';
 
 export type SouthStep = 'way' | 'relay' | 'valley' | 'trench' | 'rim';
 export const SOUTH_STEPS: readonly SouthStep[] = ['way', 'relay', 'valley', 'trench', 'rim'];
 
 export const relayPuzzle: ChapterPuzzle = {
-  key: RELAY_KEY, title: TITLE.relay, requires: [BY_STATION], goal: () => ({ t: allSaid() ? GOAL.relay : '', p: '' }), widget: relayCard,
+  key: RELAY_KEY, title: TITLE.relay, requires: [BY_STATION], goal: () => ({ t: GOAL.relay, p: '' }), widget: relayCard,
   hints: { profile: 'normal', lines: [RELAY_HELP.straight, () => (kept.jumped ? RELAY_HELP.jumped : RELAY_HELP.high), RELAY_HELP.hill] },
   save: saveRelay, load: loadRelay,
 };
@@ -124,7 +124,7 @@ export const southStation: Station = {
       else stand(r.x - Math.cos(face) * 1.15 - Math.sin(face) * 0.35, r.z + Math.sin(face) * 1.15 - Math.cos(face) * 0.35, face);
       free();
     } else if (kept.mast) {
-      const at = from ?? { x: 1.5, z: 12, face: 0 };
+      const at = from ?? onTheWay(saveCur.save?.bolt);
       stand(at.x, at.z, at.face);
       onBack();
       if (kept.line >= 2) photoIn(true);
@@ -196,7 +196,7 @@ export const southStation: Station = {
     stepRelay(rdt, now);
     stepPhoto(rdt, steering());
     if (!kept.relay && kept.mast && still) stepWords(rdt, relay.is === 'back' || relay.is === 'try');
-    if (!run.goal && (kept.relay || allSaid())) {
+    if (!run.goal && (kept.relay || relay.is === 'back')) { // as soon as the button offers something
       run.goal = true;
       renderGoal();
       glowGoal();

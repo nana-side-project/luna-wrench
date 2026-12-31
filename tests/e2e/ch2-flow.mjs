@@ -1,7 +1,7 @@
 // Chapter 2 as one run, the frame round its stations (docs/design/ch2-run.md): how a save of chapter 1 goes on into it, what every station finds when
 // the page was closed in it, what is left behind when the game begins anew, a memory watched inside a place, the movie's files late or missing, the last card.
 // It asks only for what holds with any station in it. The page's clock is moved on by hand (clock.mjs).
-// LW_URL: a built game, served. LW_ONLY: comma list of parts (done, rw, stations, recall, late, lost, card). LW_SHOTS: a folder for pictures (844 x 390).
+// LW_URL: a built game, served. LW_ONLY: comma list of parts (done, rw, stations, hidden, late-frames, reload, soil, recall, late, lost, card). LW_SHOTS: a folder for pictures (844 x 390).
 import path from 'node:path';
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -78,7 +78,109 @@ async function come(at, secs = 12) {
 const chapter2 = (at) => save({ chapter: 2, tau: at === 'rest' ? 0.54 : 0.73, fuel: 3, bolt: at === 'end' ? { x: -25, z: 316.2, face: 3 } : { x: -20.5, z: 238.5, face: 0 }, ch1: { ...CH1, done: true },
   puzzles: Object.fromEntries({ south: ['c2-crack'], dark: ['c2-crack', 'c2-relay', 'c2-trail'], end: ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light'] }[at]?.map((k) => [k, k === 'c2-light' ? { ...solved, data: LIT } : solved]) ?? []), ext: { ch2: { at, clean: true, hand: at === 'end' || at === 'dark' } } });
 
+/* ---------- a page that is looked away from ---------- */
+/** No picture is drawn, and only timers run. told: the browser says so (`visibilitychange`), as they all do. */
+const away = (secs, told = true) => lw(async ([secs, told]) => {
+  const say = (on) => { if (!told) return; Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); };
+  const F = window.__film, frames = F.q.splice(0);
+  say(true);
+  for (let i = 0; i < secs * 20; i++) {
+    F.step(50);
+    for (let j = 0; j < 12; j++) await 0;
+    if (i % 5 === 0) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+  }
+  F.q.unshift(...frames);
+  say(false);
+}, [secs, told]);
+const RELAY = { mast: true, line: 5, tries: 0, kinds: [], best: 3, jumped: false, relay: { x: 17, z: 109, yaw: 0 } };
+/** In the valley, the relay behind him. */
+const valley = (spot) => ({ ...chapter2('south'), puzzles: { 'c2-crack': { ...solved, data: { closed: true } }, 'c2-relay': { ...solved, data: RELAY }, 'c2-trail': { ...solved, state: 'active', data: { spot, far: 0, small: false } } } });
+/** On the way with the mast on his back, closed there. */
+const onTheWay = (x, z, line = 5) => ({ ...chapter2('south'), bolt: { x, z, face: 0.4 }, puzzles: { 'c2-crack': { ...solved, data: { closed: true } }, 'c2-relay': { ...solved, state: 'active', data: { ...RELAY, line, relay: null } } } });
+const free = "() => window.__lw.S().phase === 'play' && !document.querySelector('#stage').classList.contains('watch') && window.__lw.ch2().veil < 0.01";
+const words = () => lw(() => ({ sub: document.querySelector('#sub').textContent, on: window.__lw.ch2().on, S: window.__lw.S().phase }));
+/** To the edge of the crater, and into the look back. */
+async function lookBack() {
+  await open(valley('rim'));
+  await go(20, free);
+  await lw(() => window.__lw.teleport(-20.5, 238.3));
+  await go(6, "() => window.__lw.S().phase === 'cine'");
+  await go(1);
+  must(!(await now()).crater.over, 'the look back, and the crater is not built yet');
+}
+
 const parts = {
+  async hidden() {
+    // whoever takes a call in a scene goes on where he was: it waited
+    const waits = async (what) => {
+      const was = await words();
+      await away(40);
+      const is = await words();
+      must(JSON.stringify(is) === JSON.stringify(was), `${what}: 40 s behind another app, and nothing has gone by: ${JSON.stringify(is)}`);
+    };
+    await lookBack();
+    await waits('the look back');
+    await go(90, `() => window.__lw.ch2().on === 'dark' && (${free})()`);
+    must(true, 'and then the crater opens');
+    await open(onTheWay(17, 107));
+    await go(20, free);
+    await lw(() => window.__lw.teleport(18, 109));
+    await go(1);
+    await lw(() => document.querySelector('#tAct').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })));
+    await go(8, "() => window.__lw.S().phase === 'cine'");
+    await go(1);
+    await waits('the relay');
+    await go(40, "() => window.__lw.S().phase === 'play'");
+    await open({ ...chapter2('dark'), bolt: { x: -28, z: 319, face: 3 }, puzzles: { ...chapter2('dark').puzzles, 'c2-light': { ...solved, state: 'active', data: { ...LIT, over: false } } } });
+    await go(40, "() => window.__lw.S().phase === 'cine' && window.__lw.ch2().veil < 0.01 && window.__lw.ch2().on === 'dark'");
+    await go(3);
+    const wish = () => lw(() => window.__lw.visit().wish), w = await wish();
+    await waits('the last scene');
+    must((await wish()) === w, 'it has not gone on to his hand by itself');
+  },
+  async 'late-frames'() {
+    // a phone that stops drawing without a word: timers run on through the look back and the building. A fade to black that was only ordered must not close the picture for good
+    await lookBack();
+    await away(60, false);
+    await go(60, `() => window.__lw.ch2().on === 'dark' && (${free})()`);
+    must(true, 'no pictures for a minute, and the crater opens all the same');
+  },
+  async reload() {
+    // continued anywhere, he is not told that he has gone too far
+    const far = (x, z) => ({ ...chapter2('dark'), bolt: { x, z, face: 3 } });
+    for (const [what, s] of [['prints', chapter2('prints')], ['crack', chapter2('crack')], ['the hill', onTheWay(14, 100)], ['the trench', valley('trench')], ['the rim', valley('rim')], ['the crater', chapter2('dark')], ['its floor', far(-25, 300)], ['the end', chapter2('end')]]) {
+      await open(s);
+      await lw(() => { window.__told = ''; new MutationObserver(() => { const t = document.querySelector('#toast'); if (!t.hidden) window.__told = t.textContent; }).observe(document.querySelector('#toast'), { attributes: true, childList: true }); });
+      if (what !== 'prints') await go(40, free);
+      await go(5);
+      must((await lw(() => window.__told)) === '', `${what}: no word about the edge of her voice`);
+      if (what === 'the hill') {
+        const { bolt, goal } = await now();
+        must(Math.hypot(bolt[0] - 14, bolt[2] - 100) < 1.5, `he stands where he was, the mast on his back: ${bolt.map((v) => v.toFixed(1))}`);
+        must(goal?.t && (await lw(() => document.querySelector('#goalT').textContent !== '')), 'and the goal stands there');
+      }
+    }
+    await open(onTheWay(60, 150)); // no place on the way
+    await go(20, free);
+    const { bolt } = await now();
+    must(Math.hypot(bolt[0] - 1.5, bolt[2] - 12) < 0.5, 'a place where he cannot have been: beside the ship');
+    await open(onTheWay(1.5, 12, 0)); // she has said nothing yet
+    await go(20, free);
+    await go(0.5);
+    must((await now()).goal?.t && (await lw(() => /立て/.test(document.querySelector('#tAct').textContent))), 'the goal is there as soon as the button is');
+  },
+  async soil() {
+    const prints = async () => { await go(20, "() => window.__lw.ch2().on === 'prints'"); await go(4); await lw(() => window.dispatchEvent(new PointerEvent('pointerup'))); await go(20, free); return lw(() => window.__lw.meshes().find((m) => m[0] === 'Prints')?.[1] ?? 0); };
+    await open(chapter2('prints'));
+    const first = await prints();
+    await lw(() => document.querySelector('#again').click());
+    await go(0.5);
+    await lw(() => { Object.assign(window.__lw.S(), { p: 4, done: true }); window.__lw.continueSave(); }); // chapter 1 is over once more
+    await go(5, () => window.__lw.ch2().on === 'rest');
+    await lw(() => window.__lw.goCh2('prints', true));
+    const second = await prints();
+    must(first > 0 && second === first, `his own new prints lead to where he lies, in a second game too: ${first}, ${second}`);
+  },
   async done() {
     await open(save({ ch1: { ...CH1, done: true } }));
     must(await dark(), 'a finished chapter 1 goes on at once, in the dark or in its first station');
@@ -171,8 +273,8 @@ const parts = {
     await come('crack');
     await go(15, () => window.__lw.S().phase === 'play' && !window.__lw.movie().id && document.querySelector('#sub').textContent === '');
     must(await lw(() => getComputedStyle(document.querySelector('#goal')).visibility === 'visible' && document.querySelector('#goalT').textContent !== ''), 'the goal follows what the station says');
-    await go(80);
-    must(!(await now()).ask && (await lw(() => document.querySelector('#ask').hidden)), 'for a minute and a half nobody offers help');
+    await go(30);
+    must(!(await now()).ask && (await lw(() => document.querySelector('#ask').hidden)), 'for more than half a minute nobody offers help');
     await go(15, () => !document.querySelector('#ask').hidden);
     must(await lw(() => !!document.querySelector('#ask.ch2-near')), 'then 「ミラに聞く」 stands by his thumb');
     await shot('ask');

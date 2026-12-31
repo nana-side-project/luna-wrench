@@ -1,9 +1,10 @@
 // Chapter 2 is played in stations, one after the other (docs/design/ch2-run.md). What every one of them keeps to; no words here.
 import { MOVE } from '../../config/tuning';
 import { D } from '../../ui/dom';
+import { S } from '../../game/state';
 import { toast, toastState } from '../../ui/hud';
 import { EDGE } from './lines';
-import { veil, veilNow } from '../../ui/movie-ui';
+import { veil } from '../../ui/movie-ui';
 import type { At } from './state';
 
 export { ORDER, type At } from './state';
@@ -36,12 +37,13 @@ export interface Station {
 /** `requires` of every puzzle here: no such key is ever solved, so a puzzle opens only when its station says activate(key). */
 export const BY_STATION = 'c2-by-station';
 
-/** If the picture is dark, open it. Every station that is played calls it as soon as he stands where he should. */
+/** Open the picture. Every station that is played calls it as soon as he stands where he should. Never ask veilNow() first: a fade to black that has only been ordered (no picture is drawn while the page is hidden) still shows 0, and would close it for good. */
 export function openPicture(secs = 0.6): void {
-  if (veilNow() > 0) veil(0, secs);
+  veil(0, secs);
 }
 
-/** He runs against the edge of her voice: the `edge` of valleyRules(), for every station of the evening. */
+/** He runs against the edge of her voice: the `edge` of valleyRules(), for every station of the evening. Only his own steps count: a save that is being opened puts him anywhere. */
 export function sayEdge(): void {
+  if (S.phase !== 'play') return;
   if (!toastState.timer || D.toast.hidden) toast(EDGE(), '', MOVE.commsToastMs);
 }

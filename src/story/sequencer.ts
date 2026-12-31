@@ -11,14 +11,14 @@
 // - Reduced motion: shots and tweens cut; waits last at most 60 ms (like delay()). q.hold() keeps its full time: a short
 //   movie (movie: true, story/movies) is never shorter for whoever wants less movement.
 // - The player watches: nothing is asked of him in a shot (q.play() alone gives him control).
-// - Waits count play time: the pause menu holds a sequence where it is.
+// - Waits count play time: the pause menu holds a sequence where it is, and so does a hidden page (another app, a call: game/flow.ts).
 // - At its end (watched or skipped) it is marked seen and a checkpoint save is requested; a game closed in the middle
 //   resumes from the start of the sequence (the chapter's resume() runs it again).
 import { SEQ } from '../config/tuning';
 import { V } from '../core/three-helpers';
 import { camera } from '../render/renderer';
 import { tweenCam } from '../camera/rig';
-import { OP, S, isPaused, playNow, reduced, setPaused } from '../game/state';
+import { OP, S, isPaused, playNow, reduced } from '../game/state';
 import { registerSave, registerSaveExt, requestSave } from '../game/save';
 import type { Goal } from '../ui/hud';
 import { hideCue, renderGoal, showCue } from '../ui/hud';
@@ -241,9 +241,6 @@ export async function runSequence(opts: SequenceOpts, body: (q: SeqCtx) => Promi
   S.phase = 'cine';
   const stageEl = document.getElementById('stage');
   stageEl?.classList.toggle('movie', !!opts.movie);
-  // a movie waits for whoever looks away: behind another app or a call it stands still
-  const away = (): void => setPaused('away', document.hidden);
-  if (opts.movie) document.addEventListener('visibilitychange', away);
   let result: 'done' | 'skipped' = 'done';
   try {
     await body(makeCtx(opts.id));
@@ -253,9 +250,6 @@ export async function runSequence(opts: SequenceOpts, body: (q: SeqCtx) => Promi
       console.error(e); // a movie that breaks must never block the story
     }
     result = 'skipped';
-  } finally {
-    document.removeEventListener('visibilitychange', away);
-    if (opts.movie) setPaused('away', false);
   }
   if (result === 'skipped') {
     clearVoice(); // the cinematic's queued lines go with it

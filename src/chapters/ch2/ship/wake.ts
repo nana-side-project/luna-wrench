@@ -13,6 +13,7 @@ import { glowSprite } from '../../../core/three-helpers';
 import { requestSave } from '../../../game/save';
 import { OP, S, isPaused, reduced } from '../../../game/state';
 import { scene } from '../../../render/renderer';
+import { scenes } from '../../../ui/watch';
 import { runSequence, started } from '../../../story/sequencer';
 import { pdelay } from '../../../story/timing';
 import { D } from '../../../ui/dom';
@@ -49,6 +50,8 @@ function listen(on: boolean): void {
   window[f]('pointerup', press, true);
   window[f]('keydown', press, true);
 }
+// that tap opens his eyes and asks for nothing else: no small button comes up with it
+scenes.push({ on: () => opened !== null, quiet: () => true });
 let breathing: Animation | null = null;
 async function theTap(no: number): Promise<void> {
   veil(1, 0);

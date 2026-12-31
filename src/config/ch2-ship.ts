@@ -37,7 +37,7 @@ export const REST = {
 
 /** `prints`, seconds. walk: m/s until he has turned round once; then `ease` s back to his own pace. */
 export const WAKE = {
-  dark: 2, breathes: 10, eyes: 5.6, lookYaw: 172, lookPitch: -0.03, walk: 2.6, ease: 2.5, fits: 8, far: 8,
+  dark: 0.1, breathes: 10, eyes: 5.6, lookYaw: 172, lookPitch: -0.03, walk: 2.6, ease: 2.5, fits: 8, far: 8,
   // the look back happens between `from` and `to` (z), however he goes: from there his new prints lie before him;
   // last: nearer to the ship it does not wait any longer
   from: 36.4, to: 32.6, last: 28.6,

@@ -24,6 +24,7 @@ import { callOut, resetWindows } from '../../../world/mira-lights';
 import { mirrorAModel } from '../../../world/dark/rim-mirror';
 import { GLINT, lampAt, makeMast, type Mast } from '../../../world/relay-mast';
 import { camera, scene } from '../../../render/renderer';
+import { tier } from '../../../render/quality';
 import { heightAt } from '../../../world/terrain';
 import { onHisWay, putHim, sendHim } from './body';
 import { blinkLamp, photoOut, showLamps, showReady } from './card';
@@ -115,6 +116,7 @@ function carryOver(k: number): void {
 export function leanAtLeg(): void {
   relay.is = 'leg';
   const m = relay.mast!;
+  m.root.castShadow = tier.name !== 'phone'; // there it leans in her own shade
   m.open(0);
   m.root.position.set(LEG.x, heightAt(LEG.x, LEG.z) + 0.02, LEG.z);
   m.root.rotation.set(LEG.lean, 0, 0.05);
@@ -128,6 +130,7 @@ export function leanMast(): void {
 export function takeIt(at = 0): void {
   setHang();
   relay.is = 'taken';
+  relay.mast!.root.castShadow = true;
   relay.taken = at;
   p2.copy(relay.mast!.root.position);
   q2.copy(relay.mast!.root.quaternion);

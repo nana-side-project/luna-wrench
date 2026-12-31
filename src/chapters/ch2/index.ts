@@ -2,6 +2,7 @@
 // docs/design/ch2-run.md. main.ts calls registerCh2() before the menu is built. What belongs to no single station is here: the files that are
 // fetched and thrown away, the crater that is built while he walks, the clock of 「ミラに聞く」, the rows of the menu, what is taken back when all is left.
 import { RUN_CH2 } from '../../config/tuning';
+import { B } from '../../actors/bolt';
 import { endTones } from '../../audio/sfx';
 import { zoomCam } from '../../camera/rig';
 import { CH, abilities, onChapterEvent, puzzleState, registerChapter } from '../../game/chapters';
@@ -34,6 +35,7 @@ import { darkMenu, darkPuzzle, darkStation } from './dark/station';
 import { cardOn, endStation } from './end';
 import { crackPuzzle, crackStation } from './ship/crack';
 import { MENU, TITLE } from './lines';
+import { freshSoil } from './ship/bed';
 import { restStation } from './ship/rest';
 import { printsStation } from './ship/wake';
 import { dropRelay, leanMast } from './south/relay';
@@ -118,7 +120,8 @@ function stepLost(s: Station, rdt: number): void {
   lost.t += rdt;
   if ((lost.look -= rdt) > 0) return;
   lost.look = 1;
-  const slow = SETTINGS.hintSpeed, want = slow !== 'off' && lost.t >= RUN_CH2.lost * (slow === 'soon' ? 0.5 : 1) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
+  const slow = SETTINGS.hintSpeed, secs = Math.hypot(B.pos.x, B.pos.z) < RUN_CH2.lost.near ? RUN_CH2.lost.ship : RUN_CH2.lost.far; // beside her there is little to look at
+  const want = slow !== 'off' && (abilities.ask || lost.t >= secs * (slow === 'soon' ? 0.5 : 1)) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
   if (want === abilities.ask) return;
   abilities.ask = want;
   if (want) askNear(true);
@@ -231,7 +234,7 @@ export function registerCh2(): void {
   packFrom('cabin', () => CH.current === 1); // later on only for who asks for it: play() below, and a memory
   for (const e of ['progress', 'solved', 'active'] as const) onChapterEvent(e, found);
   // black, or the last card: nothing of the game stands on it, no stick and no panel
-  scenes.push({ on: () => CH.current === 2 && (veilNow() > 0.99 || cardOn()) });
+  scenes.push({ on: () => CH.current === 2 && (veilNow() > 0.99 || cardOn()), quiet: () => veilNow() > 0.99 && !seqState.id });
   const other = (key: string): boolean => menuHooks.extra.some((r) => r.key === key && r.on()); // the crater by itself (`?try=dark`) has a row of its own
   menuHooks.extra.push(
     { key: 'ch2-ask', name: MENU.ask, on: () => CH.current === 2 && S.phase === 'play' && !seqState.id && answerable() && !other('dark-ask'), opts: [['ask', MENU.askNow]], now: () => null, set: () => {
@@ -250,6 +253,7 @@ export function registerCh2(): void {
     puzzles: [crackPuzzle, ...southPuzzles, darkPuzzle],
     begin: () => {
       resetState();
+      freshSoil();
       void (async () => { // not awaited: enterChapter() waits for begin(), and the hand-off for that
         const no = ++run.no;
         while (!D.reward.hidden && no === run.no) await pdelay(30, 30); // the card fades over the fire's last picture; then the cut
@@ -294,6 +298,7 @@ export function registerCh2(): void {
       veil(0, 0);
       lost.t = 0;
       resetState();
+      freshSoil();
     },
   });
 }

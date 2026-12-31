@@ -632,7 +632,7 @@ export const PACK = { startAfter: 6, retry: [4, 15, 60], stepGap: 0.4, stepPatie
  * Chapter 2's own frame. late: ms in the black for the movie's files at most, then on without it; lamp: ms of black after which his small lamp breathes on it; still: ms
  * of silence before the movie; lost: s without a step forward until 「ミラに聞く」 stands by his thumb; title: ms the chapter's name stands; card: s the last card takes to come.
  */
-export const RUN_CH2 = { build: 14, late: 8000, lamp: 1000, still: 800, lost: 90, title: 4000, card: 1.2 } as const;
+export const RUN_CH2 = { build: 14, late: 8000, lamp: 1000, still: 800, lost: { far: 90, ship: 45, near: 30 }, title: 4000, card: 1.2 } as const;
 /** bars: height of a memory's upper black bar, share of the picture (the lower one is higher, main.css: the words stand in it). recap: s the line for those who skipped stays over the goal. */
 export const MOVIE = {
   bars: 0.09, recap: 16, musicFade: 2.5,

@@ -751,6 +751,7 @@ export function initFlow(): void {
   window.addEventListener('pagehide', saveOnLeave);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveOnLeave();
-    setPaused('hidden', document.hidden && S.phase === 'play');
+    // whoever looks away misses nothing: play, every scene and movie, and from chapter 2 on all there is stand still
+    setPaused('hidden', document.hidden && (S.phase === 'play' || seqState.id !== null || inLaterChapter()));
   });
 }

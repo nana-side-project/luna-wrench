@@ -17,6 +17,8 @@ export interface Scene {
   /** the player leaves it. Without it, or while `can` says no, the word does not come */
   leave?: () => void;
   can?: () => boolean;
+  /** a touch means something of its own here, or all is black: neither the word nor the small buttons beside it come, and they go if they stand */
+  quiet?: () => boolean;
 }
 export const scenes: Scene[] = [];
 /** Called when one begins. */
@@ -28,6 +30,7 @@ export const watching = (): boolean => S.phase === 'cine' || S.phase === 'reward
 export const watch = { on: false, left: 0, shown: 0 };
 
 const way = (): Scene | undefined => (S.phase === 'reward' ? undefined : scenes.find((s) => s.leave && s.on() && s.can?.() !== false));
+const quiet = (): boolean => scenes.some((s) => s.on() && s.quiet?.());
 const word = (on: boolean): void => {
   D.stage.classList.toggle('asked', on);
   watch.left = on ? WATCH.stays : 0;
@@ -35,7 +38,7 @@ const word = (on: boolean): void => {
 };
 /** The player has touched something: the word comes, or stays longer. */
 export function askLeave(): void {
-  if (watch.on && S.phase !== 'reward') word(true);
+  if (watch.on && S.phase !== 'reward' && !quiet()) word(true);
 }
 /** The tap on the word, or Enter. It must have stood a moment: a finger that was just coming down does not mean it. */
 export function leaveScene(): void {
@@ -57,7 +60,7 @@ export function stepWatch(rdt: number): void {
   st.toggle('scene', scene); // on the reward's own page the sound button stays
   if (watch.left > 0) {
     watch.shown += rdt;
-    if ((watch.left -= rdt) <= 0 || !scene) word(false);
+    if ((watch.left -= rdt) <= 0 || !scene || quiet()) word(false);
   }
   const hidden = !(watch.left > 0 && way());
   if (D.leave.hidden !== hidden) D.leave.hidden = hidden;

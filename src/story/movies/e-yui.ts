@@ -595,9 +595,8 @@ async function body(q: SeqCtx): Promise<void> {
     run.loud = false;
     const n = run.ticks;
     await q.until(() => run.ticks > n);
-    await q.hold(700);
+    await q.hold(500); // the rest of the silence is the black before the tap (chapters/ch2/ship/wake.ts)
     run.act = null;
-    await q.hold(300);
   } finally {
     putBack(); // no veil here: movies/index.ts draws it, but not over a new game that was begun meanwhile
     hush();

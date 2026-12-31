@@ -1,6 +1,8 @@
 // What the south keeps in a save, under its two puzzles, and where he comes back to (docs/design/ch2-parts/south.md 10).
 import { RELAY } from '../../../config/relay';
+import { MOVE } from '../../../config/tuning';
 import { allThree, relaySees } from '../../../game/relay-sees';
+import { STEEP, intoValley, steepness } from '../../../world/terrain/valley-walk';
 import { WAY } from './lines';
 
 /** How far he has come in the valley: the last place where he can be put down again. */
@@ -69,3 +71,10 @@ export function loadTrail(v: unknown): void {
 }
 /** The top of the hill, for whoever comes from a test address. */
 export const TOP: Stand = { x: 17, z: 109, yaw: 0 };
+
+/** The mast on his back and nothing stands yet: where he was when the page was closed, if it is a place on the way or the hill where he can stand; else beside the ship. */
+export const BESIDE = { x: 1.5, z: 12, face: 0 } as const;
+export function onTheWay(b: { x: number; z: number; face: number } | null | undefined): { x: number; z: number; face: number } {
+  if (!b || ![b.x, b.z, b.face].every(Number.isFinite) || Math.hypot(b.x, b.z) < 6 || Math.hypot(b.x, b.z) > MOVE.commsRadius) return BESIDE;
+  return intoValley(b.x, b.z, false).out || steepness(b.x, b.z).k > STEEP ? BESIDE : { x: b.x, z: b.z, face: b.face };
+}
