@@ -7,6 +7,7 @@ import { col, glowSprite } from '../../core/three-helpers';
 import { tier } from '../../render/quality';
 import { BLADES, DOWN, MOUTH, ORIGIN, PLAN, RAD, ROCKS, alongWay, azOf, groundAt, outside, toWorld, type Point, type Spot, type Way } from './plan';
 import { darkMaterial } from './ground';
+import { HALF_A, mirrorShape } from './mirror-shape';
 import { BEAMS, LIGHT_GLSL, U } from './shade';
 
 /* ---------- rocks ---------- */
@@ -99,6 +100,7 @@ function scratches(rock: THREE.Mesh): THREE.Mesh {
   for (let i = 0; i < n.length; i += 3) n.set([s, 0, -c], i);
   g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
   const o = new THREE.Mesh(g, darkMaterial('snow'));
+  o.name = 'Scratches';
   (o.material as THREE.Material).side = THREE.DoubleSide;
   return o;
 }
@@ -107,8 +109,9 @@ function scratches(rock: THREE.Mesh): THREE.Mesh {
 export interface Mirror {
   /** at the foot of its post; turn it with `aim` */
   root: THREE.Group;
-  /** the plate, turning about its middle */
+  /** the plate, turning about its middle, and the neck that carries it and turns with it (set.ts keeps them together) */
   plate: THREE.Group;
+  neck: THREE.Object3D;
   /** half its height (m) */
   half: number;
   /** 0..1 how much sun lies on it */
@@ -139,20 +142,10 @@ function ironMaterial(tint: string, shine: number): THREE.ShaderMaterial {
 /** S: half its height; post: m from its foot to its middle. */
 function mirror(iron: THREE.Material, post: number, S: number): Mirror {
   const root = new THREE.Group(), plate = new THREE.Group(), lit = { value: 0 }, face = { map: { value: null as THREE.Texture | null }, k: { value: 0 }, m: { value: new THREE.Matrix4() } };
-  const parts: THREE.BufferGeometry[] = [], add = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0): void => void parts.push(g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)).setPosition(x, y, z)));
-  add(new THREE.CylinderGeometry(0.05, 0.07, post - 0.1, 10), 0, (post - 0.1) / 2, -0.1);
-  for (let i = 0; i < 3; i++) {
-    const a = (i * 2 * Math.PI) / 3 + 0.5;
-    add(new THREE.CylinderGeometry(0.03, 0.035, 0.75, 7), Math.sin(a) * 0.3, 0.16, -0.1 + Math.cos(a) * 0.3, Math.cos(a) * 1.15, -Math.sin(a) * 1.15);
-  }
-  root.add(new THREE.Mesh(mergeGeometries(parts), iron));
-  const frame: THREE.BufferGeometry[] = [], bar = (w: number, h: number, x: number, y: number): void => void frame.push(new THREE.BoxGeometry(w, h, 0.09).translate(x, y, -0.01));
-  bar(2 * S + 0.12, 0.07, 0, S + 0.02);
-  bar(2 * S + 0.12, 0.07, 0, -S - 0.02);
-  bar(0.07, 2 * S, S + 0.02, 0);
-  bar(0.07, 2 * S, -S - 0.02, 0);
-  frame.push(new THREE.BoxGeometry(2 * S, 2 * S, 0.02).translate(0, 0, -0.045), new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, -0.09));
-  plate.add(new THREE.Mesh(mergeGeometries(frame), iron));
+  const shape = mirrorShape(post, S);
+  const neck = new THREE.Mesh(shape.neck, iron);
+  root.add(new THREE.Mesh(shape.foot, iron), neck);
+  plate.add(new THREE.Mesh(shape.frame, iron));
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S), new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...U, uLit: lit, uFace: face.map, uFaceK: face.k, uFaceM: face.m },
@@ -181,7 +174,7 @@ function mirror(iron: THREE.Material, post: number, S: number): Mirror {
   plate.add(glass);
   plate.position.y = post;
   root.add(plate);
-  return { root, plate, half: S, lit, face };
+  return { root, plate, neck, half: S, lit, face };
 }
 
 /* ---------- the white globe ---------- */
@@ -437,7 +430,7 @@ export function darkThings(): Things {
     group.add(o.root);
     return o;
   };
-  const A = make(P.A, 0.7), B = make(P.B, P.B.r), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = heap();
+  const A = make(P.A, HALF_A), B = make(P.B, P.B.r), C = mirror(iron, P.C.h, P.C.r), G = globe(iron), hold = heap();
   hold.position.copy(onGround(P.C.u, P.C.v));
   C.plate.add(print(P.C.r));
   group.add(C.root, G.root, hold, ...rocks(), ...flower(), frost());

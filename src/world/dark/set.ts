@@ -3,6 +3,7 @@
 // functions below. In every frame, after the hands and before the picture, light.ts follows the light anew, and all of what it finds
 // is written into the shaders at once (shade.ts): no beam here ever has "come so far".
 import * as THREE from 'three';
+import { DARK_TAU } from '../../config/ch2-dark';
 import { angLerp, lerp, smooth } from '../../core/math';
 import { V, col, glowSprite } from '../../core/three-helpers';
 import { cam } from '../../camera/state';
@@ -26,8 +27,6 @@ import { GLOW, HEAP, darkThings, type Mirror } from './things';
 import { air, darkAir } from './air';
 
 const P = PLAN;
-/** The hour of the visit: a low evening sun that only touches the rim (docs/design/chapter2.md 3.2). */
-export const DARK_TAU = 0.73;
 
 /** Everything about the place that changes. Whoever writes here sees it in the next picture. */
 export const dark = {
@@ -153,7 +152,11 @@ function build(): DarkSet {
   const look: Look = { exposure: 1.12, amber: 0, bloom: 0.42, bloomThreshold: 0.85 };
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
   /** no roll: its lower edge stays level. soft: a glass that gets its light all at once does not jerk */
-  const turnTo = (m: Mirror, n: P3, soft = 1): void => void m.plate.quaternion.slerp(q.setFromEuler(euler.set(-Math.asin(n.y), Math.atan2(n.x, n.z), 0)), soft);
+  const turnTo = (m: Mirror, n: P3, soft = 1): void => {
+    m.plate.quaternion.slerp(q.setFromEuler(euler.set(-Math.asin(n.y), Math.atan2(n.x, n.z), 0)), soft);
+    tmp.set(0, 0, 1).applyQuaternion(m.plate.quaternion);
+    m.neck.rotation.y = Math.atan2(tmp.x, tmp.z);
+  };
   const toSun = { x: -sunDir.x, y: -sunDir.y, z: -sunDir.z }, face = faceIn(things.B, scene, [hemi, edge, back, own, sun, ice, ball]), faceC = faceIn(things.C, scene, []);
   const glow = GLOW.value, blade = BLADES.map(() => 0);
   let vein = 0;

@@ -21,12 +21,13 @@ import { askNear, glowGoal, hideHint, renderGoal, setAction, showHint, type Acti
 import { menuHooks } from '../../../ui/menu';
 import { clearVoice, sayLine, voice } from '../../../ui/mira-voice';
 import { clearSub } from '../../../ui/text';
+import { DARK_TAU } from '../../../config/ch2-dark';
 import { setSun } from '../../../world/sky';
 import { heightAt } from '../../../world/terrain';
 import { apart as turnBy, toward } from '../../../world/dark/beams';
 import { START as LIGHT, at as spotAt, solveLight, targets, turned, turnedRim, type Lit } from '../../../world/dark/light';
 import { DOWN, ORIGIN, PLAN as P, RAD, ROCKS, apart, azOf, azOfFace, faceOf, flat, fromWorld, goesDown, groundAt, inIce, keepByGlass, keepIn, stand, toWorld, type P2, type Point, type Spot } from '../../../world/dark/plan';
-import { DARK_TAU, anew, dark, darkSet, enterDark, him, inDark, poseGlasses, setBright, solve as solveNow } from '../../../world/dark/set';
+import { anew, dark, darkSet, enterDark, him, inDark, poseGlasses, setBright, solve as solveNow } from '../../../world/dark/set';
 import { BEAMS, U } from '../../../world/dark/shade';
 import { PRINT } from '../../../world/dark/things';
 import { dust, emit } from '../../../fx/particles';
