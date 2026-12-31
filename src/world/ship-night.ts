@@ -7,10 +7,13 @@ import { V } from '../core/three-helpers';
 import type { Stage } from '../render/stage';
 import { cabin, cabinLights, cabinNode, cabinShot, exposeCabin, lightLamps, resetCabin, showHole, showProps } from './cabin';
 import { roundThing } from './notch';
-import { haloSprite, part, story } from './workshop';
+import { coreHalo, haloSprite, part, story } from './workshop';
 
-/** Where the window sits: this way from the middle of the ship, so high. */
-export const WAY = V(-1, 0, 0.22).normalize(), WINDOW = WAY.clone().multiplyScalar(1.36).setY(1.62);
+/** Where the window sits: this way from the middle of the ship, so high, in the wall, which leans inwards there. */
+export const WAY = V(-1, 0, 0.22).normalize(), WINDOW = WAY.clone().multiplyScalar(1.442).setY(1.62);
+const LEAN = 0.18;
+/** How far from the middle she stands before it. */
+export const STAND = 0.79;
 const DARK = new THREE.Color(0.014, 0.022, 0.045), WARM = new THREE.Color(1.8, 1.02, 0.4);
 
 interface Night {
@@ -37,12 +40,12 @@ function copyOf(name: string): THREE.Object3D {
 }
 function windowRing(): { group: THREE.Group; ring: THREE.Group; pane: THREE.MeshBasicMaterial; sky: THREE.Points } {
   const group = new THREE.Group(), ring = new THREE.Group(), v = (x: number, y: number): THREE.Vector2 => new THREE.Vector2(x, y);
-  const gun = new THREE.MeshStandardMaterial({ color: 0x3a3631, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide }), orange = new THREE.MeshStandardMaterial({ color: 0xb04a10, roughness: 0.55, metalness: 0.05 });
+  const gun = new THREE.MeshStandardMaterial({ color: 0x6b6154, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }), orange = new THREE.MeshStandardMaterial({ color: 0xb04a10, roughness: 0.55, metalness: 0.05 });
   const pane = new THREE.MeshBasicMaterial({ color: DARK });
-  const frame = new THREE.Mesh(new THREE.LatheGeometry([v(0.235, -0.05), v(0.235, 0.03), v(0.205, 0.04), v(0.19, 0.03), v(0.19, -0.02)], 40).rotateX(Math.PI / 2), gun);
+  const frame = new THREE.Mesh(new THREE.LatheGeometry([v(0.262, -0.06), v(0.258, 0.004), v(0.246, 0.016), v(0.208, 0.02), v(0.196, 0.034), v(0.188, 0.026), v(0.186, -0.02)], 40).rotateX(Math.PI / 2), gun);
   const glass = new THREE.Mesh(new THREE.CircleGeometry(0.19, 40), pane);
   const bolts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.011, 0.011, 0.02, 8).rotateX(Math.PI / 2), gun, 8), m = new THREE.Matrix4();
-  for (let i = 0; i < 8; i++) bolts.setMatrixAt(i, m.makeTranslation(0.221 * Math.sin((i * Math.PI) / 4), 0.221 * Math.cos((i * Math.PI) / 4), 0.034));
+  for (let i = 0; i < 8; i++) bolts.setMatrixAt(i, m.makeTranslation(0.23 * Math.sin((i * Math.PI) / 4 + 0.2), 0.23 * Math.cos((i * Math.PI) / 4 + 0.2), 0.022));
   ring.add(new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.026, 10, 48), orange));
   for (const a of [0.6, 2.7, 4.8]) { // the ears by which it is turned tight
     const ear = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.028), orange);
@@ -66,15 +69,18 @@ function make(): Night {
     const o = chest.getObjectByName(n)!;
     o.parent!.remove(o);
   }
-  const round = roundThing(), core = round.group;
+  const round = roundThing(true), core = round.group;
   round.glow(0.6); // the room is dark, and his eyes wide open
+  const warm = coreHalo();
+  warm.material.opacity = 0.45; // his eye is over it: more would fill the notch
+  core.add(warm);
   core.rotation.z = Math.PI;
   core.position.z = 0.058;
   chest.add(core);
   w.group.position.copy(WINDOW);
-  w.group.rotation.y = Math.atan2(-WAY.x, -WAY.z);
+  w.group.rotation.set(LEAN, Math.atan2(-WAY.x, -WAY.z), 0, 'YXZ');
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.5), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.85 }));
-  box.position.copy(WAY).multiplyScalar(0.7).setY(0.11);
+  box.position.copy(WAY).multiplyScalar(STAND).setY(0.11);
   box.rotation.y = Math.atan2(WAY.x, WAY.z);
   box.castShadow = box.receiveShadow = true;
   const halo = { lantern: haloSprite(0.55, 0.42, 0.2, 0.07), window: haloSprite(1.1, 0.5, 0.27, 0.1) };

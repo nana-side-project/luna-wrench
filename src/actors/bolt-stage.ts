@@ -99,6 +99,9 @@ function bare(on: boolean): void {
   memory = on;
   for (const o of worn.splice(0)) o.layers.set(0);
   if (!on) return;
+  const led = bolt.group.getObjectByName('Bolt_LED')!; // its light would shine through the open chest, and his batteries show nothing yet
+  worn.push(led);
+  led.layers.disableAll();
   bolt.group.traverse((o) => {
     if (OWN.has(o) || o.name.startsWith('Bolt_') || o.parent?.name === 'Workshop' || !(o as THREE.Mesh).isMesh || !o.layers.isEnabled(0)) return;
     for (let p = o.parent; p && p !== bolt.group; p = p.parent) if (p.name === 'Chest') return; // his chest of that time is part of the picture
