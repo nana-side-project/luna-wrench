@@ -18,6 +18,7 @@ await page.addInitScript(() => {
   const s = sessionStorage.getItem('seed');
   if (s) localStorage.setItem('lw-save-v2', s);
   sessionStorage.removeItem('seed');
+  window.__film.blind = true; // a picture nobody looks at costs nothing
 });
 const lw = (fn, a) => page.evaluate(fn, a);
 const now = () => lw(() => ({ ...window.__lw.ch2(), end: !document.querySelector('#end').hidden, S: window.__lw.S().phase, movie: window.__lw.movie().id }));
@@ -71,7 +72,7 @@ async function come(at, secs = 12) {
   throw new Error(`${at} did not begin in ${secs} s`);
 }
 const chapter2 = (at) => save({ chapter: 2, tau: at === 'rest' ? 0.54 : 0.73, fuel: 3, bolt: { x: -20.5, z: 238.5, face: 0 }, ch1: { ...CH1, done: true },
-  puzzles: Object.fromEntries({ south: ['c2-crack'], dark: ['c2-crack', 'c2-relay', 'c2-trail'], end: ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light'] }[at]?.map((k) => [k, solved]) ?? []), ext: { ch2: { at, clean: true, hand: at === 'end' } } });
+  puzzles: Object.fromEntries({ south: ['c2-crack'], dark: ['c2-crack', 'c2-relay', 'c2-trail'], end: ['c2-crack', 'c2-relay', 'c2-trail', 'c2-light'] }[at]?.map((k) => [k, solved]) ?? []), ext: { ch2: { at, clean: true, hand: at === 'end' || at === 'dark' } } });
 
 const parts = {
   async done() {
@@ -136,6 +137,13 @@ const parts = {
     must(await lw(() => window.__lw.movie().pack === 'idle'), 'the cabin is thrown away again');
   },
   async late() {
+    // they come: the movie is seen, and both are thrown away in the dark after it
+    await open(chapter2('yui'));
+    for (let i = 0; i < 500 && (await now()).on !== 'prints'; i++) (await go(0.02, null, 20), await page.waitForTimeout(10));
+    const f = await now(), m = await lw(() => window.__lw.movie());
+    must(f.on === 'prints' && !f.kept.missed && m.seen.includes('c2-yui'), 'the files come: the movie, then his waking');
+    must(f.workshop === 'idle' && m.pack === 'idle' && f.veil === 1, 'workshop and cabin are thrown away behind the dark');
+    must(f.crater.steps >= 1, `the crater is begun there (its first step: ${Math.round(f.crater.longest)} ms here)`);
     for (const how of ['missing', 'slow']) {
       const slow = [];
       await page.route(/workshop.*\.glb/, (r) => (how === 'missing' ? r.abort() : slow.push(r)));
@@ -193,6 +201,11 @@ const parts = {
     must(!n.end && n.S === 'play' && n.at === 'end', 'he walks on');
     await lw(() => window.__lw.S() && document.querySelector('#status').click());
     await shot('menu-crater');
+    const rows = await lw(() => [...document.querySelectorAll('.ch2-menu [data-extra]:not([hidden]) > span')].map((x) => x.textContent));
+    must(rows.includes('ボルトの記録') === (await now()).kept.hand, 'the record stands in the menu only once his hand has fitted');
+    await lw(() => document.querySelector('.ch2-menu [data-k="ch2-record"] button').click());
+    must(await lw(() => [...document.querySelectorAll('.ch2-rec-list > *')].map((x) => x.textContent).join() === '1回目,記録なし,2回目,停止から14日,3回目,眠りから3日'), 'and says how long he was awake, each time');
+    await shot('record');
   },
 };
 let bad = 0;

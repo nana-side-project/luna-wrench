@@ -474,6 +474,11 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 @media (max-height:480px){
   .ch2-menu-rows>.solo:not([hidden]):has(+ .solo:not([hidden])){grid-column:1}
   .ch2-menu-rows>.solo:not([hidden]) + .solo:not([hidden]){grid-column:2}
+  /* and one alone beside 「音」 */
+  .ch2-menu-rows:has(>.solo:not([hidden])):not(:has(>.solo:not([hidden]) ~ .solo:not([hidden]),>[data-extra]:not(.solo):not([hidden]))){
+    &>.solo{grid-column:1}
+    &>:has([data-k="sound"]){grid-column:2}
+  }
 }
 /* a goal without words: no empty box (a button in it stays) */
 .goal.bare{visibility:hidden}

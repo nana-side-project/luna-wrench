@@ -269,7 +269,7 @@ export async function runSequence(opts: SequenceOpts, body: (q: SeqCtx) => Promi
   seqState.goal = null;
   stageEl?.classList.remove('movie');
   if (result === 'skipped' && opts.onSkip) await opts.onSkip();
-  if (!opts.again) seen.add(opts.id);
+  if (!opts.again && started.has(opts.id)) seen.add(opts.id); // not in a new game that was begun meanwhile
   OP.cineCam = null;
   if (S.phase === 'cine') S.phase = 'play';
   if (opts.checkpoint !== false && !opts.again) {

@@ -31,7 +31,7 @@
   a p { font-size: 13px; line-height: 1.6; color: #c3bfb2; text-wrap: pretty; }
   @media (orientation: portrait) and (max-width: 700px) { ul { grid-template-columns: 1fr; } body { justify-content: start; } }
   /* a phone lying down: the picture beside its words, so that all four are seen at once */
-  @media (max-height: 480px) and (orientation: landscape) { body { gap: 10px; padding-block: 10px; max-width: none; } ul { gap: 10px; } a { flex-direction: row; align-items: stretch; } img { width: 46%; aspect-ratio: auto; height: 132px; } a div { flex: 1; padding: 10px 12px; } h2 { font-size: 16px; } }
+  @media (max-height: 480px) and (orientation: landscape) { body { gap: 10px; padding-block: 10px; max-width: none; } ul { gap: 10px; } a { flex-direction: row; align-items: stretch; } li:nth-child(odd) img { object-position: 22%; } li:nth-child(4) img { object-position: 8%; } img { width: 46%; aspect-ratio: auto; height: 132px; } a div { flex: 1; padding: 10px 12px; } h2 { font-size: 16px; } }
   @media (max-height: 340px) and (orientation: landscape) { img { height: 108px; } }
 </style>
 </head>
