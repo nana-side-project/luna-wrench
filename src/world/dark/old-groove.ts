@@ -16,12 +16,12 @@ const DOWNWARD = [p(6, 49.8), p(6, 46.4), p(5.7, 45.4), p(5.2, 43.6), p(4.6, 41.
 const WIDE = 0.8, OVER = 0.03, LOST = 3, HOMEWARD = 0.42;
 
 const GLSL = `
-  uniform vec3 uStar, uSun, uSunDir;
+  uniform vec3 uStar, uSun, uRim, uSunDir;
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
   // the ground there is drawn already: this takes light from it (deep) and adds some (up: the side of a small heap that faces the sun)
   vec4 mark(float deep, float up, vec2 lit, float k){
-    vec3 add = vec3(.34, .27, .25) * (uSun * lit.x * 3.2 + uStar * lit.y * 3.) * up;
+    vec3 add = vec3(.34, .27, .25) * (uSun * uRim * lit.x * 3.2 + uStar * lit.y * 3.) * up;
     return vec4(add, deep) * k;
   }`;
 const material = (vertex: string, fragment: string): THREE.ShaderMaterial =>

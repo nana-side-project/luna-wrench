@@ -155,10 +155,12 @@ vec4 big, fine;
         float ns = smoothstep(.25, .75, n.z * n.z / max(n.x * n.x + n.z * n.z, .0001)), y = vP.y + .8 * sin(vP.x * .11) + .8 * sin(vP.z * .13);
         vec4 b1 = mix(texture2D(uTile, vec2(vP.z * .034, y * .080)), texture2D(uTile, vec2(vP.x * .034, y * .080)), ns), f1 = mix(texture2D(uTile, vec2(vP.z * .15, y * .36) + .37), texture2D(uTile, vec2(vP.x * .15, y * .36) + .37), ns);
         big = mix(b1, texture2D(uTile, qa * .085), flat_); fine = mix(f1, texture2D(uTile, qa * .41 + .37), flat_);`}
+        // the level sand of the rim is still the plain he has come over: softer in its grain, and its shadows are brown, not blue
+        float plain_ = ${rock ? '0.' : 'flat_ * smoothstep(.75, .93, vLit.z)'};
         float near = 1. - smoothstep(9., 38., dist);
         vec2 b = (big.rg - .5) * 1.3 + (fine.rg - .5) * (.35 + .75 * near);
         vec3 t1 = mix(side, vec3(1., 0., 0.), flat_), t2 = mix(vec3(0., 1., 0.), vec3(0., 0., 1.), flat_);
-        vec3 m = normalize(n + (t1 * b.x + t2 * b.y) * ${rock ? '.8' : 'mix(1.15, .85, flat_)'});
+        vec3 m = normalize(n + (t1 * b.x + t2 * b.y) * ${rock ? '.8' : 'mix(1.15, .85, flat_) * (1. - .42 * plain_)'});
         float h = big.b * .7 + fine.b * .4, up = max(m.y, 0.);
 
         // where frost lies: hollows, level places, thick round the pit and the cold pocket
@@ -197,7 +199,8 @@ vec4 big, fine;
         c += base * uStar * vLit.y * (vec3(.75, 1.05, 1.35) * max(0., dot(m, vec3(-.52, .62, -.58))) + vec3(1.35, .80, 1.15) * max(0., dot(m, vec3(.66, .30, .69)))) * 3.4;
         float ground3 = smoothstep(.0, 1., vLit.z);
         c += base * uEarth * ground3 * ground3 * max(0., dot(m, normalize(vec3(.26, .34, -.93)))) * 1.25;
-        c += base * uSun * vLit.x * (max(0., dot(m, uSunDir)) * 9. + .25);
+        c *= mix(vec3(1.), vec3(.80, .50, .24), plain_);
+        c += base * uSun * mix(vec3(1.), uRim, plain_) * vLit.x * (max(0., dot(m, uSunDir)) * 9. + .25); // level ground as the plain up there shows it
         c += base * uSun * exp(-pow(clamp(1. - vLit.z, 0., 1.) * 5.5, 2.)) * .03 * (.4 + .6 * vLit.y); // a breath of it over the upper wall
 
         c += (ice * hoar * .4 + vec3(.5, .52, .6) * tread * .5) * uStar;

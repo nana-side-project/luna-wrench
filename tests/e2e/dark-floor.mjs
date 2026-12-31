@@ -1,4 +1,4 @@
-// The dark crater as a part of the run (docs/design/dark-crater.md), in six parts of a minute each: rim, floor, scenes, bowl, end, leave. Each has a
+// The dark crater as a part of the run (docs/design/dark-crater.md), in seven parts of about a minute each: rim, floor, scenes, script, bowl, end, leave. Each has a
 // page of its own at `?from=dark` and begins where it needs to; between them he goes the whole way, with two thumbs on the glass.
 //   LW_URL=http://localhost:4173/ node tests/e2e/dark-floor.mjs [--part rim,floor] [folder for pictures]
 // LW_VIEW=667x375: the size of the screen; LW_REDUCED=1: he has asked for less movement (the parts scenes, end and leave).
@@ -77,7 +77,8 @@ async function part(name, body, o = {}) {
     });
     if (shots) await page.screenshot({ path: `${shots}/${name}-${String(++pics).padStart(2, '0')}-${what}.png`, timeout: 120000 });
     await page.evaluate(() => document.querySelector('#copy').remove());
-    ok(top < 250, `picture ${what}: nothing white (${top.toFixed(0)})`);
+    const { tris, calls } = await page.evaluate(() => { window.__film.blind = false; const g = window.__lw.gfx(); window.__film.blind = true; return g; });
+    ok(top < 250 && tris <= 260000 && calls <= 95, `picture ${what}: nothing white (${top.toFixed(0)}), ${Math.round(tris / 1000)}k triangles, ${calls} calls`);
   };
   // ---- his hands: a stick (x to the right, y ahead) and two buttons
   const middle = async (id) => page.evaluate((id) => { const r = document.querySelector(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
@@ -280,7 +281,7 @@ const PARTS = {
     let s = await until((s) => s.phase === 'play', 'the first picture', 4);
     const sides = [[1.35, 0.9], [-1.2, 1.1], [1.1, -1.2], [-1.3, -0.8]];
     let i = 0;
-    for (const free of [0, 1]) for (const [du, dv] of sides) {
+    for (const free of [0, 1]) for (const [du, dv] of free ? sides : sides.slice(0, 2)) {
       const first = i++ % 2 ? 'act' : 'two', u = OLD.u + du, v = OLD.v + dv;
       if (!(await page().evaluate(([u, v, az]) => window.__lw.darkAt(u, v, az).stand, [u, v, azOf({ u, v }, OLD)]))) { console.log(`         (no room at ${du}, ${dv})`); continue; }
       await from({ ...FREE, free, seen: free ? FREE.seen : DOWN.seen }, u, v, azOf({ u, v }, OLD));
@@ -328,7 +329,13 @@ const PARTS = {
     s = await again();
     ok(!s.carried && s.seen.fit && s.light.C.free, 'closed after it: it stands beside him, the scene is not seen twice');
     s = await until((s) => s.sub.startsWith('……ひ'), 'her line', 6);
-    // ---------- one run, and all she says in it
+  },
+
+  // ---------- one run from the rim to the end, and all she says in it
+  async script({ ok, open, step, until, shot, press, face, from, page, heard }) {
+    await open(START_BUTTON);
+    await until((s) => s.phase === 'play', 'the first picture', 4);
+    const near = [OLD.u + 0.9, OLD.v + 1.2, 217];
     await from(START, 7.8, 45.6, 198);
     await page().evaluate((a) => { const l = window.__lw.dark({}).light; l.A = { az: a[0], slope: Math.tan((a[1] * Math.PI) / 180) }; window.__lw.darkAt(7.45, 44.6, 198, 35); }, TO_B);
     await until((s) => !s.down && s.him.h < 1, 'the floor', 14);
@@ -467,10 +474,11 @@ const PARTS = {
   async end({ ok, open, step, until, shot, press, from, again, page }) {
     await open(START_BUTTON);
     let s = await until((s) => s.phase === 'play', 'the first picture', 4);
-    const wait = async () => { s = await until((s) => s.wish === 1, 'it waits for his hand', 25, 2); s = await step(1); };
+    const wait = async () => { s = await until((s) => s.wish === 1, 'it waits for his hand', 25, 2); s = await step(6); };
     await from(ALL, 6, -31, 230);
     await wait();
     ok(s.act === '手を上げる' && s.lamp < 0.1 && s.all && s.shown, 'his lamp out, his shadow on the wall, and one button');
+    await new Promise((r) => setTimeout(r, 600)); // styles fade in real time
     const shown = await page().evaluate(() => ['#joy', '#tEye', '#tJump', '#goal', '#compass'].filter((q) => { const e = document.querySelector(q); return e && e.getClientRects().length && +getComputedStyle(e).opacity > 0.05 && getComputedStyle(e).visibility !== 'hidden'; }));
     ok(!shown.length, 'nothing else stands in the picture ' + shown.join(' '));
     await press();

@@ -75,7 +75,7 @@ const step = async (keep) => {
     window.__film.step(ms);
     for (let k = 0; k < 8; k++) await 0;
     const v = window.__lw.visit();
-    return { now: performance.now() / 1000, az: v.light.B.az, A: v.light.A, on: v.on, blades: v.blades, deed: v.deed, down: v.down, him: v.him, great: v.great, phase: window.__lw.S().phase, jpg: keep ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
+    return { now: performance.now() / 1000, az: v.light.B.az, A: v.light.A, on: v.on, blades: v.blades, deed: v.deed, down: v.down, him: v.him, great: v.great, wish: v.wish, over: v.over, phase: window.__lw.S().phase, jpg: keep ? document.querySelector('#gl').toDataURL('image/jpeg', 0.93) : null };
   }, [frame, draw]);
   if (keep) {
     shot++;
@@ -117,7 +117,10 @@ if (SCENE === 'end') {
   roll();
   await on(1.2);
   await hold(['w'], 7, (r) => r.phase === 'cine');
-  await on(80, true, (r) => r.phase === 'play');
+  await on(40, true, (r) => r.wish === 1); // the light, the view at rest: now the hand is the player's
+  await on(1.4);
+  await press('e'); // 手を上げる
+  await on(60, true, (r) => r.over && r.phase === 'play');
   await on(2);
 } else {
   await on(2, false); // he only stands there, and there is nothing to hear

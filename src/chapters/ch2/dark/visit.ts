@@ -1023,6 +1023,7 @@ export async function enter(first: boolean): Promise<void> {
   setSun(DARK_TAU);
   prepareDark();
   enterDark();
+  D.stage.classList.add('dark-in');
   noSand();
   if (first) fresh();
   life.begun = true;
@@ -1129,7 +1130,7 @@ export function leave(): void {
     gaze.at = look.at = null;
     look.left = 0;
     tray.out = false;
-    D.stage.classList.remove('dark-hail');
+    D.stage.classList.remove('dark-hail', 'dark-in');
     leaveDark();
   }
   over?.();

@@ -51,6 +51,8 @@ He could not solve it and asked what counts as done (「どうなれば達成な
 
 The north rim, the valley and mirror A stay where they are in the world. The crater grows downward and to the south. The south skyline keeps its world height; only between azimuth 100° and 150° it rises by up to 4 m, and by 1 m at 210°.
 
+**The rim is the plain he has come over.** One groove and the old prints run over its sand to the lip and down the first metres of the dust (`old-groove.ts`), and its colour is that of the main world at the same hour: from an eye 3 m over it, sun at 0.73, the mean of the sunlit ground is 140, 111, 88 there and 140, 110, 87 here (`shade.ts`: `uRim`; `ground.ts`: `plain_`). Whoever changes the evening of the plain measures again and changes this one.
+
 **Darker, not black.** Starlight on the ground at about 55 % of the trial, far less haze and fill light on the walls, lamp reaching 20 m instead of 26. Deepest colour stays a deep blue (`uDeep`), and from any open place one warm light is in sight: B, A's spot, or the gold edge high in the north-east. Three brightness steps go to the owner's phone before anything else is built (step 1 of section 12).
 
 **True to the Moon.** With the noon sun at 40° in the south, no point south of v = 0 ever has sun, so the frost and black ice begin at a line across the floor just north of that (the solver tries each important place by itself). North of it the ground is grey dust. The old line 「床は、ぜんぶ永久影」 would no longer be true and goes.

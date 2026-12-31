@@ -30,6 +30,8 @@ export const U = {
   uDeep: { value: new THREE.Color(...DEEP) },
   uEarth: { value: new THREE.Color(0.10, 0.22, 0.46) },
   uSun: { value: new THREE.Color(1, 0.55, 0.2) },
+  /** the same sun on level ground up there: so that the sand of the rim is that of the plain he has come over (measured from one eye in both, see docs/design/dark-crater.md 1) */
+  uRim: { value: new THREE.Color(0.357, 0.514, 0.728) },
   uSunDir: { value: new THREE.Vector3(0, 0.3, 1) },
   uLampAt: { value: new THREE.Vector3() },
   uLampDir: { value: new THREE.Vector3(0, 0, 1) },
@@ -133,7 +135,7 @@ export function* groundTile(size = 256): Generator<void, THREE.DataTexture> {
 
 /** Uniforms and functions for a fragment shader. p: a point, n: its normal, both in the world. */
 export const LIGHT_GLSL = `
-  uniform sampler2D uTile, uHorizon; uniform float uT, uAbove, uLamp, uWon, uIceK, uHail, uSpill[${BEAMS}]; uniform vec2 uCage; uniform vec3 uStar, uDeep, uEarth, uSun, uSunDir, uLampAt, uLampDir, uGold, uMood;
+  uniform sampler2D uTile, uHorizon; uniform float uT, uAbove, uLamp, uWon, uIceK, uHail, uSpill[${BEAMS}]; uniform vec2 uCage; uniform vec3 uStar, uDeep, uEarth, uSun, uRim, uSunDir, uLampAt, uLampDir, uGold, uMood;
   uniform vec4 uFrom[${BEAMS}], uWay[${BEAMS}], uPool[${POOLS}], uBall[${BALLS}], uFoot[3], uIce, uGlobe, uHim;
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   // how much of a light at q a ball lets past to p, with a soft edge
