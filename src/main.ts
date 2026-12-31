@@ -175,7 +175,7 @@ if (!renderer) {
   initOverlays();
   initFlow();
   boltHooks.onStep = (x, z, yaw, side) => {
-    addPrint(x, z, yaw);
+    if (!place.now?.hard) addPrint(x, z, yaw);
     stepSound(x, z, side);
     loadStep();
     if (S.phase === 'play' && stirIron(x, z, B.pos.x, B.pos.z, gathering() && !iron.dug)) ironSound();

@@ -35,6 +35,8 @@ export interface Place {
   gaze(at: THREE.Vector3): void;
   /** what is under his boots there (null: the usual dust), and what the piano plays here */
   step(x: number, z: number): 'stepFrost' | 'stepStone' | null;
+  /** the ground is too hard for his boots to leave prints */
+  hard?: boolean;
   /** null: nothing by itself, only what a scene asks for */
   music(): Tune | null;
   /** °C where he stands */

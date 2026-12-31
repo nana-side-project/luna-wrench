@@ -6,3 +6,6 @@
 #stage.round-idle #tAct{visibility:hidden}
 #stage.in-round #tAct.round-breath{animation:round-breath 3.2s ease-in-out infinite}
 @keyframes round-breath{50%{border-color:#ffc46a;box-shadow:0 0 14px rgba(255,170,80,.35)}}
+/* one line of hers, low between the stick and the buttons: at its usual size it would lie over him and the foot of the pillar */
+#stage.in-round.touchui #sub.low{font-size:clamp(13px,2.1vw,19px);line-height:1.4;bottom:max(8px,env(safe-area-inset-bottom,0px))}
+#stage.in-round.touchui #sub:not(:empty){padding:3px 8px;background:rgba(6,7,11,.3);box-shadow:0 0 10px 4px rgba(6,7,11,.3)}

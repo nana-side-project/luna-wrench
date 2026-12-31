@@ -7,7 +7,6 @@ import { CAMERA } from '../../config/tuning';
 import { lerp, smooth } from '../../core/math';
 import { V, glowSprite } from '../../core/three-helpers';
 import { dust, sparks } from '../../fx/particles';
-import { prints } from '../../fx/ground-marks';
 import { place } from '../../game/place';
 import { OP, reduced } from '../../game/state';
 import { IN } from '../../input/controls';
@@ -268,7 +267,7 @@ export const roundSet = (): RoundSet => (set ??= build());
 export function enterRound(phi: number, d: number): void {
   const s = roundSet();
   if (stage.now !== s) {
-    for (const o of [boltRoot, dust.obj, sparks.obj, prints, flash]) {
+    for (const o of [boltRoot, dust.obj, sparks.obj, flash]) {
       guests.push([o, o.parent]);
       s.scene.add(o);
     }
@@ -298,6 +297,7 @@ export function enterRound(phi: number, d: number): void {
     steer,
     eye: moveEye,
     step: () => 'stepStone',
+    hard: true,
     music: () => null,
     cold: () => -20,
     dust: [0.2, 0.13, 0.08],

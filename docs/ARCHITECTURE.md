@@ -410,6 +410,16 @@ From step 1 of `docs/design/gathering.md`. Nothing Mira says may be lost, and no
 - **Puzzles 1, 3 and 4** keep their ladders on the time since the start (`hintEl`), with no more than a minute between two steps, and use this clock after the last step and after the match (`sayAgain()` in `puzzles/common.ts`): every `LOST.again` s one of the same lines again.
 - Debug: `__lw.lost()`; `__lw.S().lost` may be set. `tests/e2e/hints.mjs` plays minutes of it on a clock moved by hand.
 
+## The round room: trial of chapter 4
+
+`docs/design/seat.md` (what, why, numbers). `?try=seat` or `<html data-try="seat">` (`debug/seat-hooks.ts`) registers the chapter, sets `entry.play` (`game/entry.ts`, what the start button does; null in the game) and gives the save no storage at all. Without it nothing here is registered, the set is never built and its styles are not loaded.
+
+- **A place of its own** (`game/place.ts`): `place.now` answers for the plain wherever he is somewhere else: ground, walls, steps, music, cold. New here: `steer` (the stick as the place reads it: true circles round the lamp), `eye` (the place moves the view itself), `hard` (no boot prints), `music()` null (only cues play).
+- `world/round/plan.ts` (places, sizes, the fit, paces, the view) and `past.ts` (everything that is seen of the past as a function of one number) are pure and tested. `drawing.ts` strokes, `lines-mesh.ts` one mesh of them, `shade.ts` materials and the uniforms `U`, `gap.ts` written by `tools/seat-gap.mjs` (run it after a change of Bolt's shape, of `BoltInput.hug` or of `FIT`), `set.ts` the stage, his way of walking and the view.
+- `chapters/ch4/seat/visit.ts` turns uniforms and asks one question when his arms go up (`offBy(...) <= 1`); `lines.ts` has every word.
+- Shared additions: `casting` (`actors/bolt.ts`: all of him casts; his shadow without him in first person), `B.hug`, `ActionLabel.say`, `setStill` and `setCloseRoom` (`audio/mixer.ts`: all sound but her voice gone at once; a room that dies away soon), `roomTone`, cues `stepStone`, `lampTick`, `creak`, piano cues `seated`, `after`, `placeRing` (the ring of a sound stays by its place).
+- Hooks: `seat()`, `seatAt(phi, d, at)`, `seatBegun(clicked)`. Checks: `tests/unit/seat.test.ts`, `tests/e2e/seat.mjs` (`find`, `wrong`, `calm`, `plain`), `budget.mjs seat`. Film: `tools/film-seat.mjs`.
+
 ## Chapter 2 systems
 
 The binding design is `docs/design/chapter2.md`. Systems added for chapter 2 are described here, one block per work package, each written by the package that owns it. Debug hooks for tests are registered with `addHooks()` from `src/debug/hooks.ts` (merged into `window.__lw` at boot) rather than added to `main.ts`.

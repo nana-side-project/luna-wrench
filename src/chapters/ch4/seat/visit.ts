@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { V } from '../../../core/three-helpers';
 import { B, gaze } from '../../../actors/bolt';
+import { cam } from '../../../camera/state';
 import { cueMusic, hushMusic } from '../../../audio/music';
 import { setCloseRoom, setStill } from '../../../audio/mixer';
 import { TICK_NOTES, cue, prepareRound, roomTone } from '../../../audio/sfx';
@@ -11,7 +12,7 @@ import { OP, S, reduced } from '../../../game/state';
 import { abilities, puzzleState, registerChapter, solve } from '../../../game/chapters';
 import { ask, hintCfg } from '../../../game/hints';
 import { actHooks, standStill } from '../../../input/controls';
-import { soundRing } from '../../../ui/movie-ui';
+import { placeRing, soundRing } from '../../../ui/movie-ui';
 import { D } from '../../../ui/dom';
 import { askNear, renderGoal, setAction, type ActionLabel } from '../../../ui/hud';
 import { menuHooks } from '../../../ui/menu';
@@ -82,6 +83,18 @@ function press(): boolean {
 function release(): void {
   run.down = false;
 }
+/** 「視点」 at the first touch of the button: with a thumb on the stick a browser makes no click of it. */
+function eyes(): boolean {
+  if (!inRound()) return false;
+  if (S.phase !== 'play' || (run.answer >= 0 && run.answer < T.held)) return true;
+  cam.fp = !cam.fp;
+  if (cam.fp) {
+    cam.fpPitch = 0.1;
+    // whoever stands looks at the wall, where his shadow is; whoever walks looks where he goes
+    if (!round.stick) cam.yaw = outward(him().phi) + Math.PI;
+  }
+  return true;
+}
 /** His shadow lies in what was missing: he takes the step or two that are left himself, and holds the pillar. */
 function takeHold(): void {
   run.answer = 0;
@@ -90,11 +103,15 @@ function takeHold(): void {
   round.face = outward(FIT.phi);
   clearVoice();
 }
-const label = (): ActionLabel => (run.clicked ? { verb: null, say: REACH, quiet: true, also: null } : { verb: null, also: null });
+const label = (): ActionLabel => (run.clicked ? { verb: null, say: REACH, quiet: true } : { verb: null });
 
 /* ---------- asking ---------- */
 function answer(): string {
-  if (!run.clicked) return ANSWERS[0];
+  if (!run.clicked) {
+    // of what he has not seen yet she says nothing; and afterwards she does not begin again with what she said now
+    run.asked = 1;
+    return ANSWERS[0];
+  }
   const n = run.asked++;
   if (n >= 2) run.wide = true;
   if (n >= 3) run.edge = 6;
@@ -128,6 +145,7 @@ function stepPast(rdt: number, phi: number, d: number): void {
   }
   if (run.clickT >= 0) {
     run.clickT += rdt;
+    if (run.clickT < 2.6) placeRing(where(STRAP[0], 1.3));
     if (run.clickT > T.lamp && !run.saidLamp) {
       run.saidLamp = true;
       if (run.answer < 0) say(SAY.lamp, () => run.answer < 0);
@@ -185,6 +203,8 @@ function stepCreak(rdt: number, phi: number, d: number): void {
 function stepAnswer(rdt: number): void {
   if (run.answer < 0) return;
   const was = run.answer, now = (run.answer += rdt), at = (s: number): boolean => was < s && now >= s;
+  // through his own eyes he turns with him
+  if (now < T.held && cam.fp) cam.yaw += wrap((outward(FIT.phi) + Math.PI - cam.yaw) * (180 / Math.PI)) * (Math.PI / 180) * Math.min(1, 9 * rdt);
   if (at(T.held)) {
     run.over = true;
     clearSub();
@@ -287,6 +307,7 @@ export function registerSeat(): void {
   });
   actHooks.down = press;
   actHooks.up = release;
+  actHooks.second = eyes;
   // the first second belongs to the lamp; and the few tenths in which he takes hold are his own
   standStill.push(() => inRound() && (run.t < T.free || (run.answer >= 0 && run.answer < T.held)));
   menuHooks.extra.push({

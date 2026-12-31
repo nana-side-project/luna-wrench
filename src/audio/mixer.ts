@@ -267,6 +267,7 @@ export function setStill(on: boolean, secs = 0.1): void {
   each(mx.duckGains, on ? 0 : ducked ? DUCK : 1, secs / 3);
   mx.roomGates.forEach((p, i) => glide(p, roomGate(i), secs / 3));
 }
+export const isStill = (): boolean => still;
 /** A small room: its sound dies away within half a second or so. */
 export function setCloseRoom(on: boolean): void {
   if (on === close) return;

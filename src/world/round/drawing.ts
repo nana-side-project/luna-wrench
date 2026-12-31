@@ -1,6 +1,7 @@
 // What Mira remembers, as lines on the round wall: the cabin of the ship before the fall. Only places and strokes (m along the wall, m up;
 // plan.ts); lines-mesh.ts makes one mesh of them. A stroke that has no part goes with the room and never changes.
 import { SEAT, FIT, along } from './plan';
+import { GAP } from './gap';
 import { LAMPS } from './past';
 
 /** A part whose brightness is set by itself (lines-mesh.ts: light). */
@@ -91,6 +92,8 @@ export function cabin(): { strokes: Stroke[]; glows: Glow[] } {
     for (const k of [-1, 1]) add([[P.u + k * (P.half + 0.03), v], [P.u + k * reach, v]], PART.slats, 0.0072, 0.62, { cut: true, bend: ends(k) });
   }
   for (const k of [-1, 1]) add([[P.u + k * reach, FLOOR], [P.u + k * reach, 3.02]], PART.slats, 0.015, 0.95);
+  // the edge of the hole itself: dark, but for a moment for whoever has asked for the fourth time
+  add([...GAP, GAP[0]!].map(([u, v]): UV => [P.u + u, v]).filter(([, v]) => v > P.foot - 0.05), PART.edge, 0.0075, 0.8);
   // the silver box in its bands, the round window over it
   const b = 4.42, w = 0.56;
   add([[b - w, 0.62], [b + w, 0.62], [b + w, 1.32], [b - w, 1.32], [b - w, 0.62]], PART.box, 0.018);

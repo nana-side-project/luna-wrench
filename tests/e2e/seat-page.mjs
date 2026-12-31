@@ -18,17 +18,19 @@ export async function seatPage(browser, { url = process.env.LW_URL || 'http://lo
   const P = { page, ctx, errors, secs: 0 };
 
   /** n steps of `ms`; every one is worked out, only the last is drawn if asked for. Returns what the visit says of itself and what stands on the screen. */
-  P.step = async (n = 1, { draw = false, ms = 50 } = {}) => {
+  P.step = async (n = 1, { draw = false, ms = 50, grab = false } = {}) => {
     P.secs += (n * ms) / 1000;
-    return page.evaluate(async ([n, draw, ms]) => {
+    return page.evaluate(async ([n, draw, ms, grab]) => {
+      let jpg = null;
       for (let i = 0; i < n; i++) {
         window.__film.blind = !(draw && i === n - 1);
         window.__film.step(ms);
+        if (grab && i === n - 1) jpg = document.querySelector('#gl').toDataURL('image/jpeg', 0.93); // before the browser takes the picture away
         for (let k = 0; k < 8; k++) await 0;
       }
       const el = (s) => document.querySelector(s), on = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-      return { ...window.__lw.seat?.(), sub: on(el('#sub')) ? el('#sub').textContent : '', ask: on(el('#ask')), act: on(el('#tAct')) ? el('#tAct').textContent : null, prompt: on(el('#prompt')) ? el('#promptT').textContent : null, card: on(el('#goal')) ? el('#goal').textContent.trim() : null, ring: on(el('.mv-ring b')) ? el('.mv-ring b').textContent : null };
-    }, [n, draw, ms]);
+      return { ...window.__lw.seat?.(), now: performance.now() / 1000, jpg, sub: on(el('#sub')) ? el('#sub').textContent : '', ask: on(el('#ask')), act: on(el('#tAct')) ? el('#tAct').textContent : null, prompt: on(el('#prompt')) ? el('#promptT').textContent : null, card: on(el('#goal')) ? el('#goal').textContent.trim() : null, ring: on(el('.mv-ring b')) ? el('.mv-ring b').textContent : null };
+    }, [n, draw, ms, grab]);
   };
   P.until = async (f, what, most = 30, n = 2) => {
     for (let i = 0; i < (most * 20) / n; i++) { const s = await P.step(n); if (f(s)) return s; }

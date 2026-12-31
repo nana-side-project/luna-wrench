@@ -20,15 +20,17 @@ export async function soundOf(heard, secs, file, gain = 0, bed = true) {
     Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), at = (x) => import('/src/' + x + '.ts');
     const [sfx, mix, music] = await Promise.all(['audio/sfx', 'audio/mixer', 'audio/music'].map(at));
-    let left = 0, ready;
-    const loaded = new Promise((r) => (ready = r)), decode = ctx.decodeAudioData.bind(ctx);
-    ctx.decodeAudioData = async (d) => { left++; const x = await decode(d); if (!--left) setTimeout(ready, 50); return x; };
+    let left = 16, ready;
+    // music.ts waits for a running context, and while this one stands at a mark it reads 'suspended'; the piano decodes on contexts of its own
+    Object.defineProperty(ctx, 'state', { get: () => 'running' });
+    const loaded = new Promise((r) => (ready = r)), decode = OfflineAudioContext.prototype.decodeAudioData;
+    OfflineAudioContext.prototype.decodeAudioData = async function (d) { const x = await decode.call(this, d); if (!--left) setTimeout(ready, 50); return x; };
     if (bed) sfx.onAudioStart(music.startMusic);
     sfx.startAudioOn(ctx);
     await Promise.all([mix.roomReady, bed && Promise.race([loaded, new Promise((r) => setTimeout(r, 20000))])]);
     const by = new Map(), on = (t, f) => { const q = (Math.max(1, Math.round((t * sr) / 128)) * 128) / sr; if (q < secs) by.set(q, [...(by.get(q) || []), f]); };
     const scene = { place: 'rocket', time: 'dawn', phase: 'opening', moving: false, speaking: false, carrying: false };
-    for (const [t, k, o] of heard) on(Math.max(0.003, t), () => (k.startsWith('music:') ? music.cueMusic(k.slice(6), o ?? undefined) : k.startsWith('long:') ? sfx[k.slice(5)](...o) : sfx.cue(k, o)));
+    for (const [t, k, o] of heard) on(Math.max(0.003, t), () => (k.startsWith('music:') ? music.cueMusic(k.slice(6), o ?? undefined) : k.startsWith('mix:') ? mix[k.slice(4)](...o) : k.startsWith('long:') ? sfx[k.slice(5)](...o) : sfx.cue(k, o)));
     if (bed) for (let t = 0.05; t < secs; t += 0.05) on(t, () => music.updateMusic(0.05, scene));
     for (const [t, fs] of by) void ctx.suspend(t).then(() => (fs.forEach((f) => f()), ctx.resume()));
     const r = await ctx.startRendering(), L = r.getChannelData(0), R = r.getChannelData(1), x = new Float32Array(L.length * 2);

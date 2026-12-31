@@ -58,13 +58,18 @@ export function darkWord(text: string | null): void {
 /** A small sound seen: its word in a thin ring of light. at: where in the picture (0..1); null: its middle. */
 export function soundRing(text: string, at: { x: number; y: number } | null = null): void {
   const r = parts().ring;
-  r.style.left = at ? `${(at.x * 100).toFixed(1)}%` : '';
-  r.style.top = at ? `${(at.y * 100).toFixed(1)}%` : '';
+  placeRing(at);
   r.innerHTML = '<i></i><b></b>';
   r.lastElementChild!.textContent = text;
   r.hidden = false;
   ring = 0;
   drawRing();
+}
+/** It stays by the thing that sounded while the picture moves. */
+export function placeRing(at: { x: number; y: number } | null): void {
+  const r = parts().ring;
+  r.style.left = at ? `${(at.x * 100).toFixed(2)}%` : '';
+  r.style.top = at ? `${(at.y * 100).toFixed(2)}%` : '';
 }
 let ring = -1; // s since the ring began; it runs on the game's frames, so a pause holds it
 const RING = { secs: 2.4, rise: 0.25 };

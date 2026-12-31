@@ -920,7 +920,7 @@ export function roomTone(level: number, secs: number): void {
     tone = ROOM_TONE.flatMap(([n, k, most], i) => [-1, 1].map((side) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = note(n) * k + side * (0.06 + 0.02 * i);
-      g.gain.setValueAtTime(0, t);
+      g.gain.value = 0; // no event: the ramp below begins with taking all events away
       o.connect(g).connect(to);
       o.onended = () => g.disconnect();
       o.start(t);
