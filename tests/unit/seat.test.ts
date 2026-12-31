@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIT, PACE, ROOM, SEAT, along, eyeAt, keepIn, offBy, offSeat, onWall, paceRadial, paceRound, place2, polar, sizeOf, wrap } from '../../src/world/round/plan';
+import { FIT, PACE, ROOM, SEAT, along, eyeAt, keepIn, offBy, offSeat, onWall, paceRadial, paceRound, place2, polar, sizeOf, viewFov, VIEW, wrap } from '../../src/world/round/plan';
 import { CLICK, FALL, LAMPS, Past, bendAt, holeAt, lampAt, outAt, passed, seated, strapAt } from '../../src/world/round/past';
 import { GAP } from '../../src/world/round/gap';
 import { LAMP_AT, PARTS, PILLAR, cabin } from '../../src/world/round/drawing';
@@ -50,6 +50,13 @@ describe('the round room', () => {
       const flat = Math.hypot(c.x - b.x, c.z - b.z);
       if (flat < 0.7) expect(e.h).toBeGreaterThan(2.35); // over his head, never in it
     }
+  });
+  it('shows the lamp, him and his shadow on every shape of screen', () => {
+    expect(viewFov(844 / 390)).toBe(VIEW.fov);
+    expect(viewFov(3)).toBe(VIEW.fov);
+    const half = (aspect: number): number => Math.tan((viewFov(aspect) * Math.PI) / 360) * aspect;
+    for (const [w, h] of [[568, 320], [667, 375], [1280, 720], [1180, 820]] as const) expect(half(w / h)).toBeGreaterThan(half(844 / 390) * 0.9);
+    expect(viewFov(1)).toBeLessThanOrEqual(VIEW.most);
   });
 });
 

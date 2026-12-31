@@ -94,11 +94,11 @@ if ( vCut != 0. ) {
   there = 1. - gone * ( 1. - back * step( .001, uJoin ) );
   there = max( there, uMend );
   // what he holds stands in full light in his shadow; the rest leaves him his outline
-  dim = mix( dim, mix( .16, 1., vHeld ), max( uJoin, uMend ) );
+  dim = mix( dim, mix( .05, .85, vHeld ), max( uJoin, uMend ) );
   end = smoothstep( -.3, 0., d ) * uHole * ( 1. - max( uJoin, uMend ) );
 }
 float come = 1. - smoothstep( uDrawn - .35, uDrawn, abs( vAt.x + 4. ) );
-gl_FragColor = vec4( vec3( 1., .56, .155 ) * ( core * .98 + halo ) * vK * there * ( 1. + end * uEnds ) * come * uAll * mix( dim, 1., lampShade() ), 1. );`);
+gl_FragColor = vec4( vec3( 1., .56, .155 ) * ( core * .98 + halo * mix( 1. - .8 * max( uJoin, uMend ), 1., lampShade() ) ) * vK * there * ( 1. + end * uEnds ) * come * uAll * mix( dim, 1., lampShade() ), 1. );`);
   };
   m.customProgramCacheKey = () => 'round-lines';
   return m;

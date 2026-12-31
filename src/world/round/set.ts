@@ -14,7 +14,7 @@ import { camera as mainEye, flash } from '../../render/renderer';
 import { stage, type Stage } from '../../render/stage';
 import { cabin } from './drawing';
 import { glowMesh, linesMesh } from './lines-mesh';
-import { PACE, RAD, ROOM, VIEW, eyeAt, keepIn, paceRadial, paceRound, place2, polar, wrap, type Eye } from './plan';
+import { PACE, RAD, ROOM, VIEW, viewFov, eyeAt, keepIn, paceRadial, paceRound, place2, polar, wrap, type Eye } from './plan';
 import { U, lampLit } from './shade';
 
 export interface RoundSet extends Stage {
@@ -32,6 +32,8 @@ export const round = {
   stick: false,
   /** degrees the player has turned the view aside, and metres he has lifted it */
   off: 0, up: 0,
+  /** the view may go round a little by itself, to where the whole of his shadow is seen; a step of his, and it is as always */
+  lean: false,
 };
 let set: RoundSet | null = null;
 const guests: [THREE.Object3D, THREE.Object3D | null][] = [];
@@ -165,8 +167,8 @@ function build(): RoundSet {
       // the game's own camera has gone where the room wants it (place.eye); from his eyes, or in a shot, it is where they are
       camera.position.copy(mainEye.position);
       camera.quaternion.copy(mainEye.quaternion);
-      const fov = cam.fp ? CAMERA.fov + 6 : VIEW.fov;
-      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      const fov = cam.fp ? CAMERA.fov + 6 : viewFov(camera.aspect);
+      if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
     },
   };
 }
@@ -219,7 +221,7 @@ function steer(ix: number, iy: number, dt: number): { vx: number; vz: number; fa
 
 /* ---------- the view ---------- */
 const KEYS = ['a', 'r', 'h', 'la', 'lr', 'lh'] as const;
-const view = { at: null as Eye | null, v: { a: 0, r: 0, h: 0, la: 0, lr: 0, lh: 0 } as Eye, yaw: 0, pitch: 0, eyes: false };
+const view = { at: null as Eye | null, v: { a: 0, r: 0, h: 0, la: 0, lr: 0, lh: 0 } as Eye, yaw: 0, pitch: 0, eyes: false, lean: 0, pull: 0 };
 const spot = (a: number, r: number, h: number, o: THREE.Vector3): THREE.Vector3 => o.set(Math.sin(a * RAD) * r, h, -Math.cos(a * RAD) * r);
 const lookAt = V(0, 0, 0);
 /** From where the player has turned `cam` since the last frame: how far aside he looks. */
@@ -240,7 +242,15 @@ function moveEye(c: THREE.PerspectiveCamera, dt: number): void {
     round.off *= k;
     round.up *= k;
   }
-  const want = eyeAt(phi, d, round.off, round.up);
+  if (round.stick) round.lean = false;
+  if (reduced()) view.lean = 0;
+  else {
+    // softly off and softly there, without a corner in the way it goes
+    const w = 2 / (round.lean ? VIEW.slow : VIEW.back), off = view.lean - (round.lean ? VIEW.lean : 0), n = (view.pull + w * off) * dt, e = Math.exp(-w * dt);
+    view.pull = (view.pull - w * n) * e;
+    view.lean += (off + n) * e - off;
+  }
+  const want = eyeAt(phi, d, round.off - view.lean, round.up, B.pos.y);
   if (!view.at || OP.snap) {
     view.at = { ...want };
     for (const k of KEYS) view.v[k] = 0;
@@ -279,8 +289,9 @@ export function enterRound(phi: number, d: number): void {
   B.vy = 0;
   B.ground = true;
   walk.round = phi * RAD;
-  Object.assign(round, { face: null, go: null, stick: false, off: 0, up: 0 });
+  Object.assign(round, { face: null, go: null, stick: false, off: 0, up: 0, lean: false });
   view.at = null;
+  view.lean = view.pull = 0;
   cam.fp = false;
   cam.yaw = B.face + Math.PI;
   view.yaw = cam.yaw;

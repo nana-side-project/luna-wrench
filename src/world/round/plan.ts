@@ -69,19 +69,25 @@ export const VIEW = {
   /** what it looks at */
   look: { r: 3.4, h: 1.75, ahead: 20 }, fov: 43,
   low: 1.5, high: 3.9, ease: 0.22,
+  /** the picture is at least this many times as wide as high: a squarer screen sees more above and below, never less beside him */
+  wide: 2.1, most: 66,
+  /** while he holds the pillar the view goes this far round, in about so many seconds, and shows the whole of his shadow; s back as he walks */
+  lean: 34, slow: 2.4, back: 0.5,
 } as const;
+/** The upright angle of the view on a screen `aspect` times as wide as high. */
+export const viewFov = (aspect: number): number => (aspect >= VIEW.wide ? VIEW.fov : Math.min(VIEW.most, (2 * Math.atan((Math.tan((VIEW.fov * RAD) / 2) * VIEW.wide) / aspect)) / RAD));
 const smooth = (a: number, b: number, x: number): number => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return k * k * (3 - 2 * k);
 };
 export interface Eye { a: number; r: number; h: number; la: number; lr: number; lh: number }
-/** Where the view wants to stand: turned by the player by `off` degrees, lifted by `up` m. */
-export function eyeAt(phi: number, d: number, off = 0, up = 0): Eye {
+/** Where the view wants to stand: turned by the player by `off` degrees, lifted by `up` m; `lift`: how high he is in the air. */
+export function eyeAt(phi: number, d: number, off = 0, up = 0, lift = 0): Eye {
   const away = smooth(20, 75, Math.abs(wrap(off))), a = phi + VIEW.aside + wrap(off), gap = Math.hypot(Math.sin((a - phi) * RAD) * VIEW.r, Math.cos((a - phi) * RAD) * VIEW.r - d);
   const ahead = VIEW.look.ahead * (1 - smooth(-80, -8, phi)) * smooth(-179, -150, phi);
   const over = smooth(2.3, 1.3, gap) * 1.7;
   return {
     a, r: VIEW.r, h: Math.max(VIEW.low, Math.min(VIEW.high, VIEW.h + up + over)),
-    la: phi + ahead * (1 - away), lr: VIEW.look.r + (d * 0.75 - VIEW.look.r) * away, lh: VIEW.look.h - 0.35 * away - over * 0.25,
+    la: phi + ahead * (1 - away), lr: VIEW.look.r + (d * 0.75 - VIEW.look.r) * away, lh: VIEW.look.h - 0.35 * away - over * 0.25 + 0.45 * lift,
   };
 }

@@ -3,6 +3,7 @@
 //   wrong    he goes the wrong way first, walks the past to and fro, jumps, reaches out in wrong places, turns the view, looks through his eyes,
 //            asks and asks again, stands about, goes away; nothing of it locks him or gives it away; then he finds it and walks off at once
 //   calm     with less movement: nothing moves while he stands, and the answer comes all the same
+//   keys     on a computer: the same with keys, and the key for his arms stands where the button would; the wrong way round first
 //   plain    without being asked for, nothing of it is in the game
 // LW_URL=http://localhost:4173/ node tests/e2e/seat.mjs [part ...]; LW_SHOTS=folder: pictures on the way.
 import fs from 'node:fs';
@@ -227,6 +228,49 @@ const PARTS = {
     await pic('fading');
     s = await P.until((s) => s.sub === SAY[4], 'her words', 6);
     s = await P.until((s) => s.card, 'the card', 8);
+    return P;
+  },
+
+  async keys(b) {
+    const P = await seatPage(b, { query: '?try=seat', touch: false, view: [1280, 720] }), { ok, pic } = tools(P, 'keys'), said = listen(P);
+    const key = async (k, f, what, most = 30) => { await P.page.keyboard.down(k); const s = await P.until(f, what, most, 1); await P.page.keyboard.up(k); return s; };
+    let s = await P.start();
+    await P.step(24);
+    ok(s.prompt === null && (await P.step()).seen.lamp.on, 'the lamp is in the picture on a squarer screen too, and no word stands in it');
+    // the wrong way, right round the far side: the memory waits for him and is not over before he has seen it
+    await key('a', (s) => s.phi > 0 && s.phi < 100, 'round the far side');
+    await P.until((s) => s.u.drawn > 20, 'the lines', 16);
+    s = await P.step(20);
+    ok(!s.clicked && s.at === -100, 'over the far side: nothing has happened behind his back');
+    await key('a', (s) => s.phi < -20, 'on past the pillar');
+    ok(!(await P.step()).clicked, 'and going on that way the seat is not empty yet');
+    s = await key('d', (s) => s.clicked, 'the click');
+    ok(s.us && said().includes(SAY[1]), 'the click comes when she has said whose memory it is');
+    s = await P.step(4);
+    ok(s.prompt === `E ${REACH}` && s.act === null, 'the key stands in the corner');
+    await pic('corner');
+    s = await key('d', (s) => s.phi > 10, 'the hole');
+    await P.until((s) => s.at === 8, 'the past at its end', 6);
+    // a jump: he stays in the picture
+    await P.page.keyboard.press('Space');
+    let high = 1, y = 0;
+    for (let i = 0; i < 60; i++) { s = await P.step(1); high = Math.min(high, s.seen.crown.y); y = Math.max(y, s.high); }
+    ok(y > 1 && high > 0, `he jumps ${y.toFixed(1)} m high and his head stays in the picture (${high.toFixed(2)})`);
+    for (let i = 0; i < 40 && s.off > 0.8; i++) {
+      const a = (19.5 - s.phi) / 7, b = Math.log(2.75 / s.d) / 0.17, k = Math.abs(a) > Math.abs(b) ? (a > 0 ? 'd' : 'a') : b > 0 ? 'w' : 's';
+      await P.page.keyboard.down(k); await P.step(2); await P.page.keyboard.up(k); s = await P.step(4);
+    }
+    ok(s.off < 1 && s.answer < 0, 'with short presses of four keys his shadow is laid over the hole');
+    await P.page.keyboard.down('e'); await P.step(4); await P.page.keyboard.up('e');
+    s = await P.until((s) => s.answer > 0.7, 'his arms round it', 3, 1);
+    const from = s.seen.head;
+    let last = s, turn = 0;
+    while (s.answer < 6) { s = await P.step(1); turn = Math.max(turn, Math.hypot(s.eye.x - last.eye.x, s.eye.z - last.eye.z)); last = s; }
+    ok(s.seen.shadow.x - s.seen.head.x > 0.08 && s.seen.head.on && s.seen.hole.on && from.on && turn < 0.12, `the view has gone round softly and shows the whole of his shadow (${turn.toFixed(3)} m in a step at most)`);
+    await pic('whole');
+    await key('a', (s) => s.phi < 0, 'he walks off');
+    s = await P.step(30);
+    ok(Math.abs(((Math.atan2(s.eye.x, -s.eye.z) * 180) / Math.PI - s.phi - 118 + 540) % 360 - 180) < 2, 'as he walks the view is as it always was');
     return P;
   },
 

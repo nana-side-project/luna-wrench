@@ -40,7 +40,8 @@ addHooks({
       ...visit.run, in: inRound(), phi, d, at: visit.past.at, off: visit.off(), solved: visit.solved(), still: isStill(), fp: cam.fp, face: B.face, out: outward(phi), moveAmt: B.moveAmt, phase: S.phase, round: { off: round.off, up: round.up, lamp: round.lamp },
       eye: { x: c.position.x, y: c.position.y, z: c.position.z, r: Math.hypot(c.position.x, c.position.z), bolt: c.position.distanceTo(p.copy(B.pos).setY(1.2)) },
       u: { all: U.uAll.value, drawn: U.uDrawn.value, hole: U.uHole.value, join: U.uJoin.value, mend: U.uMend.value, bend: U.uBend.value, shake: U.uShake.value, strap: U.uStrap.value },
-      seen: { head: seen(foot.x, 1.75, foot.z), feet: seen(foot.x, 0, foot.z), lamp: seen(0, ROOM.lamp, 0), seat: wall(SEAT.u, 1.4), strap: wall(STRAP[0], STRAP[1]), hole: wall(PILLAR.u, 1.5), top: wall(PILLAR.u, PILLAR.top), shadow: seen(sh.x, hy, sh.z) },
+      high: B.pos.y,
+      seen: { crown: seen(foot.x, B.pos.y + 2, foot.z), head: seen(foot.x, 1.75, foot.z), feet: seen(foot.x, 0, foot.z), lamp: seen(0, ROOM.lamp, 0), seat: wall(SEAT.u, 1.4), strap: wall(STRAP[0], STRAP[1]), hole: wall(PILLAR.u, 1.5), top: wall(PILLAR.u, PILLAR.top), shadow: seen(sh.x, hy, sh.z) },
     };
   },
   /** Stand at (phi, d); at: put the past there as well. */

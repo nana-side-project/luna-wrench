@@ -35,6 +35,8 @@ const T = {
   third: Math.log(4 / 3), after: 8, latest: 14,
   /** the lines begin to be drawn this long after her first word, and need so long */
   draw: 1.4, drawing: 3,
+  /** the click waits for her second line, but never longer than this after her first */
+  us: 6.5,
   /** her line about his lamp comes so long after the click */
   lamp: 1.2,
   /** the answer: his arms are round it; the lines have joined; her words; the sound comes back; the card */
@@ -50,6 +52,8 @@ const T = {
 const past = new Past(FALL);
 const run = {
   t: 0, moved: -1, begun: -1,
+  /** her second line has begun; he came over the far side and has not seen anything yet */
+  us: false, far: false,
   clicked: false, clickT: -1, seatNote: false, saidLamp: false, saidHeld: false,
   /** s since the hole was first open; the nearest he has been; s he has stood right; s he has stood still */
   open: 0, nearest: 99, right: 0, still: 0,
@@ -61,7 +65,7 @@ const run = {
   creak: 1, noise: 0,
 };
 const fresh = (): void => {
-  Object.assign(run, { t: 0, moved: -1, begun: -1, clicked: false, clickT: -1, seatNote: false, saidLamp: false, saidHeld: false, open: 0, nearest: 99, right: 0, still: 0, asked: 0, wide: false, edge: 0, down: false, press: 99, arms: 0, answer: -1, over: false, voiced: false, sounded: false, carded: false, creak: 1, noise: 0 });
+  Object.assign(run, { t: 0, moved: -1, begun: -1, us: false, far: false, clicked: false, clickT: -1, seatNote: false, saidLamp: false, saidHeld: false, open: 0, nearest: 99, right: 0, still: 0, asked: 0, wide: false, edge: 0, down: false, press: 99, arms: 0, answer: -1, over: false, voiced: false, sounded: false, carded: false, creak: 1, noise: 0 });
   past.at = FALL.from;
   U.uJoin.value = U.uMend.value = U.uHole.value = U.uAll.value = 0;
 };
@@ -130,8 +134,13 @@ function stepPast(rdt: number, phi: number, d: number): void {
   const drawn = run.begun >= 0 ? run.t - run.begun - T.draw : -1;
   U.uAll.value = drawn <= 0 ? 0 : reduced() ? smooth(0, 0.3, drawn) : 1;
   U.uDrawn.value = reduced() ? 99 : 0.2 + 11 * smooth(0, T.drawing, drawn) ** 0.9 + (drawn > T.drawing ? 90 : 0);
+  // whoever comes over the far side sees the memory from its beginning, and not first when all is over behind his back
+  if (Math.abs(phi) > 150) run.far = phi > 0 && !run.clicked;
+  else if (phi < 30) run.far = false;
   if (drawn < 0) return;
-  const was = past.step(phi, rdt), now = past.at, heard = run.answer < 0 || run.answer > T.sound;
+  // the click waits, for a second at most, until she has said whose memory it is
+  const to = run.far ? FALL.from : run.us || run.t - run.begun > T.us ? phi : Math.min(phi, CLICK - 4);
+  const was = past.step(to, rdt), now = past.at, heard = run.answer < 0 || run.answer > T.sound;
   for (let n = 1; n < LAMPS; n++) {
     const p = passed(outAt(n) + 0.8, was, now);
     if (p && heard) cue('lampTick', { hz: TICK_NOTES[n - 1], level: p > 0 ? 1 : 0.4 });
@@ -212,6 +221,7 @@ function stepAnswer(rdt: number): void {
     roomTone(0, 0.05);
     setStill(true, 0.12);
     solve(KEY);
+    round.lean = !cam.fp && !round.stick;
   }
   if (reduced()) U.uMend.value = smooth(T.held, T.joined, now);
   else U.uJoin.value = smooth(T.held, T.joined, now);
@@ -243,7 +253,7 @@ function update(rdt: number): void {
   if (run.begun < 0 && run.t > T.dawn + 0.4 && (Math.abs(Math.log(d / START.d)) > T.third || (run.moved >= 0 && run.t - run.moved > T.after) || run.t > T.latest)) {
     run.begun = run.t;
     say(SAY.begin);
-    say(SAY.us);
+    say(SAY.us, () => (run.us = true));
   }
   stepPast(rdt, phi, d);
   stepCreak(rdt, phi, d);
