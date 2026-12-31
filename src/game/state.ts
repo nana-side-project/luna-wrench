@@ -137,6 +137,8 @@ export interface Interaction {
 
 /** Puzzle 2 signal reading; Bolt's antenna tip shows it. */
 export const sig = { clear: false, rel: 0, beepT: 0, flash: 0, label: '',
+  /** 「ここを掘る」 stands: no direction any more, it is under his feet */
+  here: false,
   /** a ball of sand up there passes it on: heard straight, and the ball lights up with every beat (fx/throw-feel.ts) */
   ball: false };
 

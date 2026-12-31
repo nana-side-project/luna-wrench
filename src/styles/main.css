@@ -268,6 +268,9 @@ button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 /* the word is the puzzle for whoever plays without sound: it must read on the white hull, too */
 .sig-l{font-weight:700;font-size:13px;color:#f0f2f7;letter-spacing:.14em;margin-top:-4px;text-shadow:1px 0 1px #03060e,-1px 0 1px #03060e,0 1px 1px #03060e,0 -1px 1px #03060e,0 0 3px #03060e,0 0 5px rgba(3,6,14,.8)}
 .sig.clear .sig-l{color:#b6f8ff}
+.sig svg{transition:opacity .3s}
+.sig.here svg{opacity:.22}
+.sig.here .pip{display:none}
 @media (max-width:640px){.sig{top:calc(max(12px,env(safe-area-inset-top,0px)) + 146px);width:150px}}
 .clock.box{background:linear-gradient(90deg,transparent,rgba(5,7,13,.4) 18%,rgba(5,7,13,.4) 82%,transparent);border:0;clip-path:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 0 2px #05070d,0 1px 3px #05070d}
 .clock{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 58px);transform:translateX(-50%);padding:5px 12px;font-size:12px;color:var(--mira);white-space:nowrap;pointer-events:none}

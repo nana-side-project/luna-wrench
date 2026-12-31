@@ -55,6 +55,7 @@ function update(rdt: number, now: number): void {
   if (!clear && !reduced()) rel += Math.sin(now / 110) * 6 + (Math.random() - 0.5) * 9;
   sig.clear = clear;
   sig.rel = rel;
+  sig.here = !!G.inter?.here;
   if (S.phase !== 'play' || watching()) return; // who only watches is told nothing
   if ((fly || sig.ball) && far && !S.heard) {
     S.heard = true;

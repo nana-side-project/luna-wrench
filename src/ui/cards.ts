@@ -156,7 +156,9 @@ export function drawSig(): void {
   D.sigPip.setAttribute('cy', y.toFixed(1));
   D.sigPip.setAttribute('r', (6 + sig.flash * 4).toFixed(1));
   if (el.classList.contains('clear') !== sig.clear) el.classList.toggle('clear', sig.clear);
-  const lab = (sig.clear ? 'はっきり' : 'こもっている') + (behind ? '　うしろ' : '');
+  // where he can dig it up, the words above his head count: the arc steps back and points nowhere else
+  if (el.classList.contains('here') !== sig.here) el.classList.toggle('here', sig.here);
+  const lab = sig.here ? '足もと' : (sig.clear ? 'はっきり' : 'こもっている') + (behind ? '　うしろ' : '');
   if (sig.label !== lab) {
     D.sigL.textContent = lab;
     sig.label = lab;
