@@ -63,7 +63,7 @@ export function rimView(want: THREE.Vector3, at: THREE.Vector3): void {
 }
 export function rimGaze(at: THREE.Vector3): void {
   if (run.k < 0.002) return;
-  v.set(-23.2, heightAt(-23.2, at.z + 1.2) + 0.1, at.z + 1.2);
+  v.set(-24.8, heightAt(-24.8, at.z + 1) + 0.1, at.z + 1);
   at.lerp(v, 0.8 * run.k);
 }
 export const atTheEdge = (): boolean => B.ground && Math.hypot(B.pos.x - TRAIL.end.x, B.pos.z - TRAIL.end.z) < TRAIL.end.r;
