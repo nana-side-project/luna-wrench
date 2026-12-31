@@ -102,8 +102,6 @@ export interface Score {
   cam: Shot;
   /** the part he brings sits here, and slides in from outside along this azimuth; up: where its upper side looks then, in her frame (else up along her) */
   seat?: { at: P3; az: number; up?: P3 };
-  /** she stands mended already, and nothing in this list moves her */
-  whole?: boolean;
   beats: readonly Beat[];
   /** parts of her that are not (or still) there until a beat shows them */
   begin?: Partial<Record<Group, boolean>>;

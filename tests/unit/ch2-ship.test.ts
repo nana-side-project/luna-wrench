@@ -6,8 +6,9 @@ import { rad } from '../../src/core/math';
 import { SUN_DIR } from '../../src/world/layout';
 import { sunAzEl } from '../../src/world/terrain/sun';
 import { DUST } from '../../src/config/ship';
+import { crackPlay } from '../../src/chapters/ch2/ship/crack-play';
 import { SAY, CRACK as WORDS, WAKE as SCREEN } from '../../src/chapters/ch2/ship/lines';
-import { clockOf, isBlow, place, prepare, secsOf, valuesAt, valuesOf } from '../../src/story/mend-score';
+import { clockOf, isBlow, place, secsOf, valuesAt, valuesOf } from '../../src/story/mend-score';
 import { lampWants } from '../../src/world/headlamp';
 import { inSun } from '../../src/world/sunlight';
 import { fitAt, fitPlace, landing, oldFit, resetFit, rowStride, stepFit } from '../../src/world/old-fit';
@@ -90,7 +91,7 @@ describe('the look back', () => {
 });
 
 describe('the crack', () => {
-  const p = prepare(4, CRACK_WORK), c = clockOf(p);
+  const p = crackPlay(), c = clockOf(p);
   it('is closed with six blows, ton ten KAN twice, in about the time the plan gives it', () => {
     expect(CRACK_WORK.beats.filter((b) => isBlow(b.do)).map((b) => b.do)).toEqual(['ton', 'ten', 'kan', 'ton', 'ten', 'kan']);
     expect(secsOf(p)).toBeGreaterThan(9);

@@ -9,7 +9,7 @@ import { activate, progress, puzzleState, solve } from '../../../game/chapters';
 import type { ChapterPuzzle } from '../../../game/puzzle';
 import { G, OP, S } from '../../../game/state';
 import { actHooks } from '../../../input/controls';
-import { place, prepare } from '../../../story/mend-score';
+import { place } from '../../../story/mend-score';
 import { play } from '../../../story/mending';
 import { D } from '../../../ui/dom';
 import { setAction, type ActionLabel } from '../../../ui/hud';
@@ -22,6 +22,7 @@ import { setGauge } from '../../../world/ship-gauge';
 import { showPieces } from '../../../world/ship-mend';
 import { BY_STATION, openPicture, type Station } from '../station';
 import { putBolt } from './bed';
+import { crackPlay } from './crack-play';
 import { crackAt, crackLook, putPlate, showCrack, stepCrack, stopFrost } from './crack-thing';
 import { CRACK, SAY } from './lines';
 
@@ -80,7 +81,7 @@ function theWork(): Promise<boolean> {
   const no = run, blows = PATCH.off.length - 1;
   let quiet = false;
   S.p = 4;
-  const p = prepare(4, CRACK_WORK);
+  const p = crackPlay();
   const done = (): void => {
     if (no !== run) return;
     showCrack('closed');

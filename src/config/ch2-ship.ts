@@ -69,7 +69,6 @@ export const PATCH = {
   w: 0.19, h: 0.31, off: [0.085, 0.06, 0.035, 0.018, 0.012, 0.006, 0], rivets: [[-0.14, 0.255], [0.14, 0.255], [-0.14, -0.255], [0.14, -0.255]] } as const;
 /** How he closes it: he holds the plate up, three blows, and three more lower down. */
 export const CRACK_WORK: Score = {
-  whole: true,
   from: BY_THE_CRACK,
   cam: { eye: [88, 5.7, 1.6], look: [84, 2, 1.95] },
   beats: [
