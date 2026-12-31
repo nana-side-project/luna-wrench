@@ -31,7 +31,7 @@ export const SOUTH_CUES = {
     for (let i = 0; i < 7; i++) drop(d, 0.01 + 0.2 * r(), note(['A5', 'B5', 'D6'][i % 3]!) * (1 + 0.02 * r()), 0.14 + 0.2 * r(), 0.014);
   }) },
   /** Far away one window of hers comes on. */
-  farWindow: { level: 0.03, wet: 'far', must: true, make: () => into(3.4, (d) => (bell(d, 0, note('A4'), 0.8, 0.9), mode(d, 0, note('D4'), 1, 0.4, 0.09))) },
+  farWindow: { level: 0.03, wet: 'far', must: true, make: () => into(3.2, (d) => (bell(d, 0, note('A4'), 0.8, 0.9), mode(d, 0, note('D4'), 1, 0.4, 0.09))) },
 } satisfies Record<string, Def>;
 
 /** The groove under his boots is heard: a low string, held as long as he goes along it. Three voices, each a pair that beats slowly. level 0..1, reached over `secs`. */

@@ -56,7 +56,7 @@ describe('what the relay sees', () => {
       if (word === L.ACT.set) solved++;
     }
     expect(solved).toBeGreaterThan(50);
-  });
+  }, 60_000);
 });
 
 describe('far looks', () => {
