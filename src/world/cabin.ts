@@ -16,7 +16,7 @@ import type { Stage } from '../render/stage';
 import { speech } from '../story/speech';
 import { reduced } from '../game/state';
 import { holeRing, roundThing } from './notch';
-import { SCREEN_DARK, buildWiring, screenCanvas, wiringAt, wiringIn } from './memory-loss';
+import { SCREEN_DARK, buildWiring, isWiring, screenCanvas, wiringAt } from './memory-loss';
 
 /** What the movies switch on and off; everything else always stands there. */
 export const PROPS = ['Seed_Box', 'Straps_On', 'Straps_Off', 'Tag', 'Tag_Written', 'Harness_On', 'Harness_Off', 'Core', 'Socket_Cover', 'Scuff', 'Lifeline', 'Charm', 'Door'] as const;
@@ -102,7 +102,7 @@ function notchedHole(model: THREE.Object3D): void {
 }
 function build(): void {
   const model = getModel('cabin');
-  for (const o of [...scene.children]) if (o !== wiringIn()) scene.remove(o); // fetched a second time: what was made from the first goes
+  for (const o of [...scene.children]) if (!isWiring(o)) scene.remove(o); // fetched a second time: what was made from the first goes; the wiring is made once, and stays
   shrinkTextures(model, 1024, 512);
   notchedHole(model);
   scene.add(model, stars, key, key.target, fill, hemi);

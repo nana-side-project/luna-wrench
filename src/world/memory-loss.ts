@@ -255,6 +255,8 @@ export function wiringAt(t: number): void {
 
 /** Where it hangs now (null: it is not built yet), and hanging it somewhere else. */
 export const wiringIn = (): THREE.Object3D | null => wiring.parent;
+/** Is this the wiring itself? */
+export const isWiring = (o: THREE.Object3D): boolean => o === wiring;
 export const takeWiring = (into: THREE.Object3D): void => void into.add(wiring);
 /** Hang it in the room, before the shaders of `into` are built. It is made once. */
 export function buildWiring(into: THREE.Object3D): void {
