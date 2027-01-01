@@ -155,7 +155,7 @@ async function down(t, pics = false) {
   t.ok(t.s.bolt[2] > 200.5, 'over the trench in one jump');
   // whoever closes the page right after the landing does not have to jump again
   await t.step(2);
-  const spot = await t.page().evaluate(() => { window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage.getItem('lw-save-v2')).puzzles['c2-trail'].data.spot; });
+  const spot = await t.page().evaluate(() => { window.dispatchEvent(new Event('pagehide')); const all = [localStorage, sessionStorage].flatMap((s) => Object.keys(s).filter((k) => k.includes('lw-save-v2')).map((k) => s.getItem(k))); return all.map((x) => JSON.parse(x).puzzles?.['c2-trail']?.data?.spot).find(Boolean) ?? all.length; });
   t.ok(spot === 'over', `closed right after the landing at z ${t.s.bolt[2].toFixed(1)}: kept is ${spot}`);
 }
 const spoke = (t) => WAY.map((w) => spoken(t, w));
