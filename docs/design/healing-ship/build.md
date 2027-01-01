@@ -76,7 +76,7 @@ One function `shipPose(stage, k)`; numbers in `config/ship.ts`.
 
 - `rocket.ts` runs `setRepaired(0)` at import: that call only shows and hides parts. `intake.ts`, `dish.ts`, the flame's landing point and the ground sheets must read the **standing** pose. Apply the wreck in `primeOpening()`, `resetGame()`, `restoreGame()`.
 - `finishOpening(true)` (skip) stands Bolt at (-9, 2.5) with stage 0.
-- Dust: hull material only, more on upward faces, thickest on the lower, struck-out letters of the names. HOMEWARD stays readable; OUT is not until C.
+- Dust: hull material only, more on upward faces, the big 7 stays readable through it. The name stands only on the tail, under soot until C.
 - Colliders. Stage 0: foot (3.85, -2.70) r 0.6 instead of that pad. Stages 0 and 1: standing fin r 0.5. Flat fin: low, hopped over, no wall.
 - Contact shadow under the low leg: second set of values for stage 0.
 - `markShadowsDirty()` while anything moves.
