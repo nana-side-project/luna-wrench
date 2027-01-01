@@ -62,15 +62,15 @@ export function addMovie(m: Movie): void {
 }
 
 const frame = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
-/** Behind the dark: the files of a movie, at most RUN_CH2.late ms for all of them; his small lamp breathes when it takes longer than a moment. False: it cannot be shown. */
-export async function bringPacks(names: readonly PackName[]): Promise<boolean> {
+/** Behind the dark: the files of a movie, at most `ms` for all of them, and no more than RUN_CH2.cabin for each after the first; one that fails is not waited for; his small lamp breathes when it takes longer than a moment. False: it cannot be shown. */
+export async function bringPacks(names: readonly PackName[], ms: number = RUN_CH2.late): Promise<boolean> {
   const t0 = playNow(), slow = setInterval(() => {
     breathe(playNow() - t0 > RUN_CH2.lamp && veilNow() > 0.99); // left meanwhile: the picture is the game's again
   }, 100);
   try {
     let first: boolean | null = null;
     for (const n of names) {
-      const there = packPhase(n) === 'ready' || (await needPack(n, Math.max(0, RUN_CH2.late - (playNow() - t0)), frame, playNow));
+      const there: boolean = packPhase(n) === 'ready' || (await needPack(n, Math.min(first === null ? ms : RUN_CH2.cabin, Math.max(0, ms - (playNow() - t0))), frame, playNow));
       first ??= there;
       if (!first) break;
     }

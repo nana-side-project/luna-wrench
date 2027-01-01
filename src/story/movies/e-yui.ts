@@ -581,9 +581,8 @@ async function play(a: Act, q: SeqCtx, next: Act | undefined): Promise<void> {
 async function body(q: SeqCtx): Promise<void> {
   veil(1, 0);
   try {
-    const t0 = performance.now(), black = 8000;
-    if (!(await ready(black))) return;
-    const inShip = await needPack('cabin', Math.max(1500, black - (performance.now() - t0)), frame);
+    if (!(await ready(8000))) return;
+    const inShip = await needPack('cabin', 1500, frame);
     for (const a of inShip ? [name, spot, ship] : [name, spot]) await rehearse(a);
     putBack();
     run.loud = true;
