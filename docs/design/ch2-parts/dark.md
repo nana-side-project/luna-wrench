@@ -104,7 +104,7 @@ Print in the world: `p = things.C.plate.localToWorld(−C.half − 0.03, PRINT.y
 **3.4 What the button says works.** 持つ on C in the snow only rocks it. That is right and answered at once; but the label must say so before: while `dark.free < 1` the verb is 「引く」 (new verb `tug` in `VERBS`; (A)), and 持つ only when
 the snow is gone. Same function decides label and act (`deed()`).
 
-**3.5 Who is lost.** `LOST` 75 / 120 / 165 → **45 / 80 / 120** s without a new sight; while B is dark **20 / 45 / 75**. First sign: glint or the note of the tall blade; second: 「ミラに聞く」 comes up; third: 「光って、まっすぐしか行けないのね。」 once.
+**3.5 Who is lost.** `LOST` 75 / 120 / 165 → **25 / 45 / 120** s without a new sight; while B is dark **20 / 45 / 75**. First sign: glint or the note of the tall blade; second: 「ミラに聞く」 comes up; third: 「光って、まっすぐしか行けないのね。」 once.
 Setting すぐ halves, なし leaves only the menu. The five rows of `HINTS` stay word for word. In row `dark` the third answer's soft pin on B (6 s) stays.
 Flow's 90 s rule for the ask button must not run in this station.
 

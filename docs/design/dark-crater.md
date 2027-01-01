@@ -290,12 +290,12 @@ First 回す: 「スティックで、光が動く」 案 (keys: 「<kbd>A</kbd>
 
 ### Somebody who is really lost
 
-The clock counts seconds without a **new** sight (a thing lit for the first time, a new place, something carried to a new part of the crater). It stands still in scenes and runs at half speed while he turns something. Each new sight sets it to zero and takes the button away.
+The clock counts seconds without a **new** sight (a thing lit for the first time, a new place, something carried to a new part of the crater). It stands still in scenes and while he turns something. Each new sight sets it to zero and takes the button away.
 
 | After | |
 |---|---|
-| 45 s (20 s while no light has come down yet) | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words. A sign glints only where he can see it: if the place is out of his picture it waits up to 8 s for him to look there, and is else only heard |
-| 80 s (45 s) | 「ミラに聞く」 comes up softly **right over his thumb's buttons** (he never found it in the card). She stays silent |
+| 25 s (20 s while no light has come down yet) | The world: the south blade gives one soft note and a grain of starlight runs down it; or, if he carries nothing, the nearest unused thing within 25 m glints once. While B is dark: from the rim B glints, from below A does. No words. A sign glints only where he can see it: if the place is out of his picture it waits up to 8 s for him to look there, and is else only heard |
+| 45 s | 「ミラに聞く」 comes up softly **right over his thumb's buttons** (he never found it in the card). She stays silent |
 | 120 s (75 s) | One line about light, never about a thing: 「光って、まっすぐしか行けないのね。」 案 (once in the whole crater) |
 
 When he asks (also from the pause menu, always), by the first link of the light's way that is missing now:
