@@ -24,6 +24,16 @@ export function prepareSouth(): void {
   while (south.ahead.length) south.ahead.shift()!();
   south.open = was;
 }
+/** The ground as it is drawn while the south is open, asked for while it may not be: nobody is told. */
+export function asOpen<T>(f: () => T): T {
+  const was = south.open;
+  south.open = true;
+  try {
+    return f();
+  } finally {
+    south.open = was;
+  }
+}
 /** Whoever draws something out there puts it right when the south opens or closes. */
 export const onSouth = (f: () => void): void => void south.tell.push(f);
 export const southOpen = (): boolean => south.open;

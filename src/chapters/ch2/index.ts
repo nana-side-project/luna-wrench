@@ -39,7 +39,7 @@ import { freshSoil } from './ship/bed';
 import { restStation } from './ship/rest';
 import { printsStation } from './ship/wake';
 import { dropRelay, leanMast } from './south/relay';
-import { southAt, southPuzzles, southStation, type SouthStep } from './south/station';
+import { homeFromSave, southAt, southPuzzles, southStation, type SouthStep } from './south/station';
 import { ORDER, sayEdge, type At, type Station } from './station';
 import { keepState, resetState, state } from './state';
 
@@ -193,6 +193,7 @@ export async function play(at: At, fresh: boolean): Promise<void> {
     setting(under.at);
     await wholeCrater(no);
     if (no !== run.no) return;
+    homeFromSave();
     if (!(await part(under, false, no))) return;
   }
   for (const next of ORDER.slice(from)) {
@@ -209,6 +210,7 @@ export async function play(at: At, fresh: boolean): Promise<void> {
     if (next === 'dark') {
       await wholeCrater(no);
       if (no !== run.no) return;
+      homeFromSave(); // on the way from the south it has been taken already
     }
     const over = part(s, fresh, no);
     if (next === 'dark' && fresh) void showChapterTitle(null, TITLE, RUN_CH2.title); // over its first picture, down from the rim

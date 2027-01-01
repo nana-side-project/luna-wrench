@@ -8,6 +8,7 @@ import { OP, S } from '../game/state';
 import { setSun } from '../world/sky';
 import { BLADES, DOWN, ORIGIN, PLAN, faceOf, stand, toWorld, groundAt } from '../world/dark/plan';
 import { anew, dark, darkSet, him, enterDark, leaveDark, prepareCrater } from '../world/dark/set';
+import { HOME, homePixels } from '../world/dark/home';
 import { mirrorAModel } from '../world/dark/rim-mirror';
 import { dust } from '../fx/particles';
 import { heightAt } from '../world/terrain';
@@ -123,6 +124,8 @@ addHooks({
   },
   /** What is left of the place once he is out of it. */
   darkLeft: () => ({ in: !!place.now, stage: !!stage.now, work: !!dark.work, down: actHooks.down === visit.press, palm: B.palm.k, hail: B.hail, lamp: dark.lamp, fov: camera.fov, action: !!action.cur, gaze: !!gaze.at, lock: standStill.some((f) => f()), hand: dark.hand }),
+  /** The still picture of the plain that stands round the rim: whether there is one, how much of it shows; `pixels`: itself, upside down. */
+  home: (pixels = false) => ({ there: HOME.uHome.value !== null, north: HOME.uNorth.value, tone: HOME.uTone.value, ...(pixels ? homePixels() : {}) }),
   /** The building of the set in its steps, for whoever wants to time them. */
   buildDark: (): Generator<void> => prepareCrater(),
 });
