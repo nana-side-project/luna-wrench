@@ -2,7 +2,7 @@
 // has looked after it, __lw.oldPrints() where the prints are, __lw.oldStones() stones that lie in the groove. __lw.night(s): the night after the crash,
 // held at s of the picture (null: gone); __lw.nightNow() where it is, or null.
 import { addPrint } from '../fx/ground-marks';
-import { oldTracks, sweptNow, sweepTracks } from '../world/old-tracks';
+import { AFAR, oldTracks, sweptNow, sweepTracks } from '../world/old-tracks';
 import { backPrints, oldOut, outPrints, restPrints } from '../world/old-way';
 import { stones } from '../world/props';
 import { leaveNight, nightNow, nightTraces, showNight } from '../story/night-passes';
@@ -14,6 +14,8 @@ addHooks({
   nightNow,
   nightTraces,
   freshPrint: addPrint,
+  /** For comparing pictures: the whole way is drawn, from wherever it is seen. */
+  oldWayWhole: (on: boolean) => void (AFAR.all = on),
   oldWay: () => ({ swept: sweptNow(), shown: oldTracks.visible && oldTracks.layers.mask !== 0, ...glanceNow() }),
   sweepOld: sweepTracks,
   oldPrints: () => ({ out: outPrints, back: backPrints, rest: restPrints }),

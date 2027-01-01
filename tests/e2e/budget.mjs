@@ -302,6 +302,21 @@ PARTS.crack = async () => {
   }
 };
 
+/** The station after it, the relay's mast on his back: the views beside her that were the dearest of all. */
+PARTS.south = async () => {
+  await page.goto(url + '?tier=phone&from=south');
+  await until(() => window.__lw?.frames > 1, 'the page');
+  await page.evaluate(() => { window.__lw.fastText(true); document.querySelector('#start').click(); });
+  await until(() => window.__lw.ch2().on === 'south' && window.__lw.S().phase === 'play' && window.__lw.ch2().veil < 0.01 && window.__lw.ch2().goal?.t, 'the mast on his back');
+  await page.evaluate((all) => { window.__lw.maxStep = 0.25; window.__lw.setTools({ ...all, basket: 4 }); window.__lw.giveIron(700); }, ALL);
+  await dugUp();
+  for (const [x, z] of [[3.5, 2.5], [2.5, 2.5], [6, 4]]) for (const yaw of [3.9, 4.1, 4.3, 0.8, 2.4, 5.5]) {
+    await page.evaluate(([x, z, yaw]) => { window.__lw.teleport(x, z); window.__lw.cam({ yaw, pitch: 0.13 }); }, [x, z, yaw]);
+    await frames(3);
+    await measure(`the mast on his back, at ${x}, ${z}, looking ${yaw}`);
+  }
+};
+
 const want = process.argv.slice(2), names = want.length ? want : Object.keys(PARTS);
 for (const n of names) if (!PARTS[n]) throw new Error(`no part ${n}: ${Object.keys(PARTS).join(', ')}`);
 for (const name of names) {
