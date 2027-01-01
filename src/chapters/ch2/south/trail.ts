@@ -106,7 +106,7 @@ export function stepTrail(rdt: number): void {
       kept.far = w.s;
       progress(KEY);
     }
-    const reached: Spot = z > -TRAIL.slow - 2 ? 'rim' : z > -TRAIL.over + 2 ? 'over' : z > 186 ? 'trench' : z > -TRAIL.slit ? 'slit' : z > 129 ? 'mouth' : 'hill';
+    const reached: Spot = z > -TRAIL.slow - 2 ? 'rim' : z > -TRAIL.over + 0.3 ? 'over' : z > 186 ? 'trench' : z > -TRAIL.slit ? 'slit' : z > 129 ? 'mouth' : 'hill';
     if (B.ground && SPOT_ORDER.indexOf(reached) > SPOT_ORDER.indexOf(kept.spot)) {
       kept.spot = reached;
       progress(KEY);

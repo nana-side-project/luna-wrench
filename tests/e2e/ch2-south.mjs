@@ -153,6 +153,10 @@ async function down(t, pics = false) {
   await t.until((s) => s.ground, 'he lands', 6);
   await t.stick(0, 0);
   t.ok(t.s.bolt[2] > 200.5, 'over the trench in one jump');
+  // whoever closes the page right after the landing does not have to jump again
+  await t.step(2);
+  const spot = await t.page().evaluate(() => { window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage.getItem('lw-save-v2')).puzzles['c2-trail'].data.spot; });
+  t.ok(spot === 'over', `closed right after the landing at z ${t.s.bolt[2].toFixed(1)}: kept is ${spot}`);
 }
 const spoke = (t) => WAY.map((w) => spoken(t, w));
 
