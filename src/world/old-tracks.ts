@@ -14,7 +14,7 @@ import { stones } from './props';
 import { heightAt } from './terrain';
 import { combUniforms } from './terrain/comb-map';
 import { ironUniforms, sinceLanding } from './terrain/iron-map';
-import { groundAt } from './terrain/mesh';
+import { beforeRender, groundAt, inView } from './terrain/mesh';
 import './terrain/valley-shade';
 import { SOUTH_GLSL } from './terrain/mesh-material';
 import { REACH_GLSL, WALK_EDGE, beforeSouth, onSouth, reach, southOpen, uSouth } from './terrain/region';
@@ -171,6 +171,46 @@ oldTracks.matrixAutoUpdate = false;
 oldTracks.renderOrder = -1; // under everything the player does to the ground
 scene.add(oldTracks);
 sinceLanding.push(oldTracks); // not in her memories: she saw the plain before
-let whole: THREE.BufferGeometry = plainOnly;
-beforeSouth(() => void (whole = wholeWay()));
-onSouth(() => void (oldTracks.geometry = southOpen() ? whole : plainOnly));
+/** From before `from` (m south) nothing that lies beyond `near` can be seen: the front ridge and the walls of the valley's mouth stand before it. */
+export const AFAR = { from: 30, near: 120, all: false };
+/** A piece of the whole way: so many triangles that lie one after the other, and the circle on the ground round them. */
+interface Run { at: number; n: number; x: number; z: number; r: number; z0: number }
+const whole = { g: plainOnly, all: new Uint32Array(0) as Uint16Array | Uint32Array, runs: [] as Run[] };
+/** The whole way in pieces of a few metres, in the order in which they lie over each other. */
+function inRuns(g: THREE.BufferGeometry): void {
+  const all = g.index!.array.slice() as Uint16Array | Uint32Array, p = g.getAttribute('position'), runs: Run[] = [], LONG = 24, WIDE = 7;
+  for (let i = 0; i < all.length; ) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
+    for (; i + n < all.length && n < LONG * 3; n += 3) {
+      const v = [0, 1, 2].map((k) => all[i + n + k]!), x = v.map((k) => p.getX(k)), z = v.map((k) => p.getZ(k));
+      const a = Math.min(x0, ...x), b = Math.max(x1, ...x), c = Math.min(z0, ...z), d = Math.max(z1, ...z);
+      if (n && Math.max(b - a, d - c) > WIDE) break; // another way begins here
+      [x0, x1, z0, z1] = [a, b, c, d];
+    }
+    runs.push({ at: i, n, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, z0 });
+    i += n;
+  }
+  g.index!.setUsage(THREE.DynamicDrawUsage);
+  Object.assign(whole, { g, all, runs });
+}
+const last = { x: 1e9, z: 1e9, dx: 0, dz: 0, k: 0, swept: 0, all: false };
+/** Only what the camera can see of it: 14,000 triangles lie between the ship and the crater, and most are behind him or behind the hills. */
+beforeRender((cam) => {
+  if (oldTracks.geometry === plainOnly) return;
+  const e = cam.matrixWorld.elements, x = e[12], z = e[14], dx = -e[8], dz = -e[10], k = cam.projectionMatrix.elements[0]!, swept = uSwept.value, { all } = AFAR;
+  // as the plain's own blocks: hardly moved, hardly turned, and everything is as it was
+  if ((x - last.x) ** 2 + (z - last.z) ** 2 < 0.09 && (dx - last.dx) ** 2 + (dz - last.dz) ** 2 < 0.0003 && Math.abs(k - last.k) < 0.002 && swept === last.swept && all === last.all) return;
+  Object.assign(last, { x, z, dx, dz, k, swept, all });
+  const index = whole.g.index!, to = index.array as Uint16Array | Uint32Array, hidden = z < AFAR.from;
+  let n = 0;
+  for (const r of whole.runs) {
+    if (!all && ((hidden && r.z0 > AFAR.near) || Math.hypot(r.x, r.z) + r.r < swept - 3 || !inView(r.x, r.z, r.r + 0.5))) continue;
+    for (let i = r.at; i < r.at + r.n; i++) to[n++] = whole.all[i]!;
+  }
+  whole.g.setDrawRange(0, n);
+  index.clearUpdateRanges();
+  index.addUpdateRange(0, n);
+  index.needsUpdate = true;
+});
+beforeSouth(() => inRuns(wholeWay()));
+onSouth(() => void (oldTracks.geometry = southOpen() ? whole.g : plainOnly));

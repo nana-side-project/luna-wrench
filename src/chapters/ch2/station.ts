@@ -28,6 +28,8 @@ export interface Station {
   hint?(): string | null;
   /** true: he walks and nothing else goes on, so the crater may be built in small steps */
   calm?(): boolean;
+  /** true: he is on to something by himself just now, and the clock of who is lost stands still */
+  busy?(): boolean;
   /** it has its own clock for who is lost: the chapter does not bring up 「ミラに聞く」 */
   ownAsk?: boolean;
   /** the next station goes on in its place: leave() waits until that one is left */

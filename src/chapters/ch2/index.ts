@@ -9,7 +9,7 @@ import { CH, abilities, onChapterEvent, puzzleState, registerChapter } from '../
 import { hintTarget } from '../../game/flow';
 import { saveGround } from '../../game/gather';
 import { ask, hintCfg } from '../../game/hints';
-import { dropPack, onPack, packFrom, wantPack } from '../../core/packs';
+import { dropPack, onPack, packFrom, packPhase, wantPack } from '../../core/packs';
 import { requestSave, writeNow } from '../../game/save';
 import { S, SETTINGS } from '../../game/state';
 import { setShadowReach } from '../../render/renderer';
@@ -47,13 +47,18 @@ import { keepState, resetState, state } from './state';
 /** What it is made of. Without the workshop there is no movie; without the cabin it leaves one shot out. */
 const FILES = ['workshop', 'cabin'] as const;
 const show = { no: 0 };
+/** One after the other: on a slow line the workshop, without which there is no movie, has it for itself. */
+function bringCabin(s: Station): void {
+  const first = packPhase(FILES[0]);
+  if ((s.at === 'rest' || s.at === 'yui') && (first === 'steps' || first === 'ready')) wantPack(FILES[1]);
+}
 const yuiStation: Station = {
   at: 'yui',
   enter: async () => {
     const no = ++show.no;
     S.phase = 'cine';
     veil(1, 0);
-    const there = await bringPacks(FILES);
+    const there = await bringPacks(FILES, RUN_CH2.first); // as long as they are on their way, his small lamp breathing
     if (no !== show.no) return;
     if (there) {
       await pdelay(RUN_CH2.still, RUN_CH2.still);
@@ -117,11 +122,11 @@ function found(): void {
 }
 function stepLost(s: Station, rdt: number): void {
   if (s.ownAsk || s.at === 'end' || S.phase !== 'play' || seqState.id || document.hidden || veilNow() > 0.01) return;
-  lost.t += rdt;
+  if (!s.busy?.()) lost.t += rdt;
   if ((lost.look -= rdt) > 0) return;
   lost.look = 1;
-  const slow = SETTINGS.hintSpeed, secs = Math.hypot(B.pos.x, B.pos.z) < RUN_CH2.lost.near ? RUN_CH2.lost.ship : RUN_CH2.lost.far; // beside her there is little to look at
-  const want = slow !== 'off' && (abilities.ask || lost.t >= secs * (slow === 'soon' ? 0.5 : 1)) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
+  const slow = SETTINGS.hintSpeed;
+  const want = slow !== 'off' && (abilities.ask || lost.t >= RUN_CH2.lost * (slow === 'soon' ? 0.5 : 1)) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
   if (want === abilities.ask) return;
   abilities.ask = want;
   if (want) askNear(true);
@@ -186,7 +191,7 @@ export async function play(at: At, fresh: boolean): Promise<void> {
     await Promise.race([before, pdelay(1000, 1000)]); // it tidies up behind itself first
     if (no !== run.no) return;
   }
-  if (ORDER.indexOf(at) <= ORDER.indexOf('yui')) for (const p of FILES) wantPack(p); // 22 s of `rest` to bring them in
+  if (ORDER.indexOf(at) <= ORDER.indexOf('yui')) wantPack(FILES[0]); // 22 s of `rest` to bring them in; the cabin follows: update()
   const from = ORDER.indexOf(at), under = from > 0 ? STATIONS[ORDER[from - 1]!] : null;
   if (under?.stays) {
     run.below = under;
@@ -278,6 +283,7 @@ export function registerCh2(): void {
       on?.update?.(rdt, now);
       below?.update?.(rdt, now);
       if (!on) return;
+      bringCabin(on);
       if (mayBuild(on)) buildCrater();
       stepLost(on, rdt);
       stepGoal(on);

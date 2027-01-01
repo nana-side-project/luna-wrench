@@ -778,9 +778,12 @@ export function answer(): string | null {
 const QUIET = 30, clockOf = (): readonly [number, number, number] => (noLight() ? LOST.dark : LOST.lit), slowness = (): number => (SETTINGS.hintSpeed === 'soon' ? 0.5 : 1);
 /** The clock counts s without a new sight. First the world gives a sign, without a word; then she can be asked. */
 function help(rdt: number, playing: boolean): void {
-  if (!playing || run.over || voice.busy || run.busy) return;
+  if (!playing || run.over || run.busy) return;
   if (SETTINGS.hintSpeed === 'off') return void (abilities.ask = false);
-  run.lost += rdt * (run.hand ? 0.5 : 1);
+  const s = stick();
+  if (run.hand && Math.hypot(s.x, s.y) > 0.05) return; // he turns a glass
+  run.lost += rdt;
+  if (voice.busy) return; // her words belong to the time, but nothing comes into them
   if (run.lost > clockOf()[run.signs]! * slowness()) {
     run.signs++;
     if (run.signs === 1) signal();

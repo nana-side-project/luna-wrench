@@ -27,6 +27,76 @@ export function limitCasters(root: THREE.Object3D, caps: Readonly<Record<string,
   });
 }
 
+const seenFrom = new THREE.Matrix4(), eye = new THREE.Vector3();
+const corners = Array.from({ length: 8 }, () => new THREE.Vector4()), FACES = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]] as const;
+/** A face cut by the edges of the picture: what is left of it, as x, y, w; two buffers, used in turn. */
+const cut = [new Float32Array(48), new Float32Array(48)] as const;
+/** Inside one edge of the picture (> 0): left, right, lower, upper, before the eye. */
+const inside = (e: number, x: number, y: number, w: number): number => (e === 0 ? w + x : e === 1 ? w - x : e === 2 ? w + y : e === 3 ? w - y : w - 1e-4);
+const boxes = new WeakMap<THREE.BufferGeometry, THREE.Box3[]>();
+/** The boxes round its triangles, three by three over its two longer sides: a low thing with one tall corner has no tall box. */
+function boxesOf(g: THREE.BufferGeometry): THREE.Box3[] {
+  const have = boxes.get(g);
+  if (have) return have;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const all = g.boundingBox!, size = all.getSize(eye).toArray(), low = size.indexOf(Math.min(...size)), [a, b] = [0, 1, 2].filter((k) => k !== low) as [number, number], lo = all.min.toArray();
+  const p = g.getAttribute('position'), ix = g.index, n = ix ? ix.count : p.count, cells = Array.from({ length: 9 }, () => new THREE.Box3()), t = [0, 1, 2].map(() => new THREE.Vector3());
+  const third = (k: number): number => Math.min(2, Math.max(0, Math.floor(((t.reduce((q, v) => q + v.getComponent(k), 0) / 3 - lo[k]!) / (size[k]! || 1)) * 3)));
+  for (let i = 0; i < n; i += 3) {
+    t.forEach((v, k) => v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k));
+    const c = cells[third(a) * 3 + third(b)]!;
+    for (const v of t) c.expandByPoint(v);
+  }
+  const some = cells.filter((c) => !c.isEmpty());
+  boxes.set(g, some);
+  return some;
+}
+/** Can any of it be in this camera's picture? Asked of its boxes as they stand, face by face: far closer than the sphere three.js asks of, for a flat thing, a long one and a large one beside the picture. */
+export const inPicture = (m: THREE.Mesh, cam: THREE.Camera): boolean => boxesOf(m.geometry).some((b) => boxSeen(b, m, cam));
+function boxSeen(b: THREE.Box3, m: THREE.Mesh, cam: THREE.Camera): boolean {
+  if (b.containsPoint(eye.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(seenFrom.copy(m.matrixWorld).invert()))) return true;
+  seenFrom.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(m.matrixWorld);
+  corners.forEach((c, i) => c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z, 1).applyMatrix4(seenFrom));
+  for (const face of FACES) {
+    let from: Float32Array = cut[0], to: Float32Array = cut[1], n = 4;
+    face.forEach((i, k) => {
+      from[k * 3] = corners[i]!.x;
+      from[k * 3 + 1] = corners[i]!.y;
+      from[k * 3 + 2] = corners[i]!.w;
+    });
+    for (let e = 0; e < 5 && n; e++) {
+      let o = 0;
+      for (let i = 0; i < n; i++) {
+        const p = i * 3, q = ((i + 1) % n) * 3, a = inside(e, from[p]!, from[p + 1]!, from[p + 2]!), c = inside(e, from[q]!, from[q + 1]!, from[q + 2]!);
+        if (a >= 0) {
+          for (let k = 0; k < 3; k++) to[o * 3 + k] = from[p + k]!;
+          o++;
+        }
+        if (a >= 0 !== c >= 0) {
+          for (let k = 0; k < 3; k++) to[o * 3 + k] = from[p + k]! + ((from[q + k]! - from[p + k]!) * a) / (a - c);
+          o++;
+        }
+      }
+      [from, to, n] = [to, from, o];
+    }
+    if (n) return true;
+  }
+  return false;
+}
+/** Every mesh under `root` is drawn with no triangle at all while all of it is out of the picture. Its shadow stays. Call it after limitCasters(). */
+export function emptyUnseen(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const before = m.onBeforeRender;
+    m.onBeforeRender = function (this: THREE.Object3D, ...a) {
+      if (inPicture(m, a[2])) before.apply(this, a);
+      else m.geometry.setDrawRange(0, 0);
+    };
+    m.onAfterRender = () => m.geometry.setDrawRange(0, Infinity); // the shadow pass comes before the picture, and has a range of its own
+  });
+}
+
 /** The connected parts of a mesh, largest surface first: each a list of triangle numbers. Vertices are split along seams and hard edges, so they are joined by position first. */
 export function connectedParts(g: THREE.BufferGeometry): { area: number; tris: number[] }[] {
   const pos = g.getAttribute('position'), index = g.index!, n = index.count / 3;

@@ -99,11 +99,12 @@ function glint(): THREE.Group {
 }
 /** The half moon that stands in the gap of the cloth. */
 function moonBall(): THREE.Group {
+  // her sun stands square to the eye, wherever that is: the line between light and dark goes through her middle
   const g = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
-    uniforms: { s: { value: V(0.9, 0.32, 0.3).normalize() } },
-    vertexShader: 'varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 n; uniform vec3 s;
-      void main(){ vec3 k = normalize(n); float l = smoothstep(-.03, .45, dot(k, s)), q = .5 + .5 * sin(k.x * 5. + k.y * 3.) * sin(k.y * 6. - k.x * 2.);
+    uniforms: { s: { value: V(0.9, 0.32, 0.3) } },
+    vertexShader: 'varying vec3 n, sun; uniform vec3 s; void main(){ n = normal; vec3 eye = normalize(cameraPosition - modelMatrix[3].xyz); sun = normalize(normalize(s - eye * dot(s, eye)) + eye * .1); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 n, sun;
+      void main(){ vec3 k = normalize(n); float l = smoothstep(-.02, .3, dot(k, normalize(sun))), q = .5 + .5 * sin(k.x * 5. + k.y * 3.) * sin(k.y * 6. - k.x * 2.);
         gl_FragColor = vec4(vec3(.80, .78, .70) * (1. - .35 * q) * 1.6 * (l + .012), 1.); }`,
   }));
   const halo = haloSprite(11, 0.12, 0.14, 0.19);

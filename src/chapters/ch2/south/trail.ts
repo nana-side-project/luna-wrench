@@ -148,4 +148,6 @@ export function lowGaze(at: THREE.Vector3): void {
 /** The clock of who is lost stands still while he walks one of the ways that lead nowhere: he is finding that out by himself. */
 let tick = 0;
 export const lostHeld = (): number => (onARound(B.pos.x, B.pos.z) || (steering() && feel.now().row === 'out') ? (tick = (tick + 0.07) % 0.9) : (tick = 0));
+/** ... and so does the one of 「ミラに聞く」 while he goes along any of the old trails. Standing there he may be lost. */
+export const following = (): boolean => run.on && steering() && (feel.now().row !== null || onARound(B.pos.x, B.pos.z));
 export const reached = (): void => solve(KEY);

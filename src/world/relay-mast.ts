@@ -20,29 +20,38 @@ function on(bone: number, ...g: THREE.BufferGeometry[]): THREE.BufferGeometry[] 
   }
   return g;
 }
+/** What throws its shadow, and what lies so close to that that its own shadow is not seen. */
+interface Piece { solid: THREE.BufferGeometry[]; fine: THREE.BufferGeometry[] }
 /** A shallow bowl that opens along +z, its back at the origin. */
-function dish(): THREE.BufferGeometry[] {
+function dish(): Piece {
   const p: THREE.Vector2[] = [];
   for (let i = 0; i <= 5; i++) p.push(new THREE.Vector2((DISH * i) / 5, 0.07 * (i / 5) ** 2 + 0.03));
   const face = paint(new THREE.LatheGeometry(p, 18).rotateX(Math.PI / 2), HUE.cream, 1), back = paint(new THREE.LatheGeometry(p.map((v) => new THREE.Vector2(v.x, v.y - 0.012)).reverse(), 18).rotateX(Math.PI / 2), HUE.orange);
-  return [face, back, ring(DISH, 0.012, HUE.dark, 0, 0, 0.1, 0, 0, 18), rod(0.008, 0.13, HUE.steel, 0, 0, 0.09, Math.PI / 2, 0, 5, 1), paint(new THREE.SphereGeometry(0.024, 8, 6).translate(0, 0, 0.16), HUE.copper), rod(0.03, 0.06, HUE.dark, 0, 0, 0.01, Math.PI / 2, 0, 7, 1)];
+  return { solid: [back, rod(0.008, 0.13, HUE.steel, 0, 0, 0.09, Math.PI / 2, 0, 5, 1)], fine: [face, ring(DISH, 0.012, HUE.dark, 0, 0, 0.1, 0, 0, 18), paint(new THREE.SphereGeometry(0.024, 8, 6).translate(0, 0, 0.16), HUE.copper), rod(0.03, 0.06, HUE.dark, 0, 0, 0.01, Math.PI / 2, 0, 7, 1)] };
 }
-function build(): THREE.BufferGeometry {
-  const g: THREE.BufferGeometry[] = [];
+function build(): { geo: THREE.BufferGeometry; casts: number } {
+  const g: THREE.BufferGeometry[] = [], fine: THREE.BufferGeometry[] = [];
   // 0: the mast with its hub, its small pack, and a collar for every ear
   g.push(...on(0,
     rod(0.03, 0.62, HUE.steel, 0, HUB + 0.2, 0, 0, 0, 9, 1), rod(0.021, TOP - HUB - 0.36, HUE.cream, 0, (TOP + HUB + 0.36) / 2 - 0.02, 0, 0, 0, 8, 1),
-    rod(0.075, 0.1, HUE.dark, 0, HUB, 0, 0, 0, 12, 1), ring(0.077, 0.014, HUE.orange, 0, HUB + 0.045, 0), box(0.15, 0.17, 0.1, HUE.orange, 0, HUB + 0.17, -0.07), box(0.156, 0.03, 0.106, HUE.cream, 0, HUB + 0.2, -0.07), box(0.07, 0.022, 0.02, HUE.dark, 0, HUB + 0.13, -0.125),
+    rod(0.075, 0.1, HUE.dark, 0, HUB, 0, 0, 0, 12, 1), box(0.15, 0.17, 0.1, HUE.orange, 0, HUB + 0.17, -0.07), paint(new THREE.SphereGeometry(0.05, 12, 8).translate(0, TOP, 0), '#f2ead8', 1),
+  ));
+  fine.push(...on(0,
+    ring(0.077, 0.014, HUE.orange, 0, HUB + 0.045, 0), box(0.156, 0.03, 0.106, HUE.cream, 0, HUB + 0.2, -0.07), box(0.07, 0.022, 0.02, HUE.dark, 0, HUB + 0.13, -0.125),
     ...EAR.flatMap((y) => [rod(0.042, 0.07, HUE.dark, 0, y, 0, 0, 0, 10, 1), ring(0.043, 0.009, HUE.copper, 0, y + 0.036, 0)]),
-    rod(0.034, 0.05, HUE.dark, 0, TOP - 0.06, 0, 0, 0, 10, 1), paint(new THREE.SphereGeometry(0.05, 12, 8).translate(0, TOP, 0), '#f2ead8', 1),
+    rod(0.034, 0.05, HUE.dark, 0, TOP - 0.06, 0, 0, 0, 10, 1),
   ));
   // 1..3: its legs, hanging straight down from their hinge
   for (let i = 0; i < 3; i++) g.push(...on(1 + i, rod(0.024, LEG * 0.56, HUE.orange, 0, -LEG * 0.28, 0, 0, 0, 7, 1), rod(0.016, LEG * 0.5, HUE.steel, 0, -LEG * 0.74, 0, 0, 0, 6, 1), rod(0.045, 0.025, HUE.dark, 0, -LEG + 0.01, 0, 0, 0, 9, 1), box(0.05, 0.035, 0.05, HUE.dark, 0, -LEG * 0.55, 0)));
   // 4..6: its ears
-  for (let i = 0; i < 3; i++) g.push(...on(4 + i, ...dish()));
-  const all = merge(g);
-  for (const q of g) q.dispose();
-  return all;
+  for (let i = 0; i < 3; i++) {
+    const d = dish();
+    g.push(...on(4 + i, ...d.solid));
+    fine.push(...on(4 + i, ...d.fine));
+  }
+  const geo = merge([...g, ...fine]), casts = g.reduce((n, q) => n + q.getAttribute('position').count, 0);
+  for (const q of [...g, ...fine]) q.dispose();
+  return { geo, casts };
 }
 
 /* ---------- small lights: round, always towards the eye ---------- */
@@ -120,7 +129,7 @@ export interface Mast {
 }
 /** A new one, in the scene, folded at the origin. */
 export function makeMast(): Mast {
-  const geo = build(), bones: THREE.Bone[] = Array.from({ length: 7 }, () => new THREE.Bone());
+  const { geo, casts } = build(), bones: THREE.Bone[] = Array.from({ length: 7 }, () => new THREE.Bone());
   for (let i = 1; i < 7; i++) bones[0]!.add(bones[i]!);
   const root = new THREE.SkinnedMesh(geo, rigid(hardwareMat()));
   root.name = 'RelayMast';
@@ -128,6 +137,8 @@ export function makeMast(): Mast {
   root.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
   root.customDepthMaterial = rigidDepth;
   root.castShadow = root.receiveShadow = true;
+  root.onBeforeShadow = () => geo.setDrawRange(0, casts);
+  root.onAfterShadow = () => geo.setDrawRange(0, Infinity);
   root.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.05, 0), 1.6);
   const turnTo = [0, 0, 0], tilt = [0, 0, 0];
   const pose = (k: number): void => {

@@ -1,7 +1,7 @@
 // Chapter 2 as one run, the frame round its stations (docs/design/ch2-run.md): how a save of chapter 1 goes on into it, what every station finds when
 // the page was closed in it, what is left behind when the game begins anew, a memory watched inside a place, the movie's files late or missing, the last card.
 // It asks only for what holds with any station in it. The page's clock is moved on by hand (clock.mjs).
-// LW_URL: a built game, served. LW_ONLY: comma list of parts (done, rw, stations, hidden, late-frames, reload, soil, recall, late, lost, card). LW_SHOTS: a folder for pictures (844 x 390).
+// LW_URL: a built game, served. LW_ONLY: comma list of parts (done, rw, stations, hidden, late-frames, reload, soil, recall, late, lost, fork, strip, card). LW_SHOTS: a folder for pictures (844 x 390).
 import path from 'node:path';
 import { heldClock } from './clock.mjs';
 const { chromium } = await import(process.env.LW_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -241,6 +241,17 @@ const parts = {
     const is = await look();
     must(JSON.stringify(is) === JSON.stringify(was), 'and everything is as it was: ' + JSON.stringify(is));
     must(await lw(() => window.__lw.movie().pack === 'idle'), 'the cabin is thrown away again');
+    // every new cabin has Mira's wiring once: three rounds cost the same
+    const cost = [];
+    for (let i = 0; i < 3; i++) {
+      await lw(() => window.__lw.recall('ch1-A'));
+      for (let i = 0; i < 400 && !(await lw(() => window.__lw.movie().cabin && window.__lw.ch2().veil < 0.01)); i++) (await go(0.05, null, 50), await page.waitForTimeout(10));
+      await go(4);
+      cost.push(await lw(() => { const g = window.__lw.gfx(); return [g.tris, g.calls, g.geometries].join(); }));
+      await lw(() => window.__lw.visitDo('skip'));
+      await go(8, () => !window.__lw.movie().id && window.__lw.ch2().veil === 0);
+    }
+    must(new Set(cost).size === 1, 'the cabin fetched again and again draws the same: ' + cost.join(' | '));
   },
   async late() {
     // they come: the movie is seen, and both are thrown away in the dark after it
@@ -252,14 +263,19 @@ const parts = {
     must(f.workshop === 'idle' && m.pack === 'idle' && f.veil === 1, 'workshop and cabin are thrown away behind the dark');
     must(f.crater.steps >= 1, `the crater is begun there (its first step: ${Math.round(f.crater.longest)} ms here)`);
     for (const how of ['missing', 'slow']) {
-      const slow = [];
+      const slow = [], asked = [], note = (r) => /(workshop|cabin)[^/]*\.glb/.test(r.url()) && asked.push(r.url().match(/workshop|cabin/)[0]);
+      page.on('request', note);
       await page.route(/workshop.*\.glb/, (r) => (how === 'missing' ? r.abort() : slow.push(r)));
       await open(chapter2('yui'));
-      const secs = await go(14, () => window.__lw.ch2().on === 'prints', 100);
-      const n = await now();
-      must(secs < 9.5, `the workshop ${how}: after ${secs.toFixed(1)} s it goes on without the movie`);
+      await lw(() => { const each = window.__each; window.__each = () => (each(), (window.__lamp ||= !!document.querySelector('.mv-breath:not([hidden])'))); });
+      const secs = await go(26, () => window.__lw.ch2().on === 'prints', 100);
+      const n = await now(), lamp = await lw(() => window.__lamp);
+      must(secs < (how === 'missing' ? 4 : 22.5), `the workshop ${how}: after ${secs.toFixed(1)} s it goes on without the movie`);
       must(n.kept.missed, 'and the movie waits among the memories');
-      if (how === 'slow') must(secs > 6, 'it was waited for');
+      if (how === 'slow') must(secs > 19, 'it was waited for');
+      if (how === 'slow') must(lamp, 'his small lamp breathing meanwhile');
+      must(asked[0] === 'workshop' && !asked.includes('cabin'), `the cabin is not asked for before the workshop is there: ${asked}`);
+      page.off('request', note);
       for (const r of slow) await r.abort().catch(() => {});
       await page.unroute(/workshop.*\.glb/);
     }
@@ -285,6 +301,58 @@ const parts = {
     const rows = await lw(() => [...document.querySelectorAll('.ch2-menu [data-extra]:not([hidden]) > span')].map((x) => x.textContent));
     must(rows.includes('ミラに聞く') && !rows.includes('ボルトの記録'), 'the menu: she can always be asked; no record before his hand has fitted: ' + rows);
     await shot('menu');
+  },
+  async fork() {
+    // the same 45 s far from the ship: standing still they run, along an old trail they do not
+    const asks = () => lw(() => !document.querySelector('#ask').hidden), key = (type) => lw((type) => window.dispatchEvent(new KeyboardEvent(type, { key: 'w', code: 'KeyW', bubbles: true })), type);
+    await open(valley('mouth'));
+    await go(20, free);
+    await lw(() => window.__lw.teleport(-2, 152));
+    await go(40);
+    must(!(await asks()), 'at the fork: for 40 s nobody offers help');
+    await go(8, () => !document.querySelector('#ask').hidden);
+    must(true, 'then 「ミラに聞く」 is there');
+    await open(valley('mouth'));
+    await go(20, free);
+    const way = (await lw(() => window.__lw.southWay('out'))).flat().find((p) => p[1] > 131);
+    await key('keydown');
+    for (let t = 0; t < 60; t += 1) { await lw((p) => window.__lw.teleport(...p), way); await go(1); }
+    must(!(await asks()), 'sixty seconds along the trail: he is on to something, no button');
+    await key('keyup');
+    await go(50, () => !document.querySelector('#ask').hidden);
+    must(true, 'when he stands still the clock runs on');
+  },
+  async strip() {
+    // no word of the strip under the sky is ever half under the goal panel: with one line, and when it has just got a second
+    const half = () => lw(async () => {
+      const out = [], F = window.__film;
+      let full = 0;
+      for (let y = 0; y < 6.28; y += 0.05) {
+        window.__lw.cam({ yaw: y });
+        F.step(50);
+        for (let j = 0; j < 8; j++) await 0;
+        const g = document.querySelector('#goal').getBoundingClientRect();
+        for (const e of document.querySelectorAll('#compass .c')) {
+          if (e.style.display === 'none' || !e.textContent) continue;
+          const o = +getComputedStyle(e).opacity, r = Math.max(...[e, ...e.children].map((x) => x.getBoundingClientRect().right));
+          if (o > 0 && r > g.left - 7) out.push(`${e.textContent} ${Math.round(r - g.left)}`);
+          if (o === 1) full++;
+        }
+      }
+      return { out, full, high: document.querySelector('#goal').offsetHeight };
+    });
+    await open(valley('mouth'));
+    await go(20, free);
+    const two = await half();
+    must(two.high > 60 && !two.out.length && two.full > 200, `beside a goal of two lines every word goes as a whole: ${two.out.slice(0, 4)}`);
+    await lw(() => (document.querySelector('#goalT').textContent = '谷へ'));
+    await page.waitForTimeout(300); // the browser tells of a new size in a picture of its own
+    const one = await half();
+    must(one.high < two.high && !one.out.length, `beside one line too: ${one.out.slice(0, 4)}`);
+    await lw(() => (document.querySelector('#goalT').textContent = 'ミラの声を、谷のおくまで、とどける'));
+    await page.waitForTimeout(300);
+    const again = await half();
+    must(again.high > one.high && !again.out.length, `and when a second line has come: ${again.out.slice(0, 4)}`);
   },
   async card() {
     await open(chapter2('dark'));

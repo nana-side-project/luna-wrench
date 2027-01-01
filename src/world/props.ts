@@ -7,7 +7,7 @@ import { getModel, getNode } from '../core/models';
 import { V, col } from '../core/three-helpers';
 import { PAINT } from '../config/tuning';
 import { addBroadNormals } from './broad';
-import { limitCasters, type Thin } from './casters';
+import { emptyUnseen, limitCasters, type Thin } from './casters';
 import { tier } from '../render/quality';
 import { keyDir, markShadowsDirty, scene } from '../render/renderer';
 import { shrinkTexture, shrinkTextures } from '../render/shrink';
@@ -325,6 +325,7 @@ function landmark(name: string, mat = markMat): THREE.Mesh {
   const m = new THREE.Mesh(getNode<THREE.Mesh>(markSrc, name).geometry, mat);
   m.name = name;
   m.castShadow = m.receiveShadow = true;
+  emptyUnseen(m);
   distant.push({ m, c: V(0, 0, 0), r: 0 });
   return m;
 }
@@ -386,6 +387,7 @@ function buildBase(p: GP, seed: number): void {
   // drifts along the modules and round the dome
   for (const [x, z, w, h, l, turn] of [[-1.6, 1.5, 2.2, 0.5, 0.9, 0], [1.6, 1.6, 1.9, 0.4, 0.8, 0.1], [0.2, -1.6, 2.6, 0.55, 0.9, 0], [-1.6, 5.5, 2.4, 0.6, 1, 0.1], [-0.6, 3.0, 2, 0.4, 0.8, 0], [6.6, -2.2, 1, 0.5, 2, 0.2], [4.6, -5.4, 2.2, 0.5, 1, 0]] as const) heap(bankAt(p, x, z, w, h, l, g.rotation.y, turn));
   limitCasters(g, CASTERS, THIN);
+  emptyUnseen(g);
   scene.add(g);
   g.traverse((o) => (o as THREE.Mesh).castShadow && distant.push({ m: o as THREE.Mesh, c: V(0, 0, 0), r: 0 }));
   g.updateMatrixWorld(true);
@@ -439,6 +441,7 @@ BASES.forEach((b, i) => buildBase(b, 31 + i * 17));
     o.scale.setScalar(s);
     o.traverse((c) => (c.castShadow = c.receiveShadow = (c as THREE.Mesh).isMesh));
     limitCasters(o, CASTERS, THIN);
+    emptyUnseen(o);
     scene.add(o);
     o.updateMatrixWorld(true);
     return o;
