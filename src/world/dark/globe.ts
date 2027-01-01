@@ -2,9 +2,9 @@
 // between (rock and snow apart from the clear ice). The shaders read shadows from this table (shade.ts: globeAt); no shadow map.
 // Also the frost that light has lifted: a small map of the whole crater he draws on without knowing it.
 import * as THREE from 'three';
-import { BLADES, DOWN, ORIGIN, PLAN, ROCKS, groundAt, inSnow, type Point } from './plan';
+import { BLADES, DOWN, ORIGIN, PLAN, ROCKS, groundAt, inSnow, outside, type Point } from './plan';
 
-const N = 160, M = 40, FAR = 64, data = new Uint16Array(N * M * 2), half = THREE.DataUtils.toHalfFloat;
+const N = 160, M = 40, FAR = 64, data = new Uint16Array(N * M * 2), half = THREE.DataUtils.toHalfFloat, BACK = 6;
 export const horizon = new THREE.DataTexture(data, N, M, THREE.RGFormat, THREE.HalfFloatType);
 horizon.wrapS = THREE.RepeatWrapping;
 horizon.magFilter = horizon.minFilter = THREE.LinearFilter;
@@ -28,7 +28,9 @@ export function lookRound(g: Point, least = 0.04): void {
     let rock = -9, clear = -9, m = 0;
     for (let s = 1; s <= steps && m < M; s++) {
       const r = FAR * (s / steps) ** 1.6, u = g.u + du * r, v = g.v + dv * r;
-      let h = groundAt(u, v) - 0.3;
+      // the high wall is drawn as much as BACK further out, in ledges (ground.ts): it throws no shadow on itself, or the edge of the light runs up it in even teeth
+      const q = outside(PLAN.floor, u, v) > 0 ? Math.max(0, r - BACK) : r;
+      let h = groundAt(g.u + du * q, g.v + dv * q) - 0.3;
       if (h < DOWN + PLAN.flower.snow && inSnow(u, v)) h = DOWN + PLAN.flower.snow;
       for (const k of ROCKS) if (Math.hypot(u - k.u, v - k.v) < k.r) h = Math.max(h, k.top);
       rock = Math.max(rock, (h - g.h) / r);
