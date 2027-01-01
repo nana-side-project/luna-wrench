@@ -1,17 +1,22 @@
 // Over the edge of the rim into the dark: the groove of the box he once pulled out here, his prints on both sides of it, and the smaller
 // ones that went home from the head of the way up (docs/design/ch2-parts/dark.md 5). In the main world the same marks come from the ship and
-// end at D(6, 46.4) (world/valley-rows.ts): a cut lies between the two, no walk. On the dust the groove goes down with the leap and is lost
+// end at D(6, 46.4) (world/valley-rows.ts). Behind the edge it is those very ones that go on here, until the picture of the plain has them
+// (home.ts): so neither row ends anywhere. On the dust the groove goes down with the leap and is lost
 // under what has slid since; nothing of it lies on the floor below. Two draw calls.
 import * as THREE from 'three';
 import { smooth } from '../../core/math';
 import { OLD_WAY, walk, wayThrough, type OldPrint, type WayPoint } from '../old-way';
 import { sunOn } from './ground';
+import { rowPrints, grooveWays } from '../valley-rows';
+import { beyond } from './home';
 import { ORIGIN, fromWorld, groundAt, toWorld } from './plan';
 import { U } from './shade';
 
 const p = (u: number, v: number): { x: number; z: number } => { const w = toWorld({ u, v, h: 0 }); return { x: w.x, z: w.z }; };
 /** Out with the box, over the lip and down the dust; home again beside it from the head of the way up, without it. */
-const DOWNWARD = [p(6, 49.8), p(6, 46.4), p(5.7, 45.4), p(5.2, 43.6), p(4.6, 41.5)], HOME = [p(12.6, 47.5), p(10.9, 48), p(9.3, 48.7), p(8, 49.8)];
+const DOWNWARD = [p(6, 46.4), p(5.7, 45.4), p(5.2, 43.6), p(4.6, 41.5)], HOME = [p(12.6, 47.5), p(10.9, 48), p(9.3, 48.7), p(8, 49.8)];
+/** The rows of the plain go on here from the picture's near edge to this line (world z); from it on they are the dark's own. */
+const FROM = 222, OWN = { groove: 238.7, out: 238.2, home: 235.5 };
 /** m of the ribbon from side to side, over the ground, and along which it is lost at its lower end. */
 const WIDE = 0.8, OVER = 0.03, LOST = 3, HOMEWARD = 0.42;
 
@@ -34,12 +39,14 @@ const litAt = (x: number, z: number, sun: THREE.Vector3): [number, number] => {
   const { u, v } = fromWorld(x, z), h = groundAt(u, v);
   return [sunOn(u, v, h, sun), 0.9];
 };
-const yAt = (x: number, z: number): number => { const { u, v } = fromWorld(x, z); return ORIGIN.y + groundAt(u, v) + OVER; };
+const yAt = (x: number, z: number): number => { const { u, v } = fromWorld(x, z); return ORIGIN.y + beyond(u, v).h + OVER; };
+/** As the picture comes, the mark goes. */
+const here = (x: number, z: number): number => { const { u, v } = fromWorld(x, z); return 1 - beyond(u, v).far; };
 
 function ribbon(way: readonly WayPoint[], sun: THREE.Vector3): THREE.Mesh {
   const rows = way.filter((_, i) => i % 3 === 0), pos: number[] = [], at: number[] = [], lit: number[] = [], index: number[] = [], end = way[way.length - 1]!.s, ACROSS = 6;
   rows.forEach((w, i) => {
-    const l = litAt(w.x, w.z, sun), k = smooth(0, 0.6, w.s + 0.6) * smooth(end, end - LOST, w.s);
+    const l = litAt(w.x, w.z, sun), k = here(w.x, w.z) * smooth(end, end - LOST, w.s);
     for (let j = 0; j <= ACROSS; j++) {
       const s = (j / ACROSS - 0.5) * WIDE, x = w.x + w.dz * s, z = w.z - w.dx * s;
       pos.push(x, yAt(x, z), z);
@@ -97,11 +104,15 @@ function soles(list: readonly (OldPrint & { size: number })[], sun: THREE.Vector
 }
 /** In steps (set.ts: prepareCrater). */
 export function* oldGroove(): Generator<void, THREE.Group> {
-  const g = new THREE.Group(), sun = U.uSunDir.value, out = wayThrough(DOWNWARD), home = wayThrough(HOME), end = out[out.length - 1]!.s;
+  const plain = grooveWays().at(-1)!.filter((w) => w.z > FROM && w.z < OWN.groove), g = new THREE.Group(), sun = U.uSunDir.value, own = wayThrough(DOWNWARD), home = wayThrough(HOME), long = plain.at(-1)!.s - plain[0]!.s + 0.1;
+  // one ribbon from under the picture over the lip and down
+  const out = [...plain.map((w) => ({ ...w, s: w.s - plain[0]!.s })), ...own.map((w) => ({ ...w, s: w.s + long }))], end = out[out.length - 1]!.s;
   g.name = 'OldGroove';
   g.add(ribbon(out, sun));
   yield;
-  const steps = [...walk(out, 31, { foot: OLD_WAY.haul, k: (s) => smooth(end, end - LOST, s) }).map((o) => ({ ...o, size: 1 }))];
+  const ownEnd = own[own.length - 1]!.s, steps = walk(own, 31, { foot: OLD_WAY.haul, k: (s) => smooth(ownEnd, ownEnd - LOST, s) }).map((o) => ({ ...o, size: 1 }));
+  const edge = { out: OWN.out, back: OWN.home };
+  for (const row of ['out', 'back'] as const) for (const o of rowPrints(row)) if (o.z > FROM && o.z < edge[row]) { const k = o.k * here(o.x, o.z); if (k > 0.02) steps.push({ ...o, k, size: 1 }); }
   // homeward he is tired: short steps
   const all = home[home.length - 1]!.s;
   for (let i = 0, s = 0.15; s < all; s += HOMEWARD, i++) {

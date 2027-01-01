@@ -68,6 +68,8 @@ export function buildRelay(): void {
   scene.add(mirror);
   wasOn = -1;
 }
+/** The mirror on the rim, which the crater has as its own. */
+export const rimMirror = (): THREE.Group | null => mirror;
 export function dropRelay(): void {
   relay.mast?.dispose();
   relay.mast = null;

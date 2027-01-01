@@ -26,6 +26,7 @@ import { darkMaterial, groundGeometry } from './ground';
 import { freshFrost, horizon, lift, lookRound, sendTrace, trace } from './globe';
 import { BEAMS, DEEP, POOLS, STAR, U, groundTile } from './shade';
 import { darkSky } from './sky';
+import { darkHome, dropHome } from './home';
 import { GLOW, HEAP, darkThings, type Mirror, type Things } from './things';
 import { oldGroove } from './old-groove';
 import { rides, hideLoad } from './on-back';
@@ -177,7 +178,9 @@ function* build(): Generator<void, DarkSet> {
   yield;
   const groove = yield* oldGroove();
   yield;
-  scene.add(ground, things.group, sky, groove, a.motes, a.shafts, a.cone, a.steam);
+  const home = yield* darkHome();
+  yield;
+  scene.add(ground, things.group, sky, home.group, groove, a.motes, a.shafts, a.cone, a.steam);
 
   // Bolt's own lights: starlight, a cool edge from behind that keeps his outline, what his lamp and the mirrors throw back, a beam he stands in, the globe
   const hemi = new THREE.HemisphereLight(col('#7f8fe0'), col('#2b2a55'), 0.42), edge = new THREE.DirectionalLight(col('#9db4ff'), 1.5);
@@ -524,6 +527,7 @@ function* build(): Generator<void, DarkSet> {
       air.at.value.copy(B.pos).addScaledVector(tmp.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), 5);
       outOfRock(camera);
       camera.updateMatrixWorld();
+      home.update();
       const b = face.step(rdt), c = faceC.step(rdt);
       dark.sees = b || c;
       peerOn(rdt);
@@ -701,6 +705,7 @@ export function enterDark(): DarkSet {
 export function leaveDark(): void {
   hideLoad(false);
   if (inDark()) comeOut();
+  dropHome();
 }
 /** From the evening sun on the rim down to the ice; it never warms there. */
 function coldAt(x: number, z: number): number {

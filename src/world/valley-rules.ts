@@ -2,7 +2,7 @@
 // into-place.ts setRules(): the plain stays drawn. Where the walls and the edges are: terrain/region.ts.
 import { B } from '../actors/bolt';
 import { COLLIDERS as SOUTH } from '../areas/south';
-import { CAMERA, MOVE } from '../config/tuning';
+import { CAMERA } from '../config/tuning';
 import type { Place } from '../game/place';
 import { COLLIDERS, type Collider } from './props';
 import { prepareSouth } from './terrain/region';
@@ -25,6 +25,8 @@ export interface ValleyOpts {
   edge(): void;
   music: Place['music'];
 }
+/** From here on south (z, m) her voice reaches as far as he can go, once the relay stands. */
+const SOUTH_FROM = 60;
 /** m/s down a wall he has come down on. */
 const SLIDE = 5;
 export function valleyRules(o: ValleyOpts): Place {
@@ -39,7 +41,7 @@ export function valleyRules(o: ValleyOpts): Place {
       const p = intoValley(x, z, o.open());
       if (loose && p.out) return { x: (x0 = x), z: (z0 = z) };
       if (p.out) {
-        if (!o.open() || Math.hypot(p.x, p.z) <= MOVE.commsRadius + 0.1) o.edge(); // in the valley: a wall or the crater's edge, no word
+        if (!o.open() || p.z < SOUTH_FROM) o.edge(); // on the way south with her: a hill, a wall or the crater's edge, no word
         Object.assign(p, alongWalls(x0, z0, p.x, p.z, B.pos.y));
       }
       loose = false;

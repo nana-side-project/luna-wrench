@@ -10,10 +10,11 @@ import { smooth } from '../../../core/math';
 import { V } from '../../../core/three-helpers';
 import { OP } from '../../../game/state';
 import { SUN_DIR } from '../../../world/layout';
-import { camera } from '../../../render/renderer';
+import { aimSunAt, camera } from '../../../render/renderer';
 import { runSequence } from '../../../story/sequencer';
 import { sayLine } from '../../../ui/mira-voice';
-import { facing, farHalo, lightWindows, resetWindows } from '../../../world/mira-lights';
+import { takeHome } from '../../../world/dark/home';
+import { facing, farHalo, lightWindows, resetWindows, updateMiraLights } from '../../../world/mira-lights';
 import { heightAt } from '../../../world/terrain';
 import { groundFocus } from '../../../world/terrain/mesh';
 import { rowPrints } from '../../../world/valley-rows';
@@ -122,6 +123,17 @@ export async function lookBack(mine: () => boolean): Promise<void> {
     await q.hold(900 + 1700);
   });
   if (mine()) end(); // runSequence lets the shot go: the last picture stays until the crater's first
+}
+/** That last picture once more, for whoever turns round on the rim of the crater (world/dark/home.ts). The south is on, and he stands at its end. */
+export function keepHome(without: readonly (THREE.Object3D | null)[]): void {
+  const eye = V(EYE.x, EYE.y, EYE.z);
+  farHalo(...HALO);
+  lightWindows(facing(eye, 1), 0);
+  camera.position.copy(eye);
+  camera.updateMatrixWorld();
+  updateMiraLights(0); // her halo turns to the eye
+  aimSunAt(EDGE.x, heightAt(EDGE.x, EDGE.z), EDGE.z);
+  takeHome(without);
 }
 /** What only this last picture has set. */
 export function afterLook(): void {

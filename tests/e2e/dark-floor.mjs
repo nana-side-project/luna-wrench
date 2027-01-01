@@ -171,6 +171,9 @@ const PARTS = {
     ok(s.him.v < 50 && !s.sub, 'pushed on against the far edge he stands and looks back, without a word');
     await step(16);
     await shot('looks-back');
+    const home = () => page().evaluate(() => window.__lw.home());
+    let h = await home();
+    ok(h.there && h.north === 1, 'behind him lies the plain he has come over');
     await step(24);
     s = await go(A.u - 0.6, A.v + 1.4, 0.4);
     ok(s.deed?.w === 'A' && s.deed.do === 'turn', 'the mirror up here can be turned');
@@ -191,6 +194,8 @@ const PARTS = {
     s = await go(1.6, 27, 1.5, (s) => s.down === 'chute' && s.him.h < 20);
     ok(s.down === 'chute' && s.lamp > 0.3, 'down through the dust, the lamp on');
     await shot('the-fall');
+    h = await home();
+    ok(h.there && h.north === 0, 'and from down here it is out of sight');
     s = await again();
     ok(s.phase === 'play' && s.on.includes('B') && s.him.h < 40, 'closed in the fall: he goes on, and the light stands as he left it');
     // ---------- 1 s after he is down the great mirror stands in the picture, whatever the phone, lit or dark

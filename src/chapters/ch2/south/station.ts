@@ -12,6 +12,7 @@ import { glowGoal, renderGoal, setAction } from '../../../ui/hud';
 import { D } from '../../../ui/dom';
 import { headlamp, resetHeadlamp, stepHeadlamp } from '../../../world/headlamp';
 import { setRules } from '../../../world/into-place';
+import { homeThere } from '../../../world/dark/home';
 import { oldFit, stepFit } from '../../../world/old-fit';
 import { openSouth } from '../../../world/terrain/region';
 import { heightAt } from '../../../world/terrain';
@@ -22,8 +23,8 @@ import { handHim, letHim, onHisWay, putHim } from './body';
 import { photoIn, photoOut, relayCard, stepPhoto } from './card';
 import { SPOTS, TOP, kept, loadRelay, loadTrail, onTheWay, resetKept, saveRelay, saveTrail, type Spot } from './kept';
 import { GOAL, RELAY_HELP, TITLE, WAY } from './lines';
-import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, facesSouth, mayStand, onBack, pressStand, reach, relay, standThere, stepReach, stepRelay } from './relay';
-import { EDGE, afterLook, atTheEdge, endState, lookBack, loadAt, resetRim, rimGaze, rimView, stepRim } from './rim';
+import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, facesSouth, mayStand, onBack, pressStand, reach, relay, rimMirror, standThere, stepReach, stepRelay } from './relay';
+import { EDGE, afterLook, atTheEdge, endState, keepHome, lookBack, loadAt, resetRim, rimGaze, rimView, stepRim } from './rim';
 import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, lostHeld, lowGaze, lowView, stepTrail, trailHelp } from './trail';
 import { resetWords, sayRest, stepWords, takeMast } from './way';
 
@@ -159,6 +160,7 @@ export const southStation: Station = {
     run.scene = true;
     await lookBack(mine);
     if (!mine()) return;
+    keepHome([rimMirror()]);
     solve(TRAIL_KEY);
     resetHeadlamp();
     setAction(null);
@@ -210,6 +212,18 @@ export const southStation: Station = {
   hint: () => null,
   calm: () => run.on && S.phase === 'play' && !seqState.id && !onHisWay() && (kept.relay ? run.right !== null : relay.is === 'back' && (kept.tries === 0 || Math.hypot(B.pos.x, B.pos.z) < 90)),
 };
+/** The crater is opened from a save: the south stands for a moment, behind the dark, for the picture of the way home. */
+export function homeFromSave(): void {
+  if (run.on || homeThere()) return;
+  const at = { x: B.pos.x, y: B.pos.y, z: B.pos.z, face: B.face };
+  set();
+  standThere(kept.relay ?? TOP);
+  endState();
+  keepHome([rimMirror()]);
+  southStation.leave();
+  B.pos.set(at.x, at.y, at.z);
+  B.face = at.face;
+}
 /** For a test address: as if a save had been closed at this step. Called before enter(false). */
 export function southAt(step: SouthStep): void {
   resetKept();

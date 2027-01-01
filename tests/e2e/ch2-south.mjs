@@ -251,6 +251,16 @@ if (!only || only === 'lost') await run('lost', async (t) => {
   await t.until((s) => s.mast === 'stood' && south(t), 'the relay stands', 20);
   await t.again();
   t.ok(t.s.mast === 'stood' && t.s.bolt[2] < 120 && !t.s.photo, 'loaded: beside the mast');
+  // and now it reaches him: straight on from the mast, the stick ahead and no eye for the way, and then on each side into the hill and the walls
+  const word = [], mast = [t.s.bolt[0], t.s.bolt[2]], ahead = async (secs) => { await t.stick(0, 1); for (let i = 0; i < secs * 10; i++) { await t.step(2); if (t.s.toast) word.push(t.s.toast + ' ' + t.s.bolt); } await t.stick(0, 0); };
+  await ahead(15);
+  t.ok(!word.length, `15 s straight on from the relay, to ${t.s.bolt[0].toFixed(0)}, ${t.s.bolt[2].toFixed(0)}: no word of an edge ${word[0] ?? ''}`);
+  t.ok(Math.hypot(t.s.bolt[0] - mast[0], t.s.bolt[2] - mast[1]) > 8, 'and he has come some way');
+  for (const [x, z] of [[2, 132], [20, 126], [50, 130], [-30, 116]]) {
+    await t.page().evaluate(([x, z, at]) => { window.__lw.teleport(...at); window.__lw.cam({ yaw: Math.atan2(at[0] - x, at[1] - z) }); }, [x, z, mast]);
+    await ahead(5);
+  }
+  t.ok(!word.length, `nor at the walls on either side ${word[0] ?? ''}`);
 });
 
 if (!only || only === 'astray') await run('astray', async (t) => {

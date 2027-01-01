@@ -1,11 +1,13 @@
 // The crater as it is seen from inside, in one mesh of two kinds of net. Where he can come near (both floors, the ridge, the ways cut
 // into the rock, the band on the rim) a net of small squares that has the very heights his feet stand on (plan.ts: groundAt); the high
 // walls and a skirt of land beyond the rim are rings round it, pushed outward into ledges and buttresses, since nobody walks there.
+// To the north that land is the plain's own shape; where the still picture of it lies over it (home.ts), it sinks out of the way.
 // What sun and open sky a point gets is worked out once, per corner.
 import * as THREE from 'three';
 import { smooth } from '../../core/math';
 import { tier } from '../../render/quality';
 import { ORIGIN, PLAN, RAD, alongWay, clamp, groundAt, outside, rimAt } from './plan';
+import { beyond } from './home';
 import { LIGHT_GLSL, TRACE_GLSL, U } from './shade';
 
 const P = PLAN, PHONE = tier.name === 'phone', COLS = PHONE ? 208 : 256, WALL = PHONE ? 40 : 46, FAR = 14, CELL = PHONE ? 0.66 : 0.56;
@@ -20,6 +22,14 @@ function relief(a: number, h: number): number {
 function fine(u: number, v: number): number {
   const b = P.rimBand, dx = Math.max(b.u0 - u, u - b.u1), dy = Math.max(b.v0 - 1 - v, v - b.v1);
   return Math.max(2.4 - outside(P.floor, u, v), 4.6 - alongWay(P.up, u, v).d, 8.4 - alongWay(P.chute, u, v).d, 5 - Math.hypot(Math.max(0, dx), Math.max(0, dy)) + Math.min(0, Math.max(dx, dy)) * -1);
+}
+/** m the drawn wall stands further out at a place than the plan has it: nothing where he can come, and it begins gently there. Both nets ask it, so that they are one wall where they meet. */
+function outAt(u: number, v: number, h: number): { s: number; c: number; m: number } {
+  const C = P.floor, x = u - C.u, y = v - C.v, rr = Math.hypot(x, y), s = x / (rr || 1), c = y / (rr || 1), a = (Math.atan2(x, y) + 2 * Math.PI) % (2 * Math.PI), rf = 1 / Math.hypot(s / C.a, c / C.b);
+  const wall = (rr - rf + 0.6) / (rimAt((a * 180) / Math.PI) / Math.tan(P.wallDeg * RAD) + 0.6);
+  if (wall <= 0 || wall >= 1) return { s, c, m: 0 };
+  const free = smooth(0.4, -2.6, fine(u, v)) * smooth(0, 0.07, wall) * (1 - smooth(0.93, 1, wall));
+  return { s, c, m: free > 0 ? free * Math.max(0, relief(a * rf, h)) : 0 };
 }
 /** 0..1: how much of the sun a point sees, with the soft edge of its disc. */
 export function sunOn(u: number, v: number, h: number, sun: THREE.Vector3): number {
@@ -56,8 +66,17 @@ export function* groundGeometry(sun: THREE.Vector3): Generator<void, THREE.Buffe
     const k = j * (nu + 1) + i;
     if (corner[k]! < 0) {
       const u = u0 + i * CELL, v = v0 + j * CELL, e = 0.3;
-      corner[k] = put(u, v, groundAt(u, v));
-      const x = groundAt(u - e, v) - groundAt(u + e, v), z = groundAt(u, v + e) - groundAt(u, v - e), l = Math.hypot(x, 2 * e, z);
+      const b = beyond(u, v), y = (u: number, v: number): number => (b.h === groundAt(u0 + i * CELL, v0 + j * CELL) ? groundAt(u, v) : beyond(u, v).h);
+      const o = outAt(u, v, b.h);
+      corner[k] = put(u + o.s * o.m, v + o.c * o.m, b.h);
+      if (o.m > 0) { // it faces as the wall it hands over to
+        const p = (u: number, v: number): [number, number, number] => { const h = groundAt(u, v), o = outAt(u, v, h); return [u + o.s * o.m, h, -(v + o.c * o.m)]; };
+        const a = p(u - e, v), c = p(u + e, v), f = p(u, v - e), g = p(u, v + e), x = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const, z = [f[0] - g[0], f[1] - g[1], f[2] - g[2]] as const;
+        const n = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]] as const, l = Math.hypot(...n) || 1;
+        nor.push(n[0] / l, n[1] / l, n[2] / l);
+        return corner[k]!;
+      }
+      const x = y(u - e, v) - y(u + e, v), z = y(u, v + e) - y(u, v - e), l = Math.hypot(x, 2 * e, z);
       nor.push(x / l, (2 * e) / l, z / l);
     }
     return corner[k]!;
@@ -82,12 +101,9 @@ export function* groundGeometry(sun: THREE.Vector3): Generator<void, THREE.Buffe
       const a = ((i + 0.5 * (j & 1)) / COLS) * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a), rf = 1 / Math.hypot(s / C.a, c / C.b), top = rimAt((a * 180) / Math.PI), high = top / Math.tan(P.wallDeg * RAD), wall = j / WALL;
       const r = wall <= 1 ? rf - 0.6 + (high + 0.6) * wall : rf + high + 9 * Math.min(1, (j - WALL) / 7) + 130 * (Math.max(0, j - WALL - 7) / 7) ** 1.7;
       let u = C.u + s * r, v = C.v + c * r;
-      const h = groundAt(u, v), deep = fine(u, v), free = smooth(0.4, -2.6, deep) * smooth(0, 0.07, wall) * (1 - smooth(0.93, 1, wall));
-      if (free > 0) {
-        const out = free * Math.max(0, relief(a * rf, h));
-        (u += s * out), (v += c * out);
-      }
-      ring.push(put(u, v, h, 1.6 * smooth(0.7, 2.2, deep)));
+      const { h, sunk } = beyond(u, v), deep = fine(u, v), out = outAt(u, v, h).m;
+      (u += s * out), (v += c * out);
+      ring.push(put(u, v, h, 1.6 * smooth(0.7, 2.2, deep) + sunk));
       nor.push(0, 1, 0);
       if (!j) continue;
       const i1 = (i + 1) % COLS, n = first + j * COLS, m = n - COLS, a0 = m + i, a1 = m + i1, b0 = n + i, b1 = n + i1;
