@@ -297,6 +297,27 @@ function endStrip(): void {
   const cut = g.width && !D.goal.classList.contains('bare') && g.top < c.bottom && g.bottom > c.top ? Math.max(0, Math.round(c.right - g.left)) : 0;
   D.compass.style.setProperty('--cut', cut + 'px');
   D.compass.style.setProperty('--fade', cut ? '18px' : ''); // cut short it ends more quickly, and keeps what it can
+  panel.at = cut ? c.width - cut : Infinity;
+  rk.w = 0; // where the lit mark may stand is measured anew
+}
+/** Where on the strip the goal panel begins (px), Infinity: beside it. gap: px that stay free before it; fade: over so many a word goes before that. */
+const panel = { at: Infinity, gap: 8, fade: 22 };
+const widths = new WeakMap<HTMLElement, { text: string; w: number }>();
+/** How far a word of the strip really reaches to the right of its place, its small label too; measured when its text is a new one. */
+function reachOf(el: HTMLElement): number {
+  let m = widths.get(el);
+  const text = el.textContent || '';
+  if (!m || m.text !== text || !m.w) {
+    const r = el.getBoundingClientRect(), right = Math.max(r.right, ...[...el.children].map((e) => e.getBoundingClientRect().right));
+    widths.set(el, (m = { text, w: right - (r.left + r.right) / 2 }));
+  }
+  return m.w;
+}
+/** Before the panel a word goes as a whole: never half of one is left. Last of all in a frame, when everything has its place and its own light. */
+function clearOfPanel(el: HTMLElement): void {
+  if (el.style.display === 'none' || panel.at === Infinity) return;
+  const k = Math.max(0, Math.min(1, (panel.at - panel.gap - parseFloat(el.style.left) - reachOf(el)) / panel.fade));
+  if (k < 1) el.style.opacity = ((el.style.opacity === '' ? 1 : parseFloat(el.style.opacity)) * k).toFixed(2);
 }
 export function initCompass(): void {
   for (let a = 0; a < 360; a += 15) {
@@ -321,19 +342,19 @@ export const shipMark = { home: (): boolean => false };
 const rk = { lit: 0, w: 0, clock: 0, looked: -1e4, side: 0, x: 0, lo: EDGE, hi: 0 };
 /** Where the lit mark may stand: inside the strip's fading ends, and clear of the panels that cover the strip on a phone. */
 function measureMark(w: number): void {
-  const c = D.compass.getBoundingClientRect(), half = 42;
+  const c = D.compass.getBoundingClientRect(), half = 42, own = rkItem ? reachOf(rkItem.el) : half;
   const beside = (el: HTMLElement): DOMRect | null => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.top < c.bottom && r.bottom > c.bottom - 14 ? r : null;
   };
   rk.lo = Math.max(EDGE, (beside(D.status)?.right ?? -1e3) - c.left + half);
-  rk.hi = Math.min(w - EDGE, (beside(D.goal)?.left ?? 1e4) - c.left - half);
+  rk.hi = Math.min(w - EDGE, panel.at - panel.gap - panel.fade - Math.max(own, half));
 }
 /** While Mira's line is on the screen, or he has something to bring her, the rocket's mark glows, and stands at the nearer end of the strip if the ship is out of view. */
 function lightRocketMark(it: CItem, w: number, d: number, vis: boolean): void {
   const now = playNow(), dt = Math.min(0.25, (now - rk.clock) / 1000), on = D.sub.dataset.who === 'mira' || shipMark.home();
   rk.clock = now;
-  if (on && (rk.lit === 0 || rk.w !== w)) measureMark((rk.w = w));
+  if ((on || rk.lit > 0) && (rk.lit === 0 || rk.w !== w)) measureMark((rk.w = w));
   rk.lit = Math.max(0, Math.min(1, rk.lit + (on ? dt / 0.15 : -dt / 0.6)));
   const st = it.el.style, near = Math.hypot(B.pos.x, B.pos.z) < 4, x = w / 2 + (d / 150) * w, in2 = Math.max(rk.lo, Math.min(rk.hi, x));
   const side = near || (rk.lit === 0) || vis ? 0 : d < 0 ? -1 : 1;
@@ -404,6 +425,7 @@ export function updateCompass(): void {
     const vis = Math.abs(d) < span / 2 && !(bare && it === rkItem);
     it.el.style.display = vis ? '' : 'none';
     if (vis) it.el.style.left = w / 2 + (d / span) * w + 'px';
+    if (it !== rkItem && it.el.style.opacity) it.el.style.opacity = '';
   });
   if (rkItem && !bare) {
     const d = ((rkItem.az - facing + 540) % 360) - 180;
@@ -415,7 +437,9 @@ export function updateCompass(): void {
       if (it.sub.style.opacity !== o) it.sub.style.opacity = o;
     }
     drawWays(w, facing);
+    for (const m of ways.values()) clearOfPanel(m.el);
   }
+  for (const it of compassItems) clearOfPanel(it.el);
 }
 
 /* ---------- status box and clock pill ---------- */
