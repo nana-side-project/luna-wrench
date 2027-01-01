@@ -24,7 +24,7 @@ import { SPOTS, TOP, kept, loadRelay, loadTrail, onTheWay, resetKept, saveRelay,
 import { GOAL, RELAY_HELP, TITLE, WAY } from './lines';
 import { KEY as RELAY_KEY, MIRROR, buildRelay, dropRelay, edgeLamp, facesSouth, mayStand, onBack, pressStand, reach, relay, standThere, stepReach, stepRelay } from './relay';
 import { EDGE, afterLook, atTheEdge, endState, lookBack, loadAt, resetRim, rimGaze, rimView, stepRim } from './rim';
-import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, lostHeld, lowGaze, lowView, stepTrail, trailHelp } from './trail';
+import { KEY as TRAIL_KEY, along, beginTrail, endTrail, feel, following, lostHeld, lowGaze, lowView, stepTrail, trailHelp } from './trail';
 import { resetWords, sayRest, stepWords, takeMast } from './way';
 
 export type SouthStep = 'way' | 'relay' | 'valley' | 'trench' | 'rim';
@@ -208,6 +208,7 @@ export const southStation: Station = {
   },
   goal: () => (run.on && !run.scene && run.goal ? { t: kept.relay ? GOAL.trail : GOAL.relay, p: '' } : null),
   hint: () => null,
+  busy: () => following(),
   calm: () => run.on && S.phase === 'play' && !seqState.id && !onHisWay() && (kept.relay ? run.right !== null : relay.is === 'back' && (kept.tries === 0 || Math.hypot(B.pos.x, B.pos.z) < 90)),
 };
 /** For a test address: as if a save had been closed at this step. Called before enter(false). */

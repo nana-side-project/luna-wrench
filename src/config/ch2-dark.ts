@@ -3,8 +3,8 @@
 /** The hour of the visit: a low evening sun that only touches the rim. */
 export const DARK_TAU = 0.73;
 
-/** s without a new sight: the world gives a sign, she can be asked, she says one thing about light. dark: while no light has come down yet. */
-export const LOST = { dark: [20, 45, 75], lit: [45, 80, 120] } as const;
+/** s without a new sight: the world gives a sign, she can be asked, she says one thing about light. It stands still while his stick turns something. dark: while no light has come down yet. */
+export const LOST = { dark: [20, 45, 75], lit: [25, 45, 120] } as const;
 /** Coming down the dust: m along it from which the view lifts, and from which he turns to what he has lit; s after it for which he does; the rest angle of the view and how fast it goes there (1/s). */
 export const LANDING = { lift: 16, turn: 19, secs: 0.6, pitch: 0.1, keen: 3.5 } as const;
 /** The far edge of the rim: s he pushes on, s he then looks back, s until it can come again. */

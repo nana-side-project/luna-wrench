@@ -239,9 +239,9 @@ const PARTS = {
     s = await step(60);
     ok(!s.sub, 'nobody says what it is good for');
     // ---------- lost
-    s = await until((s) => s.signs === 1, 'a sign of the world', 70);
+    s = await until((s) => s.signs === 1, 'a sign of the world', 27);
     ok(!s.ask && !s.sub, 'after a while something glints, without a word');
-    s = await until((s) => s.signs === 2, 'she may be asked', 60);
+    s = await until((s) => s.signs === 2, 'she may be asked, 45 s after the last new sight', 22);
     ok(!s.sub, 'then she may be asked; she says nothing by herself');
     // ---------- 暗さ
     await page().keyboard.press('Escape');
@@ -382,6 +382,14 @@ const PARTS = {
     ok(s.hand === 'B' && s.hint.endsWith('光が動く'), `a hand on the lit glass: 「${s.hint}」`);
     await press(); s = await step(14);
     ok(!s.seen.lookUp && !s.glint, 'let go of the lit glass: nothing takes his view');
+    // ---------- while he turns a glass the clock of who is lost stands still; with his hand on it and idle it runs
+    await from({ ...FIT, b: 90 }, -6 - Math.sin(90 * RAD) * 1.4, 6, 90);
+    await step(6); await press(); await step(12);
+    for (let i = 0; i < 15; i++) { await stick(i % 2 ? 0.3 : -0.3, 0); s = await step(40); }
+    await stick(0, 0);
+    ok(s.hand === 'B' && s.signs === 0 && !s.ask, 'thirty seconds at a glass, turning it: no sign, no button');
+    s = await until((s) => s.ask, 'she may be asked', 46, 2);
+    await press(); await step(14);
     // ---------- sand: the button stands out where a beam is near, and a throw is seen everywhere
     const calm = () => page().evaluate(() => document.querySelector('#stage').classList.contains('dark-calm'));
     await from({ ...FIT, b: on }, 20, 10, 60); await step(20);

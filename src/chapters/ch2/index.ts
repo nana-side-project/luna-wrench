@@ -117,11 +117,11 @@ function found(): void {
 }
 function stepLost(s: Station, rdt: number): void {
   if (s.ownAsk || s.at === 'end' || S.phase !== 'play' || seqState.id || document.hidden || veilNow() > 0.01) return;
-  lost.t += rdt;
+  if (!s.busy?.()) lost.t += rdt;
   if ((lost.look -= rdt) > 0) return;
   lost.look = 1;
-  const slow = SETTINGS.hintSpeed, secs = Math.hypot(B.pos.x, B.pos.z) < RUN_CH2.lost.near ? RUN_CH2.lost.ship : RUN_CH2.lost.far; // beside her there is little to look at
-  const want = slow !== 'off' && (abilities.ask || lost.t >= secs * (slow === 'soon' ? 0.5 : 1)) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
+  const slow = SETTINGS.hintSpeed;
+  const want = slow !== 'off' && (abilities.ask || lost.t >= RUN_CH2.lost * (slow === 'soon' ? 0.5 : 1)) && answerable(); // 「ヒントの早さ」; the menu's row is there all the same
   if (want === abilities.ask) return;
   abilities.ask = want;
   if (want) askNear(true);
