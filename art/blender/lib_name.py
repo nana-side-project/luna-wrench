@@ -1,9 +1,10 @@
-"""The ship's name, for game_rocket.py: the factory's stencil OUTWARD-7, its OUT struck out with one line of a brush, and HOME brushed
+"""The lettering on the hull, for game_rocket.py: the factory's big numeral 7 (row SEVEN), and the ship's name (row NAME), which
+stands in one place only, on her tail: the factory's stencil OUTWARD-7, its OUT struck out with one line of a brush, and HOME brushed
 over it by Yui (15): upright capitals between two pencil lines, slow and careful, every letter a little her own.
 
-sheet() returns an image of ROWS equal rows, one per place on the hull, each painted anew. Channels: R = stencil still sound,
-G = the old stencil under her brush (worn by 22 years), B = wet paint laid on (opacity, with bristle streaks), A is not used.
-Her pencil lines are a faint part of G. Row coordinates: x 0..1 along the text, y 0..1 across it, both in the units of BOX.
+sheet() returns an image of ROWS equal rows. Channels: R = stencil still sound, G = the old stencil under her brush (worn by 22
+years), B = wet paint laid on (opacity, with bristle streaks), A is not used. Her pencil lines are a faint part of G.
+Row coordinates: x 0..1 along the text, y 0..1 across it, both in the units of BOX.
 """
 import math
 import numpy as np
@@ -16,7 +17,9 @@ LEN = X_WARD + 6 * CH             # end of the 7
 Y0, Y1 = -0.16, 1.98
 X0, X1 = -0.10, LEN + 0.10
 BOX = (X0, X1, Y0, Y1)
-ROWS = 4
+ROWS = 2
+SEVEN, NAME = 0, 1
+SEVEN_H, SEVEN_W = 1.80, 0.90     # the numeral in its row: tall and narrow, its foot at y = 0, its left side at x = 0
 
 
 def ss(a, b, x):
@@ -137,28 +140,34 @@ def sheet(bpy, text_mask, bold, W=2048, H=512, seed=15):
         return full
     ward = stencil('WARD-7', X_WARD, 5.86)
     old = stencil('OUT', X_WARD - SEAM * 0.72 - 3 * 0.70, 3.0)
+    w, h = round(SEVEN_W * sx), round(SEVEN_H * sy)
+    im = bold(text_mask('7', w, h), w, h, round(0.012 * h))
+    a = np.empty(w * h * 4, 'f')
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    a = a.reshape(h, w, 4)[..., 0]
+    a[int(h * 0.48):int(h * 0.515)] = 0        # the bridge of a stencil this big
+    i, k = round(-X0 * sx), round(-Y0 * sy)
+    out[SEVEN * H + k:SEVEN * H + k + h, i:i + w, 0] = a
     yy, xx = np.mgrid[0:H, 0:W].astype('f')
     xx, yy = X0 + (xx + .5) / sx, Y0 + (yy + .5) / sy
-    for r in range(ROWS):
-        rng = random.Random(seed * 101 + r)
-        nz = Noise(900 + r)
-        B = np.zeros((H, W), 'f')
-        # one line through OUT, from its left foot up to the top of the T, clear of the feet of HOME; the brush runs dry
-        xo = X_WARD - SEAM * 0.72 - 3 * 0.70
-        stroke(B, [(xo + dx, y + rng.uniform(-.02, .02)) for dx, y in STRIKE], 0.112, rng, sx, sy, dry=0.70)
-        x = [0.10, 0.80, 1.52, 2.34]
-        pulls = letters(rng, x, HOME_Y, [0.40, 0.43, 0.52, 0.40], HOME_H)
-        for q in pulls:                    # a full brush, and only its very last pull runs out
-            stroke(B, q, 0.165, rng, sx, sy, dry=0.40 if q is pulls[-1] else 0.25)
-        pencil = np.zeros((H, W), 'f')
-        for y, a in ((HOME_Y - 0.075, -0.004), (HOME_Y + HOME_H + 0.085, 0.003)):
-            d = np.abs(yy - y - a * xx)
-            pencil = np.maximum(pencil, (1 - ss(0.004, 0.012, d)) * ss(-0.04, 0.0, xx) * (1 - ss(X_WARD - 0.32, X_WARD - 0.24, xx + 0.1 * nz(yy * 3))) * (0.25 + 0.5 * nz(xx * 9, y * 7)))
-        o = out[r * H:(r + 1) * H]
-        o[..., 0] = ward
-        o[..., 1] = np.maximum(old, 0.8 * pencil)
-        o[..., 2] = B
-        o[..., 3] = 1
+    rng = random.Random(seed * 101 + 3)        # the hand that painted it: the same dice as ever
+    nz = Noise(903)
+    B = np.zeros((H, W), 'f')
+    # one line through OUT, from its left foot up to the top of the T, clear of the feet of HOME; the brush runs dry
+    xo = X_WARD - SEAM * 0.72 - 3 * 0.70
+    stroke(B, [(xo + dx, y + rng.uniform(-.02, .02)) for dx, y in STRIKE], 0.112, rng, sx, sy, dry=0.70)
+    x = [0.10, 0.80, 1.52, 2.34]
+    pulls = letters(rng, x, HOME_Y, [0.40, 0.43, 0.52, 0.40], HOME_H)
+    for q in pulls:                            # a full brush, and only its very last pull runs out
+        stroke(B, q, 0.165, rng, sx, sy, dry=0.40 if q is pulls[-1] else 0.25)
+    pencil = np.zeros((H, W), 'f')
+    for y, a in ((HOME_Y - 0.075, -0.004), (HOME_Y + HOME_H + 0.085, 0.003)):
+        d = np.abs(yy - y - a * xx)
+        pencil = np.maximum(pencil, (1 - ss(0.004, 0.012, d)) * ss(-0.04, 0.0, xx) * (1 - ss(X_WARD - 0.32, X_WARD - 0.24, xx + 0.1 * nz(yy * 3))) * (0.25 + 0.5 * nz(xx * 9, y * 7)))
+    o = out[NAME * H:(NAME + 1) * H]
+    o[..., 0], o[..., 1], o[..., 2] = ward, np.maximum(old, 0.8 * pencil), B
+    out[..., 3] = 1
     im = bpy.data.images.new('name', W, ROWS * H, alpha=False, float_buffer=False)
     im.colorspace_settings.name = 'Non-Color'
     im.pixels.foreach_set(out.ravel())

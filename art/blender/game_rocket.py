@@ -4,7 +4,8 @@ Design space is the ship's own frame (rocket.inner in src/world/rocket.ts): Z up
 The ship leans as it landed; SHIP takes this frame to the ground frame (rocket.outer), so footpads and dust follow the real soil.
 The engine bay is modelled in the pilot's units (hull radius 2.5) and scaled by K.
 The crew door (Crew_Door) hangs in a real opening that fits the cabin set (game_cabin.py, its root at (0, 5.3, 0) of this frame).
-The name on the tail also exists as two sharp patches, Name_Tail (wiped) and Name_Tail_Dust (sooty), for movie C; lib_name.py paints it.
+The name stands in one place only, on the tail, under soot until movie C: there it also exists as two sharp patches, Name_Tail (wiped)
+and Name_Tail_Dust (sooty). From outside she is just "number 7", in two big numerals on the hull. lib_name.py paints both.
 Args: res=2048 spp=12 (texture bake), maps=dir (use the maps an earlier run left in its tmp), geo=1 (geometry only, no .glb;
 with look=1 the .blend also gets the paint material, for a preview without a bake), out=dir, tmp=dir.
 """
@@ -36,9 +37,13 @@ KZ = 0.017
 DOOR_AZ, DOOR_Z, DOOR_W, DOOR_H, DOOR_K, DOOR_R = 44, 6.05, 1.20, 1.30, 0.15, 1.6
 WINDOW = (0.33, 0.135)                         # its round window: height above the door's centre, radius of the glass
 HINGE = (DOOR_AZ + math.degrees((DOOR_W / 2 + 0.005) / DOOR_R), 1.775, 5.3)   # foot of the hinge line, which is parallel to the ship's axis
-# the name: azimuth, foot, size of a stencil letter; 0 and 3 run round the hull and start at that azimuth, 1 and 2 climb it.
-# Place 3 is the one Bolt wipes. HOME and WARD-7 lie on either side of a seam.
-NAMES = ((-101.6, 5.15, 0.17), (-25, 5.21, 0.30), (157, 5.15, 0.32), (162.9, 2.905, 0.155))
+# the name, which Bolt wipes: azimuth of its left end, foot, height of a stencil letter. HOME and WARD-7 lie on either side of a seam.
+NAME_AT = (162.9, 2.905, 0.155)
+# the big numeral 7: azimuth of its middle, foot, height, width. One stands in front, on a single plate under the porthole, left of where
+# the antenna comes and clear of the brackets that hold the front fin (src/world/ship-mend.ts); one at the back, where the bridge of its
+# stencil lies on the seam between two rows of plates, clear of the plate from azimuth 166 on, which is copied for the lost tail plate
+# (src/world/ship-past.ts)
+SEVENS = ((-8, 5.12, 0.92, 0.54), (151, 5.304, 1.60, 0.80))
 TAIL = (161.6, 198.6, 2.82, 3.285)             # the patch of the tail with its own texture: azimuths and heights
 
 
@@ -158,7 +163,7 @@ H._add(V, F, T(), {'e': 0.3, 'f1': 0.3, 'f1r': 0.5})
 
 # orange band between the housings, then rows of plates; seams never line up from row to row
 def between(z0, z1, cuts, sharp=(), **k):
-    """sharp: the plates that carry the name; they get more texels."""
+    """sharp: the plates that carried the name before, and carry the big 7 now; they get more texels."""
     q = H.uvs
     for i, a in enumerate(cuts):
         H.uvs = 1.3 if i in sharp else q
@@ -1036,16 +1041,17 @@ elif 'geo' not in A or 'look' in A:
     gp.matrix_world = TO_SHIP @ T(0, 0, 0.12)
     TXT = NAME.sheet(bpy, text_mask, bold)
     mat = paint_material(TXT, (0, 1, 0, 1), bevel=0.012, ao=0.9, ao_small=0.085, deep=1)
+    PLACES = [(*NAME_AT, NAME_AT[2], 0, NAME.NAME, 1.0)]     # azimuth, foot, scale up and across; x of the row at that azimuth, row, where it ends (0..1)
+    PLACES += [(a, z, h / NAME.SEVEN_H, w / NAME.SEVEN_W, NAME.SEVEN_W / 2, NAME.SEVEN, (NAME.SEVEN_W - NAME.X0) / (NAME.X1 - NAME.X0) + 0.002) for a, z, h, w in SEVENS]
     code = '''shader m(point Po = 0, output vector UV = 0) {
   float az = degrees(atan2(Po[0], -Po[1])), z = Po[2], r = hypot(Po[0], Po[1]); UV = vector(-1, -1, 0);
-  float side[4] = {%s}, z0[4] = {%s}, un[4] = {%s};
-  for (int i = 0; i < 4; i++) {
+  float side[%d] = {%s}, z0[%d] = {%s}, up[%d] = {%s}, un[%d] = {%s}, mid[%d] = {%s}, row[%d] = {%s}, end[%d] = {%s};
+  for (int i = 0; i < %d; i++) {
     float d = az - side[i]; d -= 360 * floor(d / 360 + 0.5); d = radians(d) * r;
-    float x = (i == 0 || i == 3) ? d / un[i] : (z - z0[i]) / un[i], y = (i == 0 || i == 3) ? (z - z0[i]) / un[i] : 0.5 - d / un[i];
-    float u = (x - (%f)) / %f, v = (y - (%f)) / %f;
-    if (u > 0 && u < 1 && v > 0.004 && v < 0.996) UV = vector(u, (i + v) / 4, 0);
+    float u = (d / un[i] + mid[i] - (%f)) / %f, v = ((z - z0[i]) / up[i] - (%f)) / %f;
+    if (u > 0 && u < end[i] && v > 0.004 && v < 0.996) UV = vector(u, (row[i] + v) / %d, 0);
   }
-}''' % (*(', '.join(str(n[k]) for n in NAMES) for k in range(3)), NAME.X0, NAME.X1 - NAME.X0, NAME.Y0, NAME.Y1 - NAME.Y0)
+}''' % (*(q for k in range(7) for q in (len(PLACES), ', '.join(str(n[k]) for n in PLACES))), len(PLACES), NAME.X0, NAME.X1 - NAME.X0, NAME.Y0, NAME.Y1 - NAME.Y0, NAME.ROWS)
     for node in mat.node_tree.nodes:
         if node.type == 'SCRIPT' and node.name != 'UBER':
             t = bpy.data.texts.new('map2.osl')
